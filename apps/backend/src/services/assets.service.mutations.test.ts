@@ -239,3 +239,179 @@ describe("assetsService.getIsaAllowanceSummary", () => {
     expect(result.byMember[0]?.memberId).toBe("m-1");
   });
 });
+
+describe("assetsService Asset balance entries", () => {
+  it("lists the full history, newest first, for an owned parent", async () => {
+    prismaMock.asset.findUnique.mockResolvedValue({ id: ASSET_ID, householdId: HOUSEHOLD_ID } as any);
+    prismaMock.assetBalance.findMany.mockResolvedValue([{ id: "b-2" }, { id: "b-1" }] as any);
+
+    const result = await assetsService.listAssetBalances(HOUSEHOLD_ID, ASSET_ID);
+
+    expect(result).toHaveLength(2);
+    expect(prismaMock.assetBalance.findMany).toHaveBeenCalledWith({
+      where: { assetId: ASSET_ID },
+      orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+    });
+  });
+
+  it("list throws NotFoundError for a parent in another household", async () => {
+    prismaMock.asset.findUnique.mockResolvedValue({ id: ASSET_ID, householdId: "other" } as any);
+    await expect(assetsService.listAssetBalances(HOUSEHOLD_ID, ASSET_ID)).rejects.toThrow(
+      "Asset not found"
+    );
+  });
+
+  it("updates an owned entry and stamps lastReviewedAt", async () => {
+    prismaMock.assetBalance.findFirst.mockResolvedValue({ id: "b-1" } as any);
+    prismaMock.assetBalance.update.mockResolvedValue({ id: "b-1", value: 2000 } as any);
+    prismaMock.asset.update.mockResolvedValue({} as any);
+
+    const result = await assetsService.updateAssetBalance(
+      HOUSEHOLD_ID,
+      ASSET_ID,
+      "b-1",
+      { value: 2000, date: "2026-02-01" },
+      ctx
+    );
+
+    expect(result).toMatchObject({ id: "b-1", value: 2000 });
+    expect(prismaMock.assetBalance.findFirst).toHaveBeenCalledWith({
+      where: { id: "b-1", assetId: ASSET_ID, asset: { householdId: HOUSEHOLD_ID } },
+      select: { id: true },
+    });
+    expect(prismaMock.assetBalance.update).toHaveBeenCalledWith({
+      where: { id: "b-1" },
+      data: { value: 2000, date: new Date("2026-02-01") },
+    });
+    expect(prismaMock.asset.update).toHaveBeenCalledWith({
+      where: { id: ASSET_ID },
+      data: { lastReviewedAt: expect.any(Date) },
+    });
+  });
+
+  it("only writes the fields supplied", async () => {
+    prismaMock.assetBalance.findFirst.mockResolvedValue({ id: "b-1" } as any);
+    prismaMock.assetBalance.update.mockResolvedValue({ id: "b-1" } as any);
+    prismaMock.asset.update.mockResolvedValue({} as any);
+
+    await assetsService.updateAssetBalance(HOUSEHOLD_ID, ASSET_ID, "b-1", { note: null }, ctx);
+
+    expect(prismaMock.assetBalance.update).toHaveBeenCalledWith({
+      where: { id: "b-1" },
+      data: { note: null },
+    });
+  });
+
+  it("update throws NotFoundError when the entry is missing or not owned", async () => {
+    prismaMock.assetBalance.findFirst.mockResolvedValue(null);
+    await expect(
+      assetsService.updateAssetBalance(HOUSEHOLD_ID, ASSET_ID, "b-x", { value: 1 }, ctx)
+    ).rejects.toThrow("Balance not found");
+    expect(prismaMock.assetBalance.update).not.toHaveBeenCalled();
+  });
+
+  it("deletes an owned entry", async () => {
+    prismaMock.assetBalance.findFirst.mockResolvedValue({ id: "b-1" } as any);
+    prismaMock.assetBalance.delete.mockResolvedValue({ id: "b-1" } as any);
+
+    await assetsService.deleteAssetBalance(HOUSEHOLD_ID, ASSET_ID, "b-1", ctx);
+
+    expect(prismaMock.assetBalance.delete).toHaveBeenCalledWith({ where: { id: "b-1" } });
+  });
+
+  it("delete throws NotFoundError when the entry is not owned", async () => {
+    prismaMock.assetBalance.findFirst.mockResolvedValue(null);
+    await expect(
+      assetsService.deleteAssetBalance(HOUSEHOLD_ID, ASSET_ID, "b-x", ctx)
+    ).rejects.toThrow("Balance not found");
+    expect(prismaMock.assetBalance.delete).not.toHaveBeenCalled();
+  });
+});
+
+describe("assetsService Account balance entries", () => {
+  it("lists the full history, newest first, for an owned parent", async () => {
+    prismaMock.account.findUnique.mockResolvedValue({ id: ACCOUNT_ID, householdId: HOUSEHOLD_ID } as any);
+    prismaMock.accountBalance.findMany.mockResolvedValue([{ id: "b-2" }, { id: "b-1" }] as any);
+
+    const result = await assetsService.listAccountBalances(HOUSEHOLD_ID, ACCOUNT_ID);
+
+    expect(result).toHaveLength(2);
+    expect(prismaMock.accountBalance.findMany).toHaveBeenCalledWith({
+      where: { accountId: ACCOUNT_ID },
+      orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+    });
+  });
+
+  it("list throws NotFoundError for a parent in another household", async () => {
+    prismaMock.account.findUnique.mockResolvedValue({ id: ACCOUNT_ID, householdId: "other" } as any);
+    await expect(assetsService.listAccountBalances(HOUSEHOLD_ID, ACCOUNT_ID)).rejects.toThrow(
+      "Account not found"
+    );
+  });
+
+  it("updates an owned entry and stamps lastReviewedAt", async () => {
+    prismaMock.accountBalance.findFirst.mockResolvedValue({ id: "b-1" } as any);
+    prismaMock.accountBalance.update.mockResolvedValue({ id: "b-1", value: 2000 } as any);
+    prismaMock.account.update.mockResolvedValue({} as any);
+
+    const result = await assetsService.updateAccountBalance(
+      HOUSEHOLD_ID,
+      ACCOUNT_ID,
+      "b-1",
+      { value: 2000, date: "2026-02-01" },
+      ctx
+    );
+
+    expect(result).toMatchObject({ id: "b-1", value: 2000 });
+    expect(prismaMock.accountBalance.findFirst).toHaveBeenCalledWith({
+      where: { id: "b-1", accountId: ACCOUNT_ID, account: { householdId: HOUSEHOLD_ID } },
+      select: { id: true },
+    });
+    expect(prismaMock.accountBalance.update).toHaveBeenCalledWith({
+      where: { id: "b-1" },
+      data: { value: 2000, date: new Date("2026-02-01") },
+    });
+    expect(prismaMock.account.update).toHaveBeenCalledWith({
+      where: { id: ACCOUNT_ID },
+      data: { lastReviewedAt: expect.any(Date) },
+    });
+  });
+
+  it("only writes the fields supplied", async () => {
+    prismaMock.accountBalance.findFirst.mockResolvedValue({ id: "b-1" } as any);
+    prismaMock.accountBalance.update.mockResolvedValue({ id: "b-1" } as any);
+    prismaMock.account.update.mockResolvedValue({} as any);
+
+    await assetsService.updateAccountBalance(HOUSEHOLD_ID, ACCOUNT_ID, "b-1", { note: null }, ctx);
+
+    expect(prismaMock.accountBalance.update).toHaveBeenCalledWith({
+      where: { id: "b-1" },
+      data: { note: null },
+    });
+  });
+
+  it("update throws NotFoundError when the entry is missing or not owned", async () => {
+    prismaMock.accountBalance.findFirst.mockResolvedValue(null);
+    await expect(
+      assetsService.updateAccountBalance(HOUSEHOLD_ID, ACCOUNT_ID, "b-x", { value: 1 }, ctx)
+    ).rejects.toThrow("Balance not found");
+    expect(prismaMock.accountBalance.update).not.toHaveBeenCalled();
+  });
+
+  it("deletes an owned entry", async () => {
+    prismaMock.accountBalance.findFirst.mockResolvedValue({ id: "b-1" } as any);
+    prismaMock.accountBalance.delete.mockResolvedValue({ id: "b-1" } as any);
+
+    await assetsService.deleteAccountBalance(HOUSEHOLD_ID, ACCOUNT_ID, "b-1", ctx);
+
+    expect(prismaMock.accountBalance.delete).toHaveBeenCalledWith({ where: { id: "b-1" } });
+  });
+
+  it("delete throws NotFoundError when the entry is not owned", async () => {
+    prismaMock.accountBalance.findFirst.mockResolvedValue(null);
+    await expect(
+      assetsService.deleteAccountBalance(HOUSEHOLD_ID, ACCOUNT_ID, "b-x", ctx)
+    ).rejects.toThrow("Balance not found");
+    expect(prismaMock.accountBalance.delete).not.toHaveBeenCalled();
+  });
+});

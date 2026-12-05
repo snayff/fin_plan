@@ -11,12 +11,18 @@ const mockAssetsService = {
   updateAsset: mock(() => Promise.resolve({ id: "a-1", name: "Updated" })),
   deleteAsset: mock(() => Promise.resolve({ id: "a-1" })),
   recordAssetBalance: mock(() => Promise.resolve({ id: "b-1", value: 100 })),
+  listAssetBalances: mock(() => Promise.resolve([{ id: "b-1", value: 100 }])),
+  updateAssetBalance: mock(() => Promise.resolve({ id: "b-1", value: 200 })),
+  deleteAssetBalance: mock(() => Promise.resolve({ id: "b-1" })),
   confirmAsset: mock(() => Promise.resolve({ id: "a-1" })),
   listAccountsByType: mock(() => Promise.resolve([])),
   createAccount: mock(() => Promise.resolve({ id: "ac-1", name: "SIPP", type: "Pension" })),
   updateAccount: mock(() => Promise.resolve({ id: "ac-1", name: "Updated" })),
   deleteAccount: mock(() => Promise.resolve({ id: "ac-1" })),
   recordAccountBalance: mock(() => Promise.resolve({ id: "b-1", value: 500 })),
+  listAccountBalances: mock(() => Promise.resolve([{ id: "b-1", value: 500 }])),
+  updateAccountBalance: mock(() => Promise.resolve({ id: "b-1", value: 600 })),
+  deleteAccountBalance: mock(() => Promise.resolve({ id: "b-1" })),
   confirmAccount: mock(() => Promise.resolve({ id: "ac-1" })),
   getIsaAllowanceSummary: mock(() =>
     Promise.resolve({
@@ -300,5 +306,141 @@ describe("GET /api/assets/accounts/isa-allowance", () => {
       headers: { authorization: "Bearer valid-token" },
     });
     expect(mockAssetsService.getIsaAllowanceSummary).toHaveBeenCalledWith("hh-1");
+  });
+});
+
+describe("balance entry routes (assets)", () => {
+  async function app() {
+    const a = await buildTestApp();
+    a.setErrorHandler(errorHandler);
+    a.register(assetsRoutes, { prefix: "/api/assets" });
+    await a.ready();
+    return a;
+  }
+
+  it("GET lists the full balance history", async () => {
+    const res = await (await app()).inject({
+      method: "GET",
+      url: "/api/assets/assets/x-1/balances",
+    });
+    expect(res.statusCode).toBe(200);
+    expect(mockAssetsService.listAssetBalances).toHaveBeenCalledWith("hh-1", "x-1");
+  });
+
+  it("PATCH updates a single entry", async () => {
+    const res = await (await app()).inject({
+      method: "PATCH",
+      url: "/api/assets/assets/x-1/balances/b-1",
+      payload: { value: 200, date: "2026-02-01" },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(mockAssetsService.updateAssetBalance).toHaveBeenCalledWith(
+      "hh-1",
+      "x-1",
+      "b-1",
+      { value: 200, date: "2026-02-01" },
+      expect.any(Object)
+    );
+  });
+
+  it("PATCH rejects an empty body", async () => {
+    const res = await (await app()).inject({
+      method: "PATCH",
+      url: "/api/assets/assets/x-1/balances/b-1",
+      payload: {},
+    });
+    expect(res.statusCode).toBe(400);
+    expect(mockAssetsService.updateAssetBalance).not.toHaveBeenCalled();
+  });
+
+  it("PATCH rejects a non-positive value", async () => {
+    const res = await (await app()).inject({
+      method: "PATCH",
+      url: "/api/assets/assets/x-1/balances/b-1",
+      payload: { value: -5 },
+    });
+    expect(res.statusCode).toBe(400);
+  });
+
+  it("DELETE removes a single entry", async () => {
+    const res = await (await app()).inject({
+      method: "DELETE",
+      url: "/api/assets/assets/x-1/balances/b-1",
+    });
+    expect(res.statusCode).toBe(200);
+    expect(mockAssetsService.deleteAssetBalance).toHaveBeenCalledWith(
+      "hh-1",
+      "x-1",
+      "b-1",
+      expect.any(Object)
+    );
+  });
+});
+
+describe("balance entry routes (accounts)", () => {
+  async function app() {
+    const a = await buildTestApp();
+    a.setErrorHandler(errorHandler);
+    a.register(assetsRoutes, { prefix: "/api/assets" });
+    await a.ready();
+    return a;
+  }
+
+  it("GET lists the full balance history", async () => {
+    const res = await (await app()).inject({
+      method: "GET",
+      url: "/api/assets/accounts/x-1/balances",
+    });
+    expect(res.statusCode).toBe(200);
+    expect(mockAssetsService.listAccountBalances).toHaveBeenCalledWith("hh-1", "x-1");
+  });
+
+  it("PATCH updates a single entry", async () => {
+    const res = await (await app()).inject({
+      method: "PATCH",
+      url: "/api/assets/accounts/x-1/balances/b-1",
+      payload: { value: 200, date: "2026-02-01" },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(mockAssetsService.updateAccountBalance).toHaveBeenCalledWith(
+      "hh-1",
+      "x-1",
+      "b-1",
+      { value: 200, date: "2026-02-01" },
+      expect.any(Object)
+    );
+  });
+
+  it("PATCH rejects an empty body", async () => {
+    const res = await (await app()).inject({
+      method: "PATCH",
+      url: "/api/assets/accounts/x-1/balances/b-1",
+      payload: {},
+    });
+    expect(res.statusCode).toBe(400);
+    expect(mockAssetsService.updateAccountBalance).not.toHaveBeenCalled();
+  });
+
+  it("PATCH rejects a non-positive value", async () => {
+    const res = await (await app()).inject({
+      method: "PATCH",
+      url: "/api/assets/accounts/x-1/balances/b-1",
+      payload: { value: -5 },
+    });
+    expect(res.statusCode).toBe(400);
+  });
+
+  it("DELETE removes a single entry", async () => {
+    const res = await (await app()).inject({
+      method: "DELETE",
+      url: "/api/assets/accounts/x-1/balances/b-1",
+    });
+    expect(res.statusCode).toBe(200);
+    expect(mockAssetsService.deleteAccountBalance).toHaveBeenCalledWith(
+      "hh-1",
+      "x-1",
+      "b-1",
+      expect.any(Object)
+    );
   });
 });

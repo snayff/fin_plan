@@ -106,4 +106,45 @@ describe("AssetItemArea", () => {
       expect(screen.getByText(/will be permanently removed/)).toBeInTheDocument()
     );
   });
+
+  it("corrects the latest valuation when the equity value is edited", async () => {
+    useAssets([
+      makeAsset({
+        balances: [
+          {
+            id: "b-latest",
+            value: 250000,
+            date: "2025-06-01",
+            note: null,
+            createdAt: "2025-06-01T00:00:00.000Z",
+          },
+        ],
+      }),
+    ]);
+    server.use(
+      http.get("/api/assets/assets/as1/balances", () => HttpResponse.json([])),
+      http.patch("/api/assets/assets/as1", () => HttpResponse.json({ id: "as1" }))
+    );
+    let patched: { url: string; body: unknown } | null = null;
+    server.use(
+      http.patch("/api/assets/assets/as1/balances/:balanceId", async ({ request }) => {
+        patched = { url: new URL(request.url).pathname, body: await request.json() };
+        return HttpResponse.json({ id: "b-latest" });
+      })
+    );
+
+    renderWithProviders(<AssetItemArea type="Property" />);
+    fireEvent.click(await screen.findByText("Family Home"));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    const field = await screen.findByLabelText("Equity value");
+    fireEvent.change(field, { target: { value: "240000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      expect(patched).toEqual({
+        url: "/api/assets/assets/as1/balances/b-latest",
+        body: { value: 240000 },
+      })
+    );
+  });
 });

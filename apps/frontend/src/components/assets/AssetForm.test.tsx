@@ -46,7 +46,7 @@ describe("AssetForm — save payload", () => {
     const onSave = mock(() => {});
     renderForm({ onSave, mode: "add" });
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Family Home" } });
-    fireEvent.change(screen.getByLabelText("Current value"), { target: { value: "250000" } });
+    fireEvent.change(screen.getByLabelText("Equity value"), { target: { value: "250000" } });
     fireEvent.change(screen.getByLabelText("Growth rate"), { target: { value: "3.5" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(onSave).toHaveBeenCalledWith(
@@ -67,6 +67,45 @@ describe("AssetForm — save payload", () => {
     const payload = onSave.mock.calls[0]![0] as Record<string, unknown>;
     expect(payload).not.toHaveProperty("initialValue");
     expect(payload.growthRatePct).toBeNull();
+  });
+});
+
+describe("AssetForm — equity value", () => {
+  it("labels the value as equity, with the glossary definition", () => {
+    renderForm({ mode: "add" });
+    expect(screen.getByLabelText("Equity value")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Current value")).toBeNull();
+  });
+
+  it("pre-fills the latest valuation in edit mode", () => {
+    renderForm({ mode: "edit", initialName: "Flat", initialCurrentValue: 120000 });
+    expect(screen.getByLabelText("Equity value")).toHaveValue("£120,000");
+  });
+
+  it("sends currentValue only when the valuation was changed", () => {
+    const onSave = mock(() => {});
+    renderForm({ onSave, mode: "edit", initialName: "Flat", initialCurrentValue: 120000 });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSave.mock.calls[0]![0]).not.toHaveProperty("currentValue");
+
+    fireEvent.change(screen.getByLabelText("Equity value"), { target: { value: "125000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSave.mock.calls[1]![0]).toMatchObject({ currentValue: 125000 });
+    expect(onSave.mock.calls[1]![0]).not.toHaveProperty("initialValue");
+  });
+
+  it("rejects a non-positive valuation", () => {
+    const onSave = mock(() => {});
+    renderForm({ onSave, mode: "edit", initialName: "Flat", initialCurrentValue: 120000 });
+    fireEvent.change(screen.getByLabelText("Equity value"), { target: { value: "0" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByText("Value must be greater than 0")).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("renders the history slot in edit mode only", () => {
+    renderForm({ mode: "edit", initialName: "Flat", historySlot: <div>history-here</div> });
+    expect(screen.getByText("history-here")).toBeInTheDocument();
   });
 });
 

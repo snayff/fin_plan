@@ -109,3 +109,24 @@ describe("AccountForm — ISA fields", () => {
     );
   });
 });
+
+describe("AccountForm — current value in edit mode", () => {
+  it("pre-fills and sends currentValue only when changed", () => {
+    const onSave = mock(() => {});
+    renderForm({
+      mode: "edit",
+      type: "Savings",
+      initialName: "Rainy day",
+      initialCurrentValue: 5000,
+      onSave,
+      onCancel: mock(() => {}),
+    });
+    expect(screen.getByLabelText("Current value")).toHaveValue("£5,000");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSave.mock.calls[0]![0]).not.toHaveProperty("currentValue");
+
+    fireEvent.change(screen.getByLabelText("Current value"), { target: { value: "5200" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSave.mock.calls[1]![0]).toMatchObject({ currentValue: 5200 });
+  });
+});

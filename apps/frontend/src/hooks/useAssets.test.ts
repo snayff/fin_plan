@@ -22,6 +22,12 @@ mock.module("../services/assets.service.js", () => ({
     listAssetsByType: mock(async () => []),
     listAccountsByType: mock(async () => []),
   },
+  balanceEntriesApiService: {
+    list: mock(async () => []),
+    record: mock(async () => ({})),
+    update: mock(async () => ({})),
+    remove: mock(async () => undefined),
+  },
 }));
 
 mock.module("@/lib/toast", () => ({
