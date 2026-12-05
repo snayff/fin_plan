@@ -7,6 +7,7 @@ import {
   useUpdateAsset,
   useDeleteAsset,
   useRecordAssetBalance,
+  useSetCurrentValue,
   useConfirmAsset,
 } from "../../hooks/useAssets.js";
 
@@ -55,6 +56,7 @@ export function AssetItemArea({ type, initialIsAdding }: Props) {
   const updateAsset = useUpdateAsset();
   const deleteAsset = useDeleteAsset();
   const recordBalance = useRecordAssetBalance();
+  const setCurrentValue = useSetCurrentValue("asset");
   const confirmAsset = useConfirmAsset();
 
   const now = new Date();
@@ -190,7 +192,7 @@ export function AssetItemArea({ type, initialIsAdding }: Props) {
               isExpanded={expandedId === item.id}
               isEditing={editingId === item.id}
               isRecording={recordingId === item.id}
-              isSavingEdit={updateAsset.isPending}
+              isSavingEdit={updateAsset.isPending || setCurrentValue.isPending}
               isSavingRecord={recordBalance.isPending}
               isSavingConfirm={confirmAsset.isPending}
               onToggle={() => {
@@ -226,6 +228,7 @@ export function AssetItemArea({ type, initialIsAdding }: Props) {
                 growthRatePct,
                 disposedAt,
                 disposalAccountId,
+                currentValue,
               }) => {
                 try {
                   await updateAsset.mutateAsync({
@@ -238,6 +241,13 @@ export function AssetItemArea({ type, initialIsAdding }: Props) {
                       disposalAccountId: disposalAccountId ?? undefined,
                     },
                   });
+                  if (currentValue !== undefined) {
+                    await setCurrentValue.mutateAsync({
+                      ownerId: item.id,
+                      latestBalanceId: item.balances[0]?.id ?? null,
+                      value: currentValue,
+                    });
+                  }
                   setEditingId(null);
                 } catch {
                   // error handled by mutation onError (toast)

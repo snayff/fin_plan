@@ -15,6 +15,7 @@ import type {
   CreateAccountInput,
   UpdateAccountInput,
   RecordAccountBalanceInput,
+  UpdateBalanceEntryInput,
 } from "@finplan/shared";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -38,6 +39,37 @@ async function assertAssetOwned(householdId: string, assetId: string) {
   }
   return asset;
 }
+
+/** A balance entry is reachable only through an owned parent — masked as not found otherwise. */
+async function assertAssetBalanceOwned(householdId: string, assetId: string, balanceId: string) {
+  const balance = await prisma.assetBalance.findFirst({
+    where: { id: balanceId, assetId, asset: { householdId } },
+    select: { id: true },
+  });
+  if (!balance) throw new NotFoundError("Balance not found");
+}
+
+async function assertAccountBalanceOwned(
+  householdId: string,
+  accountId: string,
+  balanceId: string
+) {
+  const balance = await prisma.accountBalance.findFirst({
+    where: { id: balanceId, accountId, account: { householdId } },
+    select: { id: true },
+  });
+  if (!balance) throw new NotFoundError("Balance not found");
+}
+
+function balanceEntryPatch(data: UpdateBalanceEntryInput) {
+  return {
+    ...(data.value !== undefined ? { value: data.value } : {}),
+    ...(data.date !== undefined ? { date: new Date(data.date) } : {}),
+    ...(data.note !== undefined ? { note: data.note } : {}),
+  };
+}
+
+const BALANCE_HISTORY_ORDER = [{ date: "desc" as const }, { createdAt: "desc" as const }];
 
 async function assertAccountOwned(householdId: string, accountId: string) {
   const account = await prisma.account.findUnique({
@@ -310,6 +342,58 @@ export const assetsService = {
         });
         return balance;
       },
+    });
+  },
+
+  async listAssetBalances(householdId: string, assetId: string) {
+    await assertAssetOwned(householdId, assetId);
+    return prisma.assetBalance.findMany({ where: { assetId }, orderBy: BALANCE_HISTORY_ORDER });
+  },
+
+  async updateAssetBalance(
+    householdId: string,
+    assetId: string,
+    balanceId: string,
+    data: UpdateBalanceEntryInput,
+    ctx: ActorCtx
+  ) {
+    await assertAssetBalanceOwned(householdId, assetId, balanceId);
+    return audited({
+      db: prisma,
+      ctx,
+      action: "UPDATE_ASSET_BALANCE",
+      resource: "asset-balance",
+      resourceId: balanceId,
+      beforeFetch: async (tx) =>
+        tx.assetBalance.findUnique({ where: { id: balanceId } }) as Promise<Record<
+          string,
+          unknown
+        > | null>,
+      mutation: async (tx) => {
+        const balance = await tx.assetBalance.update({
+          where: { id: balanceId },
+          data: balanceEntryPatch(data),
+        });
+        await tx.asset.update({ where: { id: assetId }, data: { lastReviewedAt: new Date() } });
+        return balance;
+      },
+    });
+  },
+
+  async deleteAssetBalance(householdId: string, assetId: string, balanceId: string, ctx: ActorCtx) {
+    await assertAssetBalanceOwned(householdId, assetId, balanceId);
+    return audited({
+      db: prisma,
+      ctx,
+      action: "DELETE_ASSET_BALANCE",
+      resource: "asset-balance",
+      resourceId: balanceId,
+      beforeFetch: async (tx) =>
+        tx.assetBalance.findUnique({ where: { id: balanceId } }) as Promise<Record<
+          string,
+          unknown
+        > | null>,
+      mutation: async (tx) => tx.assetBalance.delete({ where: { id: balanceId } }),
     });
   },
 
@@ -587,6 +671,58 @@ export const assetsService = {
         });
         return balance;
       },
+    });
+  },
+
+  async listAccountBalances(householdId: string, accountId: string) {
+    await assertAccountOwned(householdId, accountId);
+    return prisma.accountBalance.findMany({ where: { accountId }, orderBy: BALANCE_HISTORY_ORDER });
+  },
+
+  async updateAccountBalance(
+    householdId: string,
+    accountId: string,
+    balanceId: string,
+    data: UpdateBalanceEntryInput,
+    ctx: ActorCtx
+  ) {
+    await assertAccountBalanceOwned(householdId, accountId, balanceId);
+    return audited({
+      db: prisma,
+      ctx,
+      action: "UPDATE_ACCOUNT_BALANCE",
+      resource: "account-balance",
+      resourceId: balanceId,
+      beforeFetch: async (tx) =>
+        tx.accountBalance.findUnique({ where: { id: balanceId } }) as Promise<Record<
+          string,
+          unknown
+        > | null>,
+      mutation: async (tx) => {
+        const balance = await tx.accountBalance.update({
+          where: { id: balanceId },
+          data: balanceEntryPatch(data),
+        });
+        await tx.account.update({ where: { id: accountId }, data: { lastReviewedAt: new Date() } });
+        return balance;
+      },
+    });
+  },
+
+  async deleteAccountBalance(householdId: string, accountId: string, balanceId: string, ctx: ActorCtx) {
+    await assertAccountBalanceOwned(householdId, accountId, balanceId);
+    return audited({
+      db: prisma,
+      ctx,
+      action: "DELETE_ACCOUNT_BALANCE",
+      resource: "account-balance",
+      resourceId: balanceId,
+      beforeFetch: async (tx) =>
+        tx.accountBalance.findUnique({ where: { id: balanceId } }) as Promise<Record<
+          string,
+          unknown
+        > | null>,
+      mutation: async (tx) => tx.accountBalance.delete({ where: { id: balanceId } }),
     });
   },
 

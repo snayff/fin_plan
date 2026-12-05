@@ -1,5 +1,10 @@
 import { useQueries, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { assetsApiService, type AccountItem } from "../services/assets.service.js";
+import {
+  assetsApiService,
+  balanceEntriesApiService,
+  type AccountItem,
+  type BalanceOwnerKind,
+} from "../services/assets.service.js";
 import { showError } from "@/lib/toast";
 import type { AssetType, AccountType } from "@finplan/shared";
 import { queryKeys, ISA_ALLOWANCE_KEY } from "./queryKeys.js";
@@ -249,6 +254,69 @@ export function useConfirmAccount() {
     },
     onSettled: () => {
       invalidateAssetDependents(qc);
+    },
+  });
+}
+
+// ── Balance entries (valuation history) ─────────────────────────────────────
+
+export function useBalanceHistory(kind: BalanceOwnerKind, ownerId: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.assets.balanceHistory(kind, ownerId),
+    queryFn: () => balanceEntriesApiService.list(kind, ownerId),
+    enabled,
+  });
+}
+
+export function useAddBalanceEntry(kind: BalanceOwnerKind, ownerId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (data: { value: number; date: string; note?: string | null }) =>
+      balanceEntriesApiService.record(kind, ownerId, data),
+    onSuccess: () => invalidateAssetDependents(qc),
+    onError: (error: unknown) => {
+      showError(error instanceof Error ? error.message : "Failed to add valuation");
+    },
+  });
+}
+
+export function useDeleteBalanceEntry(kind: BalanceOwnerKind, ownerId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (balanceId: string) => balanceEntriesApiService.remove(kind, ownerId, balanceId),
+    onSuccess: () => invalidateAssetDependents(qc),
+    onError: (error: unknown) => {
+      showError(error instanceof Error ? error.message : "Failed to remove valuation");
+    },
+  });
+}
+
+/**
+ * Applies an edited "current value" from an Edit form: corrects the latest valuation
+ * in place (mirroring how a waterfall Amount edit rewrites the current period), or
+ * records a first valuation dated today when the item has none.
+ */
+export function useSetCurrentValue(kind: BalanceOwnerKind) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      ownerId,
+      latestBalanceId,
+      value,
+    }: {
+      ownerId: string;
+      latestBalanceId: string | null;
+      value: number;
+    }) =>
+      latestBalanceId
+        ? balanceEntriesApiService.update(kind, ownerId, latestBalanceId, { value })
+        : balanceEntriesApiService.record(kind, ownerId, {
+            value,
+            date: new Date().toISOString().split("T")[0]!,
+          }),
+    onSuccess: () => invalidateAssetDependents(qc),
+    onError: (error: unknown) => {
+      showError(error instanceof Error ? error.message : "Failed to update value");
     },
   });
 }
