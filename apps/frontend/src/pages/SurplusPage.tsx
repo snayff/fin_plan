@@ -143,7 +143,7 @@ export default function SurplusPage() {
                   {formatCurrency(toGBP(surplus), showPence)}
                 </p>
                 <p className="text-sm text-foreground/50">left over.</p>
-                <p className="mt-1 text-xs text-foreground/30">
+                <p className="mt-1 text-xs text-text-tertiary">
                   {surplusPct.toFixed(1)}%{" "}
                   <GlossaryTermMarker entryId="surplus-percentage">surplus rate</GlossaryTermMarker>
                 </p>

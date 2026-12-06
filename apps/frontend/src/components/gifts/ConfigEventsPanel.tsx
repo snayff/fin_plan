@@ -89,7 +89,7 @@ export function ConfigEventsPanel({ readOnly, initialAdding = false }: Props) {
       <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/5">
         <div className="flex items-center gap-3">
           <h2 className="font-heading text-base font-bold text-foreground">Events</h2>
-          <span className="text-xs text-foreground/40">
+          <span className="text-xs text-text-tertiary">
             {data.length} {data.length === 1 ? "event" : "events"}
           </span>
         </div>

@@ -60,7 +60,7 @@ export default function GoalsPage() {
               Planned
             </span>
             <p className="text-sm font-medium text-foreground/60">Goals are on the way</p>
-            <p className="max-w-xs text-xs text-foreground/40">
+            <p className="max-w-xs text-xs text-text-tertiary">
               You will be able to set savings targets, fund them from your monthly surplus, and
               track how close each one is. Nothing to set up yet — check back in a future update.
             </p>

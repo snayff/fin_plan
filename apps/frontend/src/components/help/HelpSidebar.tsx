@@ -114,7 +114,7 @@ export function HelpSidebar({ selectedId, onSelect }: Props) {
             <section aria-disabled="true">
               <div className="px-3 py-1.5 flex items-center gap-2">
                 <span className="label-section">User Manual</span>
-                <span className="text-[10px] text-muted-foreground/30 border border-border rounded px-1">
+                <span className="text-[10px] text-text-tertiary border border-border rounded px-1">
                   Coming soon
                 </span>
               </div>

@@ -9,16 +9,26 @@
   :root {
     /* =====================================================================
        Renew design system — dark theme only
-       Source of truth: docs/renew-finplan/design/design-system.md
+       Source of truth: docs/2. design/design-system.md
+
+       Colour tokens are channel-only (`H S% L%`) so Tailwind opacity
+       modifiers compose: `border-foreground/10` → hsl(var(--foreground) / 0.1).
+       Never bake an alpha into a colour token — `hsl(H S L / a / 0.1)` is
+       invalid CSS and the browser silently drops it. A token whose design
+       default is translucent gets a sibling `--<name>-alpha`, which
+       tailwind.config.js applies when no modifier is given. Asserted by
+       src/design-system.test.tsx.
        ===================================================================== */
 
     /* Background & Depth */
     --background: 221 49% 5%; /* #080a14 — deep navy, almost black with blue undertone */
-    --foreground: 230 100% 97% / 0.92; /* rgba(238,242,255,0.92) — blue-white tint */
+    --foreground: 230 100% 97%; /* rgba(238,242,255,0.92) — blue-white tint */
+    --foreground-alpha: 0.92;
 
     /* Surfaces — three elevation levels with wide steps */
     --card: 226 45% 9%; /* #0d1120 — cards, panels, sidebars */
-    --card-foreground: 230 100% 97% / 0.92;
+    --card-foreground: 230 100% 97%;
+    --card-foreground-alpha: 0.92;
     --surface-elevated: 223 40% 13%; /* #141b2e — modals, popovers, selected rows */
     --surface-elevated-border: 221 35% 20%; /* #222c45 */
     --surface-overlay: 224 40% 18%; /* #1c2540 — dropdowns, tooltips, top-layer */
@@ -26,12 +36,16 @@
 
     /* Popovers & Overlays — use surface-elevated */
     --popover: 224 36% 13%;
-    --popover-foreground: 230 100% 97% / 0.92;
+    --popover-foreground: 230 100% 97%;
+    --popover-foreground-alpha: 0.92;
 
     /* Text Hierarchy — blue-white tint at varying opacities */
-    --text-secondary: 230 100% 97% / 0.65; /* Item names, descriptions, body text */
-    --text-tertiary: 230 100% 97% / 0.55; /* Metadata, helper text, timestamps. Alpha raised 0.4→0.55 for WCAG AA on small text (≥4.5:1 across card/elevated/overlay surfaces); see issue #71 */
-    --text-muted: 230 100% 97% / 0.55; /* Placeholders, divider labels. Alpha raised 0.25→0.55 for WCAG AA on perceivable text (audit F2); disabled-control text is AA-exempt but shares this token. */
+    --text-secondary: 230 100% 97%; /* Item names, descriptions, body text */
+    --text-secondary-alpha: 0.65;
+    --text-tertiary: 230 100% 97%; /* Metadata, helper text, timestamps. Alpha raised 0.4→0.55 for WCAG AA on small text (≥4.5:1 across card/elevated/overlay surfaces); see issue #71 */
+    --text-tertiary-alpha: 0.55;
+    --text-muted: 230 100% 97%; /* Placeholders, divider labels. Alpha raised 0.25→0.55 for WCAG AA on perceivable text (audit F2); disabled-control text is AA-exempt but shares this token. */
+    --text-muted-alpha: 0.55;
 
     /* Action — electric violet */
     --primary: 263 84% 52%; /* #7c3aed — buttons, focus rings, CTAs */
@@ -44,15 +58,18 @@
 
     /* Secondary Actions (Muted) */
     --secondary: 225 32% 16%;
-    --secondary-foreground: 230 100% 97% / 0.92;
+    --secondary-foreground: 230 100% 97%;
+    --secondary-foreground-alpha: 0.92;
 
     /* Muted/Disabled */
     --muted: 225 32% 16%;
-    --muted-foreground: 230 100% 97% / 0.55;
+    --muted-foreground: 230 100% 97%;
+    --muted-foreground-alpha: 0.55;
 
     /* Accent (kept for shadcn compat — maps to page-accent) */
     --accent: 258 90% 70%;
-    --accent-foreground: 230 100% 97% / 0.92;
+    --accent-foreground: 230 100% 97%;
+    --accent-foreground-alpha: 0.92;
 
     /* Status — non-judgemental */
     --success: 142 71% 45%; /* #22c55e — UI confirmations only (saved, synced) */
@@ -63,8 +80,10 @@
 
     /* Attention — amber, the only "noteworthy" signal */
     --attention: 38 92% 50%; /* #f59e0b — staleness, cashflow attention, nudge dots */
-    --attention-bg: 38 92% 50% / 0.04; /* nudge card background tint */
-    --attention-border: 38 92% 50% / 0.08; /* nudge card border */
+    --attention-bg: 38 92% 50%; /* nudge card background tint */
+    --attention-bg-alpha: 0.04;
+    --attention-border: 38 92% 50%; /* nudge card border */
+    --attention-border-alpha: 0.08;
 
     /* Waterfall tier colours — semantically protected */
     --tier-income: 199 86% 49%; /* #0ea5e9 — energetic electric blue */
@@ -238,11 +257,11 @@
 @layer utilities {
   /* Custom utility classes for design system */
   .text-body-secondary {
-    color: hsl(var(--text-secondary));
+    color: hsl(var(--text-secondary) / var(--text-secondary-alpha));
   }
 
   .text-tertiary {
-    color: hsl(var(--text-tertiary));
+    color: hsl(var(--text-tertiary) / var(--text-tertiary-alpha));
   }
 
   /* Success utilities */

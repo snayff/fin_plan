@@ -62,8 +62,34 @@ All text uses a blue-white tint for cohesion with the cool palette. The base tin
 | ---------------- | --------------------------- | ------------------------------------------- |
 | `text-primary`   | `rgba(238, 242, 255, 0.92)` | Headlines, key values, primary labels       |
 | `text-secondary` | `rgba(238, 242, 255, 0.65)` | Item names, descriptions, body text         |
-| `text-tertiary`  | `rgba(238, 242, 255, 0.40)` | Metadata, helper text, timestamps           |
-| `text-muted`     | `rgba(238, 242, 255, 0.25)` | Placeholders, disabled text, divider labels |
+| `text-tertiary`  | `rgba(238, 242, 255, 0.55)` | Metadata, helper text, timestamps           |
+| `text-muted`     | `rgba(238, 242, 255, 0.55)` | Placeholders, disabled text, divider labels |
+
+`text-tertiary` and `text-muted` were raised from 0.40 / 0.25 to 0.55 to clear WCAG AA (4.5:1) on every surface.
+
+**AA floor for text:** foreground-family text (`text-foreground/N`, `text-muted-foreground/N`, `text-text-*/N`) never goes below `/50`. For dimmer helper or metadata text use `text-text-tertiary` (0.55). Exempt: placeholders, disabled controls, and `/0` (hidden until hover). `design-system.test.tsx` enforces this.
+
+#### Token format and opacity modifiers
+
+Colour tokens in `src/index.css` are **channel-only**: `--foreground: 230 100% 97%`. Never bake an alpha into a colour token (`230 100% 97% / 0.92`). Tailwind writes an opacity modifier as `hsl(var(--foreground) / 0.1)`. With a baked-in alpha that becomes `hsl(… / 0.92 / 0.1)`, which is invalid CSS, and the browser silently drops the declaration: borders fall back to `currentColor`, backgrounds go transparent, and text inherits its parent's colour.
+
+A token whose default is translucent keeps that alpha in a sibling variable, and `tailwind.config.js` maps it with `withDefaultAlpha()`:
+
+| Token                                                                                              | Default alpha (`--<token>-alpha`) |
+| -------------------------------------------------------------------------------------------------- | --------------------------------- |
+| `foreground`, `card-foreground`, `popover-foreground`, `secondary-foreground`, `accent-foreground` | 0.92                              |
+| `text-secondary`                                                                                   | 0.65                              |
+| `text-tertiary`, `text-muted`, `muted-foreground`                                                  | 0.55                              |
+| `attention-bg` / `attention-border`                                                                | 0.04 / 0.08                       |
+
+- `text-foreground` (no modifier) → `hsl(var(--foreground) / var(--foreground-alpha))`, which is 0.92.
+- `border-foreground/10` → `hsl(var(--foreground) / 0.1)`. The modifier is an **absolute** alpha; it replaces the default rather than multiplying it.
+- Every other token uses `hsl(var(--<token>) / <alpha-value>)`, so it is opaque by default and accepts any modifier.
+- Inline styles must spell the default out too: `hsl(var(--foreground) / var(--foreground-alpha))`, never `hsl(var(--foreground))`.
+
+**Opacity scale:** Tailwind's default steps (multiples of 5) plus `4`, `8`, `12` and `14` (`theme.extend.opacity`). A step outside the scale silently generates no CSS, so add it to the scale before using it. Never build a modifier at runtime (`` `${base}/14` ``): Tailwind only sees complete literal class names, so put the full class in a config object instead (see `components/tier/tierConfig.ts`).
+
+`design-system.test.tsx` asserts all of the above. The E2E suite (`e2e/design-tokens.spec.ts`) checks one computed border in the browser.
 
 #### Tier Colours
 
@@ -846,12 +872,12 @@ Total:      font-numeric text-lg font-semibold + totalColorClass (optional)
 When a left panel represents a named instance (e.g. settings for a specific household), the active instance name may be shown inline in the `PageHeader` using the `contextName` prop:
 
 ```
-HOUSEHOLD / Snaith
+HOUSEHOLD / Smith
 ```
 
 - Pass `contextName={instanceName}` to `PageHeader` — never add a separate `<p>` element for this purpose
-- The separator `/` renders at `text-foreground/25`
-- The instance name renders at `font-body text-xs font-normal normal-case tracking-normal text-foreground/45`
+- The separator `/` renders at `text-text-tertiary`
+- The instance name renders at `font-body text-xs font-normal normal-case tracking-normal text-text-tertiary`
 - No hover state, no cursor change — this is static context, not a nav target
 - Do not use this pattern for navigational breadcrumbs; those use the `← Category / Item` pattern in right-panel headers
 
@@ -886,7 +912,7 @@ Every right panel begins with a header bar. The structure is fixed:
 ```
 Container:  flex items-center justify-between px-4 py-3 border-b border-foreground/5
 Title:      <h2> font-heading text-base font-bold text-foreground
-Count:      text-xs text-foreground/40               (optional — "{n} items")
+Count:      text-xs text-text-tertiary               (optional — "{n} items")
 Total:      font-numeric text-sm text-page-accent    (optional — tier pages use config.textClass)
 Add button: GhostAddButton pattern                   (optional)
 ```
@@ -1811,8 +1837,8 @@ Quick-reference table of every colour token in the system.
 | `surface-overlay-border`  | `#2a3558`                   | Surface  |
 | `text-primary`            | `rgba(238, 242, 255, 0.92)` | Text     |
 | `text-secondary`          | `rgba(238, 242, 255, 0.65)` | Text     |
-| `text-tertiary`           | `rgba(238, 242, 255, 0.40)` | Text     |
-| `text-muted`              | `rgba(238, 242, 255, 0.25)` | Text     |
+| `text-tertiary`           | `rgba(238, 242, 255, 0.55)` | Text     |
+| `text-muted`              | `rgba(238, 242, 255, 0.55)` | Text     |
 | `tier-income`             | `#0ea5e9`                   | Tier     |
 | `tier-committed`          | `#6366f1`                   | Tier     |
 | `tier-discretionary`      | `#a855f7`                   | Tier     |

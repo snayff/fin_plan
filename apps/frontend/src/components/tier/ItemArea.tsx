@@ -173,9 +173,9 @@ export default function ItemArea({
           )}
           <h2 className="font-heading text-base font-bold text-foreground">{subcategory.name}</h2>
           {lockedManager && (
-            <Lock className="h-3.5 w-3.5 text-foreground/40" aria-label="Synced subcategory" />
+            <Lock className="h-3.5 w-3.5 text-text-tertiary" aria-label="Synced subcategory" />
           )}
-          <span className="text-xs text-foreground/40">
+          <span className="text-xs text-text-tertiary">
             {items.length} {items.length === 1 ? "item" : "items"}
           </span>
           <span className={`font-numeric text-sm ${config.textClass}`}>
@@ -240,7 +240,7 @@ export default function ItemArea({
                 setSortDir(sortDir === "asc" ? "desc" : "asc");
                 setRecentlyAddedItemId(null);
               }}
-              className="text-foreground/40 hover:text-foreground/70 transition-colors text-xs w-5 h-5 flex items-center justify-center"
+              className="text-text-tertiary hover:text-foreground/70 transition-colors text-xs w-5 h-5 flex items-center justify-center"
               title={sortDir === "asc" ? "Ascending" : "Descending"}
             >
               {sortDir === "asc" ? "↑" : "↓"}

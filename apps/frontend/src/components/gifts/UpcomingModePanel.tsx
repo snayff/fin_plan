@@ -56,7 +56,7 @@ export function UpcomingModePanel({ year, onNavigateToGifts }: Props) {
       <div className="px-4 py-3 flex items-center justify-between border-b border-foreground/5">
         <div className="flex items-center gap-3">
           <h2 className="font-heading text-base font-bold text-foreground">Upcoming</h2>
-          <span className="text-xs text-foreground/40">
+          <span className="text-xs text-text-tertiary">
             {totalGifts} {totalGifts === 1 ? "gift" : "gifts"}
           </span>
           <span className="font-numeric text-sm text-page-accent">
@@ -82,7 +82,7 @@ export function UpcomingModePanel({ year, onNavigateToGifts }: Props) {
                 <h3 className="label-section mb-2">{MONTH_NAMES[g.month]}</h3>
                 <ul className="space-y-1">
                   {g.rows.length === 0 && (
-                    <li className="text-xs text-foreground/30">Nothing scheduled.</li>
+                    <li className="text-xs text-text-tertiary">Nothing scheduled.</li>
                   )}
                   {g.rows.map((row) => (
                     <li
@@ -93,7 +93,7 @@ export function UpcomingModePanel({ year, onNavigateToGifts }: Props) {
                         <div className="text-sm text-foreground">
                           {row.eventName}
                           {row.day ? (
-                            <span className="ml-1 text-foreground/40">{row.day}</span>
+                            <span className="ml-1 text-text-tertiary">{row.day}</span>
                           ) : null}
                         </div>
                         <div className="text-[11px] text-foreground/50">
@@ -140,7 +140,7 @@ function CalloutGrid({
           <div className="font-mono text-base tabular-nums text-foreground">
             {formatCurrency(callouts[c.id].total, showPence)}
           </div>
-          <div className="text-[10px] text-foreground/40">
+          <div className="text-[10px] text-text-tertiary">
             {callouts[c.id].count} {callouts[c.id].count === 1 ? "gift" : "gifts"}
           </div>
         </div>

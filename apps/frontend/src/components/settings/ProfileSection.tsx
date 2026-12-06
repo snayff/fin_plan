@@ -38,7 +38,7 @@ export function ProfileSection() {
           aria-invalid={status === "error"}
         />
       </AutoSaveField>
-      <div className="text-sm text-foreground/40">{user?.email}</div>
+      <div className="text-sm text-text-tertiary">{user?.email}</div>
     </SettingsSection>
   );
 }

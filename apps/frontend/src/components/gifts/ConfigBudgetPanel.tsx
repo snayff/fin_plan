@@ -26,7 +26,7 @@ export function ConfigBudgetPanel({ year, readOnly, currentBudget }: Props) {
           <div className="flex flex-col gap-1">
             <span className="label-chart">Annual budget</span>
             <div className="flex items-center gap-2">
-              <span className="text-sm text-foreground/40">£</span>
+              <span className="text-sm text-text-tertiary">£</span>
               <input
                 type="number"
                 min={0}

@@ -76,7 +76,7 @@ export function ConfigPeoplePanel({ readOnly, year, initialAdding = false }: Pro
       <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/5">
         <div className="flex items-center gap-3">
           <h2 className="font-heading text-base font-bold text-foreground">People</h2>
-          <span className="text-xs text-foreground/40">
+          <span className="text-xs text-text-tertiary">
             {counts.all} {counts.all === 1 ? "person" : "people"}
           </span>
         </div>
@@ -152,10 +152,10 @@ export function ConfigPeoplePanel({ readOnly, year, initialAdding = false }: Pro
                 type="button"
                 onClick={() => setFilter(f.id)}
                 data-active={filter === f.id}
-                className="rounded-md px-3 py-1 text-xs text-foreground/40 transition-colors data-[active=true]:border data-[active=true]:border-foreground/10 data-[active=true]:bg-foreground/5 data-[active=true]:font-medium data-[active=true]:text-foreground"
+                className="rounded-md px-3 py-1 text-xs text-text-tertiary transition-colors data-[active=true]:border data-[active=true]:border-foreground/10 data-[active=true]:bg-foreground/5 data-[active=true]:font-medium data-[active=true]:text-foreground"
               >
                 {f.label}{" "}
-                <span className="font-mono text-[11px] text-foreground/40">{counts[f.id]}</span>
+                <span className="font-mono text-[11px] text-text-tertiary">{counts[f.id]}</span>
               </button>
             ))}
           </div>
@@ -171,7 +171,7 @@ export function ConfigPeoplePanel({ readOnly, year, initialAdding = false }: Pro
         ) : isLoading ? (
           <SkeletonLoader variant="right-panel" />
         ) : filtered.length === 0 ? (
-          <div className="py-8 text-center text-sm text-foreground/40">
+          <div className="py-8 text-center text-sm text-text-tertiary">
             {filter === "all"
               ? "No people yet — add someone to get started."
               : `No ${filter} people.`}
@@ -194,10 +194,10 @@ export function ConfigPeoplePanel({ readOnly, year, initialAdding = false }: Pro
                   </div>
                   <div className="mt-0.5 flex gap-1.5 text-[11px]">
                     {p.plannedCount > 0 && (
-                      <span className="font-mono text-foreground/40">{p.plannedCount} planned</span>
+                      <span className="font-mono text-text-tertiary">{p.plannedCount} planned</span>
                     )}
                     {p.plannedCount > 0 && p.boughtCount > 0 && (
-                      <span className="text-foreground/25">·</span>
+                      <span className="text-text-tertiary">·</span>
                     )}
                     {p.boughtCount > 0 && (
                       <span className="font-mono font-medium text-foreground/65">
@@ -211,12 +211,12 @@ export function ConfigPeoplePanel({ readOnly, year, initialAdding = false }: Pro
                     <button
                       type="button"
                       onClick={() => remove.mutate(p.id)}
-                      className="text-[11px] text-foreground/0 transition-colors group-hover:text-foreground/40 group-hover:hover:text-foreground"
+                      className="text-[11px] text-foreground/0 transition-colors group-hover:text-text-tertiary group-hover:hover:text-foreground"
                     >
                       Delete
                     </button>
                   )}
-                  <span className="text-foreground/25">›</span>
+                  <span className="text-text-tertiary">›</span>
                 </div>
               </div>
             ))}

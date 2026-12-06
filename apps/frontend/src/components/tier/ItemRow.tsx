@@ -78,7 +78,7 @@ export default function ItemRow({
         className={[
           "flex w-full items-start gap-2 px-4 py-2.5 text-left text-[13px] transition-colors",
           config.hoverBgClass,
-          isExpanded ? `${config.bgClass}/8 border-l-2 ${config.borderClass} pl-[14px]` : "",
+          isExpanded ? `${config.expandedBgClass} border-l-2 ${config.borderClass} pl-[14px]` : "",
         ].join(" ")}
       >
         {/* Stale dot — fixed-width column */}
@@ -98,7 +98,7 @@ export default function ItemRow({
             {item.name}
             {item.lifecycleState === "future" && item.periods?.[0]?.startDate && (
               <span
-                className={`text-[9px] font-semibold uppercase tracking-[0.08em] px-2 py-0.5 rounded ${config.textClass} ${config.bgClass}/10 border ${config.borderClass}/15 ml-2`}
+                className={`text-[9px] font-semibold uppercase tracking-[0.08em] px-2 py-0.5 rounded ${config.textClass} ${config.badgeClass} border ml-2`}
               >
                 From{" "}
                 {new Date(item.periods[0].startDate).toLocaleDateString("en-GB", {

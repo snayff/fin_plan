@@ -48,7 +48,7 @@ export function LinkedAccountsButton({
               {asOf && (
                 <>
                   as of {asOf}
-                  <span className="mx-1 text-foreground/20">·</span>
+                  <span className="mx-1 text-text-tertiary">·</span>
                 </>
               )}
               {linkedCount} accounts ▾

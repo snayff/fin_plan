@@ -257,7 +257,7 @@ export function SnapshotTimeline({
                       style={{ left: `${x}px`, transform: "translateX(-50%)" }}
                     >
                       <div className="w-px h-full bg-border/40" />
-                      <span className="absolute bottom-0.5 left-1/2 -translate-x-1/2 text-[10px] text-muted-foreground/40 font-numeric whitespace-nowrap">
+                      <span className="absolute bottom-0.5 left-1/2 -translate-x-1/2 text-[10px] text-text-tertiary font-numeric whitespace-nowrap">
                         {year}
                       </span>
                     </div>
