@@ -610,18 +610,17 @@ describe("subcategoryService.resetToDefaults", () => {
   });
 
   it("validates reassignment source IDs exist in the household", async () => {
-    prismaMock.subcategory.findMany
-      .mockResolvedValueOnce([
-        {
-          id: "sub-1",
-          householdId: "hh-1",
-          tier: "income",
-          name: "Salary",
-          sortOrder: 0,
-          isLocked: false,
-          isDefault: true,
-        },
-      ] as any);
+    prismaMock.subcategory.findMany.mockResolvedValueOnce([
+      {
+        id: "sub-1",
+        householdId: "hh-1",
+        tier: "income",
+        name: "Salary",
+        sortOrder: 0,
+        isLocked: false,
+        isDefault: true,
+      },
+    ] as any);
 
     await expect(
       subcategoryService.resetToDefaults("hh-1", {

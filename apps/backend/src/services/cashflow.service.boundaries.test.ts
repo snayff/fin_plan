@@ -85,7 +85,10 @@ describe("cashflow projection — first-day boundary", () => {
     prismaMock.itemAmountPeriod.findMany.mockResolvedValue([
       // Weekly pay whose period started mid-morning on Wednesday 5 March and
       // sets the payment day, so occurrences are stepped from that start.
-      { ...period("income_source", "pay", "2025-03-05T09:00:00.000Z", 50), dueDate: new Date("2025-03-03") },
+      {
+        ...period("income_source", "pay", "2025-03-05T09:00:00.000Z", 50),
+        dueDate: new Date("2025-03-03"),
+      },
       period("committed_item", "bill", "2025-01-01", 100),
     ] as any);
 

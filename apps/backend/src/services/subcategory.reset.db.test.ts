@@ -54,7 +54,13 @@ describe("subcategoryService.resetToDefaults (database)", () => {
 
   it("moves items off a custom subcategory onto the chosen default, then removes it", async () => {
     const custom = await prisma.subcategory.create({
-      data: { householdId, tier: "discretionary", name: "Holidays", sortOrder: 9, isDefault: false },
+      data: {
+        householdId,
+        tier: "discretionary",
+        name: "Holidays",
+        sortOrder: 9,
+        isDefault: false,
+      },
     });
     await prisma.discretionaryItem.create({
       data: { householdId, subcategoryId: custom.id, name: "Summer trip" },

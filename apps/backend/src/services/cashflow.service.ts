@@ -514,7 +514,10 @@ async function loadPlanContext(householdId: string) {
  * output (see roundProjection), so intermediate balances never accumulate
  * rounding error.
  */
-async function computeProjection(householdId: string, input: ProjectionInput): Promise<CashflowProjection> {
+async function computeProjection(
+  householdId: string,
+  input: ProjectionInput
+): Promise<CashflowProjection> {
   const linked = await prisma.account.findMany({
     where: { householdId, isCashflowLinked: true, type: { in: ["Current", "Savings"] } },
     include: {
@@ -640,10 +643,7 @@ async function computeProjection(householdId: string, input: ProjectionInput): P
     for (let day = 1; day <= days; day++) {
       const dayDate = new Date(Date.UTC(cursorYear, cursorMonth - 1, day));
       intra -= dailyBaseline;
-      while (
-        eIdx < monthEvents.length &&
-        monthEvents[eIdx]!.date.getTime() === dayDate.getTime()
-      ) {
+      while (eIdx < monthEvents.length && monthEvents[eIdx]!.date.getTime() === dayDate.getTime()) {
         intra += monthEvents[eIdx]!.amount;
         eIdx++;
       }
