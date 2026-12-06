@@ -7,6 +7,7 @@ import {
   useUpdateAccount,
   useDeleteAccount,
   useRecordAccountBalance,
+  useSetCurrentValue,
   useConfirmAccount,
 } from "../../hooks/useAssets.js";
 import { AssetAccountRow } from "./AssetAccountRow.js";
@@ -70,6 +71,7 @@ export function AccountItemArea({ type, initialIsAdding }: Props) {
   const updateAccount = useUpdateAccount();
   const deleteAccount = useDeleteAccount();
   const recordBalance = useRecordAccountBalance();
+  const setCurrentValue = useSetCurrentValue("account");
   const confirmAccount = useConfirmAccount();
 
   const now = new Date();
@@ -214,7 +216,7 @@ export function AccountItemArea({ type, initialIsAdding }: Props) {
               isExpanded={expandedId === item.id}
               isEditing={editingId === item.id}
               isRecording={recordingId === item.id}
-              isSavingEdit={updateAccount.isPending}
+              isSavingEdit={updateAccount.isPending || setCurrentValue.isPending}
               isSavingRecord={recordBalance.isPending}
               isSavingConfirm={confirmAccount.isPending}
               onToggle={() => {
@@ -253,6 +255,7 @@ export function AccountItemArea({ type, initialIsAdding }: Props) {
                 isaYearContribution,
                 disposedAt,
                 disposalAccountId,
+                currentValue,
               }) => {
                 try {
                   await updateAccount.mutateAsync({
@@ -270,6 +273,13 @@ export function AccountItemArea({ type, initialIsAdding }: Props) {
                       disposalAccountId: disposalAccountId ?? undefined,
                     },
                   });
+                  if (currentValue !== undefined) {
+                    await setCurrentValue.mutateAsync({
+                      ownerId: item.id,
+                      latestBalanceId: item.balances[0]?.id ?? null,
+                      value: currentValue,
+                    });
+                  }
                   setEditingId(null);
                 } catch {
                   // error handled by mutation onError (toast)

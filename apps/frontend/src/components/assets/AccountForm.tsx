@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { AccountType } from "@finplan/shared";
 import { useHouseholdMembers, useSettings } from "../../hooks/useSettings.js";
 import { useAllAccounts } from "../../hooks/useAssets.js";
@@ -43,6 +43,10 @@ interface Props {
   initialDisposalAccountId?: string | null;
   initialIsISA?: boolean;
   initialIsaYearContribution?: number | null;
+  /** Edit mode: the latest recorded balance, pre-filled so it can be corrected. */
+  initialCurrentValue?: number | null;
+  /** Edit mode: balance-history editor rendered above the actions. */
+  historySlot?: ReactNode;
   isSaving?: boolean;
   isSavingConfirm?: boolean;
   isStale?: boolean;
@@ -57,6 +61,8 @@ interface Props {
     disposalAccountId: string | null;
     initialValue?: number;
     initialValueDate?: string;
+    /** Edit mode only — present when the user changed the current balance. */
+    currentValue?: number;
   }) => void;
   onCancel: () => void;
   onDeleteRequest?: () => void;
@@ -79,6 +85,8 @@ export function AccountForm({
   initialDisposalAccountId = null,
   initialIsISA,
   initialIsaYearContribution,
+  initialCurrentValue = null,
+  historySlot,
   isSaving,
   isSavingConfirm,
   isStale,
@@ -100,7 +108,10 @@ export function AccountForm({
     initialIsaYearContribution != null ? initialIsaYearContribution.toString() : ""
   );
   const [isaError, setIsaError] = useState<string | null>(null);
-  const [initialValue, setInitialValue] = useState<string>("");
+  const [initialValue, setInitialValue] = useState<string>(
+    mode === "edit" && initialCurrentValue != null ? String(initialCurrentValue) : ""
+  );
+  const [valueError, setValueError] = useState<string | null>(null);
   const [initialValueDate, setInitialValueDate] = useState<string>(todayISO());
   const [valueFocused, setValueFocused] = useState(false);
   const [nameError, setNameError] = useState<string | null>(null);
@@ -210,6 +221,15 @@ export function AccountForm({
     const parsedValue = initialValue.trim() === "" ? undefined : parseValue(initialValue);
     const hasInitialValue = mode === "add" && parsedValue !== undefined && !isNaN(parsedValue);
 
+    if (parsedValue !== undefined && (isNaN(parsedValue) || parsedValue <= 0)) {
+      setValueError("Value must be greater than 0");
+      valid = false;
+    } else {
+      setValueError(null);
+    }
+    const valueChanged =
+      mode === "edit" && parsedValue !== undefined && parsedValue !== initialCurrentValue;
+
     // Initial-value date only applies when an opening value is being recorded.
     if (hasInitialValue && initialValueDate > todayISO()) {
       setDateError("Date cannot be in the future");
@@ -229,6 +249,7 @@ export function AccountForm({
       disposedAt: dateSet ? disposedAt : null,
       disposalAccountId: acctSet ? disposalAccountId : null,
       ...(hasInitialValue ? { initialValue: parsedValue, initialValueDate } : {}),
+      ...(valueChanged ? { currentValue: parsedValue } : {}),
     });
   }
 
@@ -254,23 +275,30 @@ export function AccountForm({
           {nameError && <p className="-mt-0.5 text-xs text-attention">{nameError}</p>}
         </div>
 
-        {/* Current value + as-of date (add mode only) */}
+        {/* Current value (+ as-of date when adding). In edit mode the field corrects the
+            latest balance; dated changes go through the history below. */}
+        <div className={["flex flex-col gap-1", mode === "edit" ? "col-span-2" : ""].join(" ")}>
+          <span className={labelClass}>Current value</span>
+          <input
+            type="text"
+            inputMode="decimal"
+            placeholder="£0.00"
+            value={displayValue}
+            onChange={(e) => {
+              setInitialValue(e.target.value);
+              setValueError(null);
+            }}
+            onFocus={() => setValueFocused(true)}
+            onBlur={() => setValueFocused(false)}
+            aria-label="Current value"
+            className={[inputClass, "font-numeric", valueError ? "border-attention/60" : ""].join(
+              " "
+            )}
+          />
+          {valueError && <p className="-mt-0.5 text-xs text-attention">{valueError}</p>}
+        </div>
         {mode === "add" && (
           <>
-            <div className="flex flex-col gap-1">
-              <span className={labelClass}>Current value</span>
-              <input
-                type="text"
-                inputMode="decimal"
-                placeholder="£0.00"
-                value={displayValue}
-                onChange={(e) => setInitialValue(e.target.value)}
-                onFocus={() => setValueFocused(true)}
-                onBlur={() => setValueFocused(false)}
-                aria-label="Current value"
-                className={[inputClass, "font-numeric"].join(" ")}
-              />
-            </div>
             <div className="flex flex-col gap-1">
               <span className={labelClass}>As of</span>
               <input
@@ -483,6 +511,8 @@ export function AccountForm({
           )}
         </div>
       </div>
+
+      {mode === "edit" && historySlot}
 
       {/* Actions */}
       <div className="flex items-center gap-2">

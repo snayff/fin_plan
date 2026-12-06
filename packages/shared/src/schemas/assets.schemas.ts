@@ -165,6 +165,19 @@ export const recordAccountBalanceSchema = z.object({
   note: notesSchema.nullable().optional(),
 });
 
+// Editing / removing an individual valuation entry (asset or account balance).
+export const updateBalanceEntrySchema = z
+  .object({
+    value: positiveMoneySchema.optional(),
+    date: isoDateString.optional(),
+    note: notesSchema.nullable().optional(),
+  })
+  .refine((d) => d.value !== undefined || d.date !== undefined || d.note !== undefined, {
+    message: "Provide at least one field to update",
+  });
+
+export const balanceEntryParamSchema = z.object({ id: idSchema, balanceId: idSchema });
+
 export type AssetType = z.infer<typeof assetTypeSchema>;
 export type AccountType = z.infer<typeof accountTypeSchema>;
 export type CreateAssetInput = z.infer<typeof createAssetSchema>;
@@ -173,6 +186,7 @@ export type RecordAssetBalanceInput = z.infer<typeof recordAssetBalanceSchema>;
 export type CreateAccountInput = z.infer<typeof createAccountSchema>;
 export type UpdateAccountInput = z.infer<typeof updateAccountSchema>;
 export type RecordAccountBalanceInput = z.infer<typeof recordAccountBalanceSchema>;
+export type UpdateBalanceEntryInput = z.infer<typeof updateBalanceEntrySchema>;
 
 // ISA allowance summary (response schema)
 export const isaMemberPositionSchema = z.object({
