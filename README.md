@@ -128,11 +128,11 @@ For full development context — architecture decisions, testing approach, conve
 
 ### Architecture
 
-Full-stack TypeScript monorepo with a Fastify + Prisma + tRPC backend, React 18 + Vite + TanStack Query frontend, and shared Zod schemas in a `packages/shared` layer consumed by both apps. The Docker Compose environment provides Postgres; the backend runs on port 3001, the frontend on 3000.
+Full-stack TypeScript monorepo with a Fastify + Prisma backend, React 18 + Vite + TanStack Query frontend, and shared Zod schemas in a `packages/shared` layer consumed by both apps. The Docker Compose environment provides Postgres; the backend runs on port 3001, the frontend on 3000.
 
 ```
 apps/
-  backend/    # Fastify · Prisma · tRPC · JWT auth
+  backend/    # Fastify · Prisma · JWT auth
   frontend/   # React 18 · Vite · Tailwind · TanStack Query · Zustand · RxDB
 packages/
   shared/     # Zod schemas and TypeScript types

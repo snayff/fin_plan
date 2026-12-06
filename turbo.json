@@ -4,6 +4,7 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/tsconfig.json"],
       "outputs": ["dist/**", ".next/**", "build/**"]
     },
     "dev": {
@@ -19,6 +20,7 @@
     },
     "type-check": {
       "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/tsconfig.json"],
       "outputs": []
     },
     "clean": {
@@ -34,10 +36,12 @@
     },
     "@finplan/backend#build": {
       "dependsOn": ["^build", "@finplan/backend#db:generate"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/tsconfig.json"],
       "outputs": ["dist/**"]
     },
     "@finplan/backend#type-check": {
       "dependsOn": ["^build", "@finplan/backend#db:generate"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/tsconfig.json"],
       "outputs": []
     },
     "@finplan/backend#test": {

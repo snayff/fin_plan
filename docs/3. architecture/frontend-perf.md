@@ -26,7 +26,12 @@ Runs 3 Lighthouse audits per URL in mobile-simulated mode (Moto G4 profile, 3G t
 - **Performance ≥ 0.75** (75/100)
 - **Accessibility ≥ 0.95** (95/100)
 
-Three routes are audited: `/login`, `/overview`, `/waterfall`.
+Three routes are audited, in two runs that share the same settings and budgets:
+
+- **`lhci:login`** (`lighthouserc.login.cjs`) audits `/login` signed out.
+- **`lhci:app`** (`lighthouserc.json`) runs `lhci-login.cjs` to sign in first, then audits `/overview` and `/waterfall`. `/login` can't be in this run: once signed in, it redirects to `/overview`.
+
+`bun run lhci` runs both.
 
 ---
 
@@ -57,7 +62,7 @@ cd apps/backend && bun run db:seed
 cd apps/frontend && bun run lhci
 ```
 
-Reports are written to `apps/frontend/.lighthouseci/` (gitignored). Open the HTML files for the full Lighthouse report.
+Reports are written to `apps/frontend/.lighthouseci/` and, for `/login`, `apps/frontend/.lighthouseci/login/` (both gitignored). Open the HTML files for the full Lighthouse report.
 
 ---
 
@@ -91,7 +96,7 @@ Both gates are intentional floors. If a PR legitimately increases the bundle (ne
 
 **Bumping size-limit:** edit the `"limit"` field in `apps/frontend/package.json` → `"size-limit"` array.
 
-**Bumping LHCI floors:** edit `"minScore"` values in `apps/frontend/lighthouserc.json`.
+**Bumping LHCI floors:** edit `"minScore"` values in `apps/frontend/lighthouserc.json`. `lighthouserc.login.cjs` inherits them.
 
 There is no `[skip ci]` mechanism for these gates. The bump PR is the intended escape hatch.
 

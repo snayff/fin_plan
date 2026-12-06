@@ -59,7 +59,7 @@ bun run lint / type-check / test / build
 
 ```
 apps/
-  backend/    # Fastify + Prisma + tRPC + JWT auth
+  backend/    # Fastify + Prisma + JWT auth
   frontend/   # React 18 + Vite + Tailwind + TanStack Query + Zustand
 packages/
   shared/     # Zod schemas and TypeScript types — imported by both apps
@@ -169,7 +169,14 @@ Before implementing any feature, read the relevant specs in `docs/`:
 
 ## CI/CD
 
-GitHub Actions (`.github/workflows/ci.yml`) runs on PRs to `stage` and on pushes to `stage`/`production`: lint + type-check, test (real postgres service), compile check, and security audit run in parallel. **Deploy runs only on push to `production`** — the `deploy` job `needs` lint-and-typecheck + test + check-compile + security-audit, then triggers Coolify over SSH (`environment: PROD`). CodeQL (`.github/workflows/codeql.yml`) scans `main` and PRs into `main`/`stage`.
+GitHub Actions (`.github/workflows/ci.yml`) runs on PRs to `stage` and on pushes to `stage`/`production`: lint + type-check, test (real postgres service, plus the root `scripts/*.test.ts`), privacy scan, compile check, bundle size and Lighthouse; E2E runs on PRs only.
+
+- **Security audit** (`.github/workflows/security-audit.yml`) runs daily, on PRs and `stage` pushes that change a `package.json`, `bun.lock` or the audit gate, and from `ci.yml` on push to `production`. It deliberately does not run on every PR, so a new upstream advisory doesn't turn unrelated PRs red.
+- **Deploy is disabled** (`if: false`) until the self-hosted runner in `docs/4. planning/_future/ci-self-hosted-runner/plan.md` exists. When re-enabled it runs on push to `production` and `needs` all seven check jobs: lint-and-typecheck, test, check-compile, security-audit, privacy-scan, frontend-perf-size, frontend-perf-lhci.
+- **Release** (`.github/workflows/release.yml`) runs via `workflow_run` only after CI succeeds on a `production` push.
+- **Actions are pinned by commit SHA** with a `# vX.Y.Z` comment; Renovate keeps the digests current.
+
+CodeQL (`.github/workflows/codeql.yml`) scans pushes to `main`/`stage`/`production` and PRs into them.
 
 Frontend perf budgets (bundle size + Lighthouse): see `docs/3. architecture/frontend-perf.md`. Local: `cd apps/frontend && bun run size` (bundle) or `bun run lhci` (Lighthouse, needs full stack running).
 
