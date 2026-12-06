@@ -1,3 +1,4 @@
+import { useId } from "react";
 import {
   Select,
   SelectContent,
@@ -18,16 +19,19 @@ const labelClass = "label-chart";
 
 export function LinkedAccountPicker({ value, onChange }: Props) {
   const { data: savingsAccounts = [] } = useAccountsByType("Savings");
+  const triggerId = useId();
 
   return (
     <div className="col-span-2 flex flex-col gap-1">
-      <span className={labelClass}>Link to account</span>
+      <label htmlFor={triggerId} className={labelClass}>
+        Link to account
+      </label>
       <Select
         value={value ?? NONE_VALUE}
         onValueChange={(v) => onChange(v === NONE_VALUE ? null : v)}
       >
         <SelectTrigger
-          aria-label="Link to account"
+          id={triggerId}
           className="h-auto rounded-md border-foreground/10 bg-foreground/[0.04] py-1.5 text-sm focus:ring-page-accent/40"
         >
           <SelectValue placeholder="None — no account linked" />

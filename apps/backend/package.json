@@ -35,12 +35,14 @@
     "fastify": "^5.12.7",
     "ioredis": "^5.11.1",
     "jsonwebtoken": "^9.0.3",
+    "nodemailer": "^10.6.4",
     "pg": "^8.23.1",
     "zod": "^3.25.76"
   },
   "devDependencies": {
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^22.20.5",
+    "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "bun-types": "^1.4.4",
     "chokidar": "^5.0.0",

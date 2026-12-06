@@ -105,31 +105,41 @@ const DEFAULT_SUBCATEGORIES = {
   ],
 } as const;
 
+type DefaultSubcategoryRow = {
+  householdId: string;
+  tier: WaterfallTier;
+  name: string;
+  sortOrder: number;
+  isLocked: boolean;
+  isDefault: boolean;
+};
+
+/** The default subcategory rows for a household, across all three tiers. */
+function defaultRows(householdId: string): DefaultSubcategoryRow[] {
+  const rows: DefaultSubcategoryRow[] = [];
+  for (const [tier, subs] of Object.entries(DEFAULT_SUBCATEGORIES)) {
+    for (const sub of subs) {
+      rows.push({
+        householdId,
+        tier: tier as WaterfallTier,
+        name: sub.name,
+        sortOrder: sub.sortOrder,
+        isLocked: "isLocked" in sub ? sub.isLocked : false,
+        isDefault: true,
+      });
+    }
+  }
+  return rows;
+}
+
+/** Key a subcategory by tier and name: the household-unique identity of a default. */
+function tierNameKey(tier: string, name: string): string {
+  return `${tier}:${name}`;
+}
+
 export const subcategoryService = {
   async seedDefaults(householdId: string, db: PrismaLike = prisma) {
-    const rows: {
-      householdId: string;
-      tier: "income" | "committed" | "discretionary";
-      name: string;
-      sortOrder: number;
-      isLocked: boolean;
-      isDefault: boolean;
-    }[] = [];
-
-    for (const [tier, subs] of Object.entries(DEFAULT_SUBCATEGORIES)) {
-      for (const sub of subs) {
-        rows.push({
-          householdId,
-          tier: tier as "income" | "committed" | "discretionary",
-          name: sub.name,
-          sortOrder: sub.sortOrder,
-          isLocked: "isLocked" in sub ? sub.isLocked : false,
-          isDefault: true,
-        });
-      }
-    }
-
-    await db.subcategory.createMany({ data: rows, skipDuplicates: true });
+    await db.subcategory.createMany({ data: defaultRows(householdId), skipDuplicates: true });
   },
 
   async ensureSubcategories(householdId: string) {
@@ -345,57 +355,59 @@ export const subcategoryService = {
     return DEFAULT_SUBCATEGORIES;
   },
 
+  /**
+   * Restore every tier to the default subcategories.
+   *
+   * Item → subcategory is ON DELETE RESTRICT, so the order matters. Inside one
+   * transaction:
+   *   1. move items off each reassignment source onto its target;
+   *   2. keep rows that already match a default (by tier + name), restoring
+   *      their default attributes, and create any defaults that are missing;
+   *   3. delete the remaining, now-empty, non-default rows.
+   * Keeping matching rows (rather than recreating them) means items on a
+   * default subcategory never need to move, there is no unique-name clash
+   * between old and new rows, and planner state such as `lockedByPlanner`
+   * survives the reset.
+   */
   async resetToDefaults(householdId: string, input: ResetSubcategoriesInput) {
     const { reassignments } = input;
     const tiers = ["income", "committed", "discretionary"] as const;
 
-    // Fetch all existing subcategories across all tiers
-    const allExisting: Subcategory[] = [];
-    for (const tier of tiers) {
-      const subs = await prisma.subcategory.findMany({
-        where: { householdId, tier },
-      });
-      allExisting.push(...subs);
-    }
-    const existingIds = new Set(allExisting.map((s) => s.id));
+    const allExisting: Subcategory[] = await prisma.subcategory.findMany({
+      where: { householdId },
+    });
+    const subsById = new Map(allExisting.map((s) => [s.id, s] as const));
+    const defaults = defaultRows(householdId);
+    const defaultKeys = new Set(defaults.map((d) => tierNameKey(d.tier, d.name)));
+    const survives = (s: Subcategory) => defaultKeys.has(tierNameKey(s.tier, s.name));
 
-    // Validate reassignment source IDs
     for (const r of reassignments) {
-      if (!existingIds.has(r.fromSubcategoryId)) {
+      const source = subsById.get(r.fromSubcategoryId);
+      if (!source) {
         throw new ValidationError(
           `Reassignment source "${r.fromSubcategoryId}" not found in household`
         );
       }
-    }
-
-    // Build a map of destination IDs → their tier + name (so we can remap after re-seed)
-    const destinationInfo = new Map<string, { tier: string; name: string }>();
-    for (const r of reassignments) {
-      const dest = allExisting.find((s) => s.id === r.toSubcategoryId);
-      if (dest) {
-        destinationInfo.set(r.toSubcategoryId, { tier: dest.tier, name: dest.name });
+      const target = subsById.get(r.toSubcategoryId);
+      if (!target || target.tier !== source.tier || !survives(target)) {
+        throw new ValidationError(
+          `Reassignment target "${r.toSubcategoryId}" is not a default ${source.tier} subcategory`
+        );
       }
     }
 
-    // Guard against FK RESTRICT (P2003) on the wholesale deleteMany below.
-    // Items are moved from each reassignment source onto its target before the
-    // delete, and targets are remapped to fresh defaults afterwards. Any
-    // subcategory that still holds items but is NOT a reassignment target would
-    // therefore block deletion — surface that as a 400, not a raw 500 (#136).
+    // Any row the reset removes must be empty once reassignments are applied.
+    // Surface that as a 400 up front, not a raw foreign-key failure (#136).
     const reassignmentSources = new Set(reassignments.map((r) => r.fromSubcategoryId));
-    const reassignmentTargets = new Set(reassignments.map((r) => r.toSubcategoryId));
-    const subsById = new Map(allExisting.map((s) => [s.id, s] as const));
     const blocking: string[] = [];
     for (const tier of tiers) {
       const groups = await groupItemCountsBySubcategory(prisma, tier, householdId);
       for (const g of groups) {
         const subId = g.subcategoryId;
-        if (!subId || g.count === 0) continue;
-        // After reassignment, a source is emptied; a target retains its items
-        // but is remapped post-reseed. Everything else would orphan its items.
-        if (reassignmentSources.has(subId) || reassignmentTargets.has(subId)) continue;
-        const sub = subsById.get(subId);
-        blocking.push(sub?.name ? `${sub.name} (${subId})` : subId);
+        if (!subId || g.count === 0 || reassignmentSources.has(subId)) continue;
+        const existing = subsById.get(subId);
+        if (existing && survives(existing)) continue;
+        blocking.push(existing?.name ? `${existing.name} (${subId})` : subId);
       }
     }
     if (blocking.length > 0) {
@@ -404,51 +416,43 @@ export const subcategoryService = {
       );
     }
 
+    const existingByKey = new Map(allExisting.map((s) => [tierNameKey(s.tier, s.name), s]));
+    const removeIds = allExisting.filter((s) => !survives(s)).map((s) => s.id);
+
     try {
       await prisma.$transaction(async (tx) => {
-        // 1. Reassign items for each reassignment
+        // 1. Empty the reassignment sources.
         for (const r of reassignments) {
-          const source = allExisting.find((s) => s.id === r.fromSubcategoryId);
-          if (!source) continue;
-          const tier = source.tier as WaterfallTier;
-          await reassignTierItems(tx, tier, householdId, r.fromSubcategoryId, r.toSubcategoryId);
+          const source = subsById.get(r.fromSubcategoryId)!;
+          await reassignTierItems(
+            tx,
+            source.tier as WaterfallTier,
+            householdId,
+            r.fromSubcategoryId,
+            r.toSubcategoryId
+          );
         }
 
-        // 2. Delete all existing subcategories across all tiers
-        await tx.subcategory.deleteMany({ where: { householdId } });
-
-        // 3. Re-seed defaults
-        const rows: Array<{
-          householdId: string;
-          tier: "income" | "committed" | "discretionary";
-          name: string;
-          sortOrder: number;
-          isLocked: boolean;
-          isDefault: boolean;
-        }> = [];
-        for (const [tier, subs] of Object.entries(DEFAULT_SUBCATEGORIES)) {
-          for (const sub of subs) {
-            rows.push({
-              householdId,
-              tier: tier as "income" | "committed" | "discretionary",
-              name: sub.name,
-              sortOrder: sub.sortOrder,
-              isLocked: "isLocked" in sub ? sub.isLocked : false,
-              isDefault: true,
-            });
+        // 2. Restore matching defaults in place; create the missing ones.
+        const missing: DefaultSubcategoryRow[] = [];
+        for (const d of defaults) {
+          const existing = existingByKey.get(tierNameKey(d.tier, d.name));
+          if (!existing) {
+            missing.push(d);
+            continue;
           }
+          await tx.subcategory.update({
+            where: { id: existing.id },
+            data: { sortOrder: d.sortOrder, isLocked: d.isLocked, isDefault: true },
+          });
         }
-        await tx.subcategory.createMany({ data: rows });
+        if (missing.length > 0) {
+          await tx.subcategory.createMany({ data: missing });
+        }
 
-        // 4. Remap items from old destination IDs to newly created defaults
-        if (destinationInfo.size > 0) {
-          const newSubs = await tx.subcategory.findMany({ where: { householdId } });
-          for (const [oldId, info] of destinationInfo) {
-            const newSub = newSubs.find((s) => s.tier === info.tier && s.name === info.name);
-            if (!newSub || newSub.id === oldId) continue;
-
-            await reassignTierItems(tx, info.tier as WaterfallTier, householdId, oldId, newSub.id);
-          }
+        // 3. Remove the non-default rows, which now hold no items.
+        if (removeIds.length > 0) {
+          await tx.subcategory.deleteMany({ where: { householdId, id: { in: removeIds } } });
         }
       });
     } catch (err: unknown) {

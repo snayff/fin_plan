@@ -46,6 +46,7 @@ const waterfallServiceMock = {
 const snapshotServiceMock = {
   ensureJan1Snapshot: mock(() => Promise.resolve()),
   ensureTodayAutoSnapshot: mock(() => Promise.resolve()),
+  refreshTodayAutoSnapshotInBackground: mock((_householdId: string, _log: unknown) => {}),
   ensureBaselineSnapshot: mock(() => Promise.resolve()),
   getFinancialSummary: mock(() =>
     Promise.resolve({
@@ -811,8 +812,8 @@ describe("GET /api/waterfall/financial-summary", () => {
 });
 
 describe("POST /api/waterfall/income — auto-snapshot hook", () => {
-  it("triggers ensureTodayAutoSnapshot after a successful mutation", async () => {
-    snapshotServiceMock.ensureTodayAutoSnapshot.mockClear();
+  it("refreshes today's auto-snapshot, with the request logger, after a successful mutation", async () => {
+    snapshotServiceMock.refreshTodayAutoSnapshotInBackground.mockClear();
     waterfallServiceMock.createIncome.mockResolvedValue(mockIncomeSource as any);
     await app.inject({
       method: "POST",
@@ -827,7 +828,40 @@ describe("POST /api/waterfall/income — auto-snapshot hook", () => {
       },
     });
     await new Promise((r) => setTimeout(r, 0));
-    expect(snapshotServiceMock.ensureTodayAutoSnapshot.mock.calls.length).toBeGreaterThan(0);
+    const call = snapshotServiceMock.refreshTodayAutoSnapshotInBackground.mock.calls[0];
+    expect(call).toBeDefined();
+    expect(typeof (call![1] as { error?: unknown }).error).toBe("function");
+  });
+});
+
+describe("snapshot failures are not swallowed", () => {
+  it("fails a mutation with 500 when the baseline snapshot cannot be written", async () => {
+    snapshotServiceMock.ensureBaselineSnapshot.mockRejectedValueOnce(new Error("db down"));
+    waterfallServiceMock.createIncome.mockClear();
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/waterfall/income",
+      headers: { authorization: "Bearer valid-token" },
+      payload: {
+        name: "Salary",
+        amount: 5000,
+        frequency: "monthly",
+        subcategoryId: "sub-1",
+        dueDate: "2026-01-01",
+      },
+    });
+    expect(res.statusCode).toBe(500);
+    expect(waterfallServiceMock.createIncome).not.toHaveBeenCalled();
+  });
+
+  it("fails the summary load with 500 when the 1 January snapshot cannot be written", async () => {
+    snapshotServiceMock.ensureJan1Snapshot.mockRejectedValueOnce(new Error("db down"));
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/waterfall",
+      headers: { authorization: "Bearer valid-token" },
+    });
+    expect(res.statusCode).toBe(500);
   });
 });
 

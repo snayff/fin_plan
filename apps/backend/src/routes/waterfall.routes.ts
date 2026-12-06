@@ -44,8 +44,10 @@ export async function waterfallRoutes(fastify: FastifyInstance) {
     preHandler: [
       authMiddleware,
       async (request: FastifyRequest) => {
+        // A failure here fails the request through the error handler: the
+        // baseline must exist before the first change it records.
         if (["POST", "PATCH", "DELETE"].includes(request.method) && request.householdId) {
-          await snapshotService.ensureBaselineSnapshot(request.householdId).catch(() => {});
+          await snapshotService.ensureBaselineSnapshot(request.householdId);
         }
       },
     ],
@@ -62,7 +64,7 @@ export async function waterfallRoutes(fastify: FastifyInstance) {
       reply.statusCode < 300 &&
       request.householdId
     ) {
-      snapshotService.ensureTodayAutoSnapshot(request.householdId).catch(() => {});
+      snapshotService.refreshTodayAutoSnapshotInBackground(request.householdId, request.log);
     }
   });
 
@@ -70,8 +72,9 @@ export async function waterfallRoutes(fastify: FastifyInstance) {
 
   fastify.get("/", pre, async (req, reply) => {
     const householdId = req.householdId!;
-    // Auto Jan 1 snapshot — fires once on first load of the new year
-    snapshotService.ensureJan1Snapshot(householdId).catch(() => {});
+    // Auto Jan 1 snapshot — written once, on the first load of the new year.
+    // Awaited so a failure reaches the error handler rather than vanishing.
+    await snapshotService.ensureJan1Snapshot(householdId);
     const summary = await waterfallService.getWaterfallSummary(householdId);
     return reply.send(summary);
   });
