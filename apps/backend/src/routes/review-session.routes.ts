@@ -27,7 +27,7 @@ export async function reviewRoutes(fastify: FastifyInstance) {
   });
 
   fastify.delete("/", pre, async (req, reply) => {
-    await reviewSessionService.deleteSession(req.householdId!);
+    await reviewSessionService.deleteSession(req.householdId!, actorCtx(req));
     return reply.status(204).send();
   });
 }

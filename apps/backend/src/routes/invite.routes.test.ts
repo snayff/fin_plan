@@ -19,6 +19,8 @@ mock.module("../middleware/auth.middleware", () => ({
 
 mock.module("../services/audit.service", () => ({
   auditEvent: mock(async () => {}),
+  actorFields: (ctx: object) => ctx,
+  computeDiff: () => [],
 }));
 
 // acceptInviteSchema is used directly in the route — no mock needed

@@ -60,7 +60,13 @@ describe("periodService.getCurrentAmount", () => {
     ];
     prismaMock.itemAmountPeriod.findMany.mockResolvedValue(periods);
 
-    const result = await periodService.getCurrentAmount(HH, "committed_item", "item-1", now);
+    const result = await periodService.getCurrentAmount(
+      prismaMock as any,
+      HH,
+      "committed_item",
+      "item-1",
+      now
+    );
 
     expect(prismaMock.itemAmountPeriod.findMany).toHaveBeenCalledWith({
       where: { householdId: HH, itemType: "committed_item", itemId: "item-1" },
@@ -69,10 +75,34 @@ describe("periodService.getCurrentAmount", () => {
     expect(result).toBe(9);
   });
 
+  it("reads through the client it is given, not the global one", async () => {
+    const tx = {
+      itemAmountPeriod: {
+        findMany: mock(() =>
+          Promise.resolve([
+            { id: "p1", startDate: new Date("2020-01-01"), endDate: null, amount: 4 },
+          ])
+        ),
+      },
+    };
+
+    const result = await periodService.getCurrentAmount(tx as any, HH, "committed_item", "item-1");
+
+    expect(result).toBe(4);
+    expect(tx.itemAmountPeriod.findMany).toHaveBeenCalledTimes(1);
+    expect(prismaMock.itemAmountPeriod.findMany).not.toHaveBeenCalled();
+  });
+
   it("returns 0 when no periods exist", async () => {
     prismaMock.itemAmountPeriod.findMany.mockResolvedValue([]);
 
-    const result = await periodService.getCurrentAmount(HH, "committed_item", "item-1", new Date());
+    const result = await periodService.getCurrentAmount(
+      prismaMock as any,
+      HH,
+      "committed_item",
+      "item-1",
+      new Date()
+    );
 
     expect(result).toBe(0);
   });

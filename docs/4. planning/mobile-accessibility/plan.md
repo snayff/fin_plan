@@ -13,7 +13,7 @@ Implementation committed on branch `feat/mobile-implementation` (7 commits, off 
 | 3a — Soft-block + nav/search badge | **Done**                | 5 pages soft-block, `(desktop only)` badge in hamburger + search                            |
 | 3b/c/d — Page-by-page pass         | **Done**                | Sankey responsive, stat grids, auth padding+CTAs, search palette fullscreen on mobile       |
 | 4 — Defensive iOS + nav audit      | **Done**                | `h-dvh` audit, hamburger 44px, `inputMode="decimal"` on numeric forms, Input touch target   |
-| 5 — A11y completion                | **Partial**             | Smoke test green (9 tests). Manual TalkBack pass pending — needs real Android via Tailscale |
+| 5 — A11y completion                | **Partial**             | Smoke test green (9 tests). Manual TalkBack pass pending — needs a real Android device |
 | 6 — Verification                   | **Pending manual**      | Lighthouse mobile run, real-device walkthrough, screenshot sweep                            |
 | iOS verification                   | **Documented as a gap** | No iPhone available to project; defensive build shipped without empirical verification      |
 
@@ -146,9 +146,9 @@ Trade-off: taller rows reduce density (~8–10 visible per phone screen), but pr
 
 ### 11. Rollout
 
-**Decision**: phase-by-phase PRs into `stage`, **no feature flag**. Mobile verified locally and on Android via Tailscale to stage after each merge. Even between Phase 1 and Phase 3, the experience is progressively improved rather than broken — Phase 1 is bigger buttons (correct end state), Phase 2 is master-detail push-nav (functional), Phase 3 is polish.
+**Decision**: phase-by-phase PRs into `stage`, **no feature flag**. Mobile verified locally and on a real Android device against stage after each merge. Even between Phase 1 and Phase 3, the experience is progressively improved rather than broken — Phase 1 is bigger buttons (correct end state), Phase 2 is master-detail push-nav (functional), Phase 3 is polish.
 
-**Pre-flight**: confirm stage dev-server binds to `0.0.0.0` or the Tailscale interface (not just `127.0.0.1`). One config flag if needed.
+**Pre-flight**: confirm stage dev-server binds to `0.0.0.0` or the private-network interface used for device testing (not just `127.0.0.1`). One config flag if needed.
 
 ### 12. Testing convention: hybrid
 
@@ -307,7 +307,7 @@ The defensive items cost ~0.5 dev-days total. Not worth dropping just because we
 
 **Risks**: `inputmode` audit may surface forms that need richer input components (e.g., a currency input that's currently a plain text field). Triage during audit; defer richer components to a separate spec if scope creeps.
 
-**Verify**: form-by-form keyboard check on Android. Hamburger nav across each in-scope page on a real Android device via Tailscale.
+**Verify**: form-by-form keyboard check on Android. Hamburger nav across each in-scope page on a real Android device.
 
 ---
 
@@ -332,7 +332,7 @@ The defensive items cost ~0.5 dev-days total. Not worth dropping just because we
 ## Phase 6 — Verification & sign-off (~1 dev-day)
 
 - **Local emulation**: Chrome DevTools at 375×667 (iPhone SE), 393×852 (iPhone 14 Pro), 412×915 (Pixel 7), 820×1180 (iPad portrait — must match mobile push-nav), 1024×1366 (iPad landscape — must match desktop), 1440×900 (laptop).
-- **Real device**: Android via Tailscale to stage. Confirm no horizontal scroll, no stuck modals, hamburger / search work, every in-scope form submittable, soft-block pages render the notice.
+- **Real device**: a real Android device against stage. Confirm no horizontal scroll, no stuck modals, hamburger / search work, every in-scope form submittable, soft-block pages render the notice.
 - **Automated**: `bun run lint`, `bun run type-check`, `bun run test` (incl. a11y smoke + design-system invariants), backend tests via `cd apps/backend && bun scripts/run-tests.ts`.
 - **Lighthouse mobile**: Accessibility ≥95, Best Practices ≥95, Performance ≥85. If perf falls short, apply the chart code-splitting pattern de-risked in Phase 1 to Forecast, Overview's Sankey, NetWorthBar, and any other chart-heavy page.
 - **Manual checklist per in-scope page**: navigable, every form submittable, every modal usable as Sheet, every chart readable, no horizontal scroll, all primary touch targets ≥44px, no zoom needed, back button works.
@@ -366,8 +366,8 @@ Phases 1, 2, 4 can overlap after the first half of Phase 1 lands. Phase 3 must w
 ## Rollout
 
 - **Phase-by-phase PRs into `stage`**, no feature flag.
-- **Pre-flight**: confirm stage dev-server binds to `0.0.0.0` or the Tailscale interface. One config flag fix if needed.
-- **Verification per merge**: PR description includes a "verified locally on Android via Tailscale" line for any phase that ships visible mobile changes.
+- **Pre-flight**: confirm stage dev-server binds to `0.0.0.0` or the private-network interface used for device testing. One config flag fix if needed.
+- **Verification per merge**: PR description includes a "verified on a real Android device" line for any phase that ships visible mobile changes.
 - **Cumulative behaviour**:
   - After Phase 1: button sizes change site-wide (correct end state).
   - After Phase 2: master-detail push-nav active; pages navigate correctly but most still need Phase 3 polish.

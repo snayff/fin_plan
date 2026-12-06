@@ -188,6 +188,7 @@ export const snapshotService = {
       beforeFetch: async (tx) =>
         tx.snapshot.findUnique({ where: { id } }) as Promise<Record<string, unknown> | null>,
       mutation: (tx) => tx.snapshot.delete({ where: { id } }),
+      deletes: true,
     });
   },
 

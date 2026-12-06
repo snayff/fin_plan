@@ -4,8 +4,9 @@ import type {
   ResetSubcategoriesInput,
 } from "@finplan/shared";
 import type { Prisma, PrismaClient, Subcategory } from "@prisma/client";
+import { AuditAction } from "@finplan/shared";
 import { prisma } from "../config/database.js";
-import { auditEventTx, computeDiff } from "./audit.service.js";
+import { actorFields, auditEventTx, computeDiff } from "./audit.service.js";
 import type { ActorCtx } from "./audit.service.js";
 import {
   ConflictError,
@@ -42,6 +43,13 @@ async function reassignTierItems(
   } else {
     await db.discretionaryItem.updateMany({ where, data });
   }
+}
+
+/** Subcategory names in display order, for an audit before/after. */
+function sortedNames(rows: { name: string; sortOrder: number; tier?: string }[]): string[] {
+  return [...rows]
+    .sort((a, b) => (a.tier ?? "").localeCompare(b.tier ?? "") || a.sortOrder - b.sortOrder)
+    .map((r) => (r.tier ? `${r.tier}: ${r.name}` : r.name));
 }
 
 /** A single subcategory's item count, normalised across the three tier delegates. */
@@ -186,7 +194,12 @@ export const subcategoryService = {
     return counts;
   },
 
-  async batchSave(householdId: string, tier: WaterfallTier, input: BatchSaveSubcategoriesInput) {
+  async batchSave(
+    householdId: string,
+    tier: WaterfallTier,
+    input: BatchSaveSubcategoriesInput,
+    ctx: ActorCtx
+  ) {
     const { subcategories: desired, reassignments } = input;
 
     // ── Validation ────────────────────────────────────────────────────────────
@@ -291,10 +304,28 @@ export const subcategoryService = {
           });
         }
       }
+
+      // durable: committed atomically with the surrounding $transaction
+      await auditEventTx(tx, {
+        ...actorFields(ctx),
+        action: AuditAction.UPDATE_SUBCATEGORIES,
+        resource: "subcategory",
+        resourceId: tier,
+        changes: [
+          {
+            field: "subcategories",
+            before: sortedNames(existing.map(({ name, sortOrder }) => ({ name, sortOrder }))),
+            after: sortedNames(desired),
+          },
+          ...(reassignments.length > 0
+            ? [{ field: "reassignedSubcategories", after: reassignments.length }]
+            : []),
+        ],
+      });
     });
   },
 
-  async create(householdId: string, tier: WaterfallTier, name: string, ctx?: ActorCtx) {
+  async create(householdId: string, tier: WaterfallTier, name: string, ctx: ActorCtx) {
     const trimmedName = name.trim();
     try {
       // The cap check and insert must be atomic: two concurrent creates that
@@ -321,24 +352,18 @@ export const subcategoryService = {
             lockedByPlanner: false,
           };
           const created = await tx.subcategory.create({ data });
-          if (ctx) {
-            // Audit inside the same transaction so it commits with the row.
-            await auditEventTx(tx, {
-              householdId: ctx.householdId,
-              actorId: ctx.actorId,
-              actorName: ctx.actorName,
-              ipAddress: ctx.ipAddress,
-              userAgent: ctx.userAgent,
-              action: "CREATE_SUBCATEGORY",
-              resource: "subcategory",
-              resourceId: created.id,
-              changes: computeDiff(
-                null,
-                created as unknown as Record<string, unknown>,
-                "subcategory"
-              ),
-            });
-          }
+          // Audit inside the same transaction so it commits with the row.
+          await auditEventTx(tx, {
+            ...actorFields(ctx),
+            action: AuditAction.CREATE_SUBCATEGORY,
+            resource: "subcategory",
+            resourceId: created.id,
+            changes: computeDiff(
+              null,
+              created as unknown as Record<string, unknown>,
+              "subcategory"
+            ),
+          });
           return created;
         },
         { isolationLevel: "Serializable" }
@@ -369,7 +394,7 @@ export const subcategoryService = {
    * between old and new rows, and planner state such as `lockedByPlanner`
    * survives the reset.
    */
-  async resetToDefaults(householdId: string, input: ResetSubcategoriesInput) {
+  async resetToDefaults(householdId: string, input: ResetSubcategoriesInput, ctx: ActorCtx) {
     const { reassignments } = input;
     const tiers = ["income", "committed", "discretionary"] as const;
 
@@ -454,6 +479,24 @@ export const subcategoryService = {
         if (removeIds.length > 0) {
           await tx.subcategory.deleteMany({ where: { householdId, id: { in: removeIds } } });
         }
+
+        // durable: committed atomically with the surrounding $transaction
+        await auditEventTx(tx, {
+          ...actorFields(ctx),
+          action: AuditAction.RESET_SUBCATEGORIES,
+          resource: "subcategory",
+          resourceId: householdId,
+          changes: [
+            {
+              field: "subcategories",
+              before: sortedNames(allExisting),
+              after: sortedNames(defaults),
+            },
+            ...(reassignments.length > 0
+              ? [{ field: "reassignedSubcategories", after: reassignments.length }]
+              : []),
+          ],
+        });
       });
     } catch (err: unknown) {
       // Defence in depth: if the FK RESTRICT still trips (e.g. a concurrent

@@ -107,13 +107,18 @@ export const periodService = {
     });
   },
 
+  /**
+   * Amount of the item's current effective period. Takes the client to read
+   * through so a caller inside a transaction reads on its own connection.
+   */
   async getCurrentAmount(
+    db: PrismaLike,
     householdId: string,
     itemType: PeriodItemType,
     itemId: string,
     now: Date = new Date()
   ): Promise<number> {
-    const periods = await prisma.itemAmountPeriod.findMany({
+    const periods = await db.itemAmountPeriod.findMany({
       where: { householdId, itemType, itemId },
       orderBy: { startDate: "asc" },
     });

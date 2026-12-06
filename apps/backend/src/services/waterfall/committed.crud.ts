@@ -39,7 +39,7 @@ export async function createCommitted(
     ctx,
     action: "CREATE_COMMITTED_ITEM",
     resource: "committed-item",
-    resourceId: "",
+    resourceId: (created: { id: string }) => created.id,
     beforeFetch: async () => null,
     mutation: async (tx) => {
       const item = await tx.committedItem.create({
@@ -86,7 +86,7 @@ export async function updateCommitted(
       if (!row) return null;
       const before: Record<string, unknown> = { ...row };
       if (amount !== undefined) {
-        before.amount = await periodService.getCurrentAmount(householdId, "committed_item", id);
+        before.amount = await periodService.getCurrentAmount(tx, householdId, "committed_item", id);
       }
       return before;
     },
@@ -180,7 +180,7 @@ export async function createYearly(
     ctx,
     action: "CREATE_COMMITTED_ITEM",
     resource: "committed-item",
-    resourceId: "",
+    resourceId: (created: { id: string }) => created.id,
     beforeFetch: async () => null,
     mutation: async (tx) => {
       const item = await tx.committedItem.create({
@@ -227,7 +227,7 @@ export async function updateYearly(
       if (!row) return null;
       const before: Record<string, unknown> = { ...row };
       if (amount !== undefined) {
-        before.amount = await periodService.getCurrentAmount(householdId, "committed_item", id);
+        before.amount = await periodService.getCurrentAmount(tx, householdId, "committed_item", id);
       }
       return before;
     },

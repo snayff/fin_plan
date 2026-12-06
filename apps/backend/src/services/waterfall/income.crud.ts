@@ -44,7 +44,7 @@ export async function createIncome(
     ctx,
     action: "CREATE_INCOME_SOURCE",
     resource: "income-source",
-    resourceId: "",
+    resourceId: (created: { id: string }) => created.id,
     beforeFetch: async () => null,
     mutation: async (tx) => {
       const s = await tx.incomeSource.create({
@@ -86,7 +86,7 @@ export async function updateIncome(
       if (!row) return null;
       const before: Record<string, unknown> = { ...row };
       if (amount !== undefined) {
-        before.amount = await periodService.getCurrentAmount(householdId, "income_source", id);
+        before.amount = await periodService.getCurrentAmount(tx, householdId, "income_source", id);
       }
       return before;
     },

@@ -103,13 +103,38 @@ describe("reviewSessionService.updateSession with audited()", () => {
 });
 
 describe("reviewSessionService.deleteSession", () => {
+  const deleteCtx = { householdId: "hh-1", actorId: "user-1", actorName: "Alice" };
+
   it("deletes by householdId", async () => {
     prismaMock.reviewSession.deleteMany.mockResolvedValue({ count: 1 } as any);
+    prismaMock.auditLog.create.mockResolvedValue({} as any);
 
-    await reviewSessionService.deleteSession("hh-1");
+    await reviewSessionService.deleteSession("hh-1", deleteCtx);
 
     expect(prismaMock.reviewSession.deleteMany).toHaveBeenCalledWith({
       where: { householdId: "hh-1" },
+    });
+  });
+
+  it("writes a DELETE_REVIEW_SESSION audit row with the removed fields", async () => {
+    prismaMock.reviewSession.findUnique.mockResolvedValue({
+      id: "rs-1",
+      householdId: "hh-1",
+      currentStep: 2,
+    } as any);
+    prismaMock.reviewSession.deleteMany.mockResolvedValue({ count: 1 } as any);
+    prismaMock.auditLog.create.mockResolvedValue({} as any);
+
+    await reviewSessionService.deleteSession("hh-1", deleteCtx);
+
+    expect(prismaMock.auditLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        action: "DELETE_REVIEW_SESSION",
+        resource: "review-session",
+        resourceId: "hh-1",
+        actorId: "user-1",
+        changes: [{ field: "currentStep", before: 2 }],
+      }),
     });
   });
 });

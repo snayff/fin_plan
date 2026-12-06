@@ -18,7 +18,7 @@ import {
   ValidationError,
   isUniqueConstraintError,
 } from "../utils/errors.js";
-import { audited, auditEventTx } from "./audit.service.js";
+import { audited, auditEventTx, computeDiff } from "./audit.service.js";
 import type { ActorCtx } from "./audit.service.js";
 import type { ActorIdentity } from "../lib/actor-ctx.js";
 import { AuditAction } from "@finplan/shared";
@@ -100,10 +100,35 @@ export async function updateMemberRole(
   });
 }
 
+/**
+ * After a user leaves `householdId`, point their active household at another
+ * membership (or none) if it was the one they left. Runs on the caller's
+ * transaction client so it commits with the membership delete.
+ */
+async function repointActiveHousehold(
+  tx: PrismaClient,
+  userId: string,
+  householdId: string
+): Promise<void> {
+  const user = await tx.user.findUnique({
+    where: { id: userId },
+    select: { activeHouseholdId: true },
+  });
+  if (user?.activeHouseholdId !== householdId) return;
+  const otherMembership = await tx.member.findFirst({
+    where: { userId },
+    orderBy: { joinedAt: "asc" },
+  });
+  await tx.user.update({
+    where: { id: userId },
+    data: { activeHouseholdId: otherMembership?.householdId ?? null },
+  });
+}
+
 export const householdService = {
   // ─── Household CRUD ────────────────────────────────────────────────────────
 
-  async createHousehold(userId: string, name: string) {
+  async createHousehold(userId: string, name: string, actor: ActorIdentity) {
     const user = await prisma.user.findUnique({
       where: { id: userId },
       select: { name: true },
@@ -129,6 +154,17 @@ export const householdService = {
           where: { id: userId },
           data: { activeHouseholdId: household.id },
         });
+        // The caller has no household context yet (user-only auth), so the
+        // audit row is filed under the household just created.
+        // durable: committed atomically with the surrounding $transaction
+        await auditEventTx(tx, {
+          ...actor,
+          householdId: household.id,
+          action: AuditAction.CREATE_HOUSEHOLD,
+          resource: "household",
+          resourceId: household.id,
+          changes: computeDiff(null, household as unknown as Record<string, unknown>, "household"),
+        });
         return household;
       });
     } catch (err: unknown) {
@@ -153,11 +189,18 @@ export const householdService = {
     });
   },
 
-  async switchHousehold(userId: string, householdId: string) {
+  async switchHousehold(userId: string, householdId: string, ctx: ActorCtx) {
     await requireMembership(householdId, userId);
-    await prisma.user.update({
-      where: { id: userId },
-      data: { activeHouseholdId: householdId },
+    const select = { activeHouseholdId: true } as const;
+    await audited({
+      db: prisma,
+      ctx,
+      action: AuditAction.SWITCH_HOUSEHOLD,
+      resource: "household",
+      resourceId: householdId,
+      beforeFetch: async (tx) => tx.user.findUnique({ where: { id: userId }, select }),
+      mutation: async (tx) =>
+        tx.user.update({ where: { id: userId }, data: { activeHouseholdId: householdId }, select }),
     });
   },
 
@@ -231,26 +274,14 @@ export const householdService = {
           string,
           unknown
         > | null>,
-      mutation: async (tx) => tx.member.delete({ where: { id: memberId } }),
+      mutation: async (tx) => {
+        const deleted = await tx.member.delete({ where: { id: memberId } });
+        // A linked user who had this household active moves to another one.
+        if (target.userId) await repointActiveHousehold(tx, target.userId, householdId);
+        return deleted;
+      },
+      deletes: true,
     });
-
-    // Clear stale activeHouseholdId if the removed member had a linked user
-    if (target.userId) {
-      const user = await prisma.user.findUnique({
-        where: { id: target.userId },
-        select: { activeHouseholdId: true },
-      });
-      if (user?.activeHouseholdId === householdId) {
-        const otherMembership = await prisma.member.findFirst({
-          where: { userId: target.userId },
-          orderBy: { joinedAt: "asc" },
-        });
-        await prisma.user.update({
-          where: { id: target.userId },
-          data: { activeHouseholdId: otherMembership?.householdId ?? null },
-        });
-      }
-    }
   },
 
   async leaveHousehold(householdId: string, userId: string, ctx: ActorCtx) {
@@ -276,24 +307,13 @@ export const householdService = {
           string,
           unknown
         > | null>,
-      mutation: async (tx) => tx.member.delete({ where: { id: member.id } }),
+      mutation: async (tx) => {
+        const deleted = await tx.member.delete({ where: { id: member.id } });
+        await repointActiveHousehold(tx, userId, householdId);
+        return deleted;
+      },
+      deletes: true,
     });
-
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { activeHouseholdId: true },
-    });
-
-    if (user?.activeHouseholdId === householdId) {
-      const otherMembership = await prisma.member.findFirst({
-        where: { userId },
-        orderBy: { joinedAt: "asc" },
-      });
-      await prisma.user.update({
-        where: { id: userId },
-        data: { activeHouseholdId: otherMembership?.householdId ?? null },
-      });
-    }
   },
 
   // ─── Invites ───────────────────────────────────────────────────────────────
@@ -403,6 +423,7 @@ export const householdService = {
           unknown
         > | null>,
       mutation: async (tx) => tx.householdInvite.delete({ where: { id: inviteId } }),
+      deletes: true,
     });
   },
 

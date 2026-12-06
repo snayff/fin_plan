@@ -77,6 +77,8 @@ mock.module("../services/audit.service.js", () => ({
     };
     return mutation(mockTx);
   }),
+  actorFields: (ctx: object) => ctx,
+  computeDiff: () => [],
 }));
 
 mock.module("../lib/actor-ctx.js", () => ({
@@ -278,7 +280,11 @@ describe("POST /api/households", () => {
       payload: { name: "My New Household" },
     });
 
-    expect(householdService.createHousehold).toHaveBeenCalledWith("user-1", "My New Household");
+    expect(householdService.createHousehold).toHaveBeenCalledWith(
+      "user-1",
+      "My New Household",
+      expect.objectContaining({ actorId: "user-1" })
+    );
   });
 
   it("returns 400 when name is missing", async () => {
@@ -444,7 +450,11 @@ describe("POST /api/households/:id/switch", () => {
       headers: authHeaders,
     });
 
-    expect(householdService.switchHousehold).toHaveBeenCalledWith("user-1", "household-xyz");
+    expect(householdService.switchHousehold).toHaveBeenCalledWith(
+      "user-1",
+      "household-xyz",
+      expect.objectContaining({ actorId: "user-1", householdId: "household-xyz" })
+    );
   });
 
   it("returns 401 without auth", async () => {

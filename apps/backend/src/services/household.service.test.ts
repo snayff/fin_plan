@@ -25,8 +25,11 @@ import { householdService, updateMemberRole } from "./household.service";
 import { assertOwnerOrAdmin } from "./authorisation";
 import { AuthorizationError, ConflictError, NotFoundError, ValidationError } from "../utils/errors";
 
+const ACTOR = { actorId: "user-1", actorName: "Test User" };
+
 beforeEach(() => {
   resetPrismaMocks();
+  prismaMock.auditLog.create.mockResolvedValue({} as any);
 });
 
 // ─── createHousehold ────────────────────────────────────────────────────────
@@ -41,7 +44,7 @@ describe("householdService.createHousehold", () => {
       buildMember({ householdId: household.id, userId: user.id, role: "owner" })
     );
 
-    const result = await householdService.createHousehold(user.id, "My Household");
+    const result = await householdService.createHousehold(user.id, "My Household", ACTOR);
 
     expect(prismaMock.household.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -76,7 +79,7 @@ describe("householdService.createHousehold — subcategory seeding", () => {
     prismaMock.householdSettings.create.mockResolvedValue({} as any);
     prismaMock.subcategory.createMany.mockResolvedValue({ count: 16 });
 
-    await householdService.createHousehold("user-1", "New Household");
+    await householdService.createHousehold("user-1", "New Household", ACTOR);
 
     expect(prismaMock.subcategory.createMany).toHaveBeenCalledTimes(1);
     const call = prismaMock.subcategory.createMany.mock.calls[0]![0] as any;
@@ -96,9 +99,9 @@ describe("householdService.createHousehold — subcategory seeding", () => {
     // settings.create fails midway → the surrounding $transaction must reject.
     prismaMock.householdSettings.create.mockRejectedValue(new Error("settings insert failed"));
 
-    await expect(householdService.createHousehold("user-1", "New Household")).rejects.toThrow(
-      "settings insert failed"
-    );
+    await expect(
+      householdService.createHousehold("user-1", "New Household", ACTOR)
+    ).rejects.toThrow("settings insert failed");
     // The seeding and active-household write never run.
     expect(prismaMock.subcategory.createMany).not.toHaveBeenCalled();
     expect(prismaMock.user.update).not.toHaveBeenCalled();
@@ -109,9 +112,9 @@ describe("householdService.createHousehold — subcategory seeding", () => {
     prismaMock.household.create.mockResolvedValue({ id: "hh-new", name: "New Household" } as any);
     prismaMock.member.create.mockRejectedValue({ code: "P2002" });
 
-    await expect(householdService.createHousehold("user-1", "New Household")).rejects.toThrow(
-      ConflictError
-    );
+    await expect(
+      householdService.createHousehold("user-1", "New Household", ACTOR)
+    ).rejects.toThrow(ConflictError);
   });
 });
 
@@ -164,7 +167,10 @@ describe("householdService.switchHousehold", () => {
     prismaMock.member.findFirst.mockResolvedValue(member);
     prismaMock.user.update.mockResolvedValue({ ...user, activeHouseholdId: household.id });
 
-    await householdService.switchHousehold(user.id, household.id);
+    await householdService.switchHousehold(user.id, household.id, {
+      ...ACTOR,
+      householdId: household.id,
+    });
 
     expect(prismaMock.user.update).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -176,9 +182,53 @@ describe("householdService.switchHousehold", () => {
 
   it("throws NotFoundError when user is not a member", async () => {
     prismaMock.member.findFirst.mockResolvedValue(null);
-    await expect(householdService.switchHousehold("user-1", "household-1")).rejects.toThrow(
-      NotFoundError
-    );
+    await expect(
+      householdService.switchHousehold("user-1", "household-1", {
+        ...ACTOR,
+        householdId: "household-1",
+      })
+    ).rejects.toThrow(NotFoundError);
+  });
+});
+
+describe("householdService — create and switch are audited", () => {
+  it("createHousehold writes CREATE_HOUSEHOLD under the new household, in its transaction", async () => {
+    const household = buildHousehold({ id: "hh-new", name: "My Household" });
+    prismaMock.user.findUnique.mockResolvedValue(buildUser({ name: "Test User" }));
+    prismaMock.household.create.mockResolvedValue(household);
+    prismaMock.member.create.mockResolvedValue(buildMember({ householdId: "hh-new" }));
+
+    await householdService.createHousehold("user-1", "My Household", ACTOR);
+
+    expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
+    expect(prismaMock.auditLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        action: "CREATE_HOUSEHOLD",
+        resource: "household",
+        resourceId: "hh-new",
+        householdId: "hh-new",
+        actorId: "user-1",
+        changes: expect.arrayContaining([{ field: "name", after: "My Household" }]),
+      }),
+    });
+  });
+
+  it("switchHousehold writes SWITCH_HOUSEHOLD with the old and new active household", async () => {
+    prismaMock.member.findFirst.mockResolvedValue(buildMember({ householdId: "hh-2" }));
+    prismaMock.user.findUnique.mockResolvedValue({ activeHouseholdId: "hh-1" } as any);
+    prismaMock.user.update.mockResolvedValue({ activeHouseholdId: "hh-2" } as any);
+
+    await householdService.switchHousehold("user-1", "hh-2", { ...ACTOR, householdId: "hh-2" });
+
+    expect(prismaMock.auditLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        action: "SWITCH_HOUSEHOLD",
+        resource: "household",
+        resourceId: "hh-2",
+        householdId: "hh-2",
+        changes: [{ field: "activeHouseholdId", before: "hh-1", after: "hh-2" }],
+      }),
+    });
   });
 });
 

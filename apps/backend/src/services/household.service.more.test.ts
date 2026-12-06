@@ -9,6 +9,8 @@ mock.module("./audit.service.js", () => ({
   auditEventTx: mock(async (tx: typeof prismaMock, entry: Record<string, unknown>) => {
     await tx.auditLog.create({ data: entry });
   }),
+  actorFields: (ctx: object) => ctx,
+  computeDiff: () => [],
 }));
 mock.module("./subcategory.service.js", () => ({
   subcategoryService: { seedDefaults: mock(async () => {}) },
@@ -242,6 +244,41 @@ describe("householdService.removeMember — active household reassignment", () =
       where: { id: "u-target" },
       data: { activeHouseholdId: "hh-2" },
     });
+  });
+
+  it("repoints the active household inside the delete's transaction", async () => {
+    // audited() is mocked here; it runs the mutation inside its transaction.
+    let inTx = false;
+    (audited as any).mockImplementationOnce(
+      async ({ mutation }: { mutation: (tx: typeof prismaMock) => unknown }) => {
+        inTx = true;
+        try {
+          return await mutation(prismaMock);
+        } finally {
+          inTx = false;
+        }
+      }
+    );
+    prismaMock.member.findFirst
+      .mockResolvedValueOnce({ id: "owner", role: "owner", householdId: "hh-1" } as any)
+      .mockResolvedValueOnce({ id: "other-mem", householdId: "hh-2" } as any);
+    prismaMock.member.findUnique.mockResolvedValue({
+      id: "mem-target",
+      householdId: "hh-1",
+      userId: "u-target",
+    } as any);
+    prismaMock.member.delete.mockResolvedValue({} as any);
+    prismaMock.auditLog.create.mockResolvedValue({} as any);
+    prismaMock.user.findUnique.mockResolvedValue({ activeHouseholdId: "hh-1" } as any);
+    let updatedInTx: boolean | undefined;
+    prismaMock.user.update.mockImplementation((async () => {
+      updatedInTx = inTx;
+      return {};
+    }) as any);
+
+    await householdService.removeMember("hh-1", "u-1", "mem-target", ctx);
+
+    expect(updatedInTx).toBe(true);
   });
 
   it("refuses to let an owner remove themselves", async () => {

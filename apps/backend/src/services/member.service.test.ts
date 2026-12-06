@@ -44,7 +44,7 @@ describe("memberService.createMember", () => {
     const member = buildMember({ name: "Alice", userId: null });
     prismaMock.member.findFirst.mockResolvedValue(buildMember({ role: "admin" }));
     prismaMock.member.create.mockResolvedValue(member);
-    prismaMock.giftPerson.create.mockResolvedValue({} as any);
+    prismaMock.giftPerson.upsert.mockResolvedValue({} as any);
     prismaMock.auditLog.create.mockResolvedValue({} as any);
 
     const result = await memberService.createMember(
@@ -82,21 +82,21 @@ describe("memberService.createMember gifts integration", () => {
       householdId: "hh-1",
       name: "Sis",
     } as any);
-    prismaMock.giftPerson.create.mockResolvedValue({} as any);
+    prismaMock.giftPerson.upsert.mockResolvedValue({} as any);
     prismaMock.auditLog.create.mockResolvedValue({} as any);
 
     await memberService.createMember("hh-1", "owner-user", { name: "Sis" } as any, ctx);
 
-    expect(prismaMock.giftPerson.create).toHaveBeenCalledWith({
-      data: {
-        householdId: "hh-1",
-        name: "Sis",
-        memberId: "m-new",
-      },
+    expect(prismaMock.giftPerson.upsert).toHaveBeenCalledWith({
+      where: { householdId_name: { householdId: "hh-1", name: "Sis" } },
+      create: { householdId: "hh-1", name: "Sis", memberId: "m-new" },
+      update: {},
     });
+    // The member, the gift person and the audit row share one transaction.
+    expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
   });
 
-  it("does not throw if a GiftPerson with that name already exists (P2002)", async () => {
+  it("leaves an existing GiftPerson of the same name untouched", async () => {
     prismaMock.member.findFirst.mockResolvedValue({
       id: "owner",
       role: "owner",
@@ -107,12 +107,13 @@ describe("memberService.createMember gifts integration", () => {
       householdId: "hh-1",
       name: "Sis",
     } as any);
-    prismaMock.giftPerson.create.mockRejectedValue({ code: "P2002" });
+    prismaMock.giftPerson.upsert.mockResolvedValue({ id: "gp-existing", memberId: null } as any);
     prismaMock.auditLog.create.mockResolvedValue({} as any);
 
     await expect(
       memberService.createMember("hh-1", "owner-user", { name: "Sis" } as any, ctx)
     ).resolves.toBeDefined();
+    expect(prismaMock.giftPerson.create).not.toHaveBeenCalled();
   });
 });
 
@@ -278,7 +279,7 @@ describe("memberService audit logging", () => {
       name: "Bob",
       role: "member",
     } as any);
-    prismaMock.giftPerson.create.mockResolvedValue({} as any);
+    prismaMock.giftPerson.upsert.mockResolvedValue({} as any);
 
     await memberService.createMember("hh-1", "caller-user", { name: "Bob" }, ctx);
 

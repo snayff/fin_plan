@@ -375,7 +375,7 @@ export async function waterfallRoutes(fastify: FastifyInstance) {
     const { tier } = req.params as { tier: string };
     const parsedTier = WaterfallTierEnum.parse(tier);
     const body = batchSaveSubcategoriesSchema.parse(req.body);
-    await subcategoryService.batchSave(req.householdId!, parsedTier, body);
+    await subcategoryService.batchSave(req.householdId!, parsedTier, body, actorCtx(req));
     const updated = await subcategoryService.listByTier(req.householdId!, parsedTier);
     return reply.send(updated);
   });
@@ -395,7 +395,7 @@ export async function waterfallRoutes(fastify: FastifyInstance) {
 
   fastify.post("/subcategories/reset", preMutation, async (req, reply) => {
     const body = resetSubcategoriesSchema.parse(req.body);
-    await subcategoryService.resetToDefaults(req.householdId!, body);
+    await subcategoryService.resetToDefaults(req.householdId!, body, actorCtx(req));
     return reply.send({ success: true });
   });
 }

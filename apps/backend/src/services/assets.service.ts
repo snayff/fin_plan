@@ -221,7 +221,7 @@ export const assetsService = {
       ctx,
       action: "CREATE_ASSET",
       resource: "asset",
-      resourceId: "",
+      resourceId: (created: { id: string }) => created.id,
       beforeFetch: async () => null,
       mutation: async (tx) => {
         const asset = await tx.asset.create({
@@ -278,6 +278,7 @@ export const assetsService = {
       beforeFetch: async (tx) =>
         tx.asset.findUnique({ where: { id: assetId } }) as Promise<Record<string, unknown> | null>,
       mutation: async (tx) => tx.asset.delete({ where: { id: assetId } }),
+      deletes: true,
     });
   },
 
@@ -467,7 +468,7 @@ export const assetsService = {
       ctx,
       action: "CREATE_ACCOUNT",
       resource: "account",
-      resourceId: "",
+      resourceId: (created: { id: string }) => created.id,
       beforeFetch: async (_tx) => null,
       mutation: async (tx) => {
         const account = await tx.account.create({
@@ -519,8 +520,7 @@ export const assetsService = {
       mutation: async (tx) => {
         const existing = await tx.account.findUnique({ where: { id: accountId } });
         const effectiveType = ((data as Record<string, unknown>).type ?? existing?.type) as
-          | AccountType
-          | undefined;
+          AccountType | undefined;
         const incomingLimit = (data as Record<string, unknown>).monthlyContributionLimit;
         assertLimitOnlyOnSavings(effectiveType, incomingLimit);
         // An ISA account must always have an owning member — its allowance is
@@ -555,6 +555,7 @@ export const assetsService = {
           unknown
         > | null>,
       mutation: async (tx) => tx.account.delete({ where: { id: accountId } }),
+      deletes: true,
     });
   },
 

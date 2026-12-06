@@ -106,9 +106,12 @@ describe("gifts.routes", () => {
       payload: { annualBudget: 1500 },
     });
     expect(res.statusCode).toBe(200);
-    expect(giftsServiceMock.setAnnualBudget).toHaveBeenCalledWith("hh-1", year, {
-      annualBudget: 1500,
-    });
+    expect(giftsServiceMock.setAnnualBudget).toHaveBeenCalledWith(
+      "hh-1",
+      year,
+      { annualBudget: 1500 },
+      expect.objectContaining({ householdId: "hh-1" })
+    );
   });
 
   it("PUT /allocations/:personId/:eventId/:year upserts allocation", async () => {
@@ -120,9 +123,14 @@ describe("gifts.routes", () => {
       payload: { planned: 50 },
     });
     expect(res.statusCode).toBe(200);
-    expect(giftsServiceMock.upsertAllocation).toHaveBeenCalledWith("hh-1", "p1", "e1", year, {
-      planned: 50,
-    });
+    expect(giftsServiceMock.upsertAllocation).toHaveBeenCalledWith(
+      "hh-1",
+      "p1",
+      "e1",
+      year,
+      { planned: 50 },
+      expect.objectContaining({ householdId: "hh-1" })
+    );
   });
 
   it("POST /allocations/bulk forwards cells", async () => {
