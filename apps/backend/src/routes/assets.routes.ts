@@ -28,7 +28,7 @@ export async function assetsRoutes(fastify: FastifyInstance) {
       reply.statusCode < 300 &&
       request.householdId
     ) {
-      snapshotService.ensureTodayAutoSnapshot(request.householdId).catch(() => {});
+      snapshotService.refreshTodayAutoSnapshotInBackground(request.householdId, request.log);
     }
   });
 

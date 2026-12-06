@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "bun:test";
+import { describe, it, expect, beforeEach, afterEach } from "bun:test";
 import { mock } from "bun:test";
 import { prismaMock, resetPrismaMocks } from "../test/mocks/prisma";
 
@@ -377,6 +377,30 @@ describe("snapshotService.ensureJan1Snapshot", () => {
     await snapshotService.ensureJan1Snapshot("hh-1", jan1);
 
     expect(prismaMock.snapshot.create).not.toHaveBeenCalled();
+    expect(prismaMock.snapshot.upsert).not.toHaveBeenCalled();
+  });
+
+  it("writes with an upsert so two first loads of the year cannot collide on the name", async () => {
+    prismaMock.snapshot.findUnique.mockResolvedValue(null);
+    prismaMock.snapshot.upsert.mockResolvedValue({ id: "snap-1" } as any);
+
+    await snapshotService.ensureJan1Snapshot("hh-1", new Date("2026-01-01T10:00:00Z"));
+
+    expect(prismaMock.snapshot.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { householdId_name: { householdId: "hh-1", name: "January 2026 — Auto" } },
+        update: {},
+      })
+    );
+    expect(prismaMock.snapshot.create).not.toHaveBeenCalled();
+  });
+
+  it("lets a database error reach the caller instead of swallowing it", async () => {
+    prismaMock.snapshot.findUnique.mockRejectedValue(new Error("db down"));
+
+    await expect(
+      snapshotService.ensureJan1Snapshot("hh-1", new Date("2026-01-01T10:00:00Z"))
+    ).rejects.toThrow("db down");
   });
 
   it("gates on UTC date, not local time (early-UTC Jan 1 still triggers)", async () => {
@@ -407,5 +431,102 @@ describe("snapshotService.ensureJan1Snapshot", () => {
     await snapshotService.ensureJan1Snapshot("hh-1", lateDec31);
 
     expect(prismaMock.snapshot.findUnique).not.toHaveBeenCalled();
+  });
+});
+
+describe("snapshotService.ensureTodayAutoSnapshot", () => {
+  const originalTz = process.env.TZ;
+  afterEach(() => {
+    process.env.TZ = originalTz;
+  });
+
+  it("names today's snapshot by the UTC date, whatever the server time zone", async () => {
+    // 23:30 UTC on 30 June is already 1 July in Auckland (UTC+12). The name
+    // must match the UTC date the sparkline reads from createdAt.
+    process.env.TZ = "Pacific/Auckland";
+    prismaMock.snapshot.upsert.mockResolvedValue({ id: "snap-1" } as any);
+
+    await snapshotService.ensureTodayAutoSnapshot("hh-1", new Date("2026-06-30T23:30:00Z"));
+
+    expect(prismaMock.snapshot.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { householdId_name: { householdId: "hh-1", name: "auto:2026-06-30" } },
+      })
+    );
+  });
+
+  it("lets a database error reach the caller instead of swallowing it", async () => {
+    prismaMock.snapshot.upsert.mockRejectedValue(new Error("db down"));
+
+    await expect(snapshotService.ensureTodayAutoSnapshot("hh-1")).rejects.toThrow("db down");
+  });
+});
+
+describe("snapshotService.refreshTodayAutoSnapshotInBackground", () => {
+  it("logs a failure with the household id instead of dropping it", async () => {
+    prismaMock.snapshot.upsert.mockRejectedValue(new Error("db down"));
+    const errors: Array<{ obj: object; msg: string }> = [];
+
+    snapshotService.refreshTodayAutoSnapshotInBackground("hh-1", {
+      error: (obj, msg) => errors.push({ obj, msg }),
+    });
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect(errors).toHaveLength(1);
+    expect(errors[0]!.msg).toBe("Failed to refresh today's auto-snapshot");
+    expect(errors[0]!.obj).toMatchObject({ householdId: "hh-1" });
+    expect((errors[0]!.obj as { err: Error }).err.message).toBe("db down");
+  });
+});
+
+describe("snapshotService.getFinancialSummary — first day and rounding", () => {
+  it("returns one point per date when the baseline and today's snapshot share a day", async () => {
+    // A household's first mutation writes auto:init (the empty plan) and then
+    // auto:<today> on the same date.
+    prismaMock.snapshot.findMany.mockResolvedValue([
+      {
+        data: { income: { total: 2500 }, assetsTotal: 900 },
+        createdAt: new Date("2026-04-10T09:05:00Z"),
+      },
+      {
+        data: { income: { total: 0 }, assetsTotal: 0 },
+        createdAt: new Date("2026-04-10T09:00:00Z"),
+      },
+    ] as any);
+
+    const result = await snapshotService.getFinancialSummary("hh-1");
+
+    expect(result.sparklines.netWorth).toEqual([{ date: "2026-04-10", value: 900 }]);
+    expect(result.sparklines.income[0]).toEqual({ date: "2026-04-10", value: 2500 });
+    expect(result.sparklines.income.filter((p) => p.date === "2026-04-10")).toHaveLength(1);
+  });
+
+  it("rounds halfway sparkline values symmetrically with toGBP", async () => {
+    // 0.125 and 10.125 are exact in binary, so these are true halfway cases.
+    prismaMock.snapshot.findMany.mockResolvedValue([
+      {
+        data: {
+          income: { total: 10.125 },
+          committed: { monthlyTotal: 10, monthlyAvg12: 0.125 },
+          surplus: { amount: -0.125 },
+        },
+        createdAt: new Date("2026-04-10T00:00:00Z"),
+      },
+    ] as any);
+
+    const result = await snapshotService.getFinancialSummary("hh-1");
+
+    expect(result.sparklines.income[0]!.value).toBe(10.13);
+    expect(result.sparklines.committed[0]!.value).toBe(10.13);
+    expect(result.sparklines.surplus[0]!.value).toBe(-0.13);
+  });
+
+  it("rounds the live headline values with the same rule", async () => {
+    mockGrandTotal = 1000.125;
+    prismaMock.snapshot.findMany.mockResolvedValue([]);
+
+    const result = await snapshotService.getFinancialSummary("hh-1");
+
+    expect(result.current.netWorth).toBe(1000.13);
   });
 });
