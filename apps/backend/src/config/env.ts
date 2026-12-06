@@ -89,15 +89,37 @@ const envSchema = z.object({
   APP_URL: z.string().url().default("http://localhost:3000"),
 });
 
+// SMTP settings are all-or-nothing. A partial set would look configured to an
+// operator but could never send, so refuse to boot rather than fail quietly
+// at the first password reset.
+const SMTP_KEYS = ["SMTP_HOST", "SMTP_USER", "SMTP_PASS"] as const;
+const validatedEnvSchema = envSchema.superRefine((env, ctx) => {
+  const set = SMTP_KEYS.filter((key) => Boolean(env[key]));
+  if (set.length > 0 && set.length < SMTP_KEYS.length) {
+    const missing = SMTP_KEYS.filter((key) => !env[key]);
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: [missing.join("/")],
+      message: `SMTP is partially configured: set ${missing.join(", ")} as well, or unset all of ${SMTP_KEYS.join(", ")}`,
+    });
+  }
+});
+
 export type Env = z.infer<typeof envSchema>;
 
 function validateEnv(): Env {
   try {
-    return envSchema.parse(process.env);
+    return validatedEnvSchema.parse(process.env);
   } catch (error) {
     if (error instanceof z.ZodError) {
       const missingVars = error.errors.map((err) => err.path.join(".")).join(", ");
-      throw new Error(`Missing or invalid environment variables: ${missingVars}`, { cause: error });
+      const details = error.errors
+        .filter((err) => err.code === z.ZodIssueCode.custom)
+        .map((err) => err.message);
+      throw new Error(
+        [`Missing or invalid environment variables: ${missingVars}`, ...details].join(". "),
+        { cause: error }
+      );
     }
     throw error;
   }

@@ -121,3 +121,21 @@ describe("env boot validation (non-production)", () => {
     expect(result.code).toBe(0);
   });
 });
+
+describe("env boot validation (SMTP)", () => {
+  test("boots with a complete SMTP configuration", () => {
+    const result = boot({
+      SMTP_HOST: "smtp.example.com",
+      SMTP_USER: "mailer",
+      SMTP_PASS: "smtp-password",
+    });
+    expect(result.code).toBe(0);
+  });
+
+  test("refuses a partial SMTP configuration and names what is missing", () => {
+    const result = boot({ SMTP_HOST: "smtp.example.com" });
+    expect(result.code).not.toBe(0);
+    expect(result.stderr).toContain("SMTP is partially configured");
+    expect(result.stderr).toContain("SMTP_USER, SMTP_PASS");
+  });
+});
