@@ -29,7 +29,7 @@ export function DoughnutLegend({ entries }: DoughnutLegendProps) {
       {needsOverflow && (
         <li className="flex items-center gap-2 min-w-0">
           <span className="w-2 h-2 rounded-full shrink-0 bg-foreground/20" aria-hidden="true" />
-          <span className="text-xs font-body text-foreground/40">{overflowCount} others</span>
+          <span className="text-xs font-body text-text-tertiary">{overflowCount} others</span>
         </li>
       )}
     </ul>

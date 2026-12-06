@@ -31,7 +31,7 @@ export function ShortfallTooltip({
             className="grid grid-cols-[1fr_auto_auto] gap-3 items-baseline"
           >
             <span className="text-foreground/85 truncate">{item.itemName}</span>
-            <span className="text-foreground/45 font-numeric">
+            <span className="text-text-tertiary font-numeric">
               {format(parseISO(item.dueDate), "d MMM")}
             </span>
             <span className="text-attention font-numeric font-semibold">

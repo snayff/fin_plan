@@ -27,7 +27,7 @@ export function ModeSwitchConfirmDialog({ fromMode, toMode, onConfirm, onCancel 
               <li>All of its yearly amount-period history</li>
               <li>The lock on the Gifts subcategory (you can add items manually after)</li>
             </ul>
-            <p className="text-xs text-foreground/40">
+            <p className="text-xs text-text-tertiary">
               People, events, allocations, and per-year budgets are preserved.
             </p>
           </div>

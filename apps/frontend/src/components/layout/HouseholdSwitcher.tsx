@@ -168,7 +168,7 @@ export function HouseholdSwitcher() {
               navigate("/settings/household");
             }}
           >
-            <Settings className="h-3.5 w-3.5 text-foreground/40" aria-hidden="true" />
+            <Settings className="h-3.5 w-3.5 text-text-tertiary" aria-hidden="true" />
             Household settings
           </button>
           <button
