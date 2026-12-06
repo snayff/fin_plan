@@ -60,7 +60,7 @@ Update the spec with any improvements from this pass.
 
 ## Step 5: Security Review Pass
 
-Review the spec for security concerns relevant to fin_plan's stack (Fastify + Prisma + JWT + tRPC + Redis). Surface your reasoning. Ask the user **only** when there is a genuine choice — one question at a time.
+Review the spec for security concerns relevant to fin_plan's stack (Fastify REST routes + Prisma + JWT access tokens with httpOnly refresh cookies + CSRF + shared Zod schemas). Surface your reasoning. Ask the user **only** when there is a genuine choice — one question at a time.
 
 Check:
 

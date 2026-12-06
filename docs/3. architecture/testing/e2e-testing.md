@@ -20,11 +20,12 @@ apps/frontend/
     household.spec.ts     — household flow (create, invite, join)
     waterfall.spec.ts     — waterfall flow (income + committed → overview)
     settings.spec.ts      — settings flow (profile, password, showPence)
+    design-tokens.spec.ts — colour tokens compose with Tailwind opacity modifiers
     global-setup.ts       — resets DB before the suite runs
     support/
-      auth.ts             — registerNewUser(), login(), logout() helpers
+      auth.ts             — registerNewUser(), completeOnboarding(), login(), logout(), waitForAuthedShell()
       api.ts              — uniqueEmail() for test isolation
-      axe.ts              — checkA11y() wrapping @axe-core/playwright
+      axe.ts              — checkA11y() wrapping @axe-core/playwright, plus waitForWaterfallSettled()
 ```
 
 ## Adding a new flow
@@ -38,9 +39,9 @@ apps/frontend/
 
 The `e2e` job in `.github/workflows/ci.yml`:
 
-- Runs on every PR, after the `test` job passes.
+- Runs on every PR to `stage`, after the `test` job passes.
 - Boots the full Docker compose stack, resets the DB, then runs Playwright.
-- On failure: uploads screenshots, videos, and Playwright traces as artefacts (7-day retention).
+- Always uploads the `playwright-report-<run-id>` artefact (7-day retention). Playwright keeps screenshots, videos and traces only for failed tests.
 
 ## Debugging CI failures
 

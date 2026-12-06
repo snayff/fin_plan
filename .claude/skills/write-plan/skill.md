@@ -50,7 +50,7 @@ Ask when:
 
 - A schema field's type, nullability, or relation is unclear
 - An API endpoint's behaviour on error or edge case is unspecified
-- A component's data-fetching strategy is ambiguous (tRPC query vs. subscription, RxDB vs. server)
+- A component's data-fetching strategy is ambiguous (which query keys to read and invalidate, or whether a mutation updates the cache optimistically)
 - Test boundary is unclear (unit vs. integration vs. e2e)
 - The spec's acceptance criteria could be satisfied by multiple different implementations
 
@@ -93,7 +93,7 @@ Before defining tasks, map out which files will be created or modified and what 
 **Goal:** [one sentence]
 **Spec:** `docs/4. planning/<feature-name>/<feature-name>-spec.md`
 **Architecture:** [2–3 sentences]
-**Tech Stack:** Fastify · Prisma · tRPC · Zod · React 18 · TanStack Query · Zustand · Tailwind
+**Tech Stack:** Fastify (REST routes) · Prisma · Zod (shared schemas in `@finplan/shared`) · React 18 · TanStack Query · Zustand · Tailwind
 **Infrastructure Impact:**
 
 - Touches `packages/shared/`: yes/no
@@ -160,7 +160,7 @@ Follow this sequence:
 1. Schema migration (`bun run db:migrate`)
 2. Shared Zod schemas (`packages/shared/src/schemas/`)
 3. Backend service layer with tests
-4. tRPC router with tests
+4. Fastify route (`apps/backend/src/routes/`) with tests — `authMiddleware` or `userOnlyAuth` preHandler, body validated with the shared schema
 5. Frontend components and queries
 
 ### Breaking change impact analysis

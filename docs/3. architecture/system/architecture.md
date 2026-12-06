@@ -1,63 +1,66 @@
 # Architecture (Current State)
 
-Last updated: 2026-03-15
+Last updated: 2026-12-06
 
-This document reflects the **implemented architecture** in the repository today (not just the original target vision).
+This document describes the architecture as implemented in the repository today. Where it and the code disagree, the code is right: fix this doc.
 
 ## 1) Monorepo Structure
 
-The project is organized as a Bun/Turborepo monorepo:
+The project is a Bun + Turborepo monorepo:
 
-- `apps/backend` — Fastify + Prisma API
-- `apps/frontend` — React + Vite application
-- `packages/shared` — shared Zod schemas + inferred TypeScript types
-- `docs` — approach/design/build documentation
+- `apps/backend` — Fastify + Prisma REST API
+- `apps/frontend` — React + Vite single-page app
+- `packages/shared` (`@finplan/shared`) — Zod schemas, inferred TypeScript types and small pure helpers, imported by both apps
+- `docs` — design, architecture, planning and built-feature documentation
 
 ### Why this matters
 
-- shared validation/contracts are imported by both backend and frontend
-- consistent build/test/lint workflows via root scripts and Turbo
-- clear separation between product apps and shared platform code
+- request and response contracts are defined once and imported by both apps
+- build, test and lint run through root `bun run` scripts and Turbo
+- product apps stay separate from shared platform code
 
 ---
 
-## 2) Backend Architecture (Implemented)
+## 2) Backend Architecture
 
 ### Stack
 
-- Runtime/tooling: **Bun** runtime with Bun scripts
+- Runtime and tooling: **Bun**
 - Framework: **Fastify**
 - Database access: **Prisma** + PostgreSQL
-- Validation: **Zod** (largely via `@finplan/shared`)
-- Auth/security: JWT access tokens + refresh tokens, cookie + CSRF strategy
+- Validation: **Zod**, mostly via schemas from `@finplan/shared`
+- Auth: JWT access tokens (Bearer) + rotating refresh tokens in an httpOnly cookie, with CSRF protection on the state-changing auth routes. See [auth-session-lifecycle.md](auth-session-lifecycle.md).
+- Email: `nodemailer` over SMTP (`src/utils/mailer.ts`), used for password-reset email
 
 ### Layering Pattern
 
-Implemented backend follows:
-
 1. **Routes layer** (`src/routes`)
-   - HTTP concerns only
-   - parse/validate payloads
-   - call services
-   - shape responses + status codes
-2. **Service layer** (`src/services`)
-   - business logic
-   - ownership checks
-   - transaction boundaries (`prisma.$transaction`)
-3. **Utility/config/middleware layer** (`src/utils`, `src/config`, `src/middleware`)
-   - auth helpers, error classes, cross-cutting concerns
+   - HTTP concerns only: auth preHandler, parse/validate payloads, call services, shape responses and status codes
+   - build the audit context with `actorCtx(req)` and pass it to the service
+2. **Service layer** (`src/services`, `src/services/waterfall/`)
+   - business logic, household scoping and ownership checks
+   - transaction boundaries (`prisma.$transaction`, or `audited()` for audited mutations)
+3. **Cross-cutting** (`src/middleware`, `src/lib`, `src/utils`, `src/config`)
+   - `middleware/auth.middleware.ts` — `authMiddleware` and `userOnlyAuth`
+   - `middleware/errorHandler.ts` — the global error handler
+   - `services/authorisation.ts` — household membership and role guards
+   - `services/ownership.ts` — `assertOwned` and related scoping guards
+   - `services/audit.service.ts` — `audited()`, `auditEventTx()`, `auditEvent()`
+   - `lib/actor-ctx.ts` — audit context from the request
+   - `lib/session-reply.ts` — sets the refresh cookie and sends the session body
+   - `utils/errors.ts` — the error class hierarchy
+   - `config/env.ts` — environment schema, validated at boot
 
 ### API Style
 
-- REST-first endpoints under `/api/*`
-- consistent JSON response envelopes per route family
-- route protection with `authMiddleware`
+- REST endpoints under `/api/*`, plus `GET /health`
+- 15 route plugins are registered in `src/app.ts` (`buildApp()`); `routes/households.ts` also registers the export/import routes
+- every non-public route has `authMiddleware` (active-household scoped) or `userOnlyAuth` (user scoped) as its `preHandler`. See [authorisation-model.md](authorisation-model.md) for the rules and the list of public routes.
+- response bodies: the auth and household routes wrap results in a named object (`{ household }`, `{ households }`); the other route families return the resource or list directly
 
 #### Success Status Codes
 
-Routes shape the success status code (the routes layer owns HTTP concerns —
-errors are thrown, never inlined; see [error-handling.md](error-handling.md)).
-Use one rule so 201/204/200 stays consistent across route families:
+The routes layer owns the success status code. Errors are thrown, never sent inline; see [error-handling.md](error-handling.md). New routes follow this rule:
 
 | Code | When                                                                    |
 | ---- | ----------------------------------------------------------------------- |
@@ -67,106 +70,111 @@ Use one rule so 201/204/200 stays consistent across route families:
 
 Notes:
 
-- A create that the client treats as idempotent (upsert) returns **200**, not
-  201, because the row may already have existed.
-- 204 responses must send **no body**. If a delete needs to return data (e.g. a
-  cascade summary), it is a 200, not a 204.
+- A create that the client treats as idempotent (upsert) returns **200**, not 201, because the row may already have existed.
+- 204 responses send **no body**. If a delete needs to return data (for example a cascade summary), it is a 200, not a 204.
+- Some older routes predate the rule: a few deletes and user-scoped actions return 200 with `{ success: true }` or `{ message }`.
 
-### Security Baseline in Server
+### Server Plugins and Background Jobs
 
-`src/server.ts` registers:
+`buildApp()` in `src/app.ts` registers, in order:
 
-- CORS
-- cookie plugin
-- CSRF protection
-- Helmet
-- rate limiting (100 requests per 15 minutes, global, via `@fastify/rate-limit`)
-- global error handler
+- the global error handler
+- CORS (origins from `CORS_ORIGIN`, credentials allowed)
+- cookies (signed, httpOnly, `sameSite: strict`, `secure` in production)
+- CSRF protection (`@fastify/csrf-protection`)
+- Helmet (CSP on in production)
+- response compression (brotli/gzip above 1 KB)
+- global rate limiting via `@fastify/rate-limit`, when `RATE_LIMIT_ENABLED` is on: `RATE_LIMIT_MAX` requests (default 500) per `RATE_LIMIT_TIME_WINDOW` (default 15 minutes), keyed per user when a valid Bearer token is present and per IP otherwise. Counters live in Redis when `RATE_LIMIT_REDIS_URL` is set, or in memory otherwise. Auth routes add tighter per-route limits.
 
-### Data Model Status
+It also starts two background jobs: audit-log retention (`startRetentionJob`, 180 days; see [audit-logging.md](audit-logging.md)) and expired revoked-token cleanup (`startRevocationCleanup`).
 
-Prisma schema currently includes implemented domains:
+`src/server.ts` builds the app and listens. At start-up it warns if SMTP is not configured in production. A partial SMTP configuration fails the env validation at boot.
 
-- users/auth sessions
-- accounts + transactions + categories
-- assets
-- liabilities
-- goals + goal contributions
-- budget, recurring rules, forecasts (model-level support)
-- devices/audit logs
+### Money and Dates
 
-### Sync / Local-first Status (important)
+- Money is a JavaScript `number` in pounds. Computed values are rounded once, at the output, with `toGBP` from `@finplan/shared` (2 decimal places). A move to integer pence is planned in `docs/4. planning/_future/pence-integer-arithmetic/`.
+- Day-based calculations work in UTC calendar days. The cashflow projection cuts every input date to its UTC day (`utcDay` in `cashflow.service.ts`); snapshots key on the UTC date (`utcDateKey` in `snapshot.service.ts`).
 
-- WebSocket route for sync exists (`/ws/sync`) as a placeholder
-- full RxDB replication + conflict-resolution protocol is **not yet implemented end-to-end**
+### Data Model
 
-So: local-first remains a roadmap direction, not current runtime behavior.
+The Prisma schema (`apps/backend/prisma/schema.prisma`) holds these domains:
+
+- **Users and auth:** `User`, `RefreshToken`, `RevokedAccessToken`, `Device`, `AuditLog`
+- **Households:** `Household`, `Member` (role `owner`, `admin` or `member`), `HouseholdInvite`, `HouseholdSettings`
+- **Waterfall:** `IncomeSource`, `CommittedItem`, `DiscretionaryItem`, `Subcategory`, and `ItemAmountPeriod` (dated amount periods for those items). `WaterfallHistory` holds per-item history rows, written only by import.
+- **Assets and accounts:** `Asset` + `AssetBalance`, `Account` + `AccountBalance`
+- **Planner:** `PurchaseItem`, `PlannerYearBudget`
+- **Gifts:** `GiftPlannerSettings`, `GiftPerson`, `GiftEvent`, `GiftAllocation`, `GiftRolloverDismissal`
+- **History and backups:** `Snapshot`, `ImportBackup`, `ReviewSession`
+
+There are no transaction, category, budget, liability or goal models.
+
+### Sync
+
+There is no sync layer. The frontend talks to the REST API over HTTP only: no WebSocket routes, no local-first database and no offline mode.
 
 ---
 
-## 3) Frontend Architecture (Implemented)
+## 3) Frontend Architecture
 
 ### Stack
 
-- React + TypeScript + Vite
-- Styling: Tailwind + shadcn/ui patterns
+- React 18 + TypeScript + Vite, routing with `react-router-dom`
+- Styling: Tailwind with Radix UI primitives (shadcn/ui patterns); design tokens and rules in `docs/2. design/design-system.md`
 - Server state: TanStack Query
-- Client/auth state: Zustand
-- API transport: centralized `apiClient`
+- Client state: Zustand (`src/stores/authStore.ts`)
+- Charts: Recharts and `d3-shape`; motion with `framer-motion`; drag and drop with `@dnd-kit`; the command palette with `cmdk`
+- API transport: the shared `apiClient` (`src/lib/api.ts`)
 
 ### Frontend Patterns
 
-- `src/services/*` isolate HTTP calls by domain
-- `src/components/*` and `src/pages/*` follow feature-oriented organization
-- `src/lib/api.ts` centrally handles:
-  - cookies/credentials
-  - CSRF token fetching
-  - access token injection
-  - refresh-token retry on 401
-
-This removes duplicated token plumbing from feature services.
+- `src/services/*` wrap the HTTP calls for each domain
+- `src/hooks/*` wrap those services in TanStack Query hooks; query keys come from `src/hooks/queryKeys.ts`
+- `src/pages/*`, `src/components/*` and `src/features/*` hold the UI, organised by feature
+- `src/lib/api.ts` handles, in one place:
+  - cookies and credentials
+  - fetching and caching the CSRF token
+  - attaching the access token
+  - refreshing the access token before it expires and retrying once on a 401
 
 ### Cache Invalidation Convention
 
-Mutations always invalidate their relevant query keys on success — the app does **not** use optimistic updates. All UI refreshes come from server-confirmed data:
+Mutations invalidate the query keys that depend on them when they succeed. Value-changing waterfall and asset mutations use the shared helpers in `src/hooks/invalidation.ts` (`invalidateWaterfallDependents`, `invalidateAssetDependents`), so the summary, forecast and cashflow caches refresh together:
 
 ```ts
 useMutation({
-  mutationFn: accountService.createAccount,
-  onSuccess: () => queryClient.invalidateQueries({ queryKey: ["accounts"] }),
+  mutationFn: (data) => waterfallService.updateCommitted(id, data),
+  onSuccess: () => invalidateWaterfallDependents(queryClient),
 });
 ```
 
-This keeps the cache simple and avoids the complexity of rollback logic.
+A few small mutations update the cache optimistically in `onMutate` and roll back in `onError`: confirming an item, asset or account, gift allocations and gift mode, cashflow account linking, and member role changes. They still invalidate on settle, so the UI always ends on server-confirmed data.
 
 ### Frontend Validation Pattern
 
-See [patterns/form-validation.md](patterns/form-validation.md) for the full pattern. In summary: validate against the shared Zod schema before calling any mutation, then optionally run a pre-flight conflict check against already-loaded state before calling `mutation.mutate()`.
+See [../patterns/form-validation.md](../patterns/form-validation.md). Forms check their fields before calling `mutation.mutate()` and show the error inline, next to the field; API errors surface as a toast through `showError` in the hook's `onError`. The backend validates every request body against the shared Zod schema.
 
 ---
 
 ## 4) Shared Contract Pattern
 
-`packages/shared` is the single source of truth for core request schemas/types:
+`packages/shared` is the single source of truth for API contracts:
 
-- account, transaction, category, asset, liability, goal schemas
-- schema-derived TS types exported for both apps
+- request schemas per domain in `src/schemas/*.schemas.ts` (auth, household, waterfall, assets, cashflow, forecast, gifts, planner, settings, snapshot, review-session, search, export-import, audit)
+- response schemas in `src/schemas/responses.ts`, which are strict allowlists of the fields a response may carry
+- schema-derived TypeScript types, exported for both apps
+- pure helpers in `src/utils/` (`toGBP`, compound growth, frequency conversion, date stepping)
 
-This enforces contract consistency between frontend forms and backend routes.
+The backend validates requests with these schemas; the frontend validates forms with the same ones.
 
 ---
 
 ## 5) Architectural Conventions Used Today
 
 1. **Route thin, service thick**
-2. **Schema-first validation with shared package**
-3. **Per-user ownership checks in services**
-4. **Use DB transactions for multi-step writes**
-5. **Centralize cross-cutting concerns** (auth, errors, API token handling)
-6. **Pre-flight conflict checks on the frontend** — validate against already-loaded state before calling mutations where possible (see Frontend Validation Pattern in section 3)
-
----
-
-## 6) Known Gaps
-
-Local-first sync (RxDB), advanced forecasting, and full E2E test infrastructure are not yet implemented — the current architecture supports these without structural rewrites.
+2. **Schema-first validation with the shared package**
+3. **Household scoping from middleware only.** Services receive `req.householdId!`, never a household id from the URL or body, and check ownership with `assertOwned`.
+4. **Audited mutations.** Every write goes through `audited()` or `auditEventTx()`.
+5. **Database transactions for multi-step writes**
+6. **Centralised cross-cutting concerns** (auth, authorisation, errors, audit, API token handling)
+7. **Client-side checks before mutating.** Forms validate their input before calling a mutation (see Frontend Validation Pattern in section 3); the server stays the authority.

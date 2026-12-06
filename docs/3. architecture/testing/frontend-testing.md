@@ -6,15 +6,14 @@
 
 **Files:** `*.test.tsx` beside the component or page
 
-**Snippet:**
+**Snippet** (illustrative — `MyPage`, its test id and its error text stand in for a real page):
 
 ```typescript
 import { describe, it, expect, mock } from "bun:test";
 import { screen } from "@testing-library/react";
 import { renderWithProviders } from "@/test/helpers/render";
-import { setAuthenticated } from "@/test/helpers/auth";
-import { mockUser } from "@/test/msw/handlers";
-import { WaterfallPage } from "./WaterfallPage";
+import { setAuthenticated, mockUser } from "@/test/helpers/auth";
+import { MyPage } from "./MyPage";
 
 // Mock hooks when you want to control exact data or avoid real queries
 mock.module("@/hooks/useWaterfall", () => ({
@@ -25,10 +24,10 @@ mock.module("@/hooks/useWaterfall", () => ({
   }),
 }));
 
-describe("WaterfallPage", () => {
+describe("MyPage", () => {
   it("shows loading state", () => {
     setAuthenticated(mockUser, "test-token");
-    renderWithProviders(<WaterfallPage />);
+    renderWithProviders(<MyPage />);
     expect(screen.getByTestId("loading")).toBeTruthy();
   });
 
@@ -37,7 +36,7 @@ describe("WaterfallPage", () => {
     mock.module("@/hooks/useWaterfall", () => ({
       useWaterfallSummary: () => ({ data: undefined, isLoading: false, isError: true }),
     }));
-    renderWithProviders(<WaterfallPage />);
+    renderWithProviders(<MyPage />);
     expect(screen.getByText("Failed to load")).toBeTruthy();
   });
 });
@@ -51,8 +50,9 @@ describe("WaterfallPage", () => {
 
 ### `apps/frontend/src/test/setup.ts`
 
-Global test setup — runs before every test file via `bunfig.toml`. It:
+Global test setup — preloaded before every test file, after `src/test/happydom.ts` (which registers the happy-dom globals). Both `bunfig.toml` and the isolated runner (`scripts/run-tests.ts`) pass these preloads. It:
 
+- Registers the `jest-dom` and `jest-axe` matchers
 - Starts the MSW server (`beforeAll`)
 - Resets handlers after each test (`afterEach`)
 - Clears DOM body (`afterEach`)
@@ -63,42 +63,16 @@ Global test setup — runs before every test file via `bunfig.toml`. It:
 
 ### `apps/frontend/src/test/msw/handlers.ts`
 
-All default mock handlers. Organised by route group:
+The default mock handlers. **They cover only legacy routes** — mostly from before the rebuild. There are no default handlers for waterfall, settings, gifts, planner, snapshots, forecast or review sessions. Tests for current features mock their hooks with `mock.module(...)`, or add `server.use(...)` overrides.
 
-| Group          | Routes                                                                       |
-| -------------- | ---------------------------------------------------------------------------- |
-| Auth           | CSRF, login, register, logout, refresh, `/api/auth/me`, sessions             |
-| Invites        | GET/POST `/api/auth/invite/:token`                                           |
-| Households     | GET/POST/PATCH `/api/households`, switch, invite, delete member/invite/leave |
-| Waterfall      | Summary, cashflow, CRUD income/committed/yearly/discretionary/savings        |
-| Wealth         | Summary, ISA allowance, CRUD accounts, valuation, history                    |
-| Settings       | GET/PATCH `/api/settings`                                                    |
-| Planner        | Purchases, year budget, gift persons/events, upcoming gifts, year records    |
-| Snapshots      | CRUD `/api/snapshots`                                                        |
-| Review session | CRUD `/api/review-session`                                                   |
-| Setup session  | CRUD `/api/setup-session`                                                    |
+| Group                    | Routes                                                                                  |
+| ------------------------ | --------------------------------------------------------------------------------------- |
+| Auth                     | CSRF token, login, register, logout, refresh, GET/PATCH `/api/auth/me`                  |
+| Invites                  | GET `/api/auth/invite/:token`, POST `.../accept` and `.../join`                         |
+| Households               | GET/POST `/api/households`, GET/PATCH/DELETE `/:id`, switch, invite, remove member/invite |
+| Legacy (pre-rebuild)     | accounts, transactions, goals, liabilities, assets, budgets, categories, recurring-rules, dashboard |
 
-**Exported fixtures** (importable in tests):
-
-```typescript
-import {
-  mockUser,
-  mockHousehold,
-  mockIncomeSource,
-  mockCommittedBill,
-  mockYearlyBill,
-  mockDiscretionaryCategory,
-  mockSavingsAllocation,
-  mockWaterfallSummary,
-  mockWealthAccount,
-  mockWealthSummary,
-  mockIsaAllowance,
-  mockSettings,
-  mockPurchaseItem,
-  mockGiftPerson,
-  mockSnapshot,
-} from "@/test/msw/handlers";
-```
+**Exported fixtures:** `mockUser`, `mockAccount`, `mockTransaction`, `mockGoal`, `mockEnhancedGoal`, `mockLiability`, `mockAsset`, `mockEnhancedAsset`, `mockRecurringRule`. For an authenticated user, prefer `mockUser` from `@/test/helpers/auth`.
 
 ### `apps/frontend/src/test/msw/server.ts`
 
@@ -112,8 +86,8 @@ it("handles empty waterfall", () => {
   server.use(
     http.get("/api/waterfall", () =>
       HttpResponse.json({
-        income: { total: 0, monthly: [], annual: [], oneOff: [] },
-        committed: { monthlyTotal: 0, bills: [], yearlyBills: [] },
+        income: { total: 0, byType: [], monthly: [], nonMonthly: [], oneOff: [] },
+        committed: { monthlyTotal: 0, monthlyAvg12: 0, bills: [], nonMonthlyBills: [] },
         discretionary: { total: 0, categories: [], savings: { total: 0, allocations: [] } },
         surplus: { amount: 0, percentOfIncome: 0 },
       })

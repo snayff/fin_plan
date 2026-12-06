@@ -1,23 +1,24 @@
 # Docker Troubleshooting
 
+All commands below target the dev stack. Use the root `bun run` scripts, or pass `-f docker-compose.dev.yml` to `docker compose`. A bare `docker compose` command reads `docker-compose.yml`, which is not the dev stack.
+
 ## Symptom: "column does not exist" after schema change
 
-Prisma generates its client into `node_modules/.prisma/client`. Because `node_modules` is a Docker named volume, changing `schema.prisma` on the host doesn't update the client inside the container — the container keeps serving the old generated types.
+The backend container regenerates the Prisma client every time it starts. Its start command runs `bun install`, `prisma migrate deploy`, `prisma generate` and the seed before launching the server. A container that is already running keeps the client it generated at start-up, so it does not see a new schema.
 
-**Fix:**
+**Fix:** restart the backend so the start command runs again.
 
 ```bash
-docker compose exec backend bunx prisma generate
-docker compose restart backend
+docker compose -f docker-compose.dev.yml restart backend
 ```
 
-**Prevention:** Always run `bun run db:migrate` (not just `prisma generate`) after schema changes — the migrate command regenerates the client as part of its flow.
+If that doesn't help, run `bun run restart`.
 
-**When to regenerate manually:**
+**When this happens:**
 
 - You pulled changes that include a schema update
 - You switched branches with a different schema version
-- Migration ran but the backend still errors on the new fields
+- You ran `bun run db:migrate`, but the running backend still errors on the new fields
 
 ## Symptom: port already in use on startup
 
@@ -39,28 +40,29 @@ Kill the conflicting process, or stop a previous compose session with `bun run s
 
 ```bash
 # Restart the affected service
-docker compose restart backend
-docker compose restart frontend
+docker compose -f docker-compose.dev.yml restart backend
+docker compose -f docker-compose.dev.yml restart frontend
 ```
 
 If that doesn't help, a full restart usually does: `bun run restart`.
 
 ## Symptom: nothing works after dependency changes
 
-Changing `package.json` requires a container rebuild — hot reload doesn't handle dependency installs.
+The `package.json` files are mounted into the containers, and each container runs `bun install` when it starts. A restart picks up new dependencies:
 
 ```bash
-docker compose build backend   # or frontend
 bun run restart
 ```
+
+Rebuild the images (`bun run docker:build`) only when a Dockerfile changes.
 
 ## Nuclear option: full clean slate
 
 Wipes all container data including the postgres volume — use only when everything else fails.
 
 ```bash
-docker compose down -v
+bun run docker:clean   # docker compose -f docker-compose.dev.yml down -v
 bun run start
 ```
 
-Then re-run migrations: `bun run db:migrate` and seed: `bun run db:seed`.
+On start, the backend applies all migrations and runs the seed, so the database is ready again without extra steps.

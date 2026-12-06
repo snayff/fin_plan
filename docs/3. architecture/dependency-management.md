@@ -13,7 +13,8 @@ needed.
 
 ## Cadence
 
-- **Weekly:** npm + github-actions, Mondays 06:00–09:00 Europe/London.
+- **Weekly:** npm, GitHub Actions and lock-file maintenance
+  (`lockFileMaintenance`), Mondays 06:00–09:00 Europe/London.
 - **Hold-back: 48 hours.** No non-security PR opens for a version that was
   published less than 48 hours ago. Cooldown applies per-package, per-version.
 - **Immediate:** security advisories bypass the 48h cooldown via the
@@ -24,7 +25,9 @@ needed.
 
 - **Dev-dependencies (minor/patch):** single grouped PR per week.
 - **Prod dependencies (minor/patch):** single grouped PR per week.
-- **GitHub Actions (minor/patch):** single grouped PR per week.
+- **GitHub Actions (minor/patch and SHA digest):** single grouped PR per week.
+  Actions are pinned by commit SHA; Renovate bumps the SHA and its version
+  comment together.
 - **Major bumps:** individual PRs (not grouped) so they get full attention.
 - **Security advisories:** always individual (default).
 
@@ -41,9 +44,8 @@ Minor and patch updates for these packages still flow through Renovate.
 
 ## Review Policy
 
-- **No auto-merge in this round.** Every Renovate PR requires human approval.
-  Auto-merge will be reconsidered once Playwright E2E (workflow roadmap
-  Group 3) provides behaviour-level confidence.
+- **No auto-merge.** `renovate.json` does not configure auto-merge, so every
+  Renovate PR needs human approval.
 - **CVE triage SLA: 48 hours.** Security advisory PRs must be reviewed and
   merged (or explicitly deferred with a documented reason) within 48 hours of
   the PR opening.
@@ -66,7 +68,8 @@ Accepted advisories live in `scripts/audit-allowlist.json`. To accept one:
 
 1. Assess the advisory: is the vulnerable code path reachable? Is it dev-only
    tooling? Is a compatible fixed version available (prefer upgrading)?
-2. Add an entry with the **GHSA id**, a **concrete reason**, and the **date**:
+2. Add an entry to the `advisories` array with the **GHSA id**, a **concrete
+   reason**, and the **date**:
    ```json
    { "id": "GHSA-xxxx-xxxx-xxxx", "reason": "why it is accepted", "added": "YYYY-MM-DD" }
    ```

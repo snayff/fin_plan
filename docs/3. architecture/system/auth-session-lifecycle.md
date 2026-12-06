@@ -86,4 +86,4 @@ Notes:
 
 ## Troubleshooting
 
-See [troubleshooting/auth.md](troubleshooting/auth.md) for symptom/cause/fix reference.
+See [troubleshooting/auth.md](../troubleshooting/auth.md) for symptom/cause/fix reference.
