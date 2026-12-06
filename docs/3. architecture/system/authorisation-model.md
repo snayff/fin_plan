@@ -6,14 +6,13 @@ Three-layer zero-trust authorisation. Every data request passes through all thre
 
 Runs as `preHandler` on every protected route (`authMiddleware`).
 
-1. Extract and verify JWT from `Authorization: Bearer <token>` header.
-2. Check token JTI against the in-memory blacklist (revoked tokens).
-3. Resolve user from database by `userId` from token payload.
-4. Resolve `activeHouseholdId` from the user record.
-5. **Zero Trust check:** Verify user is still a member of the active household via `Member` table lookup. If membership is gone, clear the stale `activeHouseholdId` and reject.
-6. Attach `request.user` (userId, email, name, role) and `request.householdId` to the request.
+1. Extract and verify JWT from `Authorization: Bearer <token>` header (verified once per request; the rate-limit key generator reuses the result).
+2. In parallel: check the token JTI against the persisted denylist (revoked tokens), and load the user with their memberships in one query.
+3. Resolve `activeHouseholdId` from the user record.
+4. **Zero Trust check:** Verify user is still a member of the active household using the memberships just loaded. If the pointer is null or stale, repair it to the earliest remaining membership (or null if there is none) and reject this request, so a request never silently lands in a different household.
+5. Attach `request.user` (userId, email, name, role) and `request.householdId` to the request.
 
-A lightweight variant (`userOnlyAuth`) skips household resolution for routes that operate outside a household context (e.g. creating or listing households).
+The user-scoped variant (`userOnlyAuth`) runs steps 1–2, repairs a null or stale pointer the same way, and never rejects for lack of a household. Use it for routes that act on the user rather than a household: `/auth/me`, logout, change-password, sessions, listing/creating households, switch, rename, leave, and invite join. A user with no household (just registered, or whose households were all deleted) must always be able to reach these.
 
 **Source:** `apps/backend/src/middleware/auth.middleware.ts`
 
@@ -22,6 +21,26 @@ A lightweight variant (`userOnlyAuth`) skips household resolution for routes tha
 1. Validate request body/params/query with Zod schemas.
 2. Pass `req.householdId!` (set by middleware) to the service layer.
 3. **Never accept `householdId` from URL params or request body for data scoping.** The middleware-resolved value is the only trusted source.
+
+### `/households/:id` routes
+
+The URL id is treated one of two ways:
+
+- **Active-household routes** (details, delete, invite, members, invites, member roles, member profiles) use `authMiddleware`, call `assertActiveHousehold(id, req.householdId)` (404 on mismatch), and pass `req.householdId` to the service.
+- **Target routes** (switch, rename, leave) name a household the caller acts on, active or not. They use `userOnlyAuth`; the service checks membership of that household with `requireMembership`/`requireOwnerOrAdmin` (404 for "not found" and "not a member" alike), and the audit context is `actorCtxFor(req, id)` so the row lands in that household.
+
+## Authorisation Module
+
+`apps/backend/src/services/authorisation.ts` is the one place that decides whether a user may act on a household. Routes and services call it rather than querying `member` and comparing roles inline:
+
+| Guard | Use |
+| --- | --- |
+| `assertActiveHousehold(urlId, req.householdId)` | URL id must be the active household; 404 otherwise |
+| `assertRole(role, roles)` / `assertOwnerOrAdmin(role)` | Role already resolved by `authMiddleware` |
+| `requireMembership(householdId, userId)` | Loads the membership; 404 for a non-member |
+| `requireOwner` / `requireOwnerOrAdmin` | Membership (404) then role (403) |
+
+A member without the required role gets `AuthorizationError` (403): they already know the household exists, so this reveals nothing.
 
 ## Layer 3: Service
 

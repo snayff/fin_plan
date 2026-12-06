@@ -7,9 +7,10 @@ import type {
 import { z } from "zod";
 import { authService } from "../services/auth.service";
 import { auditEvent } from "../services/audit.service";
-import { authMiddleware, userOnlyAuth } from "../middleware/auth.middleware";
+import { userOnlyAuth } from "../middleware/auth.middleware";
 import { blacklistToken } from "../utils/tokenBlacklist";
 import { setRefreshTokenCookie, clearRefreshTokenCookie } from "../lib/refresh-cookie";
+import { replyWithSession } from "../lib/session-reply";
 import { decodeToken } from "../utils/jwt";
 import { NotFoundError, ValidationError } from "../utils/errors";
 import { MAX_PASSWORD_LENGTH } from "../utils/password";
@@ -138,11 +139,7 @@ export async function authRoutes(fastify: FastifyInstance) {
       ...requestContext(request),
     });
 
-    // Set refresh token in httpOnly cookie
-    setRefreshTokenCookie(reply, result.refreshToken, { rememberMe: false });
-
-    const { refreshToken: _rt, ...publicResult } = result;
-    return reply.status(201).send(publicResult);
+    return replyWithSession(reply, result, { rememberMe: false, statusCode: 201 });
   });
 
   /**
@@ -169,13 +166,7 @@ export async function authRoutes(fastify: FastifyInstance) {
         ...ctx,
       });
 
-      // Set refresh token in httpOnly cookie
-      setRefreshTokenCookie(reply, result.refreshToken, {
-        rememberMe: body.rememberMe,
-      });
-
-      const { refreshToken: _rt, ...publicResult } = result;
-      return reply.status(200).send(publicResult);
+      return replyWithSession(reply, result, { rememberMe: body.rememberMe, statusCode: 200 });
     } catch (error) {
       // Attribute the failed attempt to the targeted account when the email
       // matches an existing user. Best-effort only — the client response
@@ -294,7 +285,7 @@ export async function authRoutes(fastify: FastifyInstance) {
    */
   fastify.post(
     "/logout",
-    { onRequest: csrfProtection, preHandler: authMiddleware },
+    { onRequest: csrfProtection, preHandler: userOnlyAuth },
     async (request, reply) => {
       const userId = request.user!.userId;
 
@@ -327,7 +318,7 @@ export async function authRoutes(fastify: FastifyInstance) {
    */
   fastify.post(
     "/change-password",
-    { onRequest: csrfProtection, preHandler: authMiddleware },
+    { onRequest: csrfProtection, preHandler: userOnlyAuth },
     async (request, reply) => {
       const userId = request.user!.userId;
       const body = changePasswordSchema.parse(request.body);
@@ -356,6 +347,10 @@ export async function authRoutes(fastify: FastifyInstance) {
    * Request a password-reset email (SEC-2). Always returns the same generic
    * 200 response regardless of whether the account exists — no enumeration.
    * When the account exists, a single-use, 1-hour reset token is emailed.
+   *
+   * Both outcomes do the same awaited work (one lookup, one audit write) so
+   * response time does not depend on the account existing. The email is sent
+   * in the background and its failure is only logged.
    */
   fastify.post("/forgot-password", forgotPasswordOpts, async (request, reply) => {
     const body = forgotPasswordSchema.parse(request.body);
@@ -364,16 +359,17 @@ export async function authRoutes(fastify: FastifyInstance) {
     const result = await authService.createPasswordResetToken(body.email);
 
     if (result) {
-      // Fire the email + audit only when an account matched. Both are wrapped so
-      // a mail/audit failure never changes the generic response the client sees.
-      await sendPasswordResetEmail(result.email, result.token, request.log);
-      await auditEvent({
-        action: "PASSWORD_RESET_REQUEST",
-        resource: "user",
-        metadata: { email: result.email },
-        ...ctx,
+      void sendPasswordResetEmail(result.email, result.token, request.log).catch((err: unknown) => {
+        request.log.error({ err }, "Password reset email failed");
       });
     }
+
+    await auditEvent({
+      action: "PASSWORD_RESET_REQUEST",
+      resource: "user",
+      metadata: { email: body.email.trim().toLowerCase(), matched: result !== null },
+      ...ctx,
+    });
 
     return reply
       .status(200)
@@ -408,7 +404,7 @@ export async function authRoutes(fastify: FastifyInstance) {
    * GET /api/auth/sessions
    * List active sessions for the current user
    */
-  fastify.get("/sessions", { preHandler: authMiddleware }, async (request, reply) => {
+  fastify.get("/sessions", { preHandler: userOnlyAuth }, async (request, reply) => {
     const userId = request.user!.userId;
     const sessions = await authService.getUserSessions(userId);
     return reply.send({ sessions });
@@ -418,7 +414,7 @@ export async function authRoutes(fastify: FastifyInstance) {
    * DELETE /api/auth/sessions/:familyId
    * Revoke a specific session
    */
-  fastify.delete("/sessions/:familyId", { preHandler: authMiddleware }, async (request, reply) => {
+  fastify.delete("/sessions/:familyId", { preHandler: userOnlyAuth }, async (request, reply) => {
     const userId = request.user!.userId;
     const { familyId } = request.params as { familyId: string };
 
@@ -442,7 +438,7 @@ export async function authRoutes(fastify: FastifyInstance) {
    * DELETE /api/auth/sessions
    * Revoke all sessions (logout everywhere)
    */
-  fastify.delete("/sessions", { preHandler: authMiddleware }, async (request, reply) => {
+  fastify.delete("/sessions", { preHandler: userOnlyAuth }, async (request, reply) => {
     const userId = request.user!.userId;
 
     await authService.revokeAllUserTokens(userId);

@@ -48,18 +48,18 @@ describe("authService.register", () => {
     expect(result.accessToken).toBe("test-token");
   });
 
-  it("throws on 409 conflict when email already exists", async () => {
+  it("surfaces the backend's generic registration failure", async () => {
     server.use(
       http.post("/api/auth/register", () =>
         HttpResponse.json(
-          { error: { code: "EMAIL_ALREADY_EXISTS", message: "Email in use" } },
-          { status: 409 }
+          { error: { code: "VALIDATION_ERROR", message: "Registration failed" } },
+          { status: 400 }
         )
       )
     );
     await expect(
       authService.register({ email: "existing@example.com", password: "password", name: "User" })
-    ).rejects.toMatchObject({ statusCode: 409 });
+    ).rejects.toMatchObject({ statusCode: 400, message: "Registration failed" });
   });
 });
 

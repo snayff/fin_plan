@@ -6,7 +6,7 @@ import helmet from "@fastify/helmet";
 import compress from "@fastify/compress";
 import rateLimit from "@fastify/rate-limit";
 import { config } from "./config/env";
-import { verifyAccessToken } from "./utils/jwt";
+import { verifiedAccessTokenPayload } from "./middleware/auth.middleware";
 import { authRoutes } from "./routes/auth.routes";
 import { householdRoutes } from "./routes/households";
 import { inviteRoutes } from "./routes/invite";
@@ -93,9 +93,9 @@ export async function buildApp(opts?: { logger?: boolean | object }): Promise<Fa
       // Rate-limit per authenticated user so household members on the same IP don't share a bucket
       keyGenerator: (req: FastifyRequest) => {
         try {
-          const auth = req.headers.authorization;
-          if (auth?.startsWith("Bearer ")) {
-            const payload = verifyAccessToken(auth.slice(7));
+          if (req.headers.authorization?.startsWith("Bearer ")) {
+            // Cached on the request, so authMiddleware does not verify it again.
+            const payload = verifiedAccessTokenPayload(req);
             if (payload.userId) return `user:${payload.userId}`;
           }
         } catch {

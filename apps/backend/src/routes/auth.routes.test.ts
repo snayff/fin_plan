@@ -896,6 +896,49 @@ describe("POST /api/auth/forgot-password", () => {
     expect(mockSendPasswordResetEmail).not.toHaveBeenCalled();
   });
 
+  it("audits the request whether or not the account exists", async () => {
+    (authService.createPasswordResetToken as any).mockResolvedValue({
+      token: "signed-token",
+      email: "user@test.com",
+    });
+    await postWithCsrf("/api/auth/forgot-password", { payload: { email: "user@test.com" } });
+    (authService.createPasswordResetToken as any).mockResolvedValue(null);
+    await postWithCsrf("/api/auth/forgot-password", { payload: { email: "nobody@test.com" } });
+
+    const resetAudits = mockAuditLog.mock.calls.filter(
+      (c: any[]) => c[0]?.action === "PASSWORD_RESET_REQUEST"
+    );
+    expect(resetAudits).toHaveLength(2);
+  });
+
+  it("does not wait for the email to send before responding", async () => {
+    (authService.createPasswordResetToken as any).mockResolvedValue({
+      token: "signed-token",
+      email: "user@test.com",
+    });
+    mockSendPasswordResetEmail.mockImplementationOnce(() => new Promise<void>(() => {}));
+
+    const response = await postWithCsrf("/api/auth/forgot-password", {
+      payload: { email: "user@test.com" },
+    });
+
+    expect(response.statusCode).toBe(200);
+  });
+
+  it("still returns the generic 200 when the email send fails", async () => {
+    (authService.createPasswordResetToken as any).mockResolvedValue({
+      token: "signed-token",
+      email: "user@test.com",
+    });
+    mockSendPasswordResetEmail.mockImplementationOnce(() => Promise.reject(new Error("smtp down")));
+
+    const response = await postWithCsrf("/api/auth/forgot-password", {
+      payload: { email: "user@test.com" },
+    });
+
+    expect(response.statusCode).toBe(200);
+  });
+
   it("returns 400 for a malformed email", async () => {
     const response = await postWithCsrf("/api/auth/forgot-password", {
       payload: { email: "not-an-email" },
@@ -974,5 +1017,43 @@ describe("POST /api/auth/reset-password", () => {
     });
 
     expect(response.statusCode).toBe(403);
+  });
+});
+
+describe("user-scoped auth routes work without an active household", () => {
+  beforeEach(() => {
+    (authMiddleware as any).mockImplementation(async () => {
+      throw new AuthenticationError("No active household");
+    });
+  });
+
+  it("POST /logout", async () => {
+    const response = await postWithCsrf("/api/auth/logout", {
+      headers: { authorization: "Bearer token" },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(authService.revokeAllUserTokens).toHaveBeenCalledWith("user-1");
+  });
+
+  it("POST /change-password", async () => {
+    const response = await postWithCsrf("/api/auth/change-password", {
+      headers: { authorization: "Bearer token" },
+      payload: { currentPassword: "old-password-123", newPassword: "new-password-1234" },
+    });
+    expect(response.statusCode).toBe(200);
+  });
+
+  it("GET /sessions, DELETE /sessions/:familyId and DELETE /sessions", async () => {
+    const headers = { authorization: "Bearer token" };
+    expect(
+      (await app.inject({ method: "GET", url: "/api/auth/sessions", headers })).statusCode
+    ).toBe(200);
+    expect(
+      (await app.inject({ method: "DELETE", url: "/api/auth/sessions/family-1", headers }))
+        .statusCode
+    ).toBe(200);
+    expect(
+      (await app.inject({ method: "DELETE", url: "/api/auth/sessions", headers })).statusCode
+    ).toBe(200);
   });
 });

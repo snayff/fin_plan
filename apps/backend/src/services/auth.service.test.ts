@@ -112,11 +112,45 @@ describe("authService.register", () => {
     ).rejects.toThrow("Password must be at most 128 characters");
   });
 
-  it("throws ConflictError for duplicate email", async () => {
+  it("fails a duplicate email with the generic 400 registration error, not a 409", async () => {
     prismaMock.user.findUnique.mockResolvedValue(buildUser());
-    await expect(authService.register(validInput)).rejects.toThrow(
-      "Registration could not be completed. Please try again or log in."
-    );
+    const rejection = authService.register(validInput);
+    await expect(rejection).rejects.toMatchObject({
+      name: "ValidationError",
+      statusCode: 400,
+      message: "Registration failed",
+    });
+    expect(prismaMock.user.create).not.toHaveBeenCalled();
+  });
+
+  it("hashes the password even when the email is taken, so both outcomes cost the same", async () => {
+    prismaMock.user.findUnique.mockResolvedValue(buildUser());
+    await authService.register(validInput).catch(() => {});
+    expect(hashPassword).toHaveBeenCalledTimes(1);
+  });
+
+  it("records rememberMe and request metadata on the login session", async () => {
+    prismaMock.user.findUnique.mockResolvedValue(buildUser());
+    (verifyPassword as any).mockResolvedValue(true);
+    prismaMock.refreshToken.create.mockResolvedValue({});
+
+    const result = await authService.login({
+      email: "test@test.com",
+      password: "validpassword1",
+      rememberMe: true,
+      ipAddress: "10.0.0.1",
+      userAgent: "agent",
+    });
+
+    expect(prismaMock.refreshToken.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        rememberMe: true,
+        ipAddress: "10.0.0.1",
+        userAgent: "agent",
+      }),
+    });
+    expect(result.user).not.toHaveProperty("twoFactorSecret");
+    expect(result.user).not.toHaveProperty("passwordHash");
   });
 
   it("sets default preferences", async () => {

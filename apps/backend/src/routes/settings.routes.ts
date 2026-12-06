@@ -3,7 +3,7 @@ import { authMiddleware } from "../middleware/auth.middleware.js";
 import { settingsService } from "../services/settings.service.js";
 import { updateSettingsSchema } from "@finplan/shared";
 import { actorCtx } from "../lib/actor-ctx.js";
-import { assertOwnerOrAdmin } from "../services/household.service.js";
+import { assertOwnerOrAdmin } from "../services/authorisation.js";
 
 export async function settingsRoutes(fastify: FastifyInstance) {
   const pre = { preHandler: [authMiddleware] };

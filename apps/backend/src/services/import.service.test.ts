@@ -35,7 +35,7 @@ mock.module("./export.service", () => ({
 }));
 
 import { importService } from "./import.service";
-import { AuthorizationError, ValidationError } from "../utils/errors";
+import { AuthorizationError, NotFoundError, ValidationError } from "../utils/errors";
 
 beforeEach(() => resetPrismaMocks());
 
@@ -107,11 +107,11 @@ describe("importService.importHousehold", () => {
     ).rejects.toThrow(AuthorizationError);
   });
 
-  it("rejects overwrite when caller is not a member at all", async () => {
+  it("masks overwrite by a non-member as not found", async () => {
     prismaMock.member.findFirst.mockResolvedValue(null);
     await expect(
       importService.importHousehold("h1", "u1", minimalExport, "overwrite")
-    ).rejects.toThrow(AuthorizationError);
+    ).rejects.toThrow(NotFoundError);
   });
 
   it("create_new happy path creates a new household owned by caller", async () => {

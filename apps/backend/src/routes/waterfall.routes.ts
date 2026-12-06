@@ -27,7 +27,7 @@ import {
 import { periodService } from "../services/period.service.js";
 import { prisma } from "../config/database.js";
 import { NotFoundError } from "../utils/errors.js";
-import { assertOwnerOrAdmin } from "../services/household.service.js";
+import { assertOwnerOrAdmin } from "../services/authorisation.js";
 
 // Route-param schemas — bound the free-text id segments so a malformed id
 // surfaces as a consistent 400 instead of reaching Prisma raw (#SEC-6). The
