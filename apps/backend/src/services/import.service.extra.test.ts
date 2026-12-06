@@ -22,8 +22,15 @@ describe("importService.validateImportData — duplicate members", () => {
 describe("importService.restoreFromBackup — guards", () => {
   const owner = { id: "m-1", householdId: "hh-1", userId: "u-1", role: "owner" } as any;
 
-  it("rejects callers who are not the household owner", async () => {
+  it("masks a non-member caller as not found", async () => {
     prismaMock.member.findFirst.mockResolvedValue(null);
+    await expect(importService.restoreFromBackup("hh-1", "u-1", "b-1")).rejects.toThrow(
+      NotFoundError
+    );
+  });
+
+  it("rejects members who are not the household owner", async () => {
+    prismaMock.member.findFirst.mockResolvedValue({ ...owner, role: "admin" });
     await expect(importService.restoreFromBackup("hh-1", "u-1", "b-1")).rejects.toThrow(
       AuthorizationError
     );

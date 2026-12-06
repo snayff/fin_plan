@@ -15,6 +15,7 @@ mock.module("./subcategory.service.js", () => ({
 }));
 
 const { householdService } = await import("./household.service.js");
+const { audited } = await import("./audit.service.js");
 
 const ctx = {
   householdId: "hh-1",
@@ -87,7 +88,7 @@ describe("householdService.joinViaInvite", () => {
     expect(result).toMatchObject({ id: "hh-invited" });
   });
 
-  it("joins via the plain transaction branch when no ctx is provided", async () => {
+  it("audits the join under the invited household, not the caller's active one", async () => {
     prismaMock.householdInvite.findUnique.mockResolvedValue(validInvite() as any);
     prismaMock.user.findUnique.mockResolvedValue({
       id: "u-2",
@@ -98,16 +99,15 @@ describe("householdService.joinViaInvite", () => {
     prismaMock.member.create.mockResolvedValue({ id: "mem-1" } as any);
     prismaMock.user.update.mockResolvedValue({} as any);
     prismaMock.householdInvite.update.mockResolvedValue({} as any);
-    // joinViaInvite (no ctx) calls prisma.$transaction([...]) with an array of promises
-    prismaMock.$transaction.mockImplementation((arg: unknown) =>
-      Array.isArray(arg)
-        ? Promise.all(arg)
-        : (arg as (tx: typeof prismaMock) => unknown)(prismaMock)
-    );
 
-    const result = await householdService.joinViaInvite("tok", "u-2");
-    expect(result).toMatchObject({ id: "hh-invited" });
-    expect(prismaMock.member.create).toHaveBeenCalled();
+    await householdService.joinViaInvite("tok", "u-2", ctx);
+
+    expect(audited).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        action: "JOIN_VIA_INVITE",
+        ctx: expect.objectContaining({ householdId: "hh-invited", actorId: "u-1" }),
+      })
+    );
   });
 
   it("rejects when the existing user cannot be found", async () => {
@@ -162,35 +162,35 @@ describe("householdService.acceptInvite — validation branches", () => {
   it("rejects a password shorter than 12 characters", async () => {
     prismaMock.householdInvite.findUnique.mockResolvedValue(validInvite() as any);
     await expect(
-      householdService.acceptInvite("tok", {
-        name: "Bob",
-        email: "bob@example.com",
-        password: "short",
-      })
+      householdService.acceptInvite(
+        "tok",
+        { name: "Bob", email: "bob@example.com", password: "short" },
+        {}
+      )
     ).rejects.toMatchObject({ name: "ValidationError" });
   });
 
   it("rejects when the email does not match the invite", async () => {
     prismaMock.householdInvite.findUnique.mockResolvedValue(validInvite() as any);
     await expect(
-      householdService.acceptInvite("tok", {
-        name: "Bob",
-        email: "wrong@example.com",
-        password: "a-very-long-password",
-      })
+      householdService.acceptInvite(
+        "tok",
+        { name: "Bob", email: "wrong@example.com", password: "a-very-long-password" },
+        {}
+      )
     ).rejects.toMatchObject({ name: "ValidationError" });
   });
 
-  it("rejects when an account with the email already exists", async () => {
+  it("rejects an existing account's email with the generic registration error", async () => {
     prismaMock.householdInvite.findUnique.mockResolvedValue(validInvite() as any);
     prismaMock.user.findUnique.mockResolvedValue({ id: "existing" } as any);
-    await expect(
-      householdService.acceptInvite("tok", {
-        name: "Bob",
-        email: "bob@example.com",
-        password: "a-very-long-password",
-      })
-    ).rejects.toMatchObject({ name: "ConflictError" });
+    const rejection = householdService.acceptInvite(
+      "tok",
+      { name: "Bob", email: "bob@example.com", password: "a-very-long-password" },
+      {}
+    );
+    await expect(rejection).rejects.toMatchObject({ name: "ValidationError" });
+    await expect(rejection).rejects.toThrow(/^Registration failed/);
   });
 });
 

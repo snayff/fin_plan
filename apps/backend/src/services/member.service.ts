@@ -9,7 +9,7 @@ import type { CreateMemberInput, UpdateMemberInput } from "@finplan/shared";
 import { AuditAction } from "@finplan/shared";
 import { audited, auditEventTx } from "./audit.service.js";
 import type { ActorCtx } from "./audit.service.js";
-import { assertCallerOwnerOrAdmin } from "./household.service.js";
+import { requireOwnerOrAdmin } from "./authorisation.js";
 
 export const memberService = {
   async createMember(
@@ -18,7 +18,7 @@ export const memberService = {
     data: CreateMemberInput,
     ctx: ActorCtx
   ) {
-    await assertCallerOwnerOrAdmin(householdId, callerUserId);
+    await requireOwnerOrAdmin(householdId, callerUserId);
 
     try {
       const created = await audited({
@@ -85,7 +85,7 @@ export const memberService = {
     // owner-or-admin authority (the household capability matrix).
     const isSelf = member.userId !== null && member.userId === callerUserId;
     if (!isSelf) {
-      await assertCallerOwnerOrAdmin(householdId, callerUserId);
+      await requireOwnerOrAdmin(householdId, callerUserId);
     }
 
     try {
@@ -127,7 +127,7 @@ export const memberService = {
     ctx: ActorCtx,
     reassignToMemberId?: string
   ) {
-    await assertCallerOwnerOrAdmin(householdId, callerUserId);
+    await requireOwnerOrAdmin(householdId, callerUserId);
 
     const member = await prisma.member.findUnique({ where: { id: memberId } });
     if (!member || member.householdId !== householdId) {

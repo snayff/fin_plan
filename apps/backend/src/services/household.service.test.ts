@@ -21,7 +21,8 @@ mock.module("../utils/password", () => ({
   TIMING_EQUALIZATION_HASH: "$2b$12$mockedTimingEqualizationHash",
 }));
 
-import { householdService, assertOwnerOrAdmin, updateMemberRole } from "./household.service";
+import { householdService, updateMemberRole } from "./household.service";
+import { assertOwnerOrAdmin } from "./authorisation";
 import { AuthorizationError, ConflictError, NotFoundError, ValidationError } from "../utils/errors";
 
 beforeEach(() => {
@@ -173,10 +174,10 @@ describe("householdService.switchHousehold", () => {
     );
   });
 
-  it("throws AuthorizationError when user is not a member", async () => {
+  it("throws NotFoundError when user is not a member", async () => {
     prismaMock.member.findFirst.mockResolvedValue(null);
     await expect(householdService.switchHousehold("user-1", "household-1")).rejects.toThrow(
-      AuthorizationError
+      NotFoundError
     );
   });
 });
@@ -205,11 +206,11 @@ describe("householdService.getHouseholdDetails", () => {
     expect((result as any)!.memberProfiles).toHaveLength(1);
   });
 
-  it("throws AuthorizationError when requester is not a member", async () => {
+  it("throws NotFoundError when requester is not a member", async () => {
     prismaMock.member.findFirst.mockResolvedValue(null);
     await expect(
       householdService.getHouseholdDetails("household-1", "outsider-user")
-    ).rejects.toThrow(AuthorizationError);
+    ).rejects.toThrow(NotFoundError);
   });
 });
 
@@ -251,12 +252,12 @@ describe("householdService.renameHousehold", () => {
     ).rejects.toThrow(AuthorizationError);
   });
 
-  it("throws AuthorizationError when caller is not a member", async () => {
+  it("throws NotFoundError when caller is not a member", async () => {
     const ctx = { householdId: "household-1", actorId: "outsider", actorName: "Outsider" };
     prismaMock.member.findFirst.mockResolvedValue(null);
     await expect(
       householdService.renameHousehold("household-1", "outsider", "New Name", ctx)
-    ).rejects.toThrow(AuthorizationError);
+    ).rejects.toThrow(NotFoundError);
   });
 });
 
@@ -324,13 +325,13 @@ describe("householdService.removeMember", () => {
     ).rejects.toThrow(AuthorizationError);
   });
 
-  it("throws AuthorizationError when caller is not a member", async () => {
+  it("throws NotFoundError when caller is not a member", async () => {
     const ctx = { householdId: "household-1", actorId: "outsider", actorName: "Outsider" };
     prismaMock.member.findFirst.mockResolvedValue(null);
 
     await expect(
       householdService.removeMember("household-1", "outsider", "member-1", ctx)
-    ).rejects.toThrow(AuthorizationError);
+    ).rejects.toThrow(NotFoundError);
   });
 });
 
@@ -708,11 +709,11 @@ describe("householdService.acceptInvite", () => {
     prismaMock.householdInvite.findUnique.mockResolvedValue(invite);
 
     await expect(
-      householdService.acceptInvite("valid-token", {
-        name: "Alice",
-        email: "other@example.com",
-        password: "verysecure123",
-      })
+      householdService.acceptInvite(
+        "valid-token",
+        { name: "Alice", email: "other@example.com", password: "verysecure123" },
+        {}
+      )
     ).rejects.toThrow(ValidationError);
   });
 });
@@ -729,9 +730,12 @@ describe("householdService.joinViaInvite", () => {
       buildUser({ id: "user-1", email: "wrong@example.com" })
     );
 
-    await expect(householdService.joinViaInvite("valid-token", "user-1")).rejects.toThrow(
-      ValidationError
-    );
+    await expect(
+      householdService.joinViaInvite("valid-token", "user-1", {
+        actorId: "user-1",
+        actorName: "Test",
+      })
+    ).rejects.toThrow(ValidationError);
   });
 });
 
@@ -1045,11 +1049,11 @@ describe("householdService.acceptInvite with audit", () => {
     prismaMock.subcategory.createMany.mockResolvedValue({ count: 16 });
     prismaMock.refreshToken.create.mockResolvedValue({} as any);
 
-    await householdService.acceptInvite("valid-token", {
-      name: "Alice",
-      email: "invitee@example.com",
-      password: "verysecure123",
-    });
+    await householdService.acceptInvite(
+      "valid-token",
+      { name: "Alice", email: "invitee@example.com", password: "verysecure123" },
+      {}
+    );
 
     expect(prismaMock.subcategory.createMany).toHaveBeenCalledTimes(1);
     const seedCall = prismaMock.subcategory.createMany.mock.calls[0]![0] as any;
@@ -1089,11 +1093,11 @@ describe("householdService.acceptInvite with audit", () => {
     prismaMock.subcategory.createMany.mockResolvedValue({ count: 16 });
     prismaMock.refreshToken.create.mockResolvedValue({} as any);
 
-    await householdService.acceptInvite("valid-token", {
-      name: "Alice",
-      email: "invitee@example.com",
-      password: "verysecure123",
-    });
+    await householdService.acceptInvite(
+      "valid-token",
+      { name: "Alice", email: "invitee@example.com", password: "verysecure123" },
+      {}
+    );
 
     // Placeholder is linked to the new user…
     expect(prismaMock.member.update).toHaveBeenCalledWith(
@@ -1128,6 +1132,7 @@ describe("householdService.delete", () => {
     prismaMock.snapshot.count.mockResolvedValue(0);
     prismaMock.purchaseItem.count.mockResolvedValue(0);
     prismaMock.household.delete.mockResolvedValue({} as any);
+    prismaMock.user.findMany.mockResolvedValue([]);
     prismaMock.auditLog.create.mockResolvedValue({} as any);
 
     const ctx = { householdId: "hh-1", actorId: "user-1", actorName: "Alice" };
@@ -1278,6 +1283,7 @@ describe("householdService.delete", () => {
     });
     prismaMock.auditLog.create.mockResolvedValue({} as any);
     prismaMock.household.delete.mockResolvedValue({} as any);
+    prismaMock.user.findMany.mockResolvedValue([]);
 
     await householdService.delete("household-1", actor);
 
@@ -1319,10 +1325,10 @@ describe("householdService.delete", () => {
     expect(prismaMock.auditLog.create).not.toHaveBeenCalled();
   });
 
-  it("throws AuthorizationError when caller is not a member at all", async () => {
+  it("throws NotFoundError when caller is not a member at all", async () => {
     prismaMock.member.findFirst.mockResolvedValue(null);
 
-    await expect(householdService.delete("household-1", actor)).rejects.toThrow(AuthorizationError);
+    await expect(householdService.delete("household-1", actor)).rejects.toThrow(NotFoundError);
     expect(prismaMock.household.delete).not.toHaveBeenCalled();
   });
 });

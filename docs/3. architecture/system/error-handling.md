@@ -48,7 +48,8 @@ Prisma error details (`prismaCode`) are also hidden in production. Never change 
 All login and registration failures must use generic messages. Never reveal whether an account exists:
 
 - "Invalid credentials" — not "User not found" or "Wrong password"
-- "Registration failed" — not "Email already taken" (use `ConflictError` only for non-auth contexts)
+- "Registration failed" — not "Email already taken" (use `ConflictError` only for non-auth contexts). Register and invite accept both return this as a 400 `ValidationError`, and hash the password before the existence check so both outcomes take the same time.
+- Forgot-password does the same awaited work (lookup + audit) whether or not the account exists; the email is sent in the background.
 
 ## Ownership Errors
 

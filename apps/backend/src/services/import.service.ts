@@ -1,12 +1,12 @@
 import { prisma } from "../config/database.js";
 import {
-  AuthorizationError,
   ConflictError,
   NotFoundError,
   ValidationError,
   isUniqueConstraintError,
 } from "../utils/errors.js";
 import { exportService } from "./export.service.js";
+import { requireOwner } from "./authorisation.js";
 import { auditEventTx, type ActorCtx } from "./audit.service.js";
 import { AuditAction } from "@finplan/shared";
 import {
@@ -27,11 +27,7 @@ import {
  */
 
 async function assertOwner(householdId: string, userId: string) {
-  const member = await prisma.member.findFirst({ where: { householdId, userId } });
-  if (!member || member.role !== "owner") {
-    throw new AuthorizationError("Only household owners can import data");
-  }
-  return member;
+  await requireOwner(householdId, userId, "Only household owners can import data");
 }
 
 /**

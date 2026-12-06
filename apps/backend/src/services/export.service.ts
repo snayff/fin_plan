@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../config/database.js";
-import { AuthorizationError, NotFoundError } from "../utils/errors.js";
+import { NotFoundError } from "../utils/errors.js";
+import { requireOwner } from "./authorisation.js";
 import {
   AuditAction,
   CURRENT_EXPORT_SCHEMA_VERSION,
@@ -14,10 +15,7 @@ import { auditEvent, type ActorCtx } from "./audit.service.js";
  * Export is owner-only — admins and members cannot trigger full data export.
  */
 async function assertExportAccess(householdId: string, userId: string): Promise<void> {
-  const member = await prisma.member.findFirst({ where: { householdId, userId } });
-  if (!member || member.role !== "owner") {
-    throw new AuthorizationError("Only household owners can export data");
-  }
+  await requireOwner(householdId, userId, "Only household owners can export data");
 }
 
 /**
