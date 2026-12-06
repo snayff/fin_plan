@@ -52,8 +52,12 @@ Minor and patch updates for these packages still flow through Renovate.
 
 ## CI Audit Gate
 
-The `security-audit` CI job runs `bun scripts/check-audit.ts`, which wraps
-`bun audit --json` with severity gating:
+The Security Audit workflow (`.github/workflows/security-audit.yml`) runs
+`bun scripts/check-audit.ts`, which wraps `bun audit --json` with severity
+gating. It runs daily, on PRs and `stage` pushes that change a `package.json`,
+`bun.lock` or the gate itself, and from `ci.yml` on push to `production`. It
+does not run on every PR: a newly published advisory would otherwise turn
+unrelated PRs red. The daily run surfaces those instead.
 
 - **High/critical advisories fail the build** unless explicitly accepted.
 - **Moderate/low advisories are reported** in the job log but never fail CI.

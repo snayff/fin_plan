@@ -73,12 +73,23 @@ The server's SSH host key is stored in `COOLIFY_HOST_KEY` and written to `known_
 
 ## CI Workflow (`ci.yml` deploy job)
 
+> **Currently disabled.** The job is set to `if: false` until the self-hosted runner in `docs/4. planning/_future/ci-self-hosted-runner/plan.md` lands. Re-enabling it means restoring the condition shown below.
+
 ```yaml
 deploy:
   name: Deploy to Coolify
   runs-on: ubuntu-latest
   if: github.event_name == 'push' && github.ref == 'refs/heads/production'
-  needs: [lint-and-typecheck, test, check-compile, security-audit]
+  needs:
+    [
+      lint-and-typecheck,
+      test,
+      check-compile,
+      security-audit,
+      privacy-scan,
+      frontend-perf-size,
+      frontend-perf-lhci,
+    ]
   environment: PROD
 
   steps:
@@ -93,7 +104,7 @@ deploy:
       run: ssh -i ~/.ssh/deploy_key -o ConnectTimeout=10 "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}"
 ```
 
-The `needs:` list gates the deploy on the lint/type-check, test, compile, and dependency-audit jobs — a direct push to the production branch cannot deploy unless those jobs pass on that push.
+The `needs:` list gates the deploy on every check job (lint/type-check, test, compile, dependency audit, privacy scan, bundle size and Lighthouse) — a direct push to the production branch cannot deploy unless those jobs pass on that push.
 
 ## If You Need to Rotate the Key
 

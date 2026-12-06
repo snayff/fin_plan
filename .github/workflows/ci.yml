@@ -23,14 +23,14 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.3"
 
       - name: Cache bun dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.bun/install/cache
           key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
@@ -79,14 +79,14 @@ jobs:
       CORS_ORIGIN: http://localhost:3000
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.3"
 
       - name: Cache bun dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.bun/install/cache
           key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
@@ -113,6 +113,10 @@ jobs:
       - name: Shared tests with coverage
         run: cd packages/shared && bun run test:coverage
 
+      # Unit tests for the CI gate scripts themselves (audit, coverage, lcov).
+      - name: Root script tests
+        run: bun run test:scripts
+
       # Merges every package's lcov into true whole-codebase coverage and
       # enforces the per-package floor + ratchet (see coverage-baseline.json).
       - name: Check coverage floor & ratchet
@@ -120,7 +124,7 @@ jobs:
 
       - name: Upload coverage artefact
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: coverage-report
           path: coverage-current.json
@@ -147,14 +151,14 @@ jobs:
       E2E_API_URL: http://localhost:3001
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.3"
 
       - name: Cache bun dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.bun/install/cache
           key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
@@ -164,7 +168,7 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Cache Playwright browsers
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('apps/frontend/package.json') }}
@@ -185,7 +189,7 @@ jobs:
 
       - name: Upload Playwright artefacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: playwright-report-${{ github.run_id }}
           path: |
@@ -198,27 +202,16 @@ jobs:
         run: docker compose -f docker-compose.dev.yml down -v
 
   # ─────────────────────────────────────────
-  # Security Audit (PRs + branch pushes)
+  # Security Audit (push to production only — release gate)
   # ─────────────────────────────────────────
+  # The audit lives in security-audit.yml, which runs on a schedule and on PRs
+  # that change a manifest or the lockfile, so a newly published upstream
+  # advisory can't turn an unrelated PR red. It is called here as well so a
+  # release still waits on a clean audit.
   security-audit:
     name: Security Audit
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: "1.4.3"
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Run security audit
-        # Fails on high/critical advisories. Accepted advisories live in
-        # scripts/audit-allowlist.json — see docs/3. architecture/dependency-management.md
-        # for the policy and how to add an entry.
-        run: bun scripts/check-audit.ts
+    if: github.event_name == 'push' && github.ref == 'refs/heads/production'
+    uses: ./.github/workflows/security-audit.yml
 
   # ─────────────────────────────────────────
   # Privacy Scan (PRs + branch pushes)
@@ -228,9 +221,9 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.3.9"
 
@@ -254,14 +247,14 @@ jobs:
       DATABASE_URL: postgresql://finplan:unused@localhost:5432/unused
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.3"
 
       - name: Cache bun dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.bun/install/cache
           key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
@@ -288,14 +281,14 @@ jobs:
       DATABASE_URL: postgresql://finplan:unused@localhost:5432/unused
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.3"
 
       - name: Cache bun dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.bun/install/cache
           key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
@@ -346,14 +339,14 @@ jobs:
       CORS_ORIGIN: http://localhost:3000
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.3"
 
       - name: Cache bun dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.bun/install/cache
           key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
@@ -375,7 +368,7 @@ jobs:
         run: cd apps/backend && bun run db:seed
 
       - name: Install Chrome
-        uses: browser-actions/setup-chrome@v1
+        uses: browser-actions/setup-chrome@c785b87e244131f27c9f19c1a33e2ead956ab7ce # v1.7.3
         id: setup-chrome
 
       - name: Export CHROME_PATH
@@ -399,12 +392,20 @@ jobs:
           done
           echo "Stack failed to start within 60s" && exit 1
 
-      - name: Run Lighthouse CI
-        run: cd apps/frontend && bun run lhci
+      # Two runs: /login must be audited signed out, while the app pages need
+      # the sign-in script. See docs/3. architecture/frontend-perf.md.
+      - name: Run Lighthouse CI (/login, signed out)
+        id: lhci-login
+        run: cd apps/frontend && bun run lhci:login
+
+      - name: Run Lighthouse CI (signed-in pages)
+        # Still runs when only the /login audit failed, so both results are reported.
+        if: success() || steps.lhci-login.outcome == 'failure'
+        run: cd apps/frontend && bun run lhci:app
 
       - name: Upload LHCI reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: lhci-reports
           path: apps/frontend/.lighthouseci/
@@ -412,12 +413,18 @@ jobs:
           include-hidden-files: true
 
   # ─────────────────────────────────────────
-  # Deploy (runs on push to production, after checks pass)
+  # Deploy — DISABLED until the self-hosted runner lands
   # ─────────────────────────────────────────
+  # A GitHub-hosted runner can't complete this deploy, so the job is switched
+  # off rather than left failing on every push to production. It comes back
+  # with the self-hosted runner described in
+  # docs/4. planning/_future/ci-self-hosted-runner/plan.md. To re-enable,
+  # restore the condition:
+  #   if: github.event_name == 'push' && github.ref == 'refs/heads/production'
   deploy:
     name: Deploy to Coolify
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' && github.ref == 'refs/heads/production'
+    if: false
     needs:
       [
         lint-and-typecheck,

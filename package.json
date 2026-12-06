@@ -19,6 +19,7 @@
     "privacy:check": "bun scripts/check-privacy.ts",
     "build": "turbo run build",
     "test": "turbo run test",
+    "test:scripts": "bun test ./scripts",
     "lint": "turbo run lint",
     "type-check": "turbo run type-check",
     "clean": "turbo run clean && rm -rf node_modules",

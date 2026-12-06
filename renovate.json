@@ -1,6 +1,11 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended", ":dependencyDashboard", ":semanticCommits"],
+  "extends": [
+    "config:recommended",
+    ":dependencyDashboard",
+    ":semanticCommits",
+    "helpers:pinGitHubActionDigests"
+  ],
   "baseBranches": ["stage"],
   "timezone": "Europe/London",
   "schedule": ["* 6-8 * * 1"],
@@ -38,9 +43,9 @@
       "addLabels": ["npm"]
     },
     {
-      "description": "Group all GitHub Actions updates (minor + patch) into one PR.",
+      "description": "Group all GitHub Actions updates (minor, patch and SHA digest) into one PR. Actions are pinned by commit SHA with a version comment; Renovate bumps both together.",
       "matchManagers": ["github-actions"],
-      "matchUpdateTypes": ["minor", "patch"],
+      "matchUpdateTypes": ["minor", "patch", "digest", "pinDigest"],
       "groupName": "github-actions",
       "addLabels": ["github-actions"]
     },
