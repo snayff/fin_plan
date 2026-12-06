@@ -38,7 +38,10 @@ The URL id is treated one of two ways:
 | `assertActiveHousehold(urlId, req.householdId)` | URL id must be the active household; 404 otherwise |
 | `assertRole(role, roles)` / `assertOwnerOrAdmin(role)` | Role already resolved by `authMiddleware` |
 | `requireMembership(householdId, userId)` | Loads the membership; 404 for a non-member |
-| `requireOwner` / `requireOwnerOrAdmin` | Membership (404) then role (403) |
+| `requireRole(householdId, userId, roles)` | Membership (404) then role (403) |
+| `requireOwner` / `requireOwnerOrAdmin` | `requireRole` with `OWNER_ONLY` / `OWNER_OR_ADMIN` |
+
+Capability matrix: an admin may make every household-level change except deleting, exporting or overwriting (importing into) the household, which stay owner-only.
 
 A member without the required role gets `AuthorizationError` (403): they already know the household exists, so this reveals nothing.
 
@@ -48,7 +51,7 @@ A member without the required role gets `AuthorizationError` (403): they already
 2. Call `assertOwned(item, householdId, label)` before any mutation. This checks both existence and ownership in a single guard.
 3. Wrap mutations in `audited()` with `actorCtx(req)` for audit logging.
 
-**Source:** `apps/backend/src/services/waterfall.service.ts` (pattern used across all services)
+**Source:** `apps/backend/src/services/ownership.ts` (`assertOwned` and the related scoping guards, used by the waterfall, gifts and planner services)
 
 ## Error Masking
 
@@ -67,11 +70,17 @@ Never use `AuthorizationError` for resource ownership checks — that would leak
 
 These routes do **not** require `authMiddleware`:
 
-- `GET /health` — healthcheck
+- `GET /health` — healthcheck (pings the database)
+- `GET /api/auth/csrf-token` — CSRF token issuance
 - `POST /api/auth/register` — registration
 - `POST /api/auth/login` — login
-- `POST /api/auth/refresh` — token refresh (uses httpOnly cookie, not Bearer)
-- `GET /api/auth/csrf-token` — CSRF token issuance
+- `POST /api/auth/refresh` — token refresh (uses the httpOnly refresh cookie, not Bearer)
+- `POST /api/auth/forgot-password` — request a password-reset email
+- `POST /api/auth/reset-password` — set a new password with a reset token
+- `GET /api/auth/invite/:token` — validate an invite and show its landing page
+- `POST /api/auth/invite/:token/accept` — create an account from an invite and sign it in
+
+The state-changing public routes (register, login, refresh, forgot/reset password, invite accept) carry CSRF protection and a per-route rate limit, defined beside each route in `auth.routes.ts` and `invite.ts`.
 
 Every other route **must** include `authMiddleware` (or `userOnlyAuth`) in its `preHandler` array.
 

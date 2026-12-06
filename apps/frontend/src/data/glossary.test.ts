@@ -16,6 +16,21 @@ function definitionTerms(): string[] {
     .map((line) => line.slice(3).trim());
 }
 
+/** Map each `## Term` heading to the text of its `**Tooltip**:` line. */
+function definitionTooltips(): Map<string, string> {
+  const md = readFileSync(DEFINITIONS_PATH, "utf-8");
+  const tooltips = new Map<string, string>();
+  let term: string | null = null;
+  for (const line of md.split(/\r?\n/)) {
+    if (line.startsWith("## ")) term = line.slice(3).trim();
+    else if (term && line.startsWith("**Tooltip**:")) {
+      tooltips.set(term, line.slice("**Tooltip**:".length).trim());
+      term = null;
+    }
+  }
+  return tooltips;
+}
+
 describe("GLOSSARY_ENTRIES", () => {
   it("contains one entry per canonical definition in definitions.md", () => {
     expect(GLOSSARY_ENTRIES.length).toBe(definitionTerms().length);
@@ -31,6 +46,14 @@ describe("GLOSSARY_ENTRIES", () => {
     const defined = new Set(definitionTerms());
     const orphans = GLOSSARY_ENTRIES.map((e) => e.term).filter((t) => !defined.has(t));
     expect(orphans).toEqual([]);
+  });
+
+  it("renders each term's tooltip text exactly as definitions.md states it", () => {
+    const tooltips = definitionTooltips();
+    const drifted = GLOSSARY_ENTRIES.filter(
+      (e) => tooltips.has(e.term) && tooltips.get(e.term) !== e.definition
+    ).map((e) => ({ term: e.term, doc: tooltips.get(e.term), glossary: e.definition }));
+    expect(drifted).toEqual([]);
   });
 
   it("has unique ids", () => {

@@ -16,7 +16,7 @@ implemented_date: # filled when folder is moved to implemented/
 **Goal:** [one sentence]
 **Spec:** `docs/4. planning/<feature-name>/<feature-name>-spec.md`
 **Architecture:** [2–3 sentences describing the technical approach]
-**Tech Stack:** Fastify · Prisma · tRPC · Zod · React 18 · TanStack Query · Zustand · Tailwind
+**Tech Stack:** Fastify (REST routes) · Prisma · Zod (shared schemas in `@finplan/shared`) · React 18 · TanStack Query · Zustand · Tailwind
 
 ## Pre-conditions
 
@@ -26,7 +26,7 @@ implemented_date: # filled when folder is moved to implemented/
 
 ## Tasks
 
-> Each task is one action (2–5 minutes), follows red-green-commit, and contains complete code. Tasks are ordered: schema → shared schemas → backend service → tRPC router → frontend components.
+> Each task is one action (2–5 minutes), follows red-green-commit, and contains complete code. Tasks are ordered: schema → shared schemas → backend service → Fastify route → frontend service, hooks and components.
 
 ### Task 1: [Component Name]
 

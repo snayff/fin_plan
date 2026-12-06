@@ -2,7 +2,7 @@
 
 ## Overview
 
-Finplan deploys to a self-hosted Coolify instance via GitHub Actions. Deployments are triggered automatically on push to the production branch after the CI check jobs pass.
+Finplan deploys to a self-hosted Coolify instance via GitHub Actions. The deploy job is **currently disabled** (see [CI Workflow](#ci-workflow-ciyml-deploy-job) below); when enabled, it runs on push to the production branch after the CI check jobs pass.
 
 Concrete deployment values (server address, SSH user, internal service ports, webhook URLs, `authorized_keys` contents) are **not** stored in this repository — it is public. They live in the private deployment runbook alongside the other infrastructure credentials. Placeholders such as `<DEPLOY_USER>` below refer to entries in that runbook.
 
@@ -104,7 +104,7 @@ deploy:
       run: ssh -i ~/.ssh/deploy_key -o ConnectTimeout=10 "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}"
 ```
 
-The `needs:` list gates the deploy on every check job (lint/type-check, test, compile, dependency audit, privacy scan, bundle size and Lighthouse) — a direct push to the production branch cannot deploy unless those jobs pass on that push.
+When the job is re-enabled, the `needs:` list gates the deploy on every check job (lint/type-check, test, compile, dependency audit, privacy scan, bundle size and Lighthouse) — a direct push to the production branch cannot deploy unless those jobs pass on that push.
 
 ## If You Need to Rotate the Key
 

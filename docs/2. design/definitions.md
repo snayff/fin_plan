@@ -136,9 +136,9 @@
 
 ## Net Worth
 
-**Appears in**: Wealth page headline figure label
+**Appears in**: Overview net worth card, Assets page total, Forecast net worth chart
 
-**Tooltip**: The total value of everything you own (your assets) minus everything you owe (your liabilities). finplan calculates this from the assets recorded on the Wealth page.
+**Tooltip**: The combined value of what you've recorded in finplan: the latest balances of your assets and accounts, added together. Pensions are left out — they're illiquid, retirement-restricted wealth shown separately in the Forecast. finplan doesn't track debts, so nothing is taken off for what you owe.
 
 ---
 

@@ -2,7 +2,7 @@
 
 ## ESLint Target
 
-The project targets `no-explicit-any: 'error'`. Currently `'off'` — the rule cannot be promoted to `'warn'` until ~200+ existing `any` usages in test mocks and service files are cleaned up (CI enforces `--max-warnings 0`). Critical security paths (auth middleware, actor-ctx, API client) have already been fixed. Every new code must be fully typed — do not introduce new `any` usage.
+`@typescript-eslint/no-explicit-any` is `'error'` for all source files in `apps/backend` and `apps/frontend` (`eslint.config.js` in each app), and lint runs with `--max-warnings 0`. It is turned off only for test files (`*.test.ts(x)`, `src/test/**`), which stub Fastify, Prisma and DOM internals. Do not introduce `any` in source.
 
 ## Shared Schema Consumption
 

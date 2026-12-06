@@ -1,8 +1,8 @@
 # finplan — Claude Code Context
 
-Household financial planning SaaS built around a **Waterfall** model: income → committed spend → discretionary spend → surplus. Multi-member household support, goals, forecasting, and asset/liability tracking.
+Household financial planning SaaS built around a **Waterfall** model: income → committed spend → discretionary spend → surplus. Multi-member households, forecasting and cashflow, gifts, and asset/account tracking. Goals is a planned page only; there are no liability models.
 
-Full-stack TypeScript monorepo: Fastify backend + React/Vite frontend + shared Zod schemas. Currently in active rebuild phase (`feature/renew_finplan` branch).
+Full-stack TypeScript monorepo: Fastify REST backend + React/Vite frontend + shared Zod schemas. Work branches off `stage` (see Git Workflow). Current-state architecture: `docs/3. architecture/system/architecture.md`.
 
 ---
 
@@ -120,15 +120,18 @@ Structural layout is in **Architecture** above. Domain rules:
 - **Contributions** flow from the Discretionary waterfall — never directly from account forms.
 - **Household members always exist** (at minimum, the current user). Never branch on "empty household".
 - **`formatCurrency` requires the `showPence` setting** — verify the prop is threaded through to every sub-component that calls it.
+- **Money is rounded with `toGBP`** from `@finplan/shared`, once at a calculation's output (as cashflow and snapshots do) — don't add ad-hoc `Math.round`/`toFixed` rounding.
+- **Day-based backend calculations use UTC calendar days** (cashflow `utcDay`, snapshot `utcDateKey`).
 
 ---
 
 ## Security Conventions
 
-- **Auth middleware required:** Every new route must use `authMiddleware` in `preHandler` unless explicitly public
+- **Auth middleware required:** Every new route must use `authMiddleware` (active-household scoped) or `userOnlyAuth` (user scoped, e.g. logout, sessions, switching household) in `preHandler` unless explicitly public. Public routes are listed in `docs/3. architecture/system/authorisation-model.md`.
+- **One authorisation module:** Household membership and role checks go through `services/authorisation.ts` (`assertActiveHousehold`, `requireMembership`, `requireOwner`, `requireOwnerOrAdmin`, `assertOwnerOrAdmin`) — never query `member` and compare roles inline
 - **householdId from middleware only:** Never accept householdId from URL params for data scoping — always use `req.householdId!`
 - **Throw, don't inline errors:** Use error class hierarchy (`NotFoundError`, `AuthenticationError`, etc.), never `reply.status().send()` for errors
-- **Audit all actions:** Wrap mutations in `audited()` with `actorCtx(req)`. For mutationless events (login attempts, logout, refresh) use `auditEvent()` from `audit.service.ts`. Never call `auditLog.create` directly (on `prisma` or a transaction client) — enforced by ESLint.
+- **Audit all actions:** Wrap mutations in `audited()` with `actorCtx(req)`. Inside a transaction a service already manages, use `auditEventTx(tx, …)`. For mutationless events (login attempts, logout, refresh) use `auditEvent()` from `audit.service.ts`. Never call `auditLog.create` directly (on `prisma` or a transaction client) — enforced by ESLint.
 - **No `any` in security paths:** Auth middleware, token handling, and API client must be fully typed
 - **Generic auth messages:** Login/register errors must never reveal whether an account exists
 - **Error masking:** Use `NotFoundError` for both "not found" and "not owned" — never reveal resource existence to unauthorised callers

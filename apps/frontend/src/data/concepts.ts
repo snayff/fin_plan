@@ -45,7 +45,7 @@ export const CONCEPT_ENTRIES: ConceptEntry[] = [
     summary:
       "Net worth is what you own minus what you owe. Assets include savings, investments, property equity, and vehicles. Liabilities include mortgages, loans, and credit balances. The difference is your net worth.\n\nFor example: £250,000 in assets − £180,000 in liabilities = £70,000 net worth.",
     whyItMatters:
-      "Net worth gives you a snapshot of overall financial health that goes beyond monthly cashflow. finplan calculates it from the assets and liabilities recorded on the Wealth page. Held-on-behalf-of accounts are excluded — they belong to someone else.",
+      "Net worth gives you a snapshot of overall financial health that goes beyond monthly cashflow. finplan adds up the latest balances of the assets and accounts you record on the Assets page. It leaves out pensions (shown separately in the Forecast) and doesn't track debts, so its figure is what you own rather than what you own minus what you owe.",
     visualType: "net-worth-bar",
     relatedTermIds: ["equity-value", "liquidity", "held-on-behalf-of"],
   },

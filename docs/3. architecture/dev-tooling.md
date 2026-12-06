@@ -4,9 +4,12 @@
 
 ## Pre-commit hook
 
-Runs `lint-staged`, which runs `eslint --fix --max-warnings=0` on staged `*.{ts,tsx,js,mjs,cjs}` files only. Config lives in `.lintstagedrc.js` (monorepo-aware: groups files by workspace and passes the correct `eslint.config.js` per workspace). Typical run ≤ 5 s for 1–5 files.
+Runs `lint-staged` (config in `.lintstagedrc.js`). It does two things:
 
-**Bypass:** `git commit --no-verify` — sanctioned escape hatch. CI re-runs full lint on PRs, so a bypass cannot reach `stage`/`prod` un-checked.
+1. Runs `eslint --fix --max-warnings=0` on staged `*.{js,jsx,ts,tsx,cjs,mjs}` files. It groups files by workspace and runs ESLint from inside each workspace that has an `eslint.config.js`, so the workspace's own rules apply. Typical run ≤ 5 s for 1–5 files.
+2. Runs the repo-wide privacy scan (`bun scripts/check-privacy.ts`) on every commit.
+
+**Bypass:** `git commit --no-verify` — sanctioned escape hatch. CI re-runs full lint and the privacy scan on PRs, so a bypass cannot reach `stage`/`prod` un-checked.
 
 ## Pre-push hook
 
