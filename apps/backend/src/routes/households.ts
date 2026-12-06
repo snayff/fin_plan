@@ -22,7 +22,7 @@ import {
 const memberParamsSchema = z.object({ id: idSchema, memberId: idSchema });
 const inviteParamsSchema = z.object({ id: idSchema, inviteId: idSchema });
 const memberRoleParamsSchema = z.object({ householdId: idSchema, userId: idSchema });
-import { actorCtx, actorCtxFor } from "../lib/actor-ctx.js";
+import { actorCtx, actorCtxFor, actorIdentity } from "../lib/actor-ctx.js";
 import { assertActiveHousehold } from "../services/authorisation.js";
 import { exportImportRoutes } from "./export-import.routes.js";
 
@@ -56,7 +56,7 @@ export async function householdRoutes(fastify: FastifyInstance) {
   fastify.post("/households", { preHandler: [userOnlyAuth] }, async (request, reply) => {
     const userId = request.user!.userId;
     const { name } = createHouseholdSchema.parse(request.body);
-    const household = await householdService.createHousehold(userId, name);
+    const household = await householdService.createHousehold(userId, name, actorIdentity(request));
     return reply.status(201).send({ household });
   });
 
@@ -65,7 +65,7 @@ export async function householdRoutes(fastify: FastifyInstance) {
   fastify.post("/households/:id/switch", { preHandler: [userOnlyAuth] }, async (request, reply) => {
     const userId = request.user!.userId;
     const { id } = idParamSchema.parse(request.params);
-    await householdService.switchHousehold(userId, id);
+    await householdService.switchHousehold(userId, id, actorCtxFor(request, id));
     return reply.send({ success: true });
   });
 

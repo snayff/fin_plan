@@ -15,9 +15,12 @@ describe("subcategoryService.resetToDefaults (database)", () => {
   });
 
   afterEach(async () => {
-    // Items and subcategories cascade from the household.
+    // Items and subcategories cascade from the household; audit rows do not.
+    await prisma.auditLog.deleteMany({ where: { householdId } });
     await prisma.household.delete({ where: { id: householdId } });
   });
+
+  const ctx = () => ({ householdId, actorId: "test-actor", actorName: "Tester" });
 
   async function sub(tier: "income" | "committed" | "discretionary", name: string) {
     return prisma.subcategory.findFirstOrThrow({ where: { householdId, tier, name } });
@@ -43,13 +46,23 @@ describe("subcategoryService.resetToDefaults (database)", () => {
       data: { householdId, subcategoryId: food.id, name: "Groceries" },
     });
 
-    await subcategoryService.resetToDefaults(householdId, { reassignments: [] });
+    await subcategoryService.resetToDefaults(householdId, { reassignments: [] }, ctx());
 
     const subs = await prisma.subcategory.findMany({ where: { householdId } });
     expect(subs).toHaveLength(16);
     // Items stay on the same default subcategory.
     const income = await prisma.incomeSource.findFirstOrThrow({ where: { householdId } });
     expect(income.subcategoryId).toBe(salary.id);
+
+    const audit = await prisma.auditLog.findMany({ where: { householdId } });
+    expect(audit).toEqual([
+      expect.objectContaining({
+        action: "RESET_SUBCATEGORIES",
+        resource: "subcategory",
+        resourceId: householdId,
+        actorId: "test-actor",
+      }),
+    ]);
   });
 
   it("moves items off a custom subcategory onto the chosen default, then removes it", async () => {
@@ -69,9 +82,13 @@ describe("subcategoryService.resetToDefaults (database)", () => {
     // A renamed default sorts out of place; the reset puts it back.
     await prisma.subcategory.update({ where: { id: fun.id }, data: { sortOrder: 7 } });
 
-    await subcategoryService.resetToDefaults(householdId, {
-      reassignments: [{ fromSubcategoryId: custom.id, toSubcategoryId: fun.id }],
-    });
+    await subcategoryService.resetToDefaults(
+      householdId,
+      {
+        reassignments: [{ fromSubcategoryId: custom.id, toSubcategoryId: fun.id }],
+      },
+      ctx()
+    );
 
     const item = await prisma.discretionaryItem.findFirstOrThrow({ where: { householdId } });
     expect(item.subcategoryId).toBe(fun.id);
@@ -93,7 +110,7 @@ describe("subcategoryService.resetToDefaults (database)", () => {
     const gifts = await sub("discretionary", "Gifts");
     await prisma.subcategory.update({ where: { id: gifts.id }, data: { lockedByPlanner: true } });
 
-    await subcategoryService.resetToDefaults(householdId, { reassignments: [] });
+    await subcategoryService.resetToDefaults(householdId, { reassignments: [] }, ctx());
 
     expect(await sub("discretionary", "Clothes")).toBeTruthy();
     const giftsAfter = await prisma.subcategory.findUniqueOrThrow({ where: { id: gifts.id } });
@@ -109,7 +126,7 @@ describe("subcategoryService.resetToDefaults (database)", () => {
     });
 
     await expect(
-      subcategoryService.resetToDefaults(householdId, { reassignments: [] })
+      subcategoryService.resetToDefaults(householdId, { reassignments: [] }, ctx())
     ).rejects.toThrow(/still hold items/);
     expect(await prisma.subcategory.findUnique({ where: { id: custom.id } })).not.toBeNull();
   });
@@ -126,9 +143,13 @@ describe("subcategoryService.resetToDefaults (database)", () => {
     });
 
     await expect(
-      subcategoryService.resetToDefaults(householdId, {
-        reassignments: [{ fromSubcategoryId: a.id, toSubcategoryId: b.id }],
-      })
+      subcategoryService.resetToDefaults(
+        householdId,
+        {
+          reassignments: [{ fromSubcategoryId: a.id, toSubcategoryId: b.id }],
+        },
+        ctx()
+      )
     ).rejects.toThrow(/not a default/);
     const item = await prisma.committedItem.findFirstOrThrow({ where: { householdId } });
     expect(item.subcategoryId).toBe(a.id);

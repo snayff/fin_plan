@@ -907,13 +907,18 @@ describe("PUT /api/waterfall/subcategories/:tier", () => {
     });
 
     expect(res.statusCode).toBe(200);
-    expect(subcategoryServiceMock.batchSave).toHaveBeenCalledWith("hh-1", "income", {
-      subcategories: [
-        { id: "sub-1", name: "Employment", sortOrder: 0 },
-        { id: "sub-2", name: "Other", sortOrder: 1 },
-      ],
-      reassignments: [],
-    });
+    expect(subcategoryServiceMock.batchSave).toHaveBeenCalledWith(
+      "hh-1",
+      "income",
+      {
+        subcategories: [
+          { id: "sub-1", name: "Employment", sortOrder: 0 },
+          { id: "sub-2", name: "Other", sortOrder: 1 },
+        ],
+        reassignments: [],
+      },
+      expect.objectContaining({ userId: "user-1" })
+    );
   });
 
   it("returns 400 for invalid tier", async () => {
@@ -1054,9 +1059,11 @@ describe("POST /api/waterfall/subcategories/reset", () => {
     });
 
     expect(res.statusCode).toBe(200);
-    expect(subcategoryServiceMock.resetToDefaults).toHaveBeenCalledWith("hh-1", {
-      reassignments: [{ fromSubcategoryId: "sub-custom", toSubcategoryId: "sub-other" }],
-    });
+    expect(subcategoryServiceMock.resetToDefaults).toHaveBeenCalledWith(
+      "hh-1",
+      { reassignments: [{ fromSubcategoryId: "sub-custom", toSubcategoryId: "sub-other" }] },
+      expect.objectContaining({ userId: "user-1" })
+    );
   });
 
   it("returns 400 for invalid payload", async () => {

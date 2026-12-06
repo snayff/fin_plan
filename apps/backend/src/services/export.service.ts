@@ -40,8 +40,47 @@ export const exportService = {
   async exportHousehold(
     householdId: string,
     userId: string,
-    ctx?: ActorCtx
+    ctx: ActorCtx
   ): Promise<HouseholdExport> {
+    const result = await this.buildExport(householdId, userId);
+
+    // One audit row per user-requested export (read-only, so a durable awaited write).
+    await auditEvent({
+      userId: ctx.actorId,
+      actorId: ctx.actorId,
+      actorName: ctx.actorName,
+      householdId: ctx.householdId,
+      action: AuditAction.EXPORT_DATA,
+      resource: "household",
+      resourceId: householdId,
+      ipAddress: ctx.ipAddress,
+      userAgent: ctx.userAgent,
+      metadata: {
+        counts: {
+          members: result.members.length,
+          subcategories: result.subcategories.length,
+          incomeSources: result.incomeSources.length,
+          committedItems: result.committedItems.length,
+          discretionaryItems: result.discretionaryItems.length,
+          assets: result.assets.length,
+          accounts: result.accounts.length,
+          purchaseItems: result.purchaseItems.length,
+          plannerYearBudgets: result.plannerYearBudgets.length,
+          giftPeople: result.gifts?.people.length ?? 0,
+          giftEvents: result.gifts?.events.length ?? 0,
+          giftAllocations: result.gifts?.allocations.length ?? 0,
+        },
+      },
+    });
+
+    return result;
+  },
+
+  /**
+   * Build the export without auditing it. Used directly only for the internal
+   * pre-import backup, which the IMPORT_DATA audit row already covers.
+   */
+  async buildExport(householdId: string, userId: string): Promise<HouseholdExport> {
     await assertExportAccess(householdId, userId);
 
     const result = await prisma.$transaction(
@@ -330,37 +369,6 @@ export const exportService = {
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead }
     );
-
-    // Write a single audit row for this export (read-only operation — durable awaited write).
-    if (ctx) {
-      await auditEvent({
-        userId: ctx.actorId,
-        actorId: ctx.actorId,
-        actorName: ctx.actorName,
-        householdId: ctx.householdId,
-        action: AuditAction.EXPORT_DATA,
-        resource: "household",
-        resourceId: householdId,
-        ipAddress: ctx.ipAddress,
-        userAgent: ctx.userAgent,
-        metadata: {
-          counts: {
-            members: result.members.length,
-            subcategories: result.subcategories.length,
-            incomeSources: result.incomeSources.length,
-            committedItems: result.committedItems.length,
-            discretionaryItems: result.discretionaryItems.length,
-            assets: result.assets.length,
-            accounts: result.accounts.length,
-            purchaseItems: result.purchaseItems.length,
-            plannerYearBudgets: result.plannerYearBudgets.length,
-            giftPeople: result.gifts?.people.length ?? 0,
-            giftEvents: result.gifts?.events.length ?? 0,
-            giftAllocations: result.gifts?.allocations.length ?? 0,
-          },
-        },
-      });
-    }
 
     return result;
   },

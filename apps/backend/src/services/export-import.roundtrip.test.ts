@@ -8,6 +8,8 @@ import { exportService } from "./export.service";
 import { importService } from "./import.service";
 import { householdExportSchema } from "@finplan/shared";
 
+const TEST_CTX = { householdId: "household-1", actorId: "u1", actorName: "Tester" };
+
 beforeEach(() => resetPrismaMocks());
 
 // ---------------------------------------------------------------------------
@@ -456,7 +458,7 @@ describe("export → import round-trip", () => {
     // ---------------------------------------------------------------
     setupExportMocks();
 
-    const envelope = await exportService.exportHousehold(HOUSEHOLD_ID, CALLER_USER_ID);
+    const envelope = await exportService.buildExport(HOUSEHOLD_ID, CALLER_USER_ID);
 
     // Validate the export envelope against the Zod schema
     const parseResult = householdExportSchema.safeParse(envelope);
@@ -498,7 +500,8 @@ describe("export → import round-trip", () => {
       "ignored",
       CALLER_USER_ID,
       envelope,
-      "create_new"
+      "create_new",
+      TEST_CTX
     );
 
     expect(importResult.success).toBe(true);
@@ -737,7 +740,7 @@ describe("export → import round-trip", () => {
 
   it("round-trips dueDate fields", async () => {
     setupExportMocks();
-    const exported = await exportService.exportHousehold(HOUSEHOLD_ID, CALLER_USER_ID);
+    const exported = await exportService.buildExport(HOUSEHOLD_ID, CALLER_USER_ID);
     const incomes = exported.incomeSources;
     expect(incomes[0]).toHaveProperty("dueDate");
   });
@@ -765,7 +768,7 @@ describe("export → import round-trip", () => {
       },
     ]);
 
-    const envelope = await exportService.exportHousehold(HOUSEHOLD_ID, CALLER_USER_ID);
+    const envelope = await exportService.buildExport(HOUSEHOLD_ID, CALLER_USER_ID);
 
     // ISA fields survive into the export envelope
     expect(envelope.accounts[0]!.isISA).toBe(true);
@@ -776,7 +779,13 @@ describe("export → import round-trip", () => {
     setupImportMocks();
 
     // Override account.create mock to capture the call (setupImportMocks already sets it up)
-    await importService.importHousehold("ignored", CALLER_USER_ID, envelope, "create_new");
+    await importService.importHousehold(
+      "ignored",
+      CALLER_USER_ID,
+      envelope,
+      "create_new",
+      TEST_CTX
+    );
 
     expect(prismaMock.account.create).toHaveBeenCalledWith({
       data: expect.objectContaining({

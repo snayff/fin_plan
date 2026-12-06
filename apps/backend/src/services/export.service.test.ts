@@ -13,7 +13,7 @@ beforeEach(() => resetPrismaMocks());
 describe("exportService.exportHousehold", () => {
   it("rejects non-owners", async () => {
     prismaMock.member.findFirst.mockResolvedValue(buildMember({ role: "member" }));
-    await expect(exportService.exportHousehold("household-1", "user-1")).rejects.toThrow(
+    await expect(exportService.buildExport("household-1", "user-1")).rejects.toThrow(
       AuthorizationError
     );
   });
@@ -21,7 +21,7 @@ describe("exportService.exportHousehold", () => {
   it("rejects when household not found", async () => {
     prismaMock.member.findFirst.mockResolvedValue(buildMember({ role: "owner" }));
     prismaMock.household.findUnique.mockResolvedValue(null);
-    await expect(exportService.exportHousehold("missing", "user-1")).rejects.toThrow(NotFoundError);
+    await expect(exportService.buildExport("missing", "user-1")).rejects.toThrow(NotFoundError);
   });
 
   it("returns a valid export envelope for an empty household", async () => {
@@ -44,7 +44,7 @@ describe("exportService.exportHousehold", () => {
     prismaMock.itemAmountPeriod.findMany.mockResolvedValue([]);
     prismaMock.waterfallHistory.findMany.mockResolvedValue([]);
 
-    const result = await exportService.exportHousehold("household-1", "user-1");
+    const result = await exportService.buildExport("household-1", "user-1");
 
     expect(result.schemaVersion).toBe(2);
     expect(result.household.name).toBe("Test Household");
@@ -75,7 +75,7 @@ describe("exportService.exportHousehold", () => {
     prismaMock.itemAmountPeriod.findMany.mockResolvedValue([]);
     prismaMock.waterfallHistory.findMany.mockResolvedValue([]);
 
-    const result = await exportService.exportHousehold("household-1", "user-1");
+    const result = await exportService.buildExport("household-1", "user-1");
     const parsed = householdExportSchema.safeParse(result);
     expect(parsed.success).toBe(true);
   });
@@ -172,7 +172,7 @@ describe("exportService.exportHousehold", () => {
     ]);
     prismaMock.waterfallHistory.findMany.mockResolvedValue([]);
 
-    const result = await exportService.exportHousehold("household-1", "user-1");
+    const result = await exportService.buildExport("household-1", "user-1");
 
     expect(result.incomeSources).toHaveLength(1);
     expect(result.incomeSources[0]!.ownerName).toBe("Alice");

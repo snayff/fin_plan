@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import type { Prisma, PrismaClient } from "@prisma/client";
 import { prisma } from "../config/database.js";
 import {
   NotFoundError,
@@ -17,82 +17,87 @@ import type {
   GiftPlannerMode,
 } from "@finplan/shared";
 import { AuditAction } from "@finplan/shared";
-import { audited, auditEventTx } from "./audit.service.js";
+import { actorFields, audited, auditEventTx, computeDiff } from "./audit.service.js";
 import type { ActorCtx } from "./audit.service.js";
 import { assertOwned } from "./ownership.js";
 
+/** A Prisma client or an interactive-transaction client. */
+type PrismaLike = PrismaClient | Prisma.TransactionClient;
+
 export const giftsService = {
-  async getOrCreateSettings(householdId: string) {
-    const existing = await prisma.giftPlannerSettings.findUnique({
+  async getOrCreateSettings(householdId: string, db: PrismaLike = prisma) {
+    const existing = await db.giftPlannerSettings.findUnique({
       where: { householdId },
     });
     if (existing) return existing;
-    return prisma.giftPlannerSettings.create({
+    return db.giftPlannerSettings.create({
       data: { householdId, mode: "synced" },
     });
   },
 
+  /**
+   * In synced mode, create the planner-owned Gifts item if it is missing.
+   * Writes four rows, so call it with a transaction client: the caller's
+   * transaction makes them commit together with the caller's own writes.
+   */
   async _ensureSyncedDiscretionaryItem<
     T extends { id: string; mode: string; syncedDiscretionaryItemId: string | null },
-  >(householdId: string, settings: T): Promise<T> {
+  >(tx: Prisma.TransactionClient, householdId: string, settings: T): Promise<T> {
     if (settings.mode !== "synced" || settings.syncedDiscretionaryItemId) return settings;
 
-    const giftsSubcategory = await prisma.subcategory.findFirst({
+    const giftsSubcategory = await tx.subcategory.findFirst({
       where: { householdId, tier: "discretionary", name: "Gifts" },
     });
     if (!giftsSubcategory) throw new NotFoundError("Gifts subcategory not found");
 
     const year = new Date().getFullYear();
-    const yearBudget = await prisma.plannerYearBudget.findUnique({
+    const yearBudget = await tx.plannerYearBudget.findUnique({
       where: { householdId_year: { householdId, year } },
     });
     const annualBudget = yearBudget?.giftBudget ?? 0;
     const startDate = new Date(Date.UTC(year, 0, 1));
 
-    const createdId = await prisma.$transaction(async (tx) => {
-      const created = await tx.discretionaryItem.create({
-        data: {
-          householdId,
-          subcategoryId: giftsSubcategory.id,
-          name: "Gifts",
-          // Annual gift budget: store as a yearly spendType so the waterfall
-          // divides it by 12 (an annual budget of £X contributes £X/12 per month).
-          spendType: "yearly",
-          isPlannerOwned: true,
-          lastReviewedAt: new Date(),
-        },
-      });
-      await tx.itemAmountPeriod.upsert({
-        where: {
-          itemType_itemId_startDate: {
-            itemType: "discretionary_item",
-            itemId: created.id,
-            startDate,
-          },
-          householdId,
-        },
-        create: {
-          householdId,
+    const created = await tx.discretionaryItem.create({
+      data: {
+        householdId,
+        subcategoryId: giftsSubcategory.id,
+        name: "Gifts",
+        // Annual gift budget: store as a yearly spendType so the waterfall
+        // divides it by 12 (an annual budget of £X contributes £X/12 per month).
+        spendType: "yearly",
+        isPlannerOwned: true,
+        lastReviewedAt: new Date(),
+      },
+    });
+    await tx.itemAmountPeriod.upsert({
+      where: {
+        itemType_itemId_startDate: {
           itemType: "discretionary_item",
           itemId: created.id,
           startDate,
-          endDate: null,
-          amount: annualBudget,
         },
-        update: { amount: annualBudget },
-      });
-      await tx.subcategory.update({
-        where: { id: giftsSubcategory.id },
-        data: { lockedByPlanner: true },
-      });
-      await tx.giftPlannerSettings.update({
-        where: { id: settings.id },
-        data: { mode: "synced", syncedDiscretionaryItemId: created.id },
-      });
-      return created.id;
+        householdId,
+      },
+      create: {
+        householdId,
+        itemType: "discretionary_item",
+        itemId: created.id,
+        startDate,
+        endDate: null,
+        amount: annualBudget,
+      },
+      update: { amount: annualBudget },
+    });
+    await tx.subcategory.update({
+      where: { id: giftsSubcategory.id },
+      data: { lockedByPlanner: true },
+    });
+    await tx.giftPlannerSettings.update({
+      where: { id: settings.id },
+      data: { mode: "synced", syncedDiscretionaryItemId: created.id },
     });
 
-    return { ...settings, mode: "synced", syncedDiscretionaryItemId: createdId } as T;
+    return { ...settings, mode: "synced", syncedDiscretionaryItemId: created.id } as T;
   },
 
   // ─── People ─────────────────────────────────────────────────────────────────
@@ -159,6 +164,7 @@ export const giftsService = {
       beforeFetch: async (tx) =>
         tx.giftPerson.findUnique({ where: { id } }) as Promise<Record<string, unknown> | null>,
       mutation: (tx) => tx.giftPerson.delete({ where: { id } }),
+      deletes: true,
     });
   },
 
@@ -240,6 +246,7 @@ export const giftsService = {
       beforeFetch: async (tx) =>
         tx.giftEvent.findUnique({ where: { id } }) as Promise<Record<string, unknown> | null>,
       mutation: (tx) => tx.giftEvent.delete({ where: { id } }),
+      deletes: true,
     });
   },
 
@@ -309,7 +316,8 @@ export const giftsService = {
     personId: string,
     eventId: string,
     year: number,
-    input: UpsertGiftAllocationInput
+    input: UpsertGiftAllocationInput,
+    ctx: ActorCtx
   ) {
     this._assertCurrentYear(year);
 
@@ -350,13 +358,13 @@ export const giftsService = {
       if (input.dateDay !== undefined) writable.dateDay = input.dateDay;
       if (status !== undefined) writable.status = status;
 
-      return tx.giftAllocation.upsert({
+      const key = { giftPersonId: resolvedPersonId, giftEventId: eventId, year };
+      const before = await tx.giftAllocation.findUnique({
+        where: { giftPersonId_giftEventId_year: key },
+      });
+      const allocation = await tx.giftAllocation.upsert({
         where: {
-          giftPersonId_giftEventId_year: {
-            giftPersonId: resolvedPersonId,
-            giftEventId: eventId,
-            year,
-          },
+          giftPersonId_giftEventId_year: key,
           // Defence-in-depth: never update a row belonging to another household.
           householdId,
         },
@@ -374,6 +382,20 @@ export const giftsService = {
         },
         update: writable,
       });
+
+      // durable: committed atomically with the surrounding $transaction
+      await auditEventTx(tx, {
+        ...actorFields(ctx),
+        action: AuditAction.UPSERT_GIFT_ALLOCATION,
+        resource: "gift-allocation",
+        resourceId: allocation.id,
+        changes: computeDiff(
+          before as Record<string, unknown> | null,
+          allocation as unknown as Record<string, unknown>,
+          "gift-allocation"
+        ),
+      });
+      return allocation;
     });
   },
 
@@ -385,70 +407,71 @@ export const giftsService = {
     if (input.cells.length === 0) return { count: 0 };
     for (const cell of input.cells) this._assertCurrentYear(cell.year);
 
-    // Auto-create GiftPerson records for household members referenced by member: prefix
-    const memberPrefixIds = new Set(
-      input.cells.map((c) => c.personId).filter((id) => id.startsWith("member:"))
-    );
-    const idMap = new Map<string, string>(); // member:xxx -> real GiftPerson id
+    // Member-backed people, the allocations and the audit row commit together.
+    return prisma.$transaction(async (tx) => {
+      // Auto-create GiftPerson records for household members referenced by member: prefix
+      const memberPrefixIds = new Set(
+        input.cells.map((c) => c.personId).filter((id) => id.startsWith("member:"))
+      );
+      const idMap = new Map<string, string>(); // member:xxx -> real GiftPerson id
 
-    if (memberPrefixIds.size > 0) {
-      const memberIds = [...memberPrefixIds].map((id) => id.slice("member:".length));
-      const members = await prisma.member.findMany({
-        where: { id: { in: memberIds }, householdId },
-        select: { id: true, name: true },
-      });
-      if (members.length !== memberIds.length)
-        throw new NotFoundError("Household member not found");
-
-      for (const m of members) {
-        const gp = await prisma.giftPerson.upsert({
-          where: { householdId_name: { householdId, name: m.name } },
-          create: { householdId, name: m.name, memberId: m.id },
-          update: { memberId: m.id },
+      if (memberPrefixIds.size > 0) {
+        const memberIds = [...memberPrefixIds].map((id) => id.slice("member:".length));
+        const members = await tx.member.findMany({
+          where: { id: { in: memberIds }, householdId },
+          select: { id: true, name: true },
         });
-        idMap.set(`member:${m.id}`, gp.id);
+        if (members.length !== memberIds.length)
+          throw new NotFoundError("Household member not found");
+
+        for (const m of members) {
+          const gp = await tx.giftPerson.upsert({
+            where: { householdId_name: { householdId, name: m.name } },
+            create: { householdId, name: m.name, memberId: m.id },
+            update: { memberId: m.id },
+          });
+          idMap.set(`member:${m.id}`, gp.id);
+        }
       }
-    }
 
-    // Resolve all person IDs (replace member: prefixes with real GiftPerson ids)
-    const resolvedCells = input.cells.map((c) => ({
-      ...c,
-      personId: idMap.get(c.personId) ?? c.personId,
-    }));
+      // Resolve all person IDs (replace member: prefixes with real GiftPerson ids)
+      const resolvedCells = input.cells.map((c) => ({
+        ...c,
+        personId: idMap.get(c.personId) ?? c.personId,
+      }));
 
-    const personIds = Array.from(new Set(resolvedCells.map((c) => c.personId)));
-    const eventIds = Array.from(new Set(resolvedCells.map((c) => c.eventId)));
+      const personIds = Array.from(new Set(resolvedCells.map((c) => c.personId)));
+      const eventIds = Array.from(new Set(resolvedCells.map((c) => c.eventId)));
 
-    const [persons, events] = await Promise.all([
-      prisma.giftPerson.findMany({ where: { id: { in: personIds } } }),
-      prisma.giftEvent.findMany({ where: { id: { in: eventIds } } }),
-    ]);
-    if (persons.length !== personIds.length) throw new NotFoundError("Gift person not found");
-    if (events.length !== eventIds.length) throw new NotFoundError("Gift event not found");
-    for (const p of persons)
-      if (p.householdId !== householdId) throw new NotFoundError("Gift person not found");
-    for (const e of events)
-      if (e.householdId !== householdId) throw new NotFoundError("Gift event not found");
+      const [persons, events] = await Promise.all([
+        tx.giftPerson.findMany({ where: { id: { in: personIds } } }),
+        tx.giftEvent.findMany({ where: { id: { in: eventIds } } }),
+      ]);
+      if (persons.length !== personIds.length) throw new NotFoundError("Gift person not found");
+      if (events.length !== eventIds.length) throw new NotFoundError("Gift event not found");
+      for (const p of persons)
+        if (p.householdId !== householdId) throw new NotFoundError("Gift person not found");
+      for (const e of events)
+        if (e.householdId !== householdId) throw new NotFoundError("Gift event not found");
 
-    // Pre-count existing to classify creates vs updates
-    const existingAllocations = await prisma.giftAllocation.findMany({
-      where: {
-        householdId,
-        OR: resolvedCells.map((c) => ({ giftPersonId: c.personId, giftEventId: c.eventId })),
-      },
-      select: { giftPersonId: true, giftEventId: true },
-    });
-    const existingKeys = new Set(
-      existingAllocations.map((e) => `${e.giftPersonId}:${e.giftEventId}`)
-    );
-    let created = 0;
-    let updated = 0;
-    for (const cell of resolvedCells) {
-      if (existingKeys.has(`${cell.personId}:${cell.eventId}`)) updated++;
-      else created++;
-    }
+      // Pre-count existing to classify creates vs updates
+      const existingAllocations = await tx.giftAllocation.findMany({
+        where: {
+          householdId,
+          OR: resolvedCells.map((c) => ({ giftPersonId: c.personId, giftEventId: c.eventId })),
+        },
+        select: { giftPersonId: true, giftEventId: true },
+      });
+      const existingKeys = new Set(
+        existingAllocations.map((e) => `${e.giftPersonId}:${e.giftEventId}`)
+      );
+      let created = 0;
+      let updated = 0;
+      for (const cell of resolvedCells) {
+        if (existingKeys.has(`${cell.personId}:${cell.eventId}`)) updated++;
+        else created++;
+      }
 
-    await prisma.$transaction(async (tx) => {
       for (const cell of resolvedCells) {
         await tx.giftAllocation.upsert({
           where: {
@@ -486,48 +509,76 @@ export const giftsService = {
         resourceId: "bulk",
         changes,
       });
+      return { count: resolvedCells.length };
     });
-    return { count: resolvedCells.length };
   },
 
   // ─── Budget ─────────────────────────────────────────────────────────────────
-  async setAnnualBudget(householdId: string, year: number, input: SetGiftBudgetInput) {
+  async setAnnualBudget(
+    householdId: string,
+    year: number,
+    input: SetGiftBudgetInput,
+    ctx: ActorCtx
+  ) {
     this._assertCurrentYear(year);
-    let settings = await this.getOrCreateSettings(householdId);
-    await prisma.plannerYearBudget.upsert({
-      where: { householdId_year: { householdId, year } },
-      create: { householdId, year, giftBudget: input.annualBudget },
-      update: { giftBudget: input.annualBudget },
-    });
 
-    if (settings.mode === "synced" && !settings.syncedDiscretionaryItemId) {
-      settings = await this._ensureSyncedDiscretionaryItem(householdId, settings);
-    }
+    // The budget row and the synced discretionary item must never disagree,
+    // so every write here (and the audit row) commits in one transaction.
+    return prisma.$transaction(async (tx) => {
+      let settings = await this.getOrCreateSettings(householdId, tx);
+      const before = await tx.plannerYearBudget.findUnique({
+        where: { householdId_year: { householdId, year } },
+      });
+      const budget = await tx.plannerYearBudget.upsert({
+        where: { householdId_year: { householdId, year } },
+        create: { householdId, year, giftBudget: input.annualBudget },
+        update: { giftBudget: input.annualBudget },
+      });
 
-    if (settings.mode === "synced" && settings.syncedDiscretionaryItemId) {
-      const startDate = new Date(Date.UTC(year, 0, 1));
-      await prisma.itemAmountPeriod.upsert({
-        where: {
-          itemType_itemId_startDate: {
+      if (settings.mode === "synced" && !settings.syncedDiscretionaryItemId) {
+        settings = await this._ensureSyncedDiscretionaryItem(tx, householdId, settings);
+      }
+
+      if (settings.mode === "synced" && settings.syncedDiscretionaryItemId) {
+        const startDate = new Date(Date.UTC(year, 0, 1));
+        await tx.itemAmountPeriod.upsert({
+          where: {
+            itemType_itemId_startDate: {
+              itemType: "discretionary_item",
+              itemId: settings.syncedDiscretionaryItemId,
+              startDate,
+            },
+            householdId,
+          },
+          create: {
+            householdId,
             itemType: "discretionary_item",
             itemId: settings.syncedDiscretionaryItemId,
             startDate,
+            endDate: null,
+            amount: input.annualBudget,
           },
-          householdId,
-        },
-        create: {
-          householdId,
-          itemType: "discretionary_item",
-          itemId: settings.syncedDiscretionaryItemId,
-          startDate,
-          endDate: null,
-          amount: input.annualBudget,
-        },
-        update: { amount: input.annualBudget },
-      });
-    }
+          update: { amount: input.annualBudget },
+        });
+      }
 
-    return { annualBudget: input.annualBudget };
+      // durable: committed atomically with the surrounding $transaction
+      await auditEventTx(tx, {
+        ...actorFields(ctx),
+        action: AuditAction.SET_GIFT_BUDGET,
+        resource: "year-budget",
+        resourceId: budget.id,
+        changes: [
+          {
+            field: "giftBudget",
+            ...(before ? { before: before.giftBudget } : {}),
+            after: input.annualBudget,
+          },
+        ],
+      });
+
+      return { annualBudget: input.annualBudget };
+    });
   },
 
   // ─── Reads ──────────────────────────────────────────────────────────────────
@@ -1009,14 +1060,6 @@ export const giftsService = {
       where: { householdId, year: year - 1 },
     });
 
-    // Resolve the synced item (which manages its own transaction) up front so
-    // the rollover writes below can all share a single transaction.
-    let settings = await this.getOrCreateSettings(householdId);
-    if (settings.mode === "synced" && !settings.syncedDiscretionaryItemId) {
-      settings = await this._ensureSyncedDiscretionaryItem(householdId, settings);
-    }
-    const syncedItemId = settings.mode === "synced" ? settings.syncedDiscretionaryItemId : null;
-
     // TODO(#133): audit coverage deferred pending decision
     // New-year budget, rolled-over allocations and the synced period write must
     // commit together — a mid-way failure used to leave a budget row with no
@@ -1025,6 +1068,12 @@ export const giftsService = {
     // result rather than 500ing.
     try {
       await prisma.$transaction(async (tx) => {
+        let settings = await this.getOrCreateSettings(householdId, tx);
+        if (settings.mode === "synced" && !settings.syncedDiscretionaryItemId) {
+          settings = await this._ensureSyncedDiscretionaryItem(tx, householdId, settings);
+        }
+        const syncedItemId = settings.mode === "synced" ? settings.syncedDiscretionaryItemId : null;
+
         await tx.plannerYearBudget.create({
           data: { householdId, year, giftBudget: prior.giftBudget },
         });
@@ -1079,27 +1128,46 @@ export const giftsService = {
     return true;
   },
 
-  async dismissRolloverNotification(householdId: string, userId: string, year: number) {
-    await prisma.giftRolloverDismissal.upsert({
-      where: { householdId_userId_year: { householdId, userId, year } },
-      create: { householdId, userId, year },
-      update: {},
+  async dismissRolloverNotification(
+    householdId: string,
+    userId: string,
+    year: number,
+    ctx: ActorCtx
+  ) {
+    const where = { householdId_userId_year: { householdId, userId, year } };
+    await audited({
+      db: prisma,
+      ctx,
+      action: AuditAction.DISMISS_GIFT_ROLLOVER,
+      resource: "gift-settings",
+      resourceId: (row: { id: string }) => row.id,
+      beforeFetch: async (tx) =>
+        tx.giftRolloverDismissal.findUnique({ where }) as Promise<Record<string, unknown> | null>,
+      mutation: async (tx) =>
+        tx.giftRolloverDismissal.upsert({
+          where,
+          create: { householdId, userId, year },
+          update: {},
+        }),
     });
   },
 
   // ─── Mode switch ────────────────────────────────────────────────────────────
-  async setMode(householdId: string, input: { mode: GiftPlannerMode }, _ctx?: ActorCtx) {
-    const settings = await this.getOrCreateSettings(householdId);
-    if (settings.mode === input.mode) return settings;
+  async setMode(householdId: string, input: { mode: GiftPlannerMode }, ctx: ActorCtx) {
+    // The settings row, the synced item and the subcategory lock change
+    // together, so the whole switch (and its audit row) is one transaction.
+    return prisma.$transaction(async (tx) => {
+      const settings = await this.getOrCreateSettings(householdId, tx);
+      if (settings.mode === input.mode) return settings;
 
-    const giftsSubcategory = await prisma.subcategory.findFirst({
-      where: { householdId, tier: "discretionary", name: "Gifts" },
-    });
-    if (!giftsSubcategory) throw new NotFoundError("Gifts subcategory not found");
+      const giftsSubcategory = await tx.subcategory.findFirst({
+        where: { householdId, tier: "discretionary", name: "Gifts" },
+      });
+      if (!giftsSubcategory) throw new NotFoundError("Gifts subcategory not found");
 
-    if (settings.mode === "synced" && input.mode === "independent") {
-      const itemId = settings.syncedDiscretionaryItemId;
-      await prisma.$transaction(async (tx) => {
+      let result: typeof settings;
+      if (settings.mode === "synced" && input.mode === "independent") {
+        const itemId = settings.syncedDiscretionaryItemId;
         if (itemId) {
           await tx.itemAmountPeriod.deleteMany({
             where: { householdId, itemType: "discretionary_item", itemId },
@@ -1114,15 +1182,25 @@ export const giftsService = {
           where: { id: settings.id },
           data: { mode: "independent", syncedDiscretionaryItemId: null },
         });
-      });
-      return { ...settings, mode: "independent" as const, syncedDiscretionaryItemId: null };
-    }
+        result = { ...settings, mode: "independent" as const, syncedDiscretionaryItemId: null };
+      } else {
+        // independent → synced
+        result = await this._ensureSyncedDiscretionaryItem(tx, householdId, {
+          ...settings,
+          mode: "synced" as const,
+          syncedDiscretionaryItemId: null,
+        });
+      }
 
-    // independent → synced
-    return this._ensureSyncedDiscretionaryItem(householdId, {
-      ...settings,
-      mode: "synced",
-      syncedDiscretionaryItemId: null,
+      // durable: committed atomically with the surrounding $transaction
+      await auditEventTx(tx, {
+        ...actorFields(ctx),
+        action: AuditAction.UPDATE_GIFT_MODE,
+        resource: "gift-settings",
+        resourceId: settings.id,
+        changes: [{ field: "mode", before: settings.mode, after: input.mode }],
+      });
+      return result;
     });
   },
 };

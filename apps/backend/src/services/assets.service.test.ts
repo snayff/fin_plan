@@ -6,6 +6,8 @@ mock.module("./audit.service.js", () => ({
   audited: mock(({ mutation }: { mutation: (tx: typeof prismaMock) => unknown }) =>
     mutation(prismaMock)
   ),
+  actorFields: (ctx: object) => ctx,
+  computeDiff: () => [],
 }));
 
 const { assetsService } = await import("./assets.service.js");

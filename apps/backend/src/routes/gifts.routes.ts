@@ -160,7 +160,8 @@ export async function giftsRoutes(fastify: FastifyInstance) {
       personId,
       eventId,
       y,
-      data
+      data,
+      actorCtx(req)
     );
     return reply.send(result);
   });
@@ -177,7 +178,7 @@ export async function giftsRoutes(fastify: FastifyInstance) {
     const { year } = req.params as { year: string };
     const data = setGiftBudgetSchema.parse(req.body);
     const y = parseYear(year);
-    const result = await giftsService.setAnnualBudget(req.householdId!, y, data);
+    const result = await giftsService.setAnnualBudget(req.householdId!, y, data, actorCtx(req));
     return reply.send(result);
   });
 
@@ -192,7 +193,12 @@ export async function giftsRoutes(fastify: FastifyInstance) {
   fastify.delete("/rollover-banner/:year", pre, async (req, reply) => {
     const { year } = req.params as { year: string };
     const y = parseYear(year);
-    await giftsService.dismissRolloverNotification(req.householdId!, req.user!.userId, y);
+    await giftsService.dismissRolloverNotification(
+      req.householdId!,
+      req.user!.userId,
+      y,
+      actorCtx(req)
+    );
     return reply.status(204).send();
   });
 }

@@ -103,7 +103,7 @@ export const importService = {
     callerUserId: string,
     rawData: unknown,
     mode: ImportOptions["mode"],
-    ctx?: ActorCtx
+    ctx: ActorCtx
   ): Promise<{ success: boolean; householdId: string; backupId?: string }> {
     // Validate first — version check included
     const validation = this.validateImportData(rawData);
@@ -122,7 +122,7 @@ export const importService = {
       await assertOwner(targetHouseholdId, callerUserId);
 
       // Auto-backup current data before overwrite
-      const backupData = await exportService.exportHousehold(targetHouseholdId, callerUserId);
+      const backupData = await exportService.buildExport(targetHouseholdId, callerUserId);
       backup = await prisma.importBackup.create({
         data: {
           householdId: targetHouseholdId,
@@ -623,32 +623,30 @@ export const importService = {
         }
 
         // Write single IMPORT_DATA audit row with counts
-        if (ctx) {
-          // durable: committed atomically with the surrounding $transaction
-          await auditEventTx(tx, {
-            householdId,
-            actorId: ctx.actorId,
-            actorName: ctx.actorName,
-            ipAddress: ctx.ipAddress,
-            userAgent: ctx.userAgent,
-            action: AuditAction.IMPORT_DATA,
-            resource: "household",
-            resourceId: householdId,
-            metadata: {
-              counts: {
-                incomeSources: data.incomeSources.length,
-                committedItems: data.committedItems.length,
-                discretionaryItems: data.discretionaryItems.length,
-                assets: data.assets?.length ?? 0,
-                accounts: data.accounts?.length ?? 0,
-                members: data.members.length,
-                giftPeople: data.gifts?.people.length ?? 0,
-                giftEvents: data.gifts?.events.length ?? 0,
-                giftAllocations: data.gifts?.allocations.length ?? 0,
-              },
+        // durable: committed atomically with the surrounding $transaction
+        await auditEventTx(tx, {
+          householdId,
+          actorId: ctx.actorId,
+          actorName: ctx.actorName,
+          ipAddress: ctx.ipAddress,
+          userAgent: ctx.userAgent,
+          action: AuditAction.IMPORT_DATA,
+          resource: "household",
+          resourceId: householdId,
+          metadata: {
+            counts: {
+              incomeSources: data.incomeSources.length,
+              committedItems: data.committedItems.length,
+              discretionaryItems: data.discretionaryItems.length,
+              assets: data.assets?.length ?? 0,
+              accounts: data.accounts?.length ?? 0,
+              members: data.members.length,
+              giftPeople: data.gifts?.people.length ?? 0,
+              giftEvents: data.gifts?.events.length ?? 0,
+              giftAllocations: data.gifts?.allocations.length ?? 0,
             },
-          });
-        }
+          },
+        });
 
         return householdId;
       },
@@ -666,7 +664,7 @@ export const importService = {
     householdId: string,
     callerUserId: string,
     backupId: string,
-    ctx?: ActorCtx
+    ctx: ActorCtx
   ): Promise<{ success: boolean; householdId: string }> {
     await assertOwner(householdId, callerUserId);
 

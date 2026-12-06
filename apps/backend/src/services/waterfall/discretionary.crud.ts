@@ -57,7 +57,7 @@ export async function createDiscretionary(
     ctx,
     action: "CREATE_DISCRETIONARY_ITEM",
     resource: "discretionary-item",
-    resourceId: "",
+    resourceId: (created: { id: string }) => created.id,
     beforeFetch: async () => null,
     mutation: async (tx) => {
       const item = await tx.discretionaryItem.create({
@@ -123,7 +123,12 @@ export async function updateDiscretionary(
       if (!row) return null;
       const before: Record<string, unknown> = { ...row };
       if (amount !== undefined) {
-        before.amount = await periodService.getCurrentAmount(householdId, "discretionary_item", id);
+        before.amount = await periodService.getCurrentAmount(
+          tx,
+          householdId,
+          "discretionary_item",
+          id
+        );
       }
       return before;
     },
@@ -227,7 +232,7 @@ export async function createSavings(
     ctx,
     action: "CREATE_DISCRETIONARY_ITEM",
     resource: "discretionary-item",
-    resourceId: "",
+    resourceId: (created: { id: string }) => created.id,
     beforeFetch: async () => null,
     mutation: async (tx) => {
       const item = await tx.discretionaryItem.create({
@@ -283,7 +288,12 @@ export async function updateSavings(
       if (!row) return null;
       const before: Record<string, unknown> = { ...row };
       if (amount !== undefined) {
-        before.amount = await periodService.getCurrentAmount(householdId, "discretionary_item", id);
+        before.amount = await periodService.getCurrentAmount(
+          tx,
+          householdId,
+          "discretionary_item",
+          id
+        );
       }
       return before;
     },

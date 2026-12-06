@@ -28,8 +28,9 @@ export const memberService = {
         resource: "member-profile",
         resourceId: (after: { id: string }) => after.id,
         beforeFetch: async () => null,
-        mutation: (tx) =>
-          tx.member.create({
+        // The member and its gift-planner person commit together.
+        mutation: async (tx) => {
+          const member = await tx.member.create({
             data: {
               householdId,
               userId: null,
@@ -38,17 +39,17 @@ export const memberService = {
               retirementYear: data.retirementYear ?? null,
               role: "member",
             },
-          }),
+          });
+          // A gift person of the same name may already exist: leave it as it
+          // is. (An upsert, because a failed insert would abort the transaction.)
+          await tx.giftPerson.upsert({
+            where: { householdId_name: { householdId, name: member.name } },
+            create: { householdId, name: member.name, memberId: member.id },
+            update: {},
+          });
+          return member;
+        },
       });
-
-      // Also create gift person for the new member (outside the transaction)
-      try {
-        await prisma.giftPerson.create({
-          data: { householdId, name: created.name, memberId: created.id },
-        });
-      } catch (gpErr: unknown) {
-        if ((gpErr as { code?: string })?.code !== "P2002") throw gpErr;
-      }
 
       return created;
     } catch (err: unknown) {

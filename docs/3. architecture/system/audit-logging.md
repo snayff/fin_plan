@@ -16,7 +16,7 @@ Never call `auditLog.create` directly, on `prisma` or on a transaction client. A
 
 ## Rule: Every Mutation Must Be Audited
 
-Routes build the audit context with `actorCtx(req)` and pass it to the service. The service wraps the write in `audited()`:
+Routes build the audit context with `actorCtx(req)` and pass it to the service. The context is a required parameter of every service method that mutates, so type-check catches a route that forgets it. The service wraps the write in `audited()`:
 
 ```typescript
 import { audited, type ActorCtx } from "../audit.service";
@@ -36,16 +36,21 @@ export async function updateCommittedItem(householdId: string, id: string, data:
 
 - **`action`** names come from `AuditAction` in `packages/shared/src/schemas/audit.schemas.ts`, the single list of action names (a drift test keeps each value equal to its key).
 - **`resource`** is a kebab-case slug from `ResourceSlugEnum` in the same file (`committed-item`, `income-source`, `item-period`, …).
-- **`resourceId`** may be a function of the mutation's result, for creates where the id is not known up front.
+- **`resourceId`** is the affected row's id. For a create, pass a function of the mutation's result, such as `(created: { id: string }) => created.id`. An empty id throws and rolls the mutation back.
+- **`deletes: true`** marks a mutation that removes the row. Without it, a mutation that returns the deleted row is diffed against itself and records no changes. A mutation that returns `null` needs no flag.
 
 ## How `audited()` Works
 
 1. Opens a Prisma transaction.
 2. Fetches the "before" state via `beforeFetch` (return `null` for a create).
 3. Runs the mutation.
-4. Computes a field-level diff with `computeDiff(before, after, resource)`: every populated field for a create, every field for a delete, and only changed fields for an update.
+4. Computes a field-level diff with `computeDiff(before, after, resource)`: every populated field for a create, every field for a delete (a `null` result, or `deletes: true`), and only changed fields for an update.
 5. Writes the row through `auditEventTx`: action, resource, resource id, actor, IP, user agent, and the diff in the `changes` column.
 6. Returns the mutation's result.
+
+## Transactions
+
+A service operation that writes more than once runs every write, and its audit row, in one transaction: inside the `audited()` mutation, or in its own `prisma.$transaction` with `auditEventTx`. A helper called inside a transaction takes the transaction client (`tx`) and uses it for reads as well as writes. A read on the global `prisma` client from inside a transaction waits for a second pool connection while holding the first.
 
 ## Actor Context
 

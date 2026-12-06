@@ -179,11 +179,13 @@ export async function authRoutes(fastify: FastifyInstance) {
         // Attribution must never block the audit write or change the response
       }
 
+      // The attempted email is deliberately not stored (data-privacy rule:
+      // never log email). The user id, when there is a match, and the request
+      // IP are enough to correlate attempts.
       await auditEvent({
         ...(targetUserId ? { userId: targetUserId } : {}),
         action: "LOGIN_FAILED",
         resource: "session",
-        metadata: { email: body.email },
         ...ctx,
       });
       throw error;

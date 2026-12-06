@@ -40,6 +40,8 @@ mock.module("../middleware/auth.middleware", () => ({
 const mockAuditLog = mock(() => Promise.resolve());
 mock.module("../services/audit.service", () => ({
   auditEvent: mockAuditLog,
+  actorFields: (ctx: object) => ctx,
+  computeDiff: () => [],
 }));
 
 import { authService } from "../services/auth.service";
@@ -397,6 +399,25 @@ describe("POST /api/auth/login", () => {
     );
     expect(failedCall).toBeDefined();
     expect(failedCall[0].userId).toBeUndefined();
+  });
+
+  it("does not store the attempted email on the LOGIN_FAILED row", async () => {
+    (authService.login as any).mockRejectedValue(new AuthenticationError("Invalid credentials"));
+    (authService.findUserByEmail as any).mockResolvedValue({
+      id: "user-1",
+      email: "test@test.com",
+    });
+
+    await postWithCsrf("/api/auth/login", {
+      payload: { email: "test@test.com", password: "wrongpassword1" },
+    });
+
+    const failedCall = (mockAuditLog.mock.calls as any[]).find(
+      (c) => c[0]?.action === "LOGIN_FAILED"
+    );
+    expect(failedCall).toBeDefined();
+    expect(failedCall[0].metadata).toBeUndefined();
+    expect(JSON.stringify(failedCall[0])).not.toContain("test@test.com");
   });
 });
 

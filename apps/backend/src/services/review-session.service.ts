@@ -72,7 +72,20 @@ export const reviewSessionService = {
     });
   },
 
-  async deleteSession(householdId: string) {
-    await prisma.reviewSession.deleteMany({ where: { householdId } });
+  async deleteSession(householdId: string, ctx: ActorCtx) {
+    await audited({
+      db: prisma,
+      ctx,
+      action: "DELETE_REVIEW_SESSION",
+      resource: "review-session",
+      resourceId: householdId,
+      beforeFetch: async (tx) =>
+        tx.reviewSession.findUnique({ where: { householdId } }) as Promise<Record<
+          string,
+          unknown
+        > | null>,
+      mutation: async (tx) => tx.reviewSession.deleteMany({ where: { householdId } }),
+      deletes: true,
+    });
   },
 };
