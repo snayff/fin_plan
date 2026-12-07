@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from "react";
-import { sumMonthly } from "@finplan/shared";
+import { splitMonthly, sumMonthly } from "@finplan/shared";
 import SubcategoryList from "./SubcategoryList";
 import ItemArea, { type LockedManager } from "./ItemArea";
 import { TwoPanelLayout } from "@/components/layout/TwoPanelLayout";
@@ -80,9 +80,15 @@ export default function TierPage({ tier }: TierPageProps) {
       }
       groups[sid].items.push(item);
     }
-    for (const group of Object.values(groups)) {
-      group.total = sumMonthly(group.items, (i) => i.spendType);
-    }
+    // The subcategory totals are parts of the tier total, so they add up to it.
+    const list = Object.values(groups);
+    const { parts } = splitMonthly(
+      list.map((g) => g.items),
+      (i) => i.spendType
+    );
+    list.forEach((group, i) => {
+      group.total = parts[i]!;
+    });
     return groups;
   }, [subcategories, allItems]);
 

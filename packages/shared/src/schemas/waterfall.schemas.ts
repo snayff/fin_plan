@@ -55,31 +55,6 @@ const endAfterStartMessage: { message: string; path: (string | number)[] } = {
   path: ["endDate"],
 };
 
-// ─── Subcategory ─────────────────────────────────────────────────────────────
-
-export interface SubcategoryRow {
-  id: string;
-  householdId: string;
-  tier: WaterfallTier;
-  name: string;
-  sortOrder: number;
-  isLocked: boolean;
-  isDefault: boolean;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-// ─── Subcategory totals (for overview left panel) ────────────────────────────
-
-export interface SubcategoryTotal {
-  id: string;
-  name: string;
-  sortOrder: number;
-  monthlyTotal: number;
-  oldestReviewedAt: Date | null;
-  itemCount: number;
-}
-
 // ─── Committed items (replaces CommittedBill + YearlyBill) ───────────────────
 
 // Update schemas are derived from the create fields: every field optional, and
@@ -179,123 +154,6 @@ export const confirmBatchSchema = z.object({
 
 export type ConfirmBatchInput = z.infer<typeof confirmBatchSchema>;
 
-// ─── Response types ───────────────────────────────────────────────────────────
-
-export interface IncomeByType {
-  type: IncomeType;
-  label: string;
-  monthlyTotal: number;
-  sources: IncomeSourceRow[];
-}
-
-export interface WaterfallSummary {
-  income: {
-    total: number;
-    byType: IncomeByType[];
-    bySubcategory: SubcategoryTotal[];
-    monthly: IncomeSourceRow[];
-    nonMonthly: IncomeSourceRow[];
-    oneOff: IncomeSourceRow[];
-  };
-  committed: {
-    monthlyTotal: number;
-    monthlyAvg12: number;
-    bySubcategory: SubcategoryTotal[];
-    bills: CommittedBillRow[];
-    nonMonthlyBills: YearlyBillRow[];
-  };
-  discretionary: {
-    total: number;
-    bySubcategory: SubcategoryTotal[];
-    categories: DiscretionaryCategoryRow[];
-    savings: { total: number; allocations: SavingsAllocationRow[] };
-  };
-  surplus: {
-    amount: number;
-    percentOfIncome: number;
-  };
-}
-
-export interface IncomeSourceRow {
-  id: string;
-  householdId: string;
-  name: string;
-  amount: number;
-  frequency: IncomeFrequency;
-  incomeType: IncomeType;
-  dueDate: Date;
-  memberId: string | null;
-  sortOrder: number;
-  lifecycleState: ItemLifecycleState;
-  lastReviewedAt: Date;
-  createdAt: Date;
-  updatedAt: Date;
-  subcategoryId: string | null;
-  notes: string | null;
-}
-
-export interface CommittedBillRow {
-  id: string;
-  householdId: string;
-  name: string;
-  amount: number;
-  memberId: string | null;
-  sortOrder: number;
-  lastReviewedAt: Date;
-  createdAt: Date;
-  updatedAt: Date;
-  spendType?: SpendType;
-  subcategoryId?: string;
-  notes?: string | null;
-  dueDate?: Date | null;
-}
-
-interface YearlyBillRow {
-  id: string;
-  householdId: string;
-  name: string;
-  amount: number;
-  dueDate: Date;
-  sortOrder: number;
-  lastReviewedAt: Date;
-  createdAt: Date;
-  updatedAt: Date;
-  spendType?: SpendType;
-  subcategoryId?: string;
-  notes?: string | null;
-  memberId?: string | null;
-}
-
-interface DiscretionaryCategoryRow {
-  id: string;
-  householdId: string;
-  name: string;
-  monthlyBudget: number;
-  sortOrder: number;
-  lastReviewedAt: Date;
-  createdAt: Date;
-  updatedAt: Date;
-  spendType?: SpendType;
-  subcategoryId?: string;
-  notes?: string | null;
-  memberId?: string | null;
-}
-
-interface SavingsAllocationRow {
-  id: string;
-  householdId: string;
-  name: string;
-  monthlyAmount: number;
-  sortOrder: number;
-  lastReviewedAt: Date;
-  createdAt: Date;
-  updatedAt: Date;
-  spendType?: SpendType;
-  subcategoryId?: string;
-  notes?: string | null;
-  memberId?: string | null;
-}
-
 // ─── Item lifecycle ─────────────────────────────────────────────────────────
 
 export const ItemLifecycleStateEnum = z.enum(["active", "future", "expired"]);
@@ -347,19 +205,6 @@ export const updatePeriodSchema = z
 
 export type CreatePeriodInput = z.infer<typeof createPeriodSchema>;
 export type UpdatePeriodInput = z.infer<typeof updatePeriodSchema>;
-
-// ─── Period response type ───────────────────────────────────────────────────
-
-export interface PeriodRow {
-  id: string;
-  itemType: PeriodItemType;
-  itemId: string;
-  startDate: Date;
-  endDate: Date | null;
-  amount: number;
-  dueDate: Date | null;
-  createdAt: Date;
-}
 
 // ─── Delete all ─────────────────────────────────────────────────────────────
 

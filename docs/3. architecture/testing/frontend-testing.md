@@ -42,7 +42,7 @@ describe("MyPage", () => {
 });
 ```
 
-**Prefer mocking hooks over MSW** for component tests — it's faster and more explicit. Use MSW for service-layer tests where you want to test the full HTTP → parse → state cycle.
+**Prefer mocking hooks over MSW** for component tests — it's faster and more explicit. Use MSW for service-layer tests where you want to test the full HTTP → parse → state cycle. Any request a test does make must have a handler: the defaults cover every read route, and `mockRoute` declares the rest.
 
 ---
 
@@ -53,57 +53,47 @@ describe("MyPage", () => {
 Global test setup — preloaded before every test file, after `src/test/happydom.ts` (which registers the happy-dom globals). Both `bunfig.toml` and the isolated runner (`scripts/run-tests.ts`) pass these preloads. It:
 
 - Registers the `jest-dom` and `jest-axe` matchers
-- Starts the MSW server (`beforeAll`)
+- Starts the MSW server with `onUnhandledRequest: "error"` (`beforeAll`)
 - Resets handlers after each test (`afterEach`)
 - Clears DOM body (`afterEach`)
 - Resets `window.location.href` to prevent auth redirect bleed
 - Clears the API client's CSRF token cache
 - Resets the auth store to unauthenticated state
+- Fails the test if a request reached no MSW handler, or a handler threw (`afterEach`)
 - Closes MSW server (`afterAll`)
 
-### `apps/frontend/src/test/msw/handlers.ts`
+### `apps/frontend/src/test/msw/`
 
-The default mock handlers. **They cover only legacy routes** — mostly from before the rebuild. There are no default handlers for waterfall, settings, gifts, planner, snapshots, forecast or review sessions. Tests for current features mock their hooks with `mock.module(...)`, or add `server.use(...)` overrides.
+MSW is built from the shared API contract. The full guide is [api-contract.md](api-contract.md).
 
-| Group                    | Routes                                                                                  |
-| ------------------------ | --------------------------------------------------------------------------------------- |
-| Auth                     | CSRF token, login, register, logout, refresh, GET/PATCH `/api/auth/me`                  |
-| Invites                  | GET `/api/auth/invite/:token`, POST `.../accept` and `.../join`                         |
-| Households               | GET/POST `/api/households`, GET/PATCH/DELETE `/:id`, switch, invite, remove member/invite |
-| Legacy (pre-rebuild)     | accounts, transactions, goals, liabilities, assets, budgets, categories, recurring-rules, dashboard |
+- `contract.ts`: `mockRoute(key, body)` and `mockError(key, status, message)`. The body is checked against the route's schema.
+- `fixtures.ts`: wire-shaped fixtures for one household with one member and no data, plus item builders.
+- `handlers.ts`: defaults for every read route. Writes have no default.
+- `server.ts`: the server and `mswProblems`, the unhandled requests and failing handlers that `setup.ts` turns into test failures.
 
-**Exported fixtures:** `mockUser`, `mockAccount`, `mockTransaction`, `mockGoal`, `mockEnhancedGoal`, `mockLiability`, `mockAsset`, `mockEnhancedAsset`, `mockRecurringRule`. For an authenticated user, prefer `mockUser` from `@/test/helpers/auth`.
-
-### `apps/frontend/src/test/msw/server.ts`
-
-MSW server instance. For per-test handler overrides:
+Per-test overrides go through `server.use(mockRoute(...))`, and the global setup resets them after each test:
 
 ```typescript
 import { server } from "@/test/msw/server";
-import { http, HttpResponse } from "msw";
+import { mockRoute } from "@/test/msw/contract";
+import { emptyWaterfallFixture } from "@/test/msw/fixtures";
 
-it("handles empty waterfall", () => {
+it("shows the surplus", () => {
   server.use(
-    http.get("/api/waterfall", () =>
-      HttpResponse.json({
-        income: { total: 0, byType: [], monthly: [], nonMonthly: [], oneOff: [] },
-        committed: { monthlyTotal: 0, monthlyAvg12: 0, bills: [], nonMonthlyBills: [] },
-        discretionary: { total: 0, categories: [], savings: { total: 0, allocations: [] } },
-        surplus: { amount: 0, percentOfIncome: 0 },
-      })
-    )
+    mockRoute("GET /api/waterfall", {
+      ...emptyWaterfallFixture,
+      surplus: { amount: 250, percentOfIncome: 10 },
+    })
   );
   // render component...
 });
 ```
 
-Per-test overrides are reset automatically after each test by the global setup.
-
 ### `apps/frontend/src/test/helpers/auth.ts`
 
 ```typescript
 import { setAuthenticated, setUnauthenticated } from "@/test/helpers/auth";
-import { mockUser } from "@/test/msw/handlers";
+import { mockUser } from "@/test/helpers/auth"; // the default GET /api/auth/me user
 
 // Set auth store to authenticated state (required for protected pages)
 setAuthenticated(mockUser, "test-token");
@@ -133,24 +123,10 @@ Wraps `QueryClient` + `MemoryRouter`. `retry: false`, `gcTime: 0` — prevents b
 2. Call `setAuthenticated(mockUser, "test-token")` if the component requires auth
 3. `renderWithProviders(<ComponentName />)`
 4. Mock hooks with `mock.module(...)` to control loading/error/data states
-5. Use `server.use(...)` when you need to test the actual HTTP + parse cycle
+5. Use `server.use(mockRoute(...))` when you need to test the actual HTTP + parse cycle
 
-### Adding new MSW handlers (when a new API route is introduced)
+### Adding MSW handlers for a new API route
 
-1. Add a fixture export near the top of `handlers.ts`: `export const mockMyThing = { id: "thing-1", ... }`
-2. Add a new handler group following the existing pattern:
-
-```typescript
-export const myThingHandlers = [
-  http.get("/api/my-thing", ({ request }) => {
-    const err = requireAuth(request);
-    return err ?? HttpResponse.json({ things: [mockMyThing] });
-  }),
-  http.post("/api/my-thing", ({ request }) => {
-    const err = requireAuth(request);
-    return err ?? HttpResponse.json({ thing: mockMyThing }, { status: 201 });
-  }),
-];
-```
-
-3. Add `...myThingHandlers` to the `handlers` export array at the bottom of the file
+1. Add the route to `apiContract` in the shared package (see [api-contract.md](api-contract.md)).
+2. If it is a read route the app shell or a page loads, add a default with `mockRoute` to `handlers.ts`, with a fixture in `fixtures.ts`.
+3. Otherwise, declare it in the tests that trigger it with `server.use(mockRoute(...))`.

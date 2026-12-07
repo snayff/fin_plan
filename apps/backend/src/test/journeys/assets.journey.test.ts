@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from "bun:test";
 import { buildApp } from "../../app";
+import { enforceContract } from "../helpers/contract";
 import { truncateAllTables } from "../helpers/test-db";
 import type { FastifyInstance } from "fastify";
 
@@ -8,6 +9,7 @@ describe("Assets Journey", () => {
 
   beforeAll(async () => {
     app = await buildApp();
+    enforceContract(app);
     await app.ready();
   });
 

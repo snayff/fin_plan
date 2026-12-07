@@ -1,6 +1,6 @@
 import React from "react";
+import type { CashflowProjection } from "@finplan/shared";
 import { describe, it, expect, mock } from "bun:test";
-import { http, HttpResponse } from "msw";
 
 mock.module("@/hooks/useSettings", () => ({
   useSettings: () => ({ data: undefined }),
@@ -27,10 +27,11 @@ mock.module("@/utils/motion", () => ({
 }));
 import { renderWithProviders } from "@/test/helpers/render";
 import { server } from "@/test/msw/server";
+import { mockRoute } from "@/test/msw/contract";
 import { CashflowSectionPanel } from "./CashflowSectionPanel";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 
-const projection = {
+const projection: CashflowProjection = {
   startingBalance: 1000,
   latestKnownBalance: 1000,
   windowStart: { year: 2026, month: 4 },
@@ -54,8 +55,8 @@ const projection = {
 describe("CashflowSectionPanel", () => {
   it("renders year view by default", async () => {
     server.use(
-      http.get("/api/cashflow/projection", () => HttpResponse.json(projection)),
-      http.get("/api/cashflow/linkable-accounts", () => HttpResponse.json([]))
+      mockRoute("GET /api/cashflow/projection", projection),
+      mockRoute("GET /api/cashflow/linkable-accounts", [])
     );
     renderWithProviders(<CashflowSectionPanel />);
     await waitFor(() => expect(screen.getAllByText(/starting balance/i).length).toBeGreaterThan(0));
@@ -63,22 +64,20 @@ describe("CashflowSectionPanel", () => {
 
   it("transitions to month detail when a bar is clicked", async () => {
     server.use(
-      http.get("/api/cashflow/projection", () => HttpResponse.json(projection)),
-      http.get("/api/cashflow/linkable-accounts", () => HttpResponse.json([])),
-      http.get("/api/cashflow/month", () =>
-        HttpResponse.json({
-          year: 2026,
-          month: 4,
-          startingBalance: 1000,
-          endBalance: 1500,
-          netChange: 500,
-          tightestPoint: { value: 800, day: 5 },
-          amortisedDailyDiscretionary: 20,
-          monthlyDiscretionaryTotal: 600,
-          dailyTrace: [],
-          events: [],
-        })
-      )
+      mockRoute("GET /api/cashflow/projection", projection),
+      mockRoute("GET /api/cashflow/linkable-accounts", []),
+      mockRoute("GET /api/cashflow/month", {
+        year: 2026,
+        month: 4,
+        startingBalance: 1000,
+        endBalance: 1500,
+        netChange: 500,
+        tightestPoint: { value: 800, day: 5 },
+        amortisedDailyDiscretionary: 20,
+        monthlyDiscretionaryTotal: 600,
+        dailyTrace: [],
+        events: [],
+      })
     );
     renderWithProviders(<CashflowSectionPanel />);
     const bar = await screen.findAllByRole("button", { name: /^[A-Z][a-z]{2} 2026/ });
@@ -88,10 +87,12 @@ describe("CashflowSectionPanel", () => {
 
   it("renders no-accounts callout when household has no linked accounts", async () => {
     server.use(
-      http.get("/api/cashflow/projection", () =>
-        HttpResponse.json({ ...projection, linkedAccountCount: 0, startingBalance: 0 })
-      ),
-      http.get("/api/cashflow/linkable-accounts", () => HttpResponse.json([]))
+      mockRoute("GET /api/cashflow/projection", {
+        ...projection,
+        linkedAccountCount: 0,
+        startingBalance: 0,
+      }),
+      mockRoute("GET /api/cashflow/linkable-accounts", [])
     );
     renderWithProviders(<CashflowSectionPanel />);
     await waitFor(() => expect(screen.getByText(/£0 starting balance/i)).toBeTruthy());

@@ -1,4 +1,4 @@
-import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
+import Fastify, { type FastifyInstance, type FastifyRequest, type RouteOptions } from "fastify";
 import cors from "@fastify/cors";
 import cookie from "@fastify/cookie";
 import csrf from "@fastify/csrf-protection";
@@ -28,10 +28,18 @@ import { startRetentionJob } from "./services/retention.service";
 import { startRevocationCleanup } from "./utils/tokenBlacklist";
 import { resolveRateLimitStore } from "./config/rate-limit-store";
 
-export async function buildApp(opts?: { logger?: boolean | object }): Promise<FastifyInstance> {
+export interface BuildAppOptions {
+  logger?: boolean | object;
+  /** Called for every route as it is registered (the API contract test lists routes with it). */
+  onRoute?: (route: RouteOptions) => void;
+}
+
+export async function buildApp(opts?: BuildAppOptions): Promise<FastifyInstance> {
   const server = Fastify({
     logger: opts?.logger ?? false,
   });
+
+  if (opts?.onRoute) server.addHook("onRoute", opts.onRoute);
 
   // Register global error handler
   server.setErrorHandler(errorHandler);

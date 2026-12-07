@@ -28,6 +28,17 @@ export async function listDiscretionary(householdId: string) {
   return enrichItemsWithPeriods(householdId, items, "discretionary_item");
 }
 
+/** One discretionary item as the lists return it: with its amount, periods and linked account. */
+export async function getDiscretionary(householdId: string, id: string) {
+  const item = await prisma.discretionaryItem.findUnique({
+    where: { id },
+    include: { linkedAccount: { select: { id: true, name: true, type: true } } },
+  });
+  assertOwned(item, householdId, "Discretionary item");
+  const [enriched] = await enrichItemsWithPeriods(householdId, [item!], "discretionary_item");
+  return enriched!;
+}
+
 export async function listDiscretionaryStale(householdId: string) {
   const items = await prisma.discretionaryItem.findMany({
     where: { householdId, isPlannerOwned: false },
@@ -67,7 +78,13 @@ export async function createDiscretionary(
           lastReviewedAt: new Date(),
         },
       });
-      await createInitialPeriod(tx, householdId, "discretionary_item", item.id, openingPeriod(data));
+      await createInitialPeriod(
+        tx,
+        householdId,
+        "discretionary_item",
+        item.id,
+        openingPeriod(data)
+      );
       return item;
     },
   });

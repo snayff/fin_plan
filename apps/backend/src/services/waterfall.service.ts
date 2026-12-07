@@ -18,6 +18,7 @@ export const waterfallService = {
 
   // ─── Income sources ───────────────────────────────────────────────────────────
   listIncome: income.listIncome,
+  getIncome: income.getIncome,
   createIncome: income.createIncome,
   updateIncome: income.updateIncome,
   deleteIncome: income.deleteIncome,
@@ -25,6 +26,7 @@ export const waterfallService = {
 
   // ─── Committed items ──────────────────────────────────────────────────────────
   listCommitted: committed.listCommitted,
+  getCommitted: committed.getCommitted,
   createCommitted: committed.createCommitted,
   updateCommitted: committed.updateCommitted,
   deleteCommitted: committed.deleteCommitted,
@@ -40,6 +42,7 @@ export const waterfallService = {
 
   // ─── Discretionary items ─────────────────────────────────────────────────────
   listDiscretionary: discretionary.listDiscretionary,
+  getDiscretionary: discretionary.getDiscretionary,
   listDiscretionaryStale: discretionary.listDiscretionaryStale,
   createDiscretionary: discretionary.createDiscretionary,
   updateDiscretionary: discretionary.updateDiscretionary,

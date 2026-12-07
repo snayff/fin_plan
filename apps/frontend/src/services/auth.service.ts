@@ -1,31 +1,20 @@
 import type {
+  AuthRefreshResponse,
+  AuthSessionResponse,
   ChangePasswordInput,
   LoginInput,
   RegisterInput,
   ResetPasswordInput,
   UpdateProfileInput,
+  UserResponse,
 } from "@finplan/shared";
 import { apiClient } from "../lib/api";
 
-export interface User {
-  id: string;
-  email: string;
-  name: string;
-  activeHouseholdId: string | null;
-  createdAt: string;
-  updatedAt: string;
-  preferences: {
-    currency: string;
-    dateFormat: string;
-    theme: string;
-    defaultInflationRate: number;
-  };
-}
+/** The signed-in user, as the API sends it. */
+export type User = UserResponse;
 
-export interface AuthResponse {
-  user: User;
-  accessToken: string;
-}
+/** A new session: the user and an access token (the refresh token is a cookie). */
+export type AuthResponse = AuthSessionResponse;
 
 export const authService = {
   async register(data: RegisterInput): Promise<AuthResponse> {
@@ -48,9 +37,9 @@ export const authService = {
     return apiClient.patch<User>("/api/auth/me", data, token);
   },
 
-  async refreshToken(): Promise<{ accessToken: string }> {
-    // No longer pass refreshToken - it's in httpOnly cookie
-    return apiClient.post<{ accessToken: string }>("/api/auth/refresh", {});
+  async refreshToken(): Promise<AuthRefreshResponse> {
+    // The refresh token travels in its httpOnly cookie, not the body.
+    return apiClient.post<AuthRefreshResponse>("/api/auth/refresh", {});
   },
 
   /**

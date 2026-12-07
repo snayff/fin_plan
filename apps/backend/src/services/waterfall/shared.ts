@@ -1,7 +1,7 @@
 import { prisma } from "../../config/database.js";
 import { NotFoundError, ValidationError } from "../../utils/errors.js";
-import { toGBP, toMonthlyAmount } from "@finplan/shared";
-import type { WaterfallTier, SubcategoryTotal, SpendType, IncomeFrequency } from "@finplan/shared";
+import { allocatePence, toMonthlyAmount } from "@finplan/shared";
+import type { WaterfallTier, SpendType, IncomeFrequency } from "@finplan/shared";
 import { computeLifecycleState, periodService } from "../period.service.js";
 import { assertMemberInHousehold, assertOwned } from "../ownership.js";
 import type { PrismaClient, ItemAmountPeriod, WaterfallItemType } from "@prisma/client";
@@ -134,7 +134,7 @@ export function buildSubcategoryTotals(
     lastReviewedAt: Date;
   }>,
   otherSubcategoryId: string | null
-): SubcategoryTotal[] {
+) {
   const map = new Map<string, { total: number; oldest: Date | null; count: number }>();
 
   for (const sub of subcategories) {
@@ -148,8 +148,7 @@ export function buildSubcategoryTotals(
 
     const freq = item.spendType ?? item.frequency;
     const rawMonthly = freq ? toMonthlyAmount(item.amount, freq) : item.amount;
-    // Sum the unrounded monthly amounts; the total is rounded once below,
-    // the same rule as the shared `sumMonthly` tier totals.
+    // Sum the unrounded monthly amounts; they are rounded once below.
     entry.total += rawMonthly;
     entry.count += 1;
 
@@ -159,13 +158,17 @@ export function buildSubcategoryTotals(
     }
   }
 
-  return subcategories.map((sub) => {
+  // The subcategories are parts of one total, so round them together: they
+  // add up exactly to that total rounded once (see the shared allocatePence).
+  const monthlyTotals = allocatePence(subcategories.map((sub) => map.get(sub.id)!.total));
+
+  return subcategories.map((sub, i) => {
     const entry = map.get(sub.id)!;
     return {
       id: sub.id,
       name: sub.name,
       sortOrder: sub.sortOrder,
-      monthlyTotal: toGBP(entry.total),
+      monthlyTotal: monthlyTotals[i]!,
       oldestReviewedAt: entry.oldest,
       itemCount: entry.count,
     };

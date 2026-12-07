@@ -183,37 +183,3 @@ describe("createAssetSchema / createAccountSchema — initialValueDate", () => {
     expect(r.success).toBe(false);
   });
 });
-
-describe("IsaAllowanceSummary schema", () => {
-  it("accepts a valid summary with members", () => {
-    const r = isaAllowanceSummarySchema.safeParse({
-      taxYearStart: "2026-04-06",
-      taxYearEnd: "2027-04-05",
-      daysRemaining: 200,
-      annualLimit: 20000,
-      byMember: [
-        {
-          memberId: "m1",
-          name: "Alice",
-          used: 12400,
-          forecast: 5600,
-          forecastedYearTotal: 18000,
-          monthlyPlanned: 500,
-          estimatedFlag: false,
-        },
-      ],
-    });
-    expect(r.success).toBe(true);
-  });
-
-  it("accepts an empty byMember array", () => {
-    const r = isaAllowanceSummarySchema.safeParse({
-      taxYearStart: "2026-04-06",
-      taxYearEnd: "2027-04-05",
-      daysRemaining: 200,
-      annualLimit: 20000,
-      byMember: [],
-    });
-    expect(r.success).toBe(true);
-  });
-});

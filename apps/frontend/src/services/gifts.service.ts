@@ -17,6 +17,8 @@ import type {
   GiftConfigPersonResponse,
   GiftAllocationResponse,
   GiftBudgetSetResponse,
+  GiftBulkAllocationResponse,
+  GiftQuickAddMatrixResponse,
 } from "@finplan/shared";
 
 export const giftsApi = {
@@ -42,12 +44,7 @@ export const giftsApi = {
   listConfigEvents: () => apiClient.get<GiftEventResponse[]>(`/api/gifts/config/events`),
 
   getQuickAddMatrix: (year: number) =>
-    apiClient.get<{
-      people: { id: string; name: string; memberId: string | null }[];
-      events: { id: string; name: string }[];
-      allocations: { personId: string; eventId: string; planned: number }[];
-      budget: { annual: number; currentPlanned: number };
-    }>(`/api/gifts/config/quick-add-matrix?year=${year}`),
+    apiClient.get<GiftQuickAddMatrixResponse>(`/api/gifts/config/quick-add-matrix?year=${year}`),
 
   // ─── Person mutations ───────────────────────────────────────────────────────
   createPerson: (data: CreateGiftPersonInput) =>
@@ -80,7 +77,7 @@ export const giftsApi = {
     ),
 
   bulkUpsert: (data: BulkUpsertAllocationsInput) =>
-    apiClient.post<{ count: number }>(`/api/gifts/allocations/bulk`, data),
+    apiClient.post<GiftBulkAllocationResponse>(`/api/gifts/allocations/bulk`, data),
 
   // ─── Budget & mode ──────────────────────────────────────────────────────────
   setBudget: (year: number, data: SetGiftBudgetInput) =>

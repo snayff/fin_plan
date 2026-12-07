@@ -97,6 +97,7 @@ export default function OverviewPage() {
       <IncomeTypePanel
         label={view.label}
         sources={group?.sources ?? []}
+        total={group?.monthlyTotal}
         onSelectSource={(item) => selectView({ type: "item", item })}
         onBack={clearView}
         selectedItemId={null}

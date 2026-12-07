@@ -1,5 +1,5 @@
 import type { WaterfallTier } from "@finplan/shared";
-import { sumMonthly } from "@finplan/shared";
+import { splitMonthly } from "@finplan/shared";
 import { formatCurrency } from "@/utils/format";
 import { TierRow } from "./TierRow";
 import { columnCount } from "./tierRowFormat";
@@ -42,7 +42,11 @@ export function SubcategoryGroup({
   onSaveName,
   onSaveAmount,
 }: Props) {
-  const total = sumMonthly(items, (i) => i.spendType);
+  // The rows' monthly amounts add up exactly to the group total.
+  const { total, parts } = splitMonthly(
+    items.map((i) => [i]),
+    (i) => i.spendType
+  );
   const colSpan = columnCount(tier);
 
   return (
@@ -57,13 +61,14 @@ export function SubcategoryGroup({
           </div>
         </td>
       </tr>
-      {items.map((item) => (
+      {items.map((item, i) => (
         <TierRow
           key={item.id}
           tier={tier}
           item={item}
           members={members}
           showPence={showPence}
+          monthlyAmount={parts[i]}
           onSaveName={(name) => onSaveName(item.id, name)}
           onSaveAmount={(amount) => onSaveAmount(item.id, amount)}
           onDelete={() => onDeleteItem(item.id)}

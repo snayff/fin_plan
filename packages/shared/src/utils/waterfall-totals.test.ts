@@ -1,5 +1,83 @@
 import { describe, expect, it } from "bun:test";
-import { committedTotal, computeSurplus, sumMonthly } from "./waterfall-totals";
+import {
+  allocatePence,
+  committedTotal,
+  computeSurplus,
+  splitMonthly,
+  sumMonthly,
+} from "./waterfall-totals";
+
+const sum = (xs: number[]) => Math.round(xs.reduce((a, b) => a + b, 0) * 100) / 100;
+
+describe("allocatePence (largest remainder)", () => {
+  it("3 × £33.333… shows as parts that add up to £100.00", () => {
+    const third = 100 / 3;
+    const parts = allocatePence([third, third, third]);
+    expect(parts).toEqual([33.34, 33.33, 33.33]);
+    expect(sum(parts)).toBe(100);
+  });
+
+  it("gives the leftover pence to the largest remainders, not the first values", () => {
+    // Remainders (in pence): .2, .9, .5 — two pence left over go to the 2nd and 3rd.
+    expect(allocatePence([1.002, 1.009, 1.005])).toEqual([1, 1.01, 1.01]);
+  });
+
+  it("breaks ties by input order", () => {
+    const parts = allocatePence([0.005, 0.005, 0.005, 0.005]);
+    expect(parts).toEqual([0.01, 0.01, 0, 0]);
+    expect(allocatePence([...[0.005, 0.005, 0.005, 0.005]].reverse())).toEqual(parts);
+  });
+
+  it("handles negative values: parts still add up to the rounded total", () => {
+    const third = -100 / 3;
+    const parts = allocatePence([third, third, third]);
+    expect(sum(parts)).toBe(-100);
+    expect(parts).toEqual([-33.33, -33.33, -33.34]);
+  });
+
+  it("handles a mix of signs", () => {
+    const parts = allocatePence([10.005, -2.333, 5.111]);
+    expect(sum(parts)).toBe(12.78);
+  });
+
+  it("leaves whole-penny values alone, including float-noisy ones", () => {
+    expect(allocatePence([33.33, 0.1, 0.2, 19.99])).toEqual([33.33, 0.1, 0.2, 19.99]);
+  });
+
+  it("splits a given total, for parts of a part (nested levels stay consistent)", () => {
+    // A type total of 33.34 (its share of a bigger total) over two sources of 16.6666…
+    const half = 100 / 6;
+    expect(allocatePence([half, half], 33.34)).toEqual([16.67, 16.67]);
+    expect(allocatePence([half, half], 33.32)).toEqual([16.66, 16.66]);
+    expect(allocatePence([0.004, 0.004], 0.03)).toEqual([0.02, 0.01]);
+  });
+
+  it("returns [] for no values and never returns -0", () => {
+    expect(allocatePence([])).toEqual([]);
+    expect(Object.is(allocatePence([-0.001])[0], 0)).toBe(true);
+  });
+});
+
+describe("splitMonthly", () => {
+  it("3 × £10 weekly: total £130.00 and the parts add up to it", () => {
+    const items = [{ amount: 10 }, { amount: 10 }, { amount: 10 }];
+    const { total, parts } = splitMonthly(
+      items.map((i) => [i]),
+      () => "weekly"
+    );
+    expect(total).toBe(130);
+    expect(parts).toEqual([43.34, 43.33, 43.33]);
+    expect(sum(parts)).toBe(total);
+    expect(total).toBe(sumMonthly(items, () => "weekly"));
+  });
+
+  it("splits by group: each group's share of the total", () => {
+    const a = { amount: 100 / 3 };
+    const { total, parts } = splitMonthly([[a, a], [a], []], () => "monthly");
+    expect(total).toBe(100);
+    expect(parts).toEqual([66.67, 33.33, 0]);
+  });
+});
 
 describe("sumMonthly", () => {
   it("rounds once: three £10 weekly items total £130.00, not £129.99", () => {

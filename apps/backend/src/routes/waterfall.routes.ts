@@ -33,13 +33,18 @@ const MUTATING_METHODS = ["POST", "PATCH", "DELETE"];
  * The five item routes (list, create, update, delete, confirm) for one waterfall
  * item kind. Yearly bills and savings allocations reuse the committed and
  * discretionary schemas and service operations; only the path and list differ.
+ *
+ * Create, update and confirm answer with the item as the list returns it (its
+ * current amount, lifecycle state and periods), so each item kind has one
+ * wire shape.
  */
 interface ItemRouteConfig<C, U> {
   path: string;
   createSchema: z.ZodType<C, z.ZodTypeDef, unknown>;
   updateSchema: z.ZodType<U, z.ZodTypeDef, unknown>;
   list: (householdId: string) => Promise<unknown>;
-  create: (householdId: string, data: C, ctx: ActorCtx) => Promise<unknown>;
+  get: (householdId: string, id: string) => Promise<unknown>;
+  create: (householdId: string, data: C, ctx: ActorCtx) => Promise<{ id: string }>;
   update: (householdId: string, id: string, data: U, ctx: ActorCtx) => Promise<unknown>;
   remove: (householdId: string, id: string, ctx: ActorCtx) => Promise<unknown>;
   confirm: (householdId: string, id: string, ctx: ActorCtx) => Promise<unknown>;
@@ -58,13 +63,15 @@ function registerItemRoutes<C, U>(
 
   fastify.post(path, opts.mutate, async (req, reply) => {
     const data = cfg.createSchema.parse(req.body);
-    return reply.status(201).send(await cfg.create(req.householdId!, data, actorCtx(req)));
+    const created = await cfg.create(req.householdId!, data, actorCtx(req));
+    return reply.status(201).send(await cfg.get(req.householdId!, created.id));
   });
 
   fastify.patch(`${path}/:id`, opts.mutate, async (req, reply) => {
     const { id } = idParamSchema.parse(req.params);
     const data = cfg.updateSchema.parse(req.body);
-    return reply.send(await cfg.update(req.householdId!, id, data, actorCtx(req)));
+    await cfg.update(req.householdId!, id, data, actorCtx(req));
+    return reply.send(await cfg.get(req.householdId!, id));
   });
 
   fastify.delete(`${path}/:id`, opts.mutate, async (req, reply) => {
@@ -75,7 +82,8 @@ function registerItemRoutes<C, U>(
 
   fastify.post(`${path}/:id/confirm`, opts.mutate, async (req, reply) => {
     const { id } = idParamSchema.parse(req.params);
-    return reply.send(await cfg.confirm(req.householdId!, id, actorCtx(req)));
+    await cfg.confirm(req.householdId!, id, actorCtx(req));
+    return reply.send(await cfg.get(req.householdId!, id));
   });
 }
 
@@ -134,6 +142,7 @@ export async function waterfallRoutes(fastify: FastifyInstance) {
     createSchema: createIncomeSourceSchema,
     updateSchema: updateIncomeSourceSchema,
     list: waterfallService.listIncome,
+    get: waterfallService.getIncome,
     create: waterfallService.createIncome,
     update: waterfallService.updateIncome,
     remove: waterfallService.deleteIncome,
@@ -145,6 +154,7 @@ export async function waterfallRoutes(fastify: FastifyInstance) {
     createSchema: createCommittedItemSchema,
     updateSchema: updateCommittedItemSchema,
     list: waterfallService.listCommitted,
+    get: waterfallService.getCommitted,
     create: waterfallService.createCommitted,
     update: waterfallService.updateCommitted,
     remove: waterfallService.deleteCommitted,
@@ -156,6 +166,7 @@ export async function waterfallRoutes(fastify: FastifyInstance) {
     createSchema: createCommittedItemSchema,
     updateSchema: updateCommittedItemSchema,
     list: waterfallService.listYearly,
+    get: waterfallService.getCommitted,
     create: waterfallService.createYearly,
     update: waterfallService.updateYearly,
     remove: waterfallService.deleteYearly,
@@ -167,6 +178,7 @@ export async function waterfallRoutes(fastify: FastifyInstance) {
     createSchema: createDiscretionaryItemSchema,
     updateSchema: updateDiscretionaryItemSchema,
     list: waterfallService.listDiscretionary,
+    get: waterfallService.getDiscretionary,
     create: waterfallService.createDiscretionary,
     update: waterfallService.updateDiscretionary,
     remove: waterfallService.deleteDiscretionary,
@@ -178,6 +190,7 @@ export async function waterfallRoutes(fastify: FastifyInstance) {
     createSchema: createDiscretionaryItemSchema,
     updateSchema: updateDiscretionaryItemSchema,
     list: waterfallService.listSavings,
+    get: waterfallService.getDiscretionary,
     create: waterfallService.createSavings,
     update: waterfallService.updateSavings,
     remove: waterfallService.deleteSavings,

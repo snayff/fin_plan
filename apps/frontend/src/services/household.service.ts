@@ -1,69 +1,33 @@
 import type {
   AcceptInviteInput,
   AssignableRole,
+  AuthSessionResponse,
   CreateMemberInput,
-  HouseholdRole,
+  HouseholdDetailResponse,
+  HouseholdResponse,
+  HouseholdExport,
   ImportOptions,
   ImportResult,
+  ImportValidationResponse,
   InviteCreateResponse,
+  InviteDetailResponse,
+  MemberResponse,
+  MemberWithUserResponse,
+  MembershipResponse,
+  PendingInviteResponse,
   UpdateMemberInput,
 } from "@finplan/shared";
 import { apiClient } from "../lib/api";
-import type { AuthResponse } from "./auth.service";
 
-export interface Household {
-  id: string;
-  name: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface Member {
-  id: string;
-  householdId: string;
-  userId: string | null;
-  name: string;
-  role: HouseholdRole;
-  dateOfBirth: string | null;
-  retirementYear: number | null;
-  joinedAt: string;
-  user: {
-    id: string;
-    name: string;
-    email: string;
-  } | null;
-}
-
-export interface HouseholdInvite {
-  id: string;
-  email: string;
-  expiresAt: string;
-  createdAt: string;
-}
-
-export interface HouseholdDetails extends Household {
-  memberProfiles: Member[];
-  invites: HouseholdInvite[];
-}
-
-export interface Membership {
-  id: string;
-  householdId: string;
-  userId: string | null;
-  name: string;
-  role: HouseholdRole;
-  joinedAt: string;
-  household: Household & {
-    _count: { memberProfiles: number };
-  };
-}
-
-export interface InviteInfo {
-  householdId: string;
-  householdName: string;
-  emailRequired: boolean;
-  maskedInvitedEmail: string | null;
-}
+// The wire types are defined once, in @finplan/shared (responses.ts). These
+// names are the ones the components use.
+export type Household = HouseholdResponse;
+/** A member profile with its account, as the member lists return it. */
+export type Member = MemberWithUserResponse;
+export type HouseholdInvite = PendingInviteResponse;
+export type HouseholdDetails = HouseholdDetailResponse;
+export type Membership = MembershipResponse;
+export type InviteInfo = InviteDetailResponse;
 
 export const householdService = {
   async getHouseholds(): Promise<Membership[]> {
@@ -130,7 +94,7 @@ export const householdService = {
   },
 
   async acceptInvite(token: string, data: AcceptInviteInput) {
-    return apiClient.post<AuthResponse>(`/api/auth/invite/${token}/accept`, data);
+    return apiClient.post<AuthSessionResponse>(`/api/auth/invite/${token}/accept`, data);
   },
 
   async joinViaInvite(token: string): Promise<Household> {
@@ -141,16 +105,16 @@ export const householdService = {
     return apiClient.get<Member[]>(`/api/households/${householdId}/member-profiles`);
   },
 
-  async createMember(householdId: string, data: CreateMemberInput): Promise<Member> {
-    return apiClient.post<Member>(`/api/households/${householdId}/member-profiles`, data);
+  async createMember(householdId: string, data: CreateMemberInput): Promise<MemberResponse> {
+    return apiClient.post<MemberResponse>(`/api/households/${householdId}/member-profiles`, data);
   },
 
   async updateMember(
     householdId: string,
     memberId: string,
     data: UpdateMemberInput
-  ): Promise<Member> {
-    return apiClient.patch<Member>(
+  ): Promise<MemberResponse> {
+    return apiClient.patch<MemberResponse>(
       `/api/households/${householdId}/member-profiles/${memberId}`,
       data
     );
@@ -167,12 +131,12 @@ export const householdService = {
     );
   },
 
-  async exportHousehold(): Promise<unknown> {
-    return apiClient.get<unknown>("/api/households/export");
+  async exportHousehold(): Promise<HouseholdExport> {
+    return apiClient.get<HouseholdExport>("/api/households/export");
   },
 
-  async validateImport(data: unknown): Promise<{ valid: boolean; errors?: string[] }> {
-    return apiClient.post<{ valid: boolean; errors?: string[] }>(
+  async validateImport(data: unknown): Promise<ImportValidationResponse> {
+    return apiClient.post<ImportValidationResponse>(
       "/api/households/validate-import",
       data
     );
