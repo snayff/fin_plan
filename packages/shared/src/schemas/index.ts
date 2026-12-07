@@ -24,8 +24,13 @@ export {
   notesSchema,
   idSchema,
   idParamSchema,
+  yearStringSchema,
+  yearParamSchema,
+  yearQuerySchema,
   emailSchema,
   type IdParam,
+  type YearParam,
+  type YearQuery,
 } from "./common.schemas";
 
 // Household schemas and types
@@ -38,6 +43,10 @@ export {
   createMemberSchema,
   updateMemberSchema,
   deleteMemberSchema,
+  memberParamsSchema,
+  inviteParamsSchema,
+  memberRoleParamsSchema,
+  inviteTokenParamsSchema,
   type CreateHouseholdInput,
   type RenameHouseholdInput,
   type CreateHouseholdInviteInput,
@@ -105,6 +114,9 @@ export {
   ItemLifecycleStateEnum,
   type ItemLifecycleState,
   PeriodItemTypeEnum,
+  waterfallHistoryParamsSchema,
+  periodItemParamsSchema,
+  waterfallTierParamSchema,
   type PeriodItemType,
   createPeriodSchema,
   updatePeriodSchema,
@@ -158,6 +170,12 @@ export * from "./audit.schemas";
 // Auth schemas and types (password change / forgot / reset)
 export {
   NEW_PASSWORD_MIN,
+  registerSchema,
+  loginSchema,
+  updateProfileSchema,
+  type RegisterInput,
+  type LoginInput,
+  type UpdateProfileInput,
   changePasswordSchema,
   forgotPasswordSchema,
   resetPasswordSchema,

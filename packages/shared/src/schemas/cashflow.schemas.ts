@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { idSchema } from "./common.schemas";
 
+// ─── Route params ───────────────────────────────────────────────────────────
+
+/** `/cashflow/linkable-accounts/:accountId`. */
+export const cashflowAccountIdParamSchema = z.object({ accountId: idSchema });
+
 // ─── Query schemas ──────────────────────────────────────────────────────────
 
 export const cashflowProjectionQuerySchema = z.object({

@@ -8,11 +8,11 @@ import { assertOwned } from "../ownership.js";
 import { subcategoryService } from "../subcategory.service.js";
 import {
   createInitialPeriod,
+  openingPeriod,
   enrichItemsWithPeriods,
   validateMemberOwnership,
   validateSubcategoryOwnership,
 } from "./shared.js";
-import type { InitialPeriodInput } from "./shared.js";
 
 // ─── Income sources ──────────────────────────────────────────────────────────
 
@@ -27,8 +27,7 @@ export async function listIncome(householdId: string) {
 export async function createIncome(
   householdId: string,
   data: CreateIncomeSourceInput,
-  ctx: ActorCtx,
-  initialPeriod?: InitialPeriodInput
+  ctx: ActorCtx
 ) {
   const subcategoryId =
     data.subcategoryId ?? (await subcategoryService.getDefaultSubcategoryId(householdId, "income"));
@@ -50,9 +49,7 @@ export async function createIncome(
       const s = await tx.incomeSource.create({
         data: { ...itemData, subcategoryId, householdId, lastReviewedAt: new Date() },
       });
-      if (initialPeriod) {
-        await createInitialPeriod(tx, householdId, "income_source", s.id, initialPeriod);
-      }
+      await createInitialPeriod(tx, householdId, "income_source", s.id, openingPeriod(data));
       return s;
     },
   });

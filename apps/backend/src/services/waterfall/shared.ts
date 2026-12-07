@@ -3,7 +3,7 @@ import { NotFoundError, ValidationError } from "../../utils/errors.js";
 import { toGBP, toMonthlyAmount } from "@finplan/shared";
 import type { WaterfallTier, SubcategoryTotal, SpendType, IncomeFrequency } from "@finplan/shared";
 import { computeLifecycleState, periodService } from "../period.service.js";
-import { assertMemberInHousehold } from "../ownership.js";
+import { assertMemberInHousehold, assertOwned } from "../ownership.js";
 import type { PrismaClient, ItemAmountPeriod, WaterfallItemType } from "@prisma/client";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -194,11 +194,9 @@ export function sumRoundedMonthly<T extends { amount: number }>(
 // ─── Initial-period helper ───────────────────────────────────────────────────
 
 /**
- * The opening amount period for a freshly-created item. Routes used to create
- * the item and then call periodService.createPeriod in a second request, which
- * could leave an item with no period if the second call failed (#130). Threading
- * this through the create mutation lets the item and its first period commit in
- * one transaction.
+ * The opening amount period for a freshly-created item. The item and its first
+ * period commit in one transaction (#130), and the period comes from the create
+ * input itself: its amount, its start (today when absent) and its optional end.
  */
 export interface InitialPeriodInput {
   startDate: Date;
@@ -206,11 +204,14 @@ export interface InitialPeriodInput {
   amount: number;
 }
 
-/**
- * Create a brand-new item's opening period inside the item-create transaction.
- * A fresh item has no neighbours, so createPeriodTx degenerates to a plain
- * insert — but reusing it keeps the stitching/validation logic in one place.
- */
+export function openingPeriod(data: {
+  amount: number;
+  startDate?: Date;
+  endDate?: Date;
+}): InitialPeriodInput {
+  return { startDate: data.startDate ?? new Date(), endDate: data.endDate, amount: data.amount };
+}
+
 export async function createInitialPeriod(
   tx: PrismaClient,
   householdId: string,
@@ -225,4 +226,36 @@ export async function createInitialPeriod(
     endDate: initialPeriod.endDate,
     amount: initialPeriod.amount,
   });
+}
+
+/**
+ * Check that a waterfall item exists in the household and narrow its free-text
+ * type to the enum. An unknown type, a missing item and another household's
+ * item all give the same 404, so the caller learns nothing about other data.
+ * Used by history and by every period operation.
+ */
+export async function assertItemOwned(
+  householdId: string,
+  itemType: string,
+  itemId: string
+): Promise<WaterfallItemType> {
+  switch (itemType) {
+    case "income_source": {
+      const item = await prisma.incomeSource.findUnique({ where: { id: itemId } });
+      assertOwned(item, householdId, "Income source");
+      return "income_source";
+    }
+    case "committed_item": {
+      const item = await prisma.committedItem.findUnique({ where: { id: itemId } });
+      assertOwned(item, householdId, "Committed item");
+      return "committed_item";
+    }
+    case "discretionary_item": {
+      const item = await prisma.discretionaryItem.findUnique({ where: { id: itemId } });
+      assertOwned(item, householdId, "Discretionary item");
+      return "discretionary_item";
+    }
+    default:
+      throw new NotFoundError("Unknown item type");
+  }
 }

@@ -30,6 +30,11 @@ export const accountTypeSchema = z.enum([
   "Other",
 ]);
 
+/** `/assets/assets/:type` route param. */
+export const assetTypeParamSchema = z.object({ type: assetTypeSchema });
+/** `/assets/accounts/:type` route param. */
+export const accountTypeParamSchema = z.object({ type: accountTypeSchema });
+
 // ─── Disposal helpers ────────────────────────────────────────────────────────
 // `disposedAt` and `disposalAccountId` must be set together (or both cleared).
 // undefined = field not in the patch (no change); null = explicit clear.

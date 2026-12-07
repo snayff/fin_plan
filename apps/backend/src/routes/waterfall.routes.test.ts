@@ -41,6 +41,10 @@ const waterfallServiceMock = {
   getHistory: mock(() => Promise.resolve([])),
   confirmBatch: mock(() => Promise.resolve()),
   deleteAll: mock(() => Promise.resolve()),
+  listItemPeriods: mock(() => Promise.resolve([])),
+  createItemPeriod: mock(() => Promise.resolve({ id: "p1", amount: 0 })),
+  updateItemPeriod: mock(() => Promise.resolve({ id: "p1" })),
+  deleteItemPeriod: mock(() => Promise.resolve()),
 };
 
 const snapshotServiceMock = {
@@ -82,6 +86,7 @@ mock.module("../services/period.service.js", () => ({
 const subcategoryServiceMock = {
   ensureSubcategories: mock(() => Promise.resolve()),
   listByTier: mock(() => Promise.resolve([])),
+  listForTier: mock(() => Promise.resolve([])),
   seedDefaults: mock(() => Promise.resolve()),
   getDefaultSubcategoryId: mock(() => Promise.resolve("sub-other")),
   getSubcategoryIdByName: mock(() => Promise.resolve(null)),
@@ -712,7 +717,7 @@ describe("DELETE /api/waterfall/all", () => {
 describe("GET /api/waterfall/subcategories/:tier", () => {
   it("returns subcategories for a valid tier", async () => {
     const mockSubs = [{ id: "sub-1", name: "Salary", tier: "income" }];
-    subcategoryServiceMock.listByTier.mockResolvedValue(mockSubs as any);
+    subcategoryServiceMock.listForTier.mockResolvedValue(mockSubs as any);
 
     const res = await app.inject({
       method: "GET",
@@ -721,8 +726,8 @@ describe("GET /api/waterfall/subcategories/:tier", () => {
     });
 
     expect(res.statusCode).toBe(200);
-    expect(subcategoryServiceMock.ensureSubcategories).toHaveBeenCalled();
-    expect(subcategoryServiceMock.listByTier).toHaveBeenCalledWith("hh-1", "income");
+    expect(res.json()).toEqual(mockSubs);
+    expect(subcategoryServiceMock.listForTier).toHaveBeenCalledWith("hh-1", "income");
   });
 
   it("POST /api/waterfall/committed sends valid payload with subcategoryId", async () => {
@@ -887,8 +892,7 @@ describe("POST /api/waterfall/income — baseline snapshot pre-handler", () => {
 
 describe("PUT /api/waterfall/subcategories/:tier", () => {
   it("saves subcategories for a valid tier", async () => {
-    subcategoryServiceMock.batchSave.mockResolvedValue(undefined as any);
-    subcategoryServiceMock.listByTier.mockResolvedValue([
+    subcategoryServiceMock.batchSave.mockResolvedValue([
       { id: "sub-1", name: "Salary", sortOrder: 0 },
       { id: "sub-2", name: "Other", sortOrder: 1 },
     ] as any);
@@ -1058,7 +1062,7 @@ describe("POST /api/waterfall/subcategories/reset", () => {
       },
     });
 
-    expect(res.statusCode).toBe(200);
+    expect(res.statusCode).toBe(204);
     expect(subcategoryServiceMock.resetToDefaults).toHaveBeenCalledWith(
       "hh-1",
       { reassignments: [{ fromSubcategoryId: "sub-custom", toSubcategoryId: "sub-other" }] },
@@ -1099,7 +1103,7 @@ describe("route param validation (#SEC-6)", () => {
       headers: auth,
     });
     expect(res.statusCode).toBe(400);
-    expect(periodServiceMock.listPeriods).not.toHaveBeenCalled();
+    expect(waterfallServiceMock.listItemPeriods).not.toHaveBeenCalled();
   });
 
   it("GET /history/:type/:id still accepts a well-formed id", async () => {
@@ -1113,6 +1117,39 @@ describe("route param validation (#SEC-6)", () => {
       "hh-1",
       "income",
       "clh7x9a2b0000abcd1234efgh"
+    );
+  });
+});
+
+describe("periods", () => {
+  const auth = { authorization: "Bearer valid-token" };
+
+  it("GET /periods/:itemType/:itemId passes the ids to the ownership-checked service", async () => {
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/waterfall/periods/income_source/inc-1",
+      headers: auth,
+    });
+    expect(res.statusCode).toBe(200);
+    expect(waterfallServiceMock.listItemPeriods).toHaveBeenCalledWith(
+      "hh-1",
+      "income_source",
+      "inc-1"
+    );
+  });
+
+  it("DELETE /periods/:id returns 204 with no body", async () => {
+    const res = await app.inject({
+      method: "DELETE",
+      url: "/api/waterfall/periods/p-1",
+      headers: auth,
+    });
+    expect(res.statusCode).toBe(204);
+    expect(res.body).toBe("");
+    expect(waterfallServiceMock.deleteItemPeriod).toHaveBeenCalledWith(
+      "hh-1",
+      "p-1",
+      expect.objectContaining({ userId: "user-1" })
     );
   });
 });

@@ -157,6 +157,12 @@ export const subcategoryService = {
     }
   },
 
+  /** A tier's subcategories, seeding the defaults first for a new household. */
+  async listForTier(householdId: string, tier: WaterfallTier) {
+    await this.ensureSubcategories(householdId);
+    return this.listByTier(householdId, tier);
+  },
+
   async listByTier(householdId: string, tier: WaterfallTier) {
     return prisma.subcategory.findMany({
       where: { householdId, tier },
@@ -323,6 +329,9 @@ export const subcategoryService = {
         ],
       });
     });
+
+    // The saved tier, so the caller can show the result without a second request.
+    return this.listByTier(householdId, tier);
   },
 
   async create(householdId: string, tier: WaterfallTier, name: string, ctx: ActorCtx) {

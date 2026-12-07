@@ -8,6 +8,7 @@ import * as income from "./waterfall/income.crud.js";
 import * as committed from "./waterfall/committed.crud.js";
 import * as discretionary from "./waterfall/discretionary.crud.js";
 import * as history from "./waterfall/history.js";
+import * as periods from "./waterfall/periods.js";
 
 export type { InitialPeriodInput } from "./waterfall/shared.js";
 
@@ -30,11 +31,12 @@ export const waterfallService = {
   confirmCommitted: committed.confirmCommitted,
 
   // ─── Yearly items (CommittedItem with spendType=yearly) ─────────────────────
+  // One implementation per operation: yearly items are committed items.
   listYearly: committed.listYearly,
   createYearly: committed.createYearly,
-  updateYearly: committed.updateYearly,
-  deleteYearly: committed.deleteYearly,
-  confirmYearly: committed.confirmYearly,
+  updateYearly: committed.updateCommitted,
+  deleteYearly: committed.deleteCommitted,
+  confirmYearly: committed.confirmCommitted,
 
   // ─── Discretionary items ─────────────────────────────────────────────────────
   listDiscretionary: discretionary.listDiscretionary,
@@ -45,11 +47,12 @@ export const waterfallService = {
   confirmDiscretionary: discretionary.confirmDiscretionary,
 
   // ─── Savings (DiscretionaryItem in Savings subcategory) ─────────────────────
+  // One implementation per operation: savings allocations are discretionary items.
   listSavings: discretionary.listSavings,
-  createSavings: discretionary.createSavings,
-  updateSavings: discretionary.updateSavings,
-  deleteSavings: discretionary.deleteSavings,
-  confirmSavings: discretionary.confirmSavings,
+  createSavings: discretionary.createDiscretionary,
+  updateSavings: discretionary.updateDiscretionary,
+  deleteSavings: discretionary.deleteDiscretionary,
+  confirmSavings: discretionary.confirmDiscretionary,
 
   // ─── History ──────────────────────────────────────────────────────────────────
   getHistory: history.getHistory,
@@ -59,4 +62,10 @@ export const waterfallService = {
 
   // ─── Delete all ───────────────────────────────────────────────────────────────
   deleteAll: history.deleteAll,
+
+  // ─── Item amount periods (ownership-checked) ─────────────────────────────────
+  listItemPeriods: periods.listItemPeriods,
+  createItemPeriod: periods.createItemPeriod,
+  updateItemPeriod: periods.updateItemPeriod,
+  deleteItemPeriod: periods.deleteItemPeriod,
 };

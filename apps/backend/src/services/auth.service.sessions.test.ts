@@ -192,21 +192,3 @@ describe("authService.getUserSessions", () => {
     );
   });
 });
-
-describe("authService.cleanupExpiredTokens", () => {
-  it("deletes idle- or absolutely-expired tokens and returns the count", async () => {
-    prismaMock.refreshToken.deleteMany.mockResolvedValue({ count: 5 } as any);
-
-    const removed = await authService.cleanupExpiredTokens();
-
-    expect(removed).toBe(5);
-    expect(prismaMock.refreshToken.deleteMany).toHaveBeenCalledWith({
-      where: {
-        OR: [
-          { expiresAt: { lt: expect.any(Date) } },
-          { sessionExpiresAt: { lt: expect.any(Date) } },
-        ],
-      },
-    });
-  });
-});

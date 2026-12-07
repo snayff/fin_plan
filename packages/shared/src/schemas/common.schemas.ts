@@ -103,5 +103,31 @@ export const idSchema = z.string().min(1).max(ID_MAX);
 export const idParamSchema = z.object({ id: idSchema });
 export type IdParam = z.infer<typeof idParamSchema>;
 
+/**
+ * A calendar year as it arrives in a URL (route param or query string). Only
+ * whole digit strings are accepted, so "2024abc" or "20.5" are rejected rather
+ * than truncated by `parseInt`; the result is bounded by {@link yearSchema}.
+ * The one year parser for every route that takes a year.
+ */
+export const yearStringSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{1,4}$/, "year must be a valid calendar year")
+  .transform(Number)
+  .pipe(yearSchema);
+
+/** `{ year }` route param, e.g. `/budget/:year`. */
+export const yearParamSchema = z.object({ year: yearStringSchema });
+export type YearParam = z.infer<typeof yearParamSchema>;
+
+/**
+ * Optional `?year=` query. Absent means the current calendar year, so a
+ * handler always gets a number.
+ */
+export const yearQuerySchema = z.object({
+  year: yearStringSchema.optional().transform((y) => y ?? new Date().getFullYear()),
+});
+export type YearQuery = z.infer<typeof yearQuerySchema>;
+
 /** Email address with sane length cap. */
 export const emailSchema = z.string().trim().max(EMAIL_MAX).email();
