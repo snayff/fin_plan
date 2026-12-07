@@ -74,6 +74,8 @@ Some fields never appear in the `changes` diff:
 
 These are the `SYSTEM_FIELDS` and `RESOURCE_FIELD_DENYLIST` sets in the audit service. If you add a sensitive field to the schema, add it to `SYSTEM_FIELDS`.
 
+Events written with `auditEvent()` carry no diff, so nothing filters them: never put personal data in their `metadata`. A failed sign-in (`LOGIN_FAILED`) and a password-reset request (`PASSWORD_RESET_REQUEST`) never store the email that was entered; when it matches an account, the row carries that account's `userId` instead.
+
 ## Retention
 
 Audit rows are kept for **180 days** (`RETENTION_DAYS` in `apps/backend/src/services/retention.service.ts`). `startRetentionJob`, started from `buildApp()`, deletes older rows 60 seconds after boot and then once a day. The same pass deletes expired refresh tokens; one purge failing is logged and does not stop the other. The IP address and user agent go with the row.

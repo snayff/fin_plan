@@ -9,7 +9,7 @@ export const renameSnapshotSchema = z.object({
   name: nameSchema,
 });
 
-export const SparklinePointSchema = z.object({
+const SparklinePointSchema = z.object({
   date: z.string(),
   value: z.number(),
 });

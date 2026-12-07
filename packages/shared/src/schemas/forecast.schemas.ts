@@ -12,36 +12,32 @@ export type ForecastHorizon = z.infer<typeof ForecastHorizonSchema>;
 export const ForecastQuerySchema = z.object({
   horizonYears: z.coerce.number().pipe(ForecastHorizonSchema),
 });
-export type ForecastQuery = z.infer<typeof ForecastQuerySchema>;
-
-export const NetWorthPointSchema = z.object({
+const NetWorthPointSchema = z.object({
   year: z.number().int(),
   nominal: z.number(),
   real: z.number(),
 });
 export type NetWorthPoint = z.infer<typeof NetWorthPointSchema>;
 
-export const SurplusPointSchema = z.object({
+const SurplusPointSchema = z.object({
   year: z.number().int(),
   cumulative: z.number(),
 });
 export type SurplusPoint = z.infer<typeof SurplusPointSchema>;
 
-export const AccountBalancePointSchema = z.object({
+const AccountBalancePointSchema = z.object({
   year: z.number().int(),
   balance: z.number(),
 });
 export type AccountBalancePoint = z.infer<typeof AccountBalancePointSchema>;
 
-export const RetirementPointSchema = z.object({
+const RetirementPointSchema = z.object({
   year: z.number().int(),
   pension: z.number(),
   savings: z.number(),
   stocksAndShares: z.number(),
 });
-export type RetirementPoint = z.infer<typeof RetirementPointSchema>;
-
-export const RetirementMemberProjectionSchema = z.object({
+const RetirementMemberProjectionSchema = z.object({
   memberId: z.string(),
   memberName: z.string(),
   retirementYear: z.number().int().nullable(),
@@ -49,14 +45,12 @@ export const RetirementMemberProjectionSchema = z.object({
 });
 export type RetirementMemberProjection = z.infer<typeof RetirementMemberProjectionSchema>;
 
-export const MonthlyContributionsByScopeSchema = z.object({
+const MonthlyContributionsByScopeSchema = z.object({
   netWorth: z.number(),
   retirement: z.number(),
   savings: z.number(),
   stocksAndShares: z.number(),
 });
-export type MonthlyContributionsByScope = z.infer<typeof MonthlyContributionsByScopeSchema>;
-
 export const ForecastProjectionSchema = z.object({
   netWorth: z.array(NetWorthPointSchema),
   surplus: z.array(SurplusPointSchema),

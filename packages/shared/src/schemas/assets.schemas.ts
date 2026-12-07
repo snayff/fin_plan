@@ -19,8 +19,6 @@ export const listDisposedQuerySchema = z.object({
     .transform((v) => v === "true"),
 });
 
-export type ListDisposedQuery = z.infer<typeof listDisposedQuerySchema>;
-
 export const assetTypeSchema = z.enum(["Property", "Vehicle", "Other"]);
 export const accountTypeSchema = z.enum([
   "Current",
@@ -29,20 +27,6 @@ export const accountTypeSchema = z.enum([
   "StocksAndShares",
   "Other",
 ]);
-
-export const ASSET_TYPE_LABELS: Record<z.infer<typeof assetTypeSchema>, string> = {
-  Property: "Property",
-  Vehicle: "Vehicle",
-  Other: "Other",
-};
-
-export const ACCOUNT_TYPE_LABELS: Record<z.infer<typeof accountTypeSchema>, string> = {
-  Current: "Current",
-  Savings: "Savings",
-  Pension: "Pension",
-  StocksAndShares: "Stocks & Shares",
-  Other: "Other",
-};
 
 /** `/assets/assets/:type` route param. */
 export const assetTypeParamSchema = z.object({ type: assetTypeSchema });
@@ -187,7 +171,7 @@ export type UpdateAccountInput = z.infer<typeof updateAccountSchema>;
 export type RecordAccountBalanceInput = z.infer<typeof recordAccountBalanceSchema>;
 
 // ISA allowance summary (response schema)
-export const isaMemberPositionSchema = z.object({
+const isaMemberPositionSchema = z.object({
   memberId: z.string(),
   name: z.string(),
   used: z.number().min(0),

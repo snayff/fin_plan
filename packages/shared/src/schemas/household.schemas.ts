@@ -1,12 +1,13 @@
 import { z } from "zod";
 import { newPasswordSchema } from "./auth.schemas";
-import { EMAIL_MAX, NAME_MAX, idSchema } from "./common.schemas";
+import { EMAIL_MAX, NAME_MAX } from "../constants";
+import { idSchema } from "./common.schemas";
 
 export const HouseholdRoleEnum = z.enum(["owner", "admin", "member"]);
 export type HouseholdRole = z.infer<typeof HouseholdRoleEnum>;
 
 /** Roles that can be given to a member or invitee; ownership is never assigned. */
-export const AssignableRoleEnum = HouseholdRoleEnum.exclude(["owner"]);
+const AssignableRoleEnum = HouseholdRoleEnum.exclude(["owner"]);
 export type AssignableRole = z.infer<typeof AssignableRoleEnum>;
 
 export const createHouseholdSchema = z.object({
@@ -68,11 +69,6 @@ export const inviteTokenParamsSchema = z.object({
     .regex(/^[a-zA-Z0-9._-]+$/),
 });
 
-export type CreateHouseholdInput = z.infer<typeof createHouseholdSchema>;
-export type RenameHouseholdInput = z.infer<typeof renameHouseholdSchema>;
-export type CreateHouseholdInviteInput = z.infer<typeof createHouseholdInviteSchema>;
 export type AcceptInviteInput = z.infer<typeof acceptInviteSchema>;
-export type UpdateMemberRoleInput = z.infer<typeof updateMemberRoleSchema>;
 export type CreateMemberInput = z.infer<typeof createMemberSchema>;
 export type UpdateMemberInput = z.infer<typeof updateMemberSchema>;
-export type DeleteMemberInput = z.infer<typeof deleteMemberSchema>;

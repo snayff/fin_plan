@@ -4,6 +4,7 @@ import type {
   CreateMemberInput,
   HouseholdRole,
   ImportOptions,
+  ImportResult,
   InviteCreateResponse,
   UpdateMemberInput,
 } from "@finplan/shared";
@@ -177,13 +178,7 @@ export const householdService = {
     );
   },
 
-  async importHousehold(
-    data: unknown,
-    mode: ImportOptions["mode"]
-  ): Promise<{ success: boolean; householdId: string; backupId?: string }> {
-    return apiClient.post<{ success: boolean; householdId: string; backupId?: string }>(
-      `/api/households/import?mode=${mode}`,
-      data
-    );
+  async importHousehold(data: unknown, mode: ImportOptions["mode"]): Promise<ImportResult> {
+    return apiClient.post<ImportResult>(`/api/households/import?mode=${mode}`, data);
   },
 };
