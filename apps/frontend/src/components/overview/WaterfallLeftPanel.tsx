@@ -134,7 +134,7 @@ export function WaterfallLeftPanel({
 
   const { income, committed, discretionary, surplus } = summary;
 
-  const isSubStale = (oldestReviewedAt: Date | null, thresholdMonths: number) =>
+  const isSubStale = (oldestReviewedAt: string | null, thresholdMonths: number) =>
     oldestReviewedAt ? isStale(oldestReviewedAt, thresholdMonths) : false;
 
   const incomeStaleCount = income.bySubcategory.filter((s) =>

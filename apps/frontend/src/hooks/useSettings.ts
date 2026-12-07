@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient, useInfiniteQuery } from "@tanstack/react-query";
 import { settingsService } from "@/services/settings.service";
 import { snapshotService } from "@/services/snapshot.service";
-import { householdService } from "@/services/household.service";
+import { householdService, type HouseholdDetails } from "@/services/household.service";
 import { useAuthStore } from "@/stores/authStore";
 import { authService } from "@/services/auth.service";
 import type {
@@ -367,11 +367,6 @@ export function useDismissWaterfallTip() {
     },
   });
 }
-
-type HouseholdDetails = {
-  memberProfiles: Array<{ id: string; userId: string; name: string; role: AssignableRole }>;
-  [key: string]: unknown;
-};
 
 export function useUpdateMemberRole(householdId: string) {
   const queryClient = useQueryClient();

@@ -244,7 +244,9 @@ it("computes correct tax year boundary", async () => {
 | `apps/backend/src/test/mocks/prisma.ts`             | `prismaMock` (all models mocked), `resetPrismaMocks()` (call in `beforeEach`)                                                                      |
 | `apps/backend/src/test/helpers/fastify.ts`          | `buildTestApp()` — minimal Fastify instance for route tests (cookie and CSRF plugins only)                                                         |
 | `apps/backend/src/test/helpers/test-db.ts`          | Real-database helpers for journey tests (for example `truncateAllTables()`); guarded to `NODE_ENV=test`                                            |
-| `apps/backend/src/test/journeys/*.journey.test.ts`  | Journey tests — build the real app and run against the real test database                                                                          |
+| `apps/backend/src/test/journeys/*.journey.test.ts`  | Journey tests — build the real app and run against the real test database; each calls `enforceContract(app)` so every response is checked against the API contract ([api-contract.md](api-contract.md)) |
+| `apps/backend/src/test/helpers/contract.ts`        | `enforceContract(app)`, `matchRoute()` and `buildAppWithRouteList()` for the API contract checks                                               |
+| `apps/backend/src/test/helpers/api-client.ts`      | `ApiTestClient` — calls a route by its contract key, with cookies, CSRF and bearer token handled                                                    |
 | `apps/backend/scripts/run-tests.ts`                 | Custom runner — spawns each `.test.ts` under `src/` (journeys included) in its own subprocess to prevent mock leakage                              |
 
 **Fixture builders** — all accept an optional overrides object:

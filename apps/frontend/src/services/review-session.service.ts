@@ -1,15 +1,7 @@
-import type { UpdateReviewSessionInput } from "@finplan/shared";
+import type { ReviewSessionResponse, UpdateReviewSessionInput } from "@finplan/shared";
 import { apiClient } from "@/lib/api";
 
-export interface ReviewSession {
-  id: string;
-  householdId: string;
-  currentStep: number;
-  confirmedItems: Record<string, string[]>;
-  updatedItems: Record<string, { from: number; to: number }>;
-  startedAt: string;
-  updatedAt: string;
-}
+export type ReviewSession = ReviewSessionResponse;
 
 export const reviewSessionService = {
   getSession: () => apiClient.get<ReviewSession | null>("/api/review-session"),

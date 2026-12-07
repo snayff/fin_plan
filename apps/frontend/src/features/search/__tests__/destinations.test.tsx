@@ -12,54 +12,55 @@ import type { ReactElement } from "react";
 import { render, screen, waitFor, cleanup } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { http, HttpResponse } from "msw";
 import { SearchResultKindEnum, type SearchResult, type SearchResultKind } from "@finplan/shared";
 import { server } from "@/test/msw/server";
+import { mockRoute, parseFor } from "@/test/msw/contract";
+import {
+  HOUSEHOLD_ID,
+  committedItemFixture,
+  discretionaryItemFixture,
+  incomeSourceFixture,
+} from "@/test/msw/fixtures";
 import TierPage from "@/components/tier/TierPage";
 import AssetsPage from "@/pages/AssetsPage";
 import GiftsPage from "@/pages/GiftsPage";
 import { RESULT_DESTINATIONS } from "../destinations";
 import { CREATE_ACTIONS, type PaletteAction } from "../actions";
 
-const API = "http://localhost:3001/api";
 const NOW = "2026-10-01T00:00:00.000Z";
 
 // ─── Fixtures: every target lives in a NON-default panel ─────────────────────
+// The default handlers serve two or more subcategories per tier
+// (`sub-<tier>-1`, `sub-<tier>-2`, …); each tier's item sits in the second.
 
-const subcategories = (tier: string) => [
-  { id: `${tier}-sub-1`, name: "First", tier, sortOrder: 0, isLocked: false, isDefault: true },
-  { id: `${tier}-sub-2`, name: "Second", tier, sortOrder: 1, isLocked: false, isDefault: true },
-];
+const ITEM = { amount: 100, lastReviewedAt: NOW, createdAt: NOW, updatedAt: NOW };
 
-const tierItem = (tier: string, id: string, subcategoryId: string) => ({
-  id,
-  householdId: "hh",
-  subcategoryId,
-  name: `Item ${id}`,
-  amount: 100,
-  spendType: "monthly",
-  frequency: "monthly",
-  incomeType: "other",
-  notes: null,
-  memberId: null,
-  dueDate: NOW,
-  sortOrder: 0,
-  lastReviewedAt: NOW,
-  createdAt: NOW,
-  updatedAt: NOW,
-  isPlannerOwned: false,
-  linkedAccountId: null,
-  linkedAccount: null,
-  lifecycleState: "active",
-  periods: [{ id: `p-${id}`, startDate: NOW, endDate: null, amount: 100 }],
-  tier,
-});
+const TIER_ITEMS = {
+  income: () =>
+    incomeSourceFixture({
+      ...ITEM,
+      id: "income-item",
+      name: "Item income-item",
+      subcategoryId: "sub-income-2",
+    }),
+  committed: () =>
+    committedItemFixture({
+      ...ITEM,
+      id: "committed-item",
+      name: "Item committed-item",
+      subcategoryId: "sub-committed-2",
+    }),
+  discretionary: () =>
+    discretionaryItemFixture({
+      ...ITEM,
+      id: "discretionary-item",
+      name: "Item discretionary-item",
+      subcategoryId: "sub-discretionary-2",
+    }),
+};
 
-const holding = (id: string, type: string) => ({
-  id,
-  name: `Holding ${id}`,
-  type,
-  householdId: "hh",
+const holdingDefaults = {
+  householdId: HOUSEHOLD_ID,
   memberId: null,
   growthRatePct: null,
   lastReviewedAt: NOW,
@@ -67,95 +68,102 @@ const holding = (id: string, type: string) => ({
   disposalAccountId: null,
   createdAt: NOW,
   updatedAt: NOW,
+  balances: [],
   currentBalance: 1000,
   currentBalanceDate: NOW,
-  balances: [],
-  monthlyContribution: 0,
-  monthlyContributionLimit: null,
-  isISA: false,
-  isaYearContribution: null,
-  spareMonthly: null,
-  isOverCap: false,
-  hasSpareCapacityNudge: false,
-  higherRateTarget: null,
-  effectiveGrowthRatePct: null,
-  linkedItems: [],
-});
+};
 
-const giftPerson = {
+const vehicle = () =>
+  parseFor("GET /api/assets/assets/:type", [
+    { ...holdingDefaults, id: "asset-1", name: "Holding asset-1", type: "Vehicle" },
+  ]);
+
+const pension = () =>
+  parseFor("GET /api/assets/accounts/:type", [
+    {
+      ...holdingDefaults,
+      id: "account-1",
+      name: "Holding account-1",
+      type: "Pension",
+      monthlyContributionLimit: null,
+      isISA: false,
+      isaYearContribution: null,
+      isCashflowLinked: false,
+      linkedItems: [],
+      monthlyContribution: 0,
+      spareMonthly: null,
+      isOverCap: false,
+      hasSpareCapacityNudge: false,
+      higherRateTarget: null,
+      effectiveGrowthRatePct: null,
+    },
+  ]);
+
+const giftPersonRow = {
   id: "gp-1",
   name: "Aunt Clare",
-  memberId: null,
+  notes: null,
+  sortOrder: 0,
   isHouseholdMember: false,
   plannedCount: 0,
   boughtCount: 0,
   plannedTotal: 0,
   spentTotal: 0,
   hasOverspend: false,
-  sortOrder: 0,
+};
+
+const giftConfigPerson = {
+  id: "gp-1",
+  name: "Aunt Clare",
   notes: null,
+  sortOrder: 0,
+  memberId: null,
+  plannedCount: 0,
+  boughtCount: 0,
 };
 
 const giftEvent = {
   id: "ge-1",
+  householdId: HOUSEHOLD_ID,
   name: "Graduation",
-  dateType: "personal",
+  dateType: "personal" as const,
   dateMonth: null,
   dateDay: null,
   isLocked: false,
   sortOrder: 0,
+  createdAt: NOW,
+  updatedAt: NOW,
 };
-
-const TIERS = ["income", "committed", "discretionary"] as const;
 
 function serveFixtures() {
   server.use(
-    http.get(`${API}/waterfall/subcategories/:tier`, ({ params }) =>
-      HttpResponse.json(subcategories(String(params.tier)))
+    mockRoute("GET /api/waterfall/income", () => [TIER_ITEMS.income()]),
+    mockRoute("GET /api/waterfall/committed", () => [TIER_ITEMS.committed()]),
+    mockRoute("GET /api/waterfall/discretionary", () => [TIER_ITEMS.discretionary()]),
+    mockRoute("GET /api/assets/assets/:type", ({ params }) =>
+      params.type === "Vehicle" ? vehicle() : []
     ),
-    ...TIERS.map((tier) =>
-      http.get(`${API}/waterfall/${tier}`, () =>
-        HttpResponse.json([tierItem(tier, `${tier}-item`, `${tier}-sub-2`)])
-      )
+    mockRoute("GET /api/assets/accounts/:type", ({ params }) =>
+      params.type === "Pension" ? pension() : []
     ),
-    http.get(`${API}/settings`, () => HttpResponse.json({ showPence: false })),
-    http.get(`${API}/cashflow/shortfall`, () =>
-      HttpResponse.json({ items: [], balanceToday: 0, lowest: null, daysToFirst: null })
-    ),
-    http.get(`${API}/assets/summary`, () =>
-      HttpResponse.json({ grandTotal: 0, assetTotals: {}, accountTotals: {} })
-    ),
-    http.get(`${API}/assets/assets/:type`, ({ params }) =>
-      HttpResponse.json(params.type === "Vehicle" ? [holding("asset-1", "Vehicle")] : [])
-    ),
-    http.get(`${API}/assets/accounts/:type`, ({ params }) =>
-      HttpResponse.json(params.type === "Pension" ? [holding("account-1", "Pension")] : [])
-    ),
-    http.get(`${API}/gifts/settings`, () =>
-      HttpResponse.json({ mode: "independent", syncedDiscretionaryItemId: null })
-    ),
-    http.get(`${API}/gifts/state`, () =>
-      HttpResponse.json({
-        mode: "independent",
-        year: new Date().getFullYear(),
-        isReadOnly: false,
-        budget: {
-          annualBudget: 0,
-          planned: 0,
-          spent: 0,
-          plannedOverBudgetBy: 0,
-          spentOverBudgetBy: 0,
-        },
-        people: [giftPerson],
-        rolloverPending: false,
-      })
-    ),
-    http.get(`${API}/gifts/people/:id`, () =>
-      HttpResponse.json({ person: giftPerson, allocations: [] })
-    ),
-    http.get(`${API}/gifts/config/people`, () => HttpResponse.json([giftPerson])),
-    http.get(`${API}/gifts/config/events`, () => HttpResponse.json([giftEvent])),
-    http.get(`${API}/gifts/years`, () => HttpResponse.json([new Date().getFullYear()]))
+    mockRoute("GET /api/gifts/settings", { mode: "independent", syncedDiscretionaryItemId: null }),
+    mockRoute("GET /api/gifts/state", {
+      mode: "independent",
+      year: new Date().getFullYear(),
+      isReadOnly: false,
+      budget: {
+        annualBudget: 0,
+        planned: 0,
+        spent: 0,
+        plannedOverBudgetBy: 0,
+        spentOverBudgetBy: 0,
+      },
+      people: [giftPersonRow],
+      rolloverPending: false,
+    }),
+    mockRoute("GET /api/gifts/people/:id", { person: giftPersonRow, allocations: [] }),
+    mockRoute("GET /api/gifts/config/people", [giftConfigPerson]),
+    mockRoute("GET /api/gifts/config/events", [giftEvent])
   );
 }
 
@@ -207,16 +215,16 @@ const RESULT_CHECKS: Record<
   { result: SearchResult; lands: () => Promise<void> }
 > = {
   income_source: {
-    result: result("income_source", "income-item", { subcategoryId: "income-sub-2" }),
+    result: result("income_source", "income-item", { subcategoryId: "sub-income-2" }),
     lands: () => expectFocused("income-item"),
   },
   committed_item: {
-    result: result("committed_item", "committed-item", { subcategoryId: "committed-sub-2" }),
+    result: result("committed_item", "committed-item", { subcategoryId: "sub-committed-2" }),
     lands: () => expectFocused("committed-item"),
   },
   discretionary_item: {
     result: result("discretionary_item", "discretionary-item", {
-      subcategoryId: "discretionary-sub-2",
+      subcategoryId: "sub-discretionary-2",
     }),
     lands: () => expectFocused("discretionary-item"),
   },

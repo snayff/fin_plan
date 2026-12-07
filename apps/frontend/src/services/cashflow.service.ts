@@ -4,6 +4,7 @@ import type {
   CashflowMonthDetail,
   CashflowProjectionQuery,
   LinkableAccountRow,
+  LinkedAccountUpdate,
   BulkUpdateLinkedAccountsInput,
   CashflowShortfall,
   CashflowShortfallQuery,
@@ -43,12 +44,12 @@ export const cashflowService = {
     apiClient.get<LinkableAccountRow[]>("/api/cashflow/linkable-accounts"),
 
   updateLinkedAccount: (accountId: string, isCashflowLinked: boolean) =>
-    apiClient.patch<LinkableAccountRow>(`/api/cashflow/linkable-accounts/${accountId}`, {
+    apiClient.patch<LinkedAccountUpdate>(`/api/cashflow/linkable-accounts/${accountId}`, {
       isCashflowLinked,
     }),
 
   bulkUpdateLinkedAccounts: (input: BulkUpdateLinkedAccountsInput) =>
-    apiClient.post<LinkableAccountRow[]>("/api/cashflow/linkable-accounts/bulk", input),
+    apiClient.post<LinkedAccountUpdate[]>("/api/cashflow/linkable-accounts/bulk", input),
 
   getShortfall: (query: CashflowShortfallQuery = { windowDays: 30 }) =>
     apiClient.get<CashflowShortfall>(

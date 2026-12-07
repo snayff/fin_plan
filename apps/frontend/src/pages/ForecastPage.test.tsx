@@ -1,11 +1,13 @@
 import { describe, it, expect, beforeEach } from "bun:test";
-import { http, HttpResponse } from "msw";
+import type { CashflowProjection } from "@finplan/shared";
 import { screen, fireEvent } from "@testing-library/react";
 import { renderWithProviders } from "@/test/helpers/render";
 import { server } from "@/test/msw/server";
+import { mockRoute } from "@/test/msw/contract";
+import { forecastFixture } from "@/test/msw/fixtures";
 import ForecastPage from "./ForecastPage";
 
-const projectionFixture = {
+const projectionFixture: CashflowProjection = {
   startingBalance: 1000,
   latestKnownBalance: 1000,
   windowStart: { year: 2026, month: 4 },
@@ -29,11 +31,9 @@ const projectionFixture = {
 describe("ForecastPage two-panel layout", () => {
   beforeEach(() => {
     server.use(
-      http.get("/api/cashflow/projection", () => HttpResponse.json(projectionFixture)),
-      http.get("/api/cashflow/linkable-accounts", () => HttpResponse.json([])),
-      http.get("/api/forecast", () =>
-        HttpResponse.json({ horizonYears: 10, inflationRate: 0.025, scenarios: [] })
-      )
+      mockRoute("GET /api/cashflow/projection", projectionFixture),
+      mockRoute("GET /api/cashflow/linkable-accounts", []),
+      mockRoute("GET /api/forecast", forecastFixture)
     );
   });
 

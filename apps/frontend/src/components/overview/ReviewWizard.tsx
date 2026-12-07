@@ -8,7 +8,12 @@ import { isStale } from "@/utils/staleness";
 import { useSettings, getStalenessMonths, type StalenessItemType } from "@/hooks/useSettings";
 import { useCreateSnapshot } from "@/hooks/useSettings";
 import { waterfallService } from "@/services/waterfall.service";
-import type { WaterfallItemType } from "@finplan/shared";
+import type {
+  CommittedItemResponse,
+  DiscretionaryItemResponse,
+  IncomeSourceResponse,
+  WaterfallItemType,
+} from "@finplan/shared";
 import {
   useReviewSession,
   useCreateReviewSession,
@@ -24,17 +29,8 @@ import { useQueryClient } from "@tanstack/react-query";
 
 const STEPS = ["Income", "Monthly Bills", "Yearly Bills", "Discretionary", "Summary"];
 
-/** Minimal shape shared by all waterfall item types used in the review wizard. */
-interface ReviewItem {
-  id: string;
-  name: string;
-  lastReviewedAt?: string | null;
-  amount?: number;
-  monthlyBudget?: number;
-  monthlyAmount?: number;
-  balance?: number;
-  spendType?: string;
-}
+/** A waterfall item as the list routes send it. */
+type ReviewItem = IncomeSourceResponse | CommittedItemResponse | DiscretionaryItemResponse;
 
 interface ReviewWizardProps {
   onClose: () => void;
@@ -153,21 +149,21 @@ function useStepItems(step: number): ReviewItem[] {
 
   switch (step) {
     case 0:
-      return income as ReviewItem[];
+      return income;
     case 1:
       // `listCommitted` returns every committed item regardless of cadence;
       // yearly/quarterly bills get their own step (case 2). Filter them out
       // here so the same item never appears in two steps (#113).
-      return (committed as ReviewItem[]).filter(
+      return committed.filter(
         (it) => it.spendType !== "yearly" && it.spendType !== "quarterly"
       );
     case 2:
-      return yearly as ReviewItem[];
+      return yearly;
     case 3:
       // `listDiscretionary` already includes the Savings subcategory, so the
       // separate savings list would duplicate those items — use the
       // discretionary list as the single canonical source (#113).
-      return discretionary as ReviewItem[];
+      return discretionary;
     default:
       return [];
   }
@@ -258,13 +254,12 @@ export function ReviewWizard({ onClose }: ReviewWizardProps) {
   }
 
   function getItemAmount(item: ReviewItem): number {
-    return item.amount ?? item.monthlyBudget ?? item.monthlyAmount ?? item.balance ?? 0;
+    return item.amount;
   }
 
-  function getServiceType(step: number, item: ReviewItem): string {
-    if (step === 3) {
-      return item.monthlyBudget !== undefined ? "discretionary" : "savings";
-    }
+  // Step 3 lists every discretionary item, Savings subcategory included, so
+  // they all go through the discretionary routes.
+  function getServiceType(step: number): string {
     return SERVICE_TYPE[step] ?? "income";
   }
 
@@ -281,13 +276,12 @@ export function ReviewWizard({ onClose }: ReviewWizardProps) {
   );
 
   async function handleConfirm(item: ReviewItem) {
-    const svcType = getServiceType(currentStep, item);
+    const svcType = getServiceType(currentStep);
     try {
       if (svcType === "income") await waterfallService.confirmIncome(item.id);
       else if (svcType === "committed") await waterfallService.confirmCommitted(item.id);
       else if (svcType === "yearly") await waterfallService.confirmYearly(item.id);
       else if (svcType === "discretionary") await waterfallService.confirmDiscretionary(item.id);
-      else if (svcType === "savings") await waterfallService.confirmSavings(item.id);
 
       const typeKey = TYPE_MAP[currentStep] ?? svcType;
       const newConfirmed = {
@@ -307,7 +301,7 @@ export function ReviewWizard({ onClose }: ReviewWizardProps) {
   }
 
   async function handleUpdate(item: ReviewItem, newAmount: number) {
-    const svcType = getServiceType(currentStep, item);
+    const svcType = getServiceType(currentStep);
     const fromAmount = getItemAmount(item);
     try {
       // Amounts live in the ItemAmountPeriod table; the update endpoints now
@@ -320,8 +314,6 @@ export function ReviewWizard({ onClose }: ReviewWizardProps) {
         await waterfallService.updateYearly(item.id, { amount: newAmount });
       else if (svcType === "discretionary")
         await waterfallService.updateDiscretionary(item.id, { amount: newAmount });
-      else if (svcType === "savings")
-        await waterfallService.updateSavings(item.id, { amount: newAmount });
 
       const newUpdated = {
         ...updatedItems,
@@ -346,7 +338,7 @@ export function ReviewWizard({ onClose }: ReviewWizardProps) {
       });
 
       const firstFresh = freshItems[0];
-      const svcType = firstFresh ? getServiceType(currentStep, firstFresh) : "income";
+      const svcType = firstFresh ? getServiceType(currentStep) : "income";
       const typeKey = TYPE_MAP[currentStep] ?? svcType;
       const newConfirmed = {
         ...confirmedItems,
@@ -461,7 +453,7 @@ export function ReviewWizard({ onClose }: ReviewWizardProps) {
                     name={item.name as string}
                     amount={getItemAmount(item)}
                     amountField="amount"
-                    type={getServiceType(currentStep, item)}
+                    type={getServiceType(currentStep)}
                     lastReviewedAt={item.lastReviewedAt ?? new Date(0).toISOString()}
                     thresholdMonths={getThreshold(currentStep, item)}
                     isResolved={isResolved(item.id as string)}
@@ -492,7 +484,7 @@ export function ReviewWizard({ onClose }: ReviewWizardProps) {
                         name={item.name as string}
                         amount={getItemAmount(item)}
                         amountField="amount"
-                        type={getServiceType(currentStep, item)}
+                        type={getServiceType(currentStep)}
                         lastReviewedAt={item.lastReviewedAt ?? new Date(0).toISOString()}
                         thresholdMonths={getThreshold(currentStep, item)}
                         isResolved={isResolved(item.id as string)}
