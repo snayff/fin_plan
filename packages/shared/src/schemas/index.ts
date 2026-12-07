@@ -53,16 +53,10 @@ export {
   type ConfirmBatchInput,
   type SpendType,
   type WaterfallTier,
-  type SubcategoryRow,
-  type SubcategoryTotal,
   type CreateCommittedItemInput,
   type UpdateCommittedItemInput,
   type CreateDiscretionaryItemInput,
   type UpdateDiscretionaryItemInput,
-  type WaterfallSummary,
-  type IncomeByType,
-  type IncomeSourceRow,
-  type CommittedBillRow,
   type ItemLifecycleState,
   waterfallHistoryParamsSchema,
   periodItemParamsSchema,
@@ -72,7 +66,6 @@ export {
   updatePeriodSchema,
   type CreatePeriodInput,
   type UpdatePeriodInput,
-  type PeriodRow,
   batchSaveSubcategoriesSchema,
   resetSubcategoriesSchema,
   createSubcategorySchema,
@@ -93,11 +86,8 @@ export {
 export {
   createSnapshotSchema,
   renameSnapshotSchema,
-  FinancialSummarySchema,
   type CreateSnapshotInput,
   type RenameSnapshotInput,
-  type FinancialSummary,
-  type SparklinePoint,
 } from "./snapshot.schemas";
 
 // Review session schemas and types
@@ -175,90 +165,8 @@ export * from "./gifts.schemas";
 // Search schemas and types
 export * from "./search.schemas";
 
-// Response schemas and types (contracts + security allowlists for API responses)
-export {
-  // Auth
-  userPreferencesResponseSchema,
-  userResponseSchema,
-  authLoginResponseSchema,
-  authMeResponseSchema,
-  authRefreshResponseSchema,
-  csrfTokenResponseSchema,
-  type UserResponse,
-  type AuthLoginResponse,
-  type AuthMeResponse,
-  type AuthRefreshResponse,
-  type CsrfTokenResponse,
-  // Household
-  householdCoreResponseSchema,
-  householdWithCountResponseSchema,
-  householdMembershipResponseSchema,
-  householdResponseSchema,
-  householdListResponseSchema,
-  householdDetailResponseSchema,
-  type HouseholdCoreResponse,
-  type HouseholdMembershipResponse,
-  type HouseholdResponse,
-  type HouseholdListResponse,
-  type HouseholdDetailResponse,
-  // Invite
-  inviteCreateResponseSchema,
-  inviteDetailResponseSchema,
-  inviteAcceptResponseSchema,
-  type InviteCreateResponse,
-  type InviteDetailResponse,
-  type InviteAcceptResponse,
-  // Waterfall items
-  incomeSourceResponseSchema,
-  committedItemResponseSchema,
-  discretionaryItemResponseSchema,
-  type IncomeSourceResponse,
-  type CommittedItemResponse,
-  type DiscretionaryItemResponse,
-  type PeriodResponse,
-  // Generic
-  successResponseSchema,
-  messageResponseSchema,
-  errorResponseSchema,
-  type SuccessResponse,
-  type MessageResponse,
-  type ErrorResponse,
-  // Assets / Accounts
-  assetItemResponseSchema,
-  linkedContributionItemResponseSchema,
-  accountItemResponseSchema,
-  assetsSummaryResponseSchema,
-  type BalanceEntryResponse,
-  type AssetItem,
-  type LinkedContributionItem,
-  type AccountItem,
-  type AssetsSummary,
-  // Planner
-  purchaseItemResponseSchema,
-  yearBudgetResponseSchema,
-  type PurchaseItemResponse,
-  type YearBudgetResponse,
-  // Waterfall history
-  waterfallHistoryResponseSchema,
-  type WaterfallHistoryResponse,
-  // Settings
-  stalenessThresholdsResponseSchema,
-  householdSettingsResponseSchema,
-  type HouseholdSettingsResponse,
-  // Snapshots
-  snapshotListItemResponseSchema,
-  snapshotDetailResponseSchema,
-  type SnapshotListItemResponse,
-  type SnapshotDetailResponse,
-  // Gift config
-  giftPersonResponseSchema,
-  giftEventResponseSchema,
-  giftConfigPersonResponseSchema,
-  giftAllocationResponseSchema,
-  giftBudgetSetResponseSchema,
-  type GiftPersonResponse,
-  type GiftEventResponse,
-  type GiftConfigPersonResponse,
-  type GiftAllocationResponse,
-  type GiftBudgetSetResponse,
-} from "./responses";
+// Response schemas and types: the wire shape of every API response
+export * from "./responses";
+
+// The API contract: every route mapped to its response schema
+export * from "./api-contract";

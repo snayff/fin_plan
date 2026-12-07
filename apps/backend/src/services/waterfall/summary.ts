@@ -7,13 +7,17 @@ import {
   toGBP,
   toMonthlyAmount,
 } from "@finplan/shared";
-import type { WaterfallSummary, IncomeType, IncomeByType, IncomeSourceRow } from "@finplan/shared";
+import type { IncomeType } from "@finplan/shared";
 import { computeLifecycleState } from "../period.service.js";
 import { buildSubcategoryTotals } from "./shared.js";
 
 // ─── Summary ─────────────────────────────────────────────────────────────────
 
-export async function getWaterfallSummary(householdId: string): Promise<WaterfallSummary> {
+/**
+ * The waterfall summary, with the server's `Date` values: JSON turns them into
+ * the ISO strings of the shared `WaterfallSummary` wire type.
+ */
+export async function getWaterfallSummary(householdId: string) {
   const now = new Date();
 
   const [incomeSources, committedItems, discretionaryItems, allSubcategories] = await Promise.all([
@@ -103,15 +107,15 @@ export async function getWaterfallSummary(householdId: string): Promise<Waterfal
   const incomeTotal = sumMonthly([...monthlyLikeIncome, ...nonMonthlyIncome], (i) => i.frequency);
 
   // Group active non-oneOff sources by incomeType for left panel navigation
-  const activeNonOneOff: IncomeSourceRow[] = [...monthlyLikeIncome, ...nonMonthlyIncome];
-  const typeMap = new Map<IncomeType, IncomeSourceRow[]>();
+  const activeNonOneOff = [...monthlyLikeIncome, ...nonMonthlyIncome];
+  const typeMap = new Map<IncomeType, typeof activeNonOneOff>();
   for (const src of activeNonOneOff) {
     const group = typeMap.get(src.incomeType) ?? [];
     group.push(src);
     typeMap.set(src.incomeType, group);
   }
 
-  const byType: IncomeByType[] = Array.from(typeMap.entries()).map(([type, sources]) => ({
+  const byType = Array.from(typeMap.entries()).map(([type, sources]) => ({
     type,
     label: INCOME_TYPE_LABELS[type],
     monthlyTotal: sumMonthly(sources, (src) => src.frequency),

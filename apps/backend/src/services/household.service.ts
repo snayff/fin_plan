@@ -220,6 +220,7 @@ export const householdService = {
         invites: {
           where: { usedAt: null, expiresAt: { gt: new Date() } },
           orderBy: { createdAt: "desc" },
+          select: { id: true, email: true, intendedRole: true, expiresAt: true, createdAt: true },
         },
       },
     });
@@ -434,7 +435,7 @@ export const householdService = {
     const tokenHash = hashInviteToken(token);
     const invite = await prisma.householdInvite.findUnique({
       where: { tokenHash },
-      include: { household: { select: { id: true, name: true } } },
+      include: { household: true },
     });
 
     if (!invite) throw new NotFoundError("Invalid invitation link");

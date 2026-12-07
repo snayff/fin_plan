@@ -23,6 +23,14 @@ export async function listCommitted(householdId: string) {
   return enrichItemsWithPeriods(householdId, items, "committed_item");
 }
 
+/** One committed item as the lists return it: with its amount and periods. */
+export async function getCommitted(householdId: string, id: string) {
+  const item = await prisma.committedItem.findUnique({ where: { id } });
+  assertOwned(item, householdId, "Committed item");
+  const [enriched] = await enrichItemsWithPeriods(householdId, [item!], "committed_item");
+  return enriched!;
+}
+
 export async function createCommitted(
   householdId: string,
   data: CreateCommittedItemInput,

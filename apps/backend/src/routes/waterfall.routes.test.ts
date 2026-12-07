@@ -14,6 +14,9 @@ const waterfallServiceMock = {
     })
   ),
   listIncome: mock(() => Promise.resolve([])),
+  getIncome: mock((_householdId: string, _id: string) => Promise.resolve(null as unknown)),
+  getCommitted: mock((_householdId: string, _id: string) => Promise.resolve(null as unknown)),
+  getDiscretionary: mock((_householdId: string, _id: string) => Promise.resolve(null as unknown)),
   createIncome: mock(() => Promise.resolve(null)),
   updateIncome: mock(() => Promise.resolve(null)),
   deleteIncome: mock(() => Promise.resolve()),
@@ -242,6 +245,14 @@ beforeEach(() => {
   waterfallServiceMock.deleteSavings.mockResolvedValue(undefined);
   waterfallServiceMock.confirmSavings.mockResolvedValue(mockSavingsAllocation as any);
   waterfallServiceMock.getHistory.mockResolvedValue([] as any);
+  // Create, update and confirm answer with the item read back by id.
+  const byId = (items: Array<{ id: string }>) => (_householdId: string, id: string) =>
+    Promise.resolve(items.find((i) => i.id === id) ?? items[0]) as Promise<unknown>;
+  waterfallServiceMock.getIncome.mockImplementation(byId([mockIncomeSource]));
+  waterfallServiceMock.getCommitted.mockImplementation(byId([mockCommittedBill, mockYearlyBill]));
+  waterfallServiceMock.getDiscretionary.mockImplementation(
+    byId([mockDiscretionaryCategory, mockSavingsAllocation])
+  );
   waterfallServiceMock.confirmBatch.mockResolvedValue(undefined);
   waterfallServiceMock.deleteAll.mockResolvedValue(undefined);
 

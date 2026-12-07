@@ -138,8 +138,12 @@ export async function giftsRoutes(fastify: FastifyInstance) {
 
   fastify.put("/mode", pre, async (req, reply) => {
     const data = setGiftPlannerModeSchema.parse(req.body);
-    const result = await giftsService.setMode(req.householdId!, data, actorCtx(req));
-    return reply.send(result);
+    const { mode, syncedDiscretionaryItemId } = await giftsService.setMode(
+      req.householdId!,
+      data,
+      actorCtx(req)
+    );
+    return reply.send({ mode, syncedDiscretionaryItemId });
   });
 
   // ─── Rollover banner ────────────────────────────────────────────────────────

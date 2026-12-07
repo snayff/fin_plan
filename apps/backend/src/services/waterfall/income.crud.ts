@@ -24,6 +24,14 @@ export async function listIncome(householdId: string) {
   return enrichItemsWithPeriods(householdId, items, "income_source");
 }
 
+/** One income source as the list returns it: with its amount and periods. */
+export async function getIncome(householdId: string, id: string) {
+  const item = await prisma.incomeSource.findUnique({ where: { id } });
+  assertOwned(item, householdId, "Income source");
+  const [enriched] = await enrichItemsWithPeriods(householdId, [item!], "income_source");
+  return enriched!;
+}
+
 export async function createIncome(
   householdId: string,
   data: CreateIncomeSourceInput,

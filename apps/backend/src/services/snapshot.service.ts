@@ -10,7 +10,7 @@ import { assetsService } from "./assets.service.js";
 import { audited } from "./audit.service.js";
 import type { ActorCtx } from "./audit.service.js";
 import { toGBP, AuditAction } from "@finplan/shared";
-import { FinancialSummarySchema } from "@finplan/shared";
+import { financialSummaryResponseSchema } from "@finplan/shared";
 import type { CreateSnapshotInput, RenameSnapshotInput, FinancialSummary } from "@finplan/shared";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -273,7 +273,7 @@ export const snapshotService = {
       surplus: toGBP(summary.surplus.amount),
     };
 
-    return FinancialSummarySchema.parse({
+    return financialSummaryResponseSchema.parse({
       current,
       sparklines: {
         netWorth: withLivePoint(tierSeries.netWorth, current.netWorth, today),

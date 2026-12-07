@@ -32,7 +32,6 @@ export const GiftDateTypeEnum = z.enum(["shared", "personal"]);
 export type GiftDateType = z.infer<typeof GiftDateTypeEnum>;
 
 export const GiftAllocationStatusEnum = z.enum(["planned", "bought", "skipped"]);
-type GiftAllocationStatus = z.infer<typeof GiftAllocationStatusEnum>;
 
 export const GiftPlannerModeEnum = z.enum(["synced", "independent"]);
 export type GiftPlannerMode = z.infer<typeof GiftPlannerModeEnum>;
@@ -127,93 +126,3 @@ export const setGiftPlannerModeSchema = z.object({
   mode: GiftPlannerModeEnum,
 });
 export type SetGiftPlannerModeInput = z.infer<typeof setGiftPlannerModeSchema>;
-
-// ─── Read DTOs (server-shaped, mirrored on the frontend) ─────────────────────
-
-export type GiftBudgetSummary = {
-  annualBudget: number;
-  planned: number;
-  spent: number;
-  plannedOverBudgetBy: number; // 0 if not over
-  spentOverBudgetBy: number; // 0 if not over
-};
-
-export type GiftPersonRow = {
-  id: string;
-  name: string;
-  notes: string | null;
-  sortOrder: number;
-  isHouseholdMember: boolean;
-  plannedCount: number;
-  boughtCount: number;
-  plannedTotal: number;
-  spentTotal: number;
-  hasOverspend: boolean;
-};
-
-export type GiftAllocationRow = {
-  id: string | null;
-  giftPersonId: string;
-  giftEventId: string;
-  eventName: string;
-  eventDateType: GiftDateType;
-  eventIsLocked: boolean;
-  year: number;
-  planned: number;
-  spent: number | null;
-  status: GiftAllocationStatus;
-  notes: string | null;
-  dateMonth: number | null;
-  dateDay: number | null;
-  resolvedMonth: number | null;
-  resolvedDay: number | null;
-};
-
-export type GiftPlannerStateResponse = {
-  mode: GiftPlannerMode;
-  year: number;
-  isReadOnly: boolean;
-  budget: GiftBudgetSummary;
-  people: GiftPersonRow[];
-  rolloverPending: boolean;
-};
-
-export type GiftPlannerSettingsResponse = {
-  mode: GiftPlannerMode;
-  syncedDiscretionaryItemId: string | null;
-};
-
-export type GiftPersonDetailResponse = {
-  person: GiftPersonRow;
-  allocations: GiftAllocationRow[];
-};
-
-type GiftUpcomingCallouts = {
-  thisMonth: { count: number; total: number };
-  nextThreeMonths: { count: number; total: number };
-  restOfYear: { count: number; total: number };
-  dateless: { count: number; total: number };
-};
-
-type GiftUpcomingGroup = {
-  month: number; // 1–12 ; 0 represents Dateless
-  rows: Array<{
-    eventId: string;
-    eventName: string;
-    eventDateType: GiftDateType;
-    day: number | null;
-    recipients: Array<{
-      personId: string;
-      personName: string;
-      planned: number;
-      spent: number | null;
-    }>;
-    plannedTotal: number;
-    spentTotal: number | null;
-  }>;
-};
-
-export type GiftUpcomingResponse = {
-  callouts: GiftUpcomingCallouts;
-  groups: GiftUpcomingGroup[];
-};
