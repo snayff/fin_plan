@@ -161,17 +161,6 @@ describe("householdService.joinViaInvite", () => {
 });
 
 describe("householdService.acceptInvite — validation branches", () => {
-  it("rejects a password shorter than 12 characters", async () => {
-    prismaMock.householdInvite.findUnique.mockResolvedValue(validInvite() as any);
-    await expect(
-      householdService.acceptInvite(
-        "tok",
-        { name: "Bob", email: "bob@example.com", password: "short" },
-        {}
-      )
-    ).rejects.toMatchObject({ name: "ValidationError" });
-  });
-
   it("rejects when the email does not match the invite", async () => {
     prismaMock.householdInvite.findUnique.mockResolvedValue(validInvite() as any);
     await expect(

@@ -1,3 +1,4 @@
+import type { HouseholdRole } from "@finplan/shared";
 import type { Member } from "@prisma/client";
 import { prisma } from "../config/database.js";
 import { AuthorizationError, NotFoundError } from "../utils/errors.js";
@@ -14,8 +15,6 @@ import { AuthorizationError, NotFoundError } from "../utils/errors.js";
  *   - A member without the required role → `AuthorizationError` (403). The
  *     caller already knows the household exists, so this reveals nothing new.
  */
-
-export type HouseholdRole = "owner" | "admin" | "member";
 
 export const OWNER_ONLY: readonly HouseholdRole[] = ["owner"];
 export const OWNER_OR_ADMIN: readonly HouseholdRole[] = ["owner", "admin"];

@@ -932,6 +932,27 @@ describe("POST /api/auth/forgot-password", () => {
     expect(resetAudits).toHaveLength(2);
   });
 
+  it("does not store the entered email on the PASSWORD_RESET_REQUEST row", async () => {
+    (authService.createPasswordResetToken as any).mockResolvedValue({
+      token: "signed-token",
+      email: "user@test.com",
+      userId: "user-1",
+    });
+    await postWithCsrf("/api/auth/forgot-password", { payload: { email: "User@Test.com" } });
+    (authService.createPasswordResetToken as any).mockResolvedValue(null);
+    await postWithCsrf("/api/auth/forgot-password", { payload: { email: "nobody@test.com" } });
+
+    const [matched, unmatched] = (mockAuditLog.mock.calls as any[])
+      .filter((c) => c[0]?.action === "PASSWORD_RESET_REQUEST")
+      .map((c) => c[0]);
+    expect(matched.userId).toBe("user-1");
+    expect(unmatched.userId).toBeUndefined();
+    for (const entry of [matched, unmatched]) {
+      expect(entry.metadata).toBeUndefined();
+      expect(JSON.stringify(entry).toLowerCase()).not.toContain("@test.com");
+    }
+  });
+
   it("does not wait for the email to send before responding", async () => {
     (authService.createPasswordResetToken as any).mockResolvedValue({
       token: "signed-token",

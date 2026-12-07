@@ -10,7 +10,6 @@ mock.module("../config/database", () => ({
 mock.module("../utils/password", () => ({
   hashPassword: mock(() => Promise.resolve("$2b$10$mockedHashValue")),
   verifyPassword: mock(() => {}),
-  MAX_PASSWORD_LENGTH: 128,
   TIMING_EQUALIZATION_HASH: "$2b$12$mockedTimingEqualizationHash",
 }));
 
@@ -86,30 +85,6 @@ describe("authService.register", () => {
     expect(prismaMock.user.findUnique).toHaveBeenCalledWith(
       expect.objectContaining({ where: { email: "test@example.com" } })
     );
-  });
-
-  it("throws ValidationError for missing email", async () => {
-    await expect(authService.register({ ...validInput, email: "" })).rejects.toThrow(
-      "Email, password, and name are required"
-    );
-  });
-
-  it("throws ValidationError for invalid email format", async () => {
-    await expect(authService.register({ ...validInput, email: "not-an-email" })).rejects.toThrow(
-      "Invalid email format"
-    );
-  });
-
-  it("throws ValidationError for short password (< 12 chars)", async () => {
-    await expect(authService.register({ ...validInput, password: "short" })).rejects.toThrow(
-      "Password must be at least 12 characters"
-    );
-  });
-
-  it("throws ValidationError for over-long password (> 128 chars)", async () => {
-    await expect(
-      authService.register({ ...validInput, password: "a".repeat(129) })
-    ).rejects.toThrow("Password must be at most 128 characters");
   });
 
   it("fails a duplicate email with the generic 400 registration error, not a 409", async () => {
@@ -230,12 +205,6 @@ describe("authService.login", () => {
     await expect(
       authService.login({ email: "test@test.com", password: "wrongpassword" })
     ).rejects.toThrow("Invalid credentials");
-  });
-
-  it("throws ValidationError for missing fields", async () => {
-    await expect(authService.login({ email: "", password: "pass" })).rejects.toThrow(
-      "Email and password are required"
-    );
   });
 
   it("stores rememberMe preference and session expiries", async () => {

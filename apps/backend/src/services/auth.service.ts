@@ -1,10 +1,5 @@
 import { prisma } from "../config/database";
-import {
-  hashPassword,
-  verifyPassword,
-  MAX_PASSWORD_LENGTH,
-  TIMING_EQUALIZATION_HASH,
-} from "../utils/password";
+import { hashPassword, verifyPassword, TIMING_EQUALIZATION_HASH } from "../utils/password";
 import {
   generateAccessToken,
   generateRefreshToken,
@@ -84,27 +79,6 @@ export const authService = {
   async register(input: RegisterInput): Promise<AuthResponse> {
     const { email, password, name } = input;
 
-    // Validate input
-    if (!email || !password || !name) {
-      throw new ValidationError("Email, password, and name are required");
-    }
-
-    // Validate email format
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
-      throw new ValidationError("Invalid email format");
-    }
-
-    // Validate password strength (minimum 12 characters)
-    if (password.length < 12) {
-      throw new ValidationError("Password must be at least 12 characters long");
-    }
-
-    // Bound password length (bcrypt input limit)
-    if (password.length > MAX_PASSWORD_LENGTH) {
-      throw new ValidationError(`Password must be at most ${MAX_PASSWORD_LENGTH} characters long`);
-    }
-
     // Hash before the existence check so both outcomes cost the same.
     const passwordHash = await hashPassword(password);
 
@@ -173,11 +147,6 @@ export const authService = {
     input: LoginInput & { ipAddress?: string; userAgent?: string }
   ): Promise<AuthResponse> {
     const { email, password, rememberMe = false, ipAddress, userAgent } = input;
-
-    // Validate input
-    if (!email || !password) {
-      throw new ValidationError("Email and password are required");
-    }
 
     // Find user
     const user = await prisma.user.findUnique({
@@ -416,13 +385,6 @@ export const authService = {
       throw new AuthenticationError("Current password is incorrect");
     }
 
-    if (newPassword.length < 12) {
-      throw new ValidationError("Password must be at least 12 characters long");
-    }
-    if (newPassword.length > MAX_PASSWORD_LENGTH) {
-      throw new ValidationError(`Password must be at most ${MAX_PASSWORD_LENGTH} characters long`);
-    }
-
     const passwordHash = await hashPassword(newPassword);
     await prisma.user.update({
       where: { id: userId },
@@ -442,7 +404,9 @@ export const authService = {
    * bound to a fingerprint of the current password hash, so it stops validating
    * the moment the password changes.
    */
-  async createPasswordResetToken(email: string): Promise<{ token: string; email: string } | null> {
+  async createPasswordResetToken(
+    email: string
+  ): Promise<{ token: string; email: string; userId: string } | null> {
     const user = await prisma.user.findUnique({
       where: { email: email.toLowerCase() },
     });
@@ -451,7 +415,7 @@ export const authService = {
     }
 
     const token = generatePasswordResetToken(user.id, user.passwordHash);
-    return { token, email: user.email };
+    return { token, email: user.email, userId: user.id };
   },
 
   /**
@@ -481,13 +445,6 @@ export const authService = {
     const verified = verifyPasswordResetToken(token, user.passwordHash);
     if (!verified || verified.userId !== user.id) {
       throw genericError;
-    }
-
-    if (newPassword.length < 12) {
-      throw new ValidationError("Password must be at least 12 characters long");
-    }
-    if (newPassword.length > MAX_PASSWORD_LENGTH) {
-      throw new ValidationError(`Password must be at most ${MAX_PASSWORD_LENGTH} characters long`);
     }
 
     const passwordHash = await hashPassword(newPassword);

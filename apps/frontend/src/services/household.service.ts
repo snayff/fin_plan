@@ -1,5 +1,14 @@
+import type {
+  AcceptInviteInput,
+  AssignableRole,
+  CreateMemberInput,
+  HouseholdRole,
+  ImportOptions,
+  InviteCreateResponse,
+  UpdateMemberInput,
+} from "@finplan/shared";
 import { apiClient } from "../lib/api";
-import type { User } from "./auth.service";
+import type { AuthResponse } from "./auth.service";
 
 export interface Household {
   id: string;
@@ -13,7 +22,7 @@ export interface Member {
   householdId: string;
   userId: string | null;
   name: string;
-  role: "owner" | "admin" | "member";
+  role: HouseholdRole;
   dateOfBirth: string | null;
   retirementYear: number | null;
   joinedAt: string;
@@ -31,11 +40,6 @@ export interface HouseholdInvite {
   createdAt: string;
 }
 
-export interface CreateInviteResponse {
-  token: string;
-  invitedEmail: string;
-}
-
 export interface HouseholdDetails extends Household {
   memberProfiles: Member[];
   invites: HouseholdInvite[];
@@ -46,7 +50,7 @@ export interface Membership {
   householdId: string;
   userId: string | null;
   name: string;
-  role: "owner" | "admin" | "member";
+  role: HouseholdRole;
   joinedAt: string;
   household: Household & {
     _count: { memberProfiles: number };
@@ -85,9 +89,9 @@ export const householdService = {
     householdId: string,
     email: string,
     name: string,
-    role?: "member" | "admin"
-  ): Promise<CreateInviteResponse> {
-    return apiClient.post<CreateInviteResponse>(`/api/households/${householdId}/invite`, {
+    role?: AssignableRole
+  ): Promise<InviteCreateResponse> {
+    return apiClient.post<InviteCreateResponse>(`/api/households/${householdId}/invite`, {
       email,
       name,
       ...(role !== undefined ? { role } : {}),
@@ -99,7 +103,7 @@ export const householdService = {
     inviteId: string,
     email: string,
     name: string
-  ): Promise<CreateInviteResponse> {
+  ): Promise<InviteCreateResponse> {
     await this.cancelInvite(householdId, inviteId);
     return this.inviteMember(householdId, email, name);
   },
@@ -124,11 +128,8 @@ export const householdService = {
     return apiClient.get<InviteInfo>(`/api/auth/invite/${token}`);
   },
 
-  async acceptInvite(token: string, data: { name: string; email: string; password: string }) {
-    return apiClient.post<{ user: User; accessToken: string }>(
-      `/api/auth/invite/${token}/accept`,
-      data
-    );
+  async acceptInvite(token: string, data: AcceptInviteInput) {
+    return apiClient.post<AuthResponse>(`/api/auth/invite/${token}/accept`, data);
   },
 
   async joinViaInvite(token: string): Promise<Household> {
@@ -139,20 +140,14 @@ export const householdService = {
     return apiClient.get<Member[]>(`/api/households/${householdId}/member-profiles`);
   },
 
-  async createMember(
-    householdId: string,
-    data: { name: string; dateOfBirth?: string | null; retirementYear?: number | null }
-  ): Promise<Member> {
-    return apiClient.post<Member>(
-      `/api/households/${householdId}/member-profiles`,
-      data
-    );
+  async createMember(householdId: string, data: CreateMemberInput): Promise<Member> {
+    return apiClient.post<Member>(`/api/households/${householdId}/member-profiles`, data);
   },
 
   async updateMember(
     householdId: string,
     memberId: string,
-    data: { name?: string; dateOfBirth?: string | null; retirementYear?: number | null }
+    data: UpdateMemberInput
   ): Promise<Member> {
     return apiClient.patch<Member>(
       `/api/households/${householdId}/member-profiles/${memberId}`,
@@ -184,7 +179,7 @@ export const householdService = {
 
   async importHousehold(
     data: unknown,
-    mode: "overwrite" | "create_new"
+    mode: ImportOptions["mode"]
   ): Promise<{ success: boolean; householdId: string; backupId?: string }> {
     return apiClient.post<{ success: boolean; householdId: string; backupId?: string }>(
       `/api/households/import?mode=${mode}`,

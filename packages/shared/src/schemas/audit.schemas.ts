@@ -1,9 +1,6 @@
 import { z } from "zod";
 import { idSchema } from "./common.schemas";
 
-export const HouseholdRoleEnum = z.enum(["owner", "admin", "member"]);
-export type HouseholdRole = z.infer<typeof HouseholdRoleEnum>;
-
 export const ResourceSlugEnum = z.enum([
   "income-source",
   "committed-item",

@@ -1,5 +1,6 @@
+import type { WaterfallTier } from "@finplan/shared";
 // Tier colours and labels for use in TierPage and child components
-export type TierKey = "income" | "committed" | "discretionary";
+export type TierKey = WaterfallTier;
 
 export interface TierConfig {
   tier: TierKey;

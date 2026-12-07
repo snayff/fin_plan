@@ -1,6 +1,22 @@
 import { z } from "zod";
 import { nonNegativeMoneySchema } from "./common.schemas";
 
+/**
+ * Defaults a household starts with; they match the database column defaults.
+ * Use them as the fallback while settings load.
+ */
+export const SETTINGS_DEFAULTS = {
+  surplusBenchmarkPct: 10,
+  isaAnnualLimit: 20_000,
+  stalenessThresholds: {
+    income_source: 12,
+    committed_item: 6,
+    discretionary_item: 12,
+    asset_item: 12,
+    account_item: 3,
+  },
+} as const;
+
 export const stalenessThresholdsSchema = z.object({
   income_source: z.number().int().min(1).max(36500).optional(),
   committed_item: z.number().int().min(1).max(36500).optional(),

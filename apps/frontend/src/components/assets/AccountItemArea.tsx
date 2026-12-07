@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { ACCOUNT_TYPE_LABELS } from "@finplan/shared";
 import type { AccountType } from "@finplan/shared";
 import {
   useAccountsByType,
@@ -28,14 +29,6 @@ function formatDisposedDate(dateStr: string | null): string {
     year: "numeric",
   });
 }
-
-const TYPE_LABELS: Record<AccountType, string> = {
-  Current: "Current",
-  Savings: "Savings",
-  Pension: "Pension",
-  StocksAndShares: "Stocks & Shares",
-  Other: "Other",
-};
 
 interface Props {
   type: AccountType;
@@ -77,7 +70,7 @@ export function AccountItemArea({ type, initialIsAdding }: Props) {
     (i) => i.disposedAt != null && new Date(i.disposedAt) <= now
   );
   const typeTotal = (items ?? []).reduce((sum, i) => sum + i.currentBalance, 0);
-  const label = TYPE_LABELS[type];
+  const label = ACCOUNT_TYPE_LABELS[type];
   const deletingItem =
     items?.find((i) => i.id === deletingId) ?? disposedItems.find((i) => i.id === deletingId);
 

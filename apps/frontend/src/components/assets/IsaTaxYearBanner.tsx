@@ -1,9 +1,10 @@
+import type { AccountType } from "@finplan/shared";
 import { formatCurrency } from "@/utils/format";
 
 interface Props {
   account: {
     id: string;
-    type: "Savings" | "Current" | "Pension" | "StocksAndShares" | "Other";
+    type: AccountType;
     isISA: boolean;
     isaYearContribution: number | null;
     updatedAt: string | Date;

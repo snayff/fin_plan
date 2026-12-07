@@ -17,11 +17,12 @@ import { SurplusStrip } from "@/components/waterfall/SurplusStrip";
 import { TipBanner } from "@/components/waterfall/TipBanner";
 import { NetworkStatusBanner } from "@/components/waterfall/NetworkStatusBanner";
 import { WaterfallConnector } from "@/components/overview/WaterfallConnector";
-import type { PeriodItemType } from "@finplan/shared";
+import { committedTotal } from "@finplan/shared";
+import type { PeriodItemType, WaterfallTier } from "@finplan/shared";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-function tierToItemType(tier: "income" | "committed" | "discretionary"): PeriodItemType {
+function tierToItemType(tier: WaterfallTier): PeriodItemType {
   if (tier === "income") return "income_source";
   if (tier === "committed") return "committed_item";
   return "discretionary_item";
@@ -86,7 +87,7 @@ function FullWaterfallPageBody() {
 
   // ── Save callbacks (service-layer, no per-item hooks) ─────────────────────
   const makeSaveName =
-    (tier: "income" | "committed" | "discretionary") =>
+    (tier: WaterfallTier) =>
     async (id: string, name: string): Promise<unknown> => {
       try {
         if (tier === "income") return await waterfallService.updateIncome(id, { name });
@@ -99,7 +100,7 @@ function FullWaterfallPageBody() {
     };
 
   const makeSaveAmount =
-    (tier: "income" | "committed" | "discretionary") =>
+    (tier: WaterfallTier) =>
     async (id: string, amount: number): Promise<unknown> => {
       try {
         const itemType = tierToItemType(tier);
@@ -124,7 +125,7 @@ function FullWaterfallPageBody() {
     };
 
   const makeDeleteItem =
-    (tier: "income" | "committed" | "discretionary") =>
+    (tier: WaterfallTier) =>
     async (id: string): Promise<unknown> => {
       try {
         if (tier === "income") return await waterfallService.deleteIncome(id);
@@ -143,8 +144,7 @@ function FullWaterfallPageBody() {
   const incomeTotal = summaryData?.income.total ?? 0;
   // Committed monthly-equivalent includes the amortised average of non-monthly
   // bills (monthlyAvg12) so the deduction and surplus reflect all committed spend.
-  const committedTotal =
-    (summaryData?.committed.monthlyTotal ?? 0) + (summaryData?.committed.monthlyAvg12 ?? 0);
+  const committedTierTotal = summaryData ? committedTotal(summaryData.committed) : 0;
   const discretionaryTotal = summaryData?.discretionary.total ?? 0;
 
   const allItems = [
@@ -196,7 +196,9 @@ function FullWaterfallPageBody() {
             onDeleteItem={makeDeleteItem("income")}
           />
 
-          <WaterfallConnector text={`−  ${formatCurrency(committedTotal, showPence)}  committed`} />
+          <WaterfallConnector
+            text={`−  ${formatCurrency(committedTierTotal, showPence)}  committed`}
+          />
 
           {/* Committed tier */}
           <WaterfallTierTable
@@ -204,7 +206,7 @@ function FullWaterfallPageBody() {
             subcategories={waterfall.subcategories.committed}
             items={waterfall.items.committed}
             members={memberList}
-            total={committedTotal}
+            total={committedTierTotal}
             showPence={showPence}
             onCreateSubcategory={(name) => createCommittedSub.mutateAsync(name)}
             onSaveName={makeSaveName("committed")}
@@ -233,7 +235,7 @@ function FullWaterfallPageBody() {
           {/* Surplus strip */}
           <SurplusStrip
             income={incomeTotal}
-            committed={committedTotal}
+            committed={committedTierTotal}
             discretionary={discretionaryTotal}
             showPence={showPence}
           />

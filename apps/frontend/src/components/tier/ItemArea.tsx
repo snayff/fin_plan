@@ -11,7 +11,7 @@ import { GhostedListEmpty } from "@/components/ui/GhostedListEmpty";
 import { getEmptyStateCopy } from "./emptyStateCopy";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { useCreateItem, useDeleteItem, type TierItemRow } from "@/hooks/useWaterfall";
-import { toGBP, toMonthlyAmount } from "@finplan/shared";
+import { sumMonthly, toMonthlyAmount } from "@finplan/shared";
 import type { ItemLifecycleState } from "@finplan/shared";
 import { AnimatedCurrency } from "@/components/common/AnimatedCurrency";
 import type { TierConfig, TierKey } from "./tierConfig";
@@ -137,9 +137,7 @@ export default function ItemArea({
   }, [filteredItems, sortField, sortDir, recentlyAddedItemId]);
 
   // Monthly-equivalent total
-  const total = items.reduce((sum, item) => {
-    return sum + toMonthlyAmount(item.amount, item.spendType);
-  }, 0);
+  const total = sumMonthly(items, (item) => item.spendType);
 
   const deletingItem = items.find((it) => it.id === deletingItemId);
 
@@ -179,7 +177,7 @@ export default function ItemArea({
             {items.length} {items.length === 1 ? "item" : "items"}
           </span>
           <span className={`font-numeric text-sm ${config.textClass}`}>
-            <AnimatedCurrency value={toGBP(total)} />
+            <AnimatedCurrency value={total} />
           </span>
         </div>
         <div className="flex items-center gap-1.5">

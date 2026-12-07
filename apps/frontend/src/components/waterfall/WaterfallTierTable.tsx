@@ -1,11 +1,10 @@
+import type { WaterfallTier } from "@finplan/shared";
 import { useState } from "react";
 import { formatCurrency } from "@/utils/format";
 import { InfoTip } from "@/components/ui/InfoTip";
 import { SubcategoryGroup } from "./SubcategoryGroup";
 import { AddSubcategoryButton } from "./AddSubcategoryButton";
 import type { TierItemRow } from "@/hooks/useWaterfall";
-
-type Tier = "income" | "committed" | "discretionary";
 
 interface SubcategoryRow {
   id: string;
@@ -20,7 +19,7 @@ interface Member {
 }
 
 interface Props {
-  tier: Tier;
+  tier: WaterfallTier;
   subcategories: SubcategoryRow[];
   items: TierItemRow[];
   members: Member[];
@@ -32,7 +31,7 @@ interface Props {
   onDeleteItem: (id: string) => Promise<unknown>;
 }
 
-const TIER_META: Record<Tier, { label: string; colorClass: string }> = {
+const TIER_META: Record<WaterfallTier, { label: string; colorClass: string }> = {
   income: { label: "INCOME", colorClass: "text-tier-income" },
   committed: { label: "COMMITTED", colorClass: "text-tier-committed" },
   discretionary: {

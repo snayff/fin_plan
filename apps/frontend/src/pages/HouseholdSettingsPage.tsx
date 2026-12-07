@@ -1,3 +1,4 @@
+import type { HouseholdRole } from "@finplan/shared";
 import { useMemo, useRef, useState, useCallback } from "react";
 import { Navigate } from "react-router-dom";
 import { SettingsLeftPanel, type SettingsNavItem } from "@/components/settings/SettingsLeftPanel";
@@ -20,7 +21,7 @@ import { RebuildWaterfallSection } from "@/components/settings/RebuildWaterfallS
 import { useAuthStore } from "@/stores/authStore";
 import { useHouseholdDetails } from "@/hooks/useSettings";
 
-type Role = "owner" | "admin" | "member";
+type Role = HouseholdRole;
 
 function useRole(): Role | null {
   const user = useAuthStore((s) => s.user);

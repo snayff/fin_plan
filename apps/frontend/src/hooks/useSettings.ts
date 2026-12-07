@@ -4,7 +4,12 @@ import { snapshotService } from "@/services/snapshot.service";
 import { householdService } from "@/services/household.service";
 import { useAuthStore } from "@/stores/authStore";
 import { authService } from "@/services/auth.service";
-import type { UpdateSettingsInput, AuditLogQuery, StalenessThresholds } from "@finplan/shared";
+import type {
+  UpdateSettingsInput,
+  AuditLogQuery,
+  StalenessThresholds,
+  AssignableRole,
+} from "@finplan/shared";
 import { fetchAuditLog, updateMemberRole } from "@/services/auditLog.service";
 import { fetchSecurityActivity } from "@/services/securityActivity.service";
 import { purgeStaleQueries } from "@/lib/queryClient";
@@ -364,14 +369,14 @@ export function useDismissWaterfallTip() {
 }
 
 type HouseholdDetails = {
-  memberProfiles: Array<{ id: string; userId: string; name: string; role: "member" | "admin" }>;
+  memberProfiles: Array<{ id: string; userId: string; name: string; role: AssignableRole }>;
   [key: string]: unknown;
 };
 
 export function useUpdateMemberRole(householdId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ targetUserId, role }: { targetUserId: string; role: "member" | "admin" }) =>
+    mutationFn: ({ targetUserId, role }: { targetUserId: string; role: AssignableRole }) =>
       updateMemberRole(targetUserId, role, householdId),
     onMutate: async ({ targetUserId, role }) => {
       const key = SETTINGS_KEYS.household(householdId);

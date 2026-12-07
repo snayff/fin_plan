@@ -9,6 +9,7 @@ export {
   YEAR_MIN,
   YEAR_MAX,
   NAME_MAX,
+  SUBCATEGORY_NAME_MAX,
   NOTES_MAX,
   EMAIL_MAX,
   PASSWORD_MAX,
@@ -35,6 +36,10 @@ export {
 
 // Household schemas and types
 export {
+  HouseholdRoleEnum,
+  AssignableRoleEnum,
+  type HouseholdRole,
+  type AssignableRole,
   createHouseholdSchema,
   renameHouseholdSchema,
   createHouseholdInviteSchema,
@@ -61,6 +66,7 @@ export {
 export {
   IncomeFrequencyEnum,
   IncomeTypeEnum,
+  INCOME_TYPE_LABELS,
   WaterfallItemTypeEnum,
   createIncomeSourceSchema,
   updateIncomeSourceSchema,
@@ -135,6 +141,7 @@ export {
 
 // Settings schemas and types
 export {
+  SETTINGS_DEFAULTS,
   stalenessThresholdsSchema,
   updateSettingsSchema,
   GROWTH_RATE_FIELDS,

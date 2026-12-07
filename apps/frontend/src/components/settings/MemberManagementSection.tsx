@@ -1,3 +1,4 @@
+import type { AssignableRole } from "@finplan/shared";
 import { useState } from "react";
 import { Plus, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -139,7 +140,7 @@ export function MemberManagementSection() {
     );
   }
 
-  function handleChangeRole(member: Member, nextRole: "member" | "admin") {
+  function handleChangeRole(member: Member, nextRole: AssignableRole) {
     if (!member.userId) return;
     updateRoleMutation.mutate(
       { targetUserId: member.userId, role: nextRole },

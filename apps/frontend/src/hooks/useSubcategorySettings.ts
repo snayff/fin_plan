@@ -1,3 +1,4 @@
+import { WaterfallTierEnum } from "@finplan/shared";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { showError } from "@/lib/toast";
 import { waterfallService } from "@/services/waterfall.service";
@@ -44,7 +45,7 @@ export function useResetSubcategories() {
   return useMutation({
     mutationFn: (data: ResetSubcategoriesInput) => waterfallService.resetSubcategories(data),
     onSuccess: () => {
-      for (const tier of ["income", "committed", "discretionary"]) {
+      for (const tier of WaterfallTierEnum.options) {
         void qc.invalidateQueries({ queryKey: queryKeys.waterfall.subcategories(tier) });
         void qc.invalidateQueries({ queryKey: SUBCATEGORY_SETTINGS_KEYS.counts(tier) });
       }

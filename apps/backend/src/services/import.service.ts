@@ -1,3 +1,4 @@
+import type { WaterfallTier } from "@finplan/shared";
 import { prisma } from "../config/database.js";
 import {
   ConflictError,
@@ -274,7 +275,7 @@ export const importService = {
           subIdByTierAndName.set(`${s.tier}:${s.name}`, created.id);
         }
 
-        function lookupSub(tier: "income" | "committed" | "discretionary", name: string): string {
+        function lookupSub(tier: WaterfallTier, name: string): string {
           const id = subIdByTierAndName.get(`${tier}:${name}`);
           if (!id) throw new ValidationError(`Unknown subcategory: ${tier}:${name}`);
           return id;

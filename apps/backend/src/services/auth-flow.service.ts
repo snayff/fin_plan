@@ -146,6 +146,8 @@ export const authFlowService = {
    * Request a password-reset email. Both outcomes do the same awaited work
    * (one lookup, one audit write), so response time does not depend on the
    * account existing. The email is sent in the background; a failure is logged.
+   * The request is audited against the account when the email matches one; the
+   * email that was entered is never stored.
    */
   async forgotPassword(email: string, ctx: RequestContext, log: MailerLogger) {
     const result = await authService.createPasswordResetToken(email);
@@ -155,9 +157,9 @@ export const authFlowService = {
       });
     }
     await auditEvent({
+      ...(result ? { userId: result.userId } : {}),
       action: "PASSWORD_RESET_REQUEST",
       resource: "user",
-      metadata: { email: email.trim().toLowerCase(), matched: result !== null },
       ...ctx,
     });
   },

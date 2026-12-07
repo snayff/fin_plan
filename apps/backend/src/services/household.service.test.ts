@@ -17,7 +17,6 @@ mock.module("../utils/jwt", () => ({
 // Password utils used by acceptInvite
 mock.module("../utils/password", () => ({
   hashPassword: mock(() => Promise.resolve("hashed-password")),
-  MAX_PASSWORD_LENGTH: 128,
   TIMING_EQUALIZATION_HASH: "$2b$12$mockedTimingEqualizationHash",
 }));
 
@@ -1230,7 +1229,8 @@ describe("updateMemberRole", () => {
     prismaMock.auditLog.create.mockResolvedValue({} as any);
 
     const ctx = { householdId: "hh_1", actorId: "user_1", actorName: "Owner" };
-    await updateMemberRole({ householdId: "hh_1", callerRole: "owner", targetUserId: "user_2", newRole: "admin" },
+    await updateMemberRole(
+      { householdId: "hh_1", callerRole: "owner", targetUserId: "user_2", newRole: "admin" },
       ctx
     );
 
@@ -1247,7 +1247,8 @@ describe("updateMemberRole", () => {
     prismaMock.auditLog.create.mockResolvedValue({} as any);
 
     const ctx = { householdId: "hh_1", actorId: "user_1", actorName: "Admin" };
-    await updateMemberRole({ householdId: "hh_1", callerRole: "admin", targetUserId: "user_2", newRole: "admin" },
+    await updateMemberRole(
+      { householdId: "hh_1", callerRole: "admin", targetUserId: "user_2", newRole: "admin" },
       ctx
     );
 

@@ -1,3 +1,4 @@
+import { ACCOUNT_TYPE_LABELS, ASSET_TYPE_LABELS } from "@finplan/shared";
 import type { AssetType, AccountType } from "@finplan/shared";
 import type { AssetsSummary } from "../../services/assets.service.js";
 import { PageHeader } from "@/components/common/PageHeader";
@@ -9,16 +10,6 @@ import {
   isSameSelection,
   type AssetsSelection,
 } from "./assetsSelection";
-
-const TYPE_LABELS: Record<AssetType | AccountType, string> = {
-  Property: "Property",
-  Vehicle: "Vehicle",
-  Other: "Other",
-  Current: "Current",
-  Savings: "Savings",
-  Pension: "Pension",
-  StocksAndShares: "Stocks & Shares",
-};
 
 interface Props {
   summary: AssetsSummary | undefined;
@@ -67,7 +58,7 @@ export function AssetsLeftPanel({ summary, selected, onSelect, staleCountByType 
                 <div className="absolute inset-0 bg-page-accent/14 border-l-2 border-page-accent rounded-r-sm" />
               )}
               <div className="relative z-10 flex items-center gap-2">
-                <span>{TYPE_LABELS[type]}</span>
+                <span>{ASSET_TYPE_LABELS[type]}</span>
                 {staleCount > 0 && (
                   <span className="text-[10px] text-attention">● {staleCount} stale</span>
                 )}
@@ -102,7 +93,7 @@ export function AssetsLeftPanel({ summary, selected, onSelect, staleCountByType 
                 <div className="absolute inset-0 bg-page-accent/14 border-l-2 border-page-accent rounded-r-sm" />
               )}
               <div className="relative z-10 flex items-center gap-2">
-                <span>{TYPE_LABELS[type]}</span>
+                <span>{ACCOUNT_TYPE_LABELS[type]}</span>
                 {staleCount > 0 && (
                   <span className="text-[10px] text-attention">● {staleCount} stale</span>
                 )}

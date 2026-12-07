@@ -1,10 +1,9 @@
-import { toMonthlyAmount } from "@finplan/shared";
+import type { WaterfallTier } from "@finplan/shared";
+import { sumMonthly } from "@finplan/shared";
 import { formatCurrency } from "@/utils/format";
 import { TierRow } from "./TierRow";
 import { columnCount } from "./tierRowFormat";
 import type { TierItemRow } from "@/hooks/useWaterfall";
-
-type Tier = "income" | "committed" | "discretionary";
 
 interface Subcategory {
   id: string;
@@ -21,7 +20,7 @@ interface Member {
 type TierItemRowWithExtra = TierItemRow & { isDraft?: boolean };
 
 interface Props {
-  tier: Tier;
+  tier: WaterfallTier;
   subcategory: Subcategory;
   items: TierItemRowWithExtra[];
   members: Member[];
@@ -30,12 +29,6 @@ interface Props {
   onDeleteItem: (id: string) => Promise<unknown>;
   onSaveName: (id: string, name: string) => Promise<unknown>;
   onSaveAmount: (id: string, amount: number) => Promise<unknown>;
-}
-
-function monthlyTotal(items: TierItemRow[]): number {
-  return items.reduce((sum, i) => {
-    return sum + toMonthlyAmount(i.amount, i.spendType);
-  }, 0);
 }
 
 export function SubcategoryGroup({
@@ -49,7 +42,7 @@ export function SubcategoryGroup({
   onSaveName,
   onSaveAmount,
 }: Props) {
-  const total = monthlyTotal(items);
+  const total = sumMonthly(items, (i) => i.spendType);
   const colSpan = columnCount(tier);
 
   return (

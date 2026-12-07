@@ -1,6 +1,7 @@
 import { motion } from "framer-motion";
 import type { ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
+import { committedTotal, SETTINGS_DEFAULTS } from "@finplan/shared";
 import type { WaterfallSummary } from "@finplan/shared";
 import { usePrefersReducedMotion } from "@/utils/motion";
 import { formatCurrency } from "@/utils/format";
@@ -148,7 +149,7 @@ export function WaterfallLeftPanel({
     isSubStale(s.oldestReviewedAt, discretionaryThreshold)
   ).length;
 
-  const surplusBenchmark = settings?.surplusBenchmarkPct ?? 10;
+  const surplusBenchmark = settings?.surplusBenchmarkPct ?? SETTINGS_DEFAULTS.surplusBenchmarkPct;
 
   const reduced = usePrefersReducedMotion();
 
@@ -215,7 +216,7 @@ export function WaterfallLeftPanel({
       <motion.div variants={itemVariants}>
         <SectionHeader
           label={<GlossaryTermMarker entryId="committed-spend">Committed</GlossaryTermMarker>}
-          total={<AnimatedCurrency value={committed.monthlyTotal + committed.monthlyAvg12} />}
+          total={<AnimatedCurrency value={committedTotal(committed)} />}
           colorClass="text-tier-committed"
           staleCount={committedStaleCount}
           extraBadge={

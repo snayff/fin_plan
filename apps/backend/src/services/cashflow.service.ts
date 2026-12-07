@@ -20,6 +20,8 @@ import type {
   CashflowShortfall,
   CashflowShortfallQuery,
   ShortfallItem,
+  IncomeFrequency,
+  SpendType,
 } from "@finplan/shared";
 
 const LINKABLE_TYPES = ["Current", "Savings"] as const;
@@ -172,7 +174,7 @@ function buildEvents(
 ): ProjectionEvent[] {
   const events: ProjectionEvent[] = [];
 
-  type FrequencyKey = "monthly" | "annual" | "yearly" | "one_off" | "weekly" | "quarterly";
+  type FrequencyKey = IncomeFrequency | SpendType;
 
   function expandRecurring(
     item: IncomeSource | CommittedItem,

@@ -1,4 +1,4 @@
-import { toGBP } from "@finplan/shared";
+import { computeSurplus } from "@finplan/shared";
 import { formatCurrency } from "@/utils/format";
 
 interface Props {
@@ -9,8 +9,8 @@ interface Props {
 }
 
 export function SurplusStrip({ income, committed, discretionary, showPence }: Props) {
-  const surplus = toGBP(income - committed - discretionary);
-  const pct = income > 0 ? (surplus / income) * 100 : null;
+  const { amount: surplus, percentOfIncome } = computeSurplus({ income, committed, discretionary });
+  const pct = income > 0 ? percentOfIncome : null;
 
   return (
     <div

@@ -27,7 +27,8 @@ import {
 } from "./waterfall.schemas";
 import { assetTypeSchema, accountTypeSchema } from "./assets.schemas";
 import { PurchasePriorityEnum, PurchaseStatusEnum } from "./planner.schemas";
-import { GiftDateTypeEnum } from "./gifts.schemas";
+import { GiftAllocationStatusEnum, GiftDateTypeEnum } from "./gifts.schemas";
+import { HouseholdRoleEnum } from "./household.schemas";
 
 // ─── Shared primitives ──────────────────────────────────────────────────────
 
@@ -117,7 +118,7 @@ export const householdMembershipResponseSchema = z
   .object({
     householdId: z.string(),
     userId: z.string(),
-    role: z.enum(["owner", "admin", "member"]),
+    role: HouseholdRoleEnum,
     joinedAt: isoDatetime,
     household: householdWithCountResponseSchema,
   })
@@ -536,7 +537,7 @@ export const giftAllocationResponseSchema = z.object({
   year: z.number().int(),
   planned: z.number(),
   spent: z.number().nullable(),
-  status: z.enum(["planned", "bought", "skipped"]),
+  status: GiftAllocationStatusEnum,
   notes: z.string().nullable(),
   dateMonth: z.number().int().nullable(),
   dateDay: z.number().int().nullable(),

@@ -1,33 +1,36 @@
 import { z } from "zod";
-import { EMAIL_MAX, NAME_MAX, PASSWORD_MAX, idSchema } from "./common.schemas";
+import { newPasswordSchema } from "./auth.schemas";
+import { EMAIL_MAX, NAME_MAX, idSchema } from "./common.schemas";
+
+export const HouseholdRoleEnum = z.enum(["owner", "admin", "member"]);
+export type HouseholdRole = z.infer<typeof HouseholdRoleEnum>;
+
+/** Roles that can be given to a member or invitee; ownership is never assigned. */
+export const AssignableRoleEnum = HouseholdRoleEnum.exclude(["owner"]);
+export type AssignableRole = z.infer<typeof AssignableRoleEnum>;
 
 export const createHouseholdSchema = z.object({
   name: z.string().trim().min(1, "Household name is required").max(NAME_MAX),
 });
 
-export const renameHouseholdSchema = z.object({
-  name: z.string().trim().min(1, "Household name is required").max(NAME_MAX),
-});
+export const renameHouseholdSchema = createHouseholdSchema;
 
 export const createHouseholdInviteSchema = z.object({
   email: z.string().trim().max(EMAIL_MAX).email("A valid email address is required"),
   name: z.string().trim().min(1, "Name is required for the invited person").max(NAME_MAX),
-  role: z.enum(["member", "admin"]).optional().default("member"),
+  role: AssignableRoleEnum.optional().default("member"),
 });
 
 export const acceptInviteSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(NAME_MAX),
   email: z.string().trim().max(EMAIL_MAX).email("A valid email address is required"),
-  password: z
-    .string()
-    .min(12, "Password must be at least 12 characters long")
-    .max(PASSWORD_MAX, "Password is too long"),
+  password: newPasswordSchema,
 });
 
 // role: only member or admin can be assigned — owner is immutable
 // targetUserId comes from the URL param, not the body
 export const updateMemberRoleSchema = z.object({
-  role: z.enum(["member", "admin"]),
+  role: AssignableRoleEnum,
 });
 
 export const createMemberSchema = z.object({
@@ -36,11 +39,7 @@ export const createMemberSchema = z.object({
   retirementYear: z.number().int().min(2000).max(2100).nullable().optional(),
 });
 
-export const updateMemberSchema = z.object({
-  name: z.string().trim().min(1, "Member name is required").max(NAME_MAX).optional(),
-  dateOfBirth: z.string().datetime().nullable().optional(),
-  retirementYear: z.number().int().min(2000).max(2100).nullable().optional(),
-});
+export const updateMemberSchema = createMemberSchema.partial();
 
 export const deleteMemberSchema = z.object({
   reassignToMemberId: idSchema.optional(),
