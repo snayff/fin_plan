@@ -451,6 +451,8 @@ describe("waterfallService.createCommitted (CommittedItem)", () => {
     const result = await waterfallService.createCommitted(
       "hh-1",
       {
+        spendType: "monthly",
+        dueDate: new Date("2026-01-01"),
         name: "Rent",
         amount: 1200,
         subcategoryId: "sub-1",
@@ -483,6 +485,7 @@ describe("waterfallService.createYearly (CommittedItem with spendType=yearly)", 
     const result = await waterfallService.createYearly(
       "hh-1",
       {
+        spendType: "monthly" as const,
         name: "Insurance",
         amount: 600,
         subcategoryId: "sub-1",
@@ -533,11 +536,7 @@ describe("waterfallService.createDiscretionary (DiscretionaryItem)", () => {
 
     const result = await waterfallService.createDiscretionary(
       "hh-1",
-      {
-        name: "Groceries",
-        amount: 500,
-        subcategoryId: "sub-food",
-      },
+      { spendType: "monthly" as const, name: "Groceries", amount: 500, subcategoryId: "sub-food" },
       ctx
     );
 
@@ -563,6 +562,7 @@ describe("waterfallService.createSavings (DiscretionaryItem)", () => {
     const result = await waterfallService.createSavings(
       "hh-1",
       {
+        spendType: "monthly" as const,
         name: "Emergency Fund",
         amount: 200,
         subcategoryId: "sub-savings",
@@ -963,7 +963,13 @@ describe("waterfallService.createCommitted with audited()", () => {
 
     await waterfallService.createCommitted(
       "hh_1",
-      { name: "Rent", amount: 1200, subcategoryId: "sub-1" },
+      {
+        spendType: "monthly",
+        dueDate: new Date("2026-01-01"),
+        name: "Rent",
+        amount: 1200,
+        subcategoryId: "sub-1",
+      },
       actor
     );
 
@@ -989,7 +995,13 @@ describe("waterfallService.createCommitted with audited()", () => {
 
     await waterfallService.createCommitted(
       "hh_1",
-      { name: "Rent", amount: 1200, subcategoryId: "sub-1" },
+      {
+        spendType: "monthly",
+        dueDate: new Date("2026-01-01"),
+        name: "Rent",
+        amount: 1200,
+        subcategoryId: "sub-1",
+      },
       actor
     );
 
@@ -1015,7 +1027,7 @@ describe("waterfallService.createDiscretionary with audited()", () => {
 
     await waterfallService.createDiscretionary(
       "hh_1",
-      { name: "Groceries", amount: 500, subcategoryId: "sub-food" },
+      { spendType: "monthly", name: "Groceries", amount: 500, subcategoryId: "sub-food" },
       actor
     );
 
@@ -1041,7 +1053,7 @@ describe("waterfallService.createDiscretionary with audited()", () => {
 
     await waterfallService.createDiscretionary(
       "hh_1",
-      { name: "Groceries", amount: 500, subcategoryId: "sub-food" },
+      { spendType: "monthly", name: "Groceries", amount: 500, subcategoryId: "sub-food" },
       actor
     );
 
@@ -1112,7 +1124,13 @@ describe("waterfallService.createIncome with audited()", () => {
 
     await waterfallService.createIncome(
       "hh_1",
-      { name: "Salary", amount: 1000, subcategoryId: "sub-1" },
+      {
+        dueDate: new Date("2026-01-01"),
+        frequency: "monthly",
+        name: "Salary",
+        amount: 1000,
+        subcategoryId: "sub-1",
+      },
       actor
     );
 
@@ -1138,7 +1156,13 @@ describe("waterfallService.createIncome with audited()", () => {
 
     await waterfallService.createIncome(
       "hh_1",
-      { name: "Salary", amount: 1000, subcategoryId: "sub-1" },
+      {
+        dueDate: new Date("2026-01-01"),
+        frequency: "monthly",
+        name: "Salary",
+        amount: 1000,
+        subcategoryId: "sub-1",
+      },
       actor
     );
 

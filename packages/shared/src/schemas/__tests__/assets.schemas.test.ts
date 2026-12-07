@@ -1,10 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import {
-  createAssetSchema,
-  createAccountSchema,
-  updateAccountSchema,
-  isaAllowanceSummarySchema,
-} from "../assets.schemas.js";
+import { createAssetSchema, createAccountSchema, updateAccountSchema } from "../assets.schemas.js";
 
 describe("Account ISA validation", () => {
   it("accepts isISA=true with Savings type and memberId", () => {

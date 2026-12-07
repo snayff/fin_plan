@@ -360,7 +360,7 @@ describe("waterfallService.createSavings guard branches", () => {
     await expect(
       waterfallService.createSavings(
         "hh-1",
-        { name: "x", amount: 10, subcategoryId: "sub-gifts" },
+        { spendType: "monthly", name: "x", amount: 10, subcategoryId: "sub-gifts" },
         ctx
       )
     ).rejects.toThrow("managed by the Gifts planner");
@@ -447,7 +447,7 @@ describe("waterfallService.createDiscretionary guard branches", () => {
     await expect(
       waterfallService.createDiscretionary(
         "hh-1",
-        { name: "x", amount: 10, subcategoryId: "sub-gifts" },
+        { spendType: "monthly", name: "x", amount: 10, subcategoryId: "sub-gifts" },
         ctx
       )
     ).rejects.toThrow("managed by the Gifts planner");

@@ -7,6 +7,11 @@
  *
  *   bun scripts/bump-baseline.ts            # raise every measured package
  *   bun scripts/bump-baseline.ts apps/backend   # raise one package only
+ *   bun scripts/bump-baseline.ts --reset    # set to current, even if lower
+ *
+ * `--reset` is only for when the measurement itself changes (for example the
+ * gate starts counting files it used to miss), never to hide a real drop. It
+ * lowers the baseline, so the PR diff of coverage-baseline.json shows it.
  *
  * Baselines are capped at the 90/90 TARGET: once a metric reaches the goal we
  * pin its floor at 90 rather than letting the required margin creep above it.
@@ -21,7 +26,8 @@ function round1(n: number): number {
   return Math.round(n * 10) / 10;
 }
 
-const only = process.argv[2];
+const reset = process.argv.includes("--reset");
+const only = process.argv.slice(2).find((a) => !a.startsWith("--"));
 
 const baseline = JSON.parse(readFileSync(BASELINE_PATH, "utf8")) as Record<string, PackageCoverage>;
 const current = collectCurrentCoverage();
@@ -31,8 +37,11 @@ for (const [pkg, cur] of Object.entries(current)) {
   if (only && pkg !== only) continue;
   const prev = baseline[pkg] ?? { functions: 0, lines: 0 };
   const next: PackageCoverage = {
-    functions: Math.max(prev.functions, Math.min(round1(cur.functions), TARGET.functions)),
-    lines: Math.max(prev.lines, Math.min(round1(cur.lines), TARGET.lines)),
+    functions: Math.max(
+      reset ? 0 : prev.functions,
+      Math.min(round1(cur.functions), TARGET.functions)
+    ),
+    lines: Math.max(reset ? 0 : prev.lines, Math.min(round1(cur.lines), TARGET.lines)),
   };
   if (next.functions !== prev.functions || next.lines !== prev.lines) {
     changed = true;
@@ -44,7 +53,7 @@ for (const [pkg, cur] of Object.entries(current)) {
 }
 
 if (!changed) {
-  console.log("baseline already up to date — nothing to raise.");
+  console.log(`baseline already up to date — nothing to ${reset ? "reset" : "raise"}.`);
 } else {
   writeFileSync(BASELINE_PATH, JSON.stringify(baseline, null, 2) + "\n");
   console.log(`\nwrote ${BASELINE_PATH}`);

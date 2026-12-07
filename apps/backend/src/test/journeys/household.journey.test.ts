@@ -187,7 +187,7 @@ describe("Household Journey", () => {
   it("users cannot see other households' waterfall data", async () => {
     // Register user A and create a household
     const userA = await registerUser("usera@test.com", "User A");
-    const { householdId: hhA } = await createHousehold(userA.accessToken, "Household A");
+    await createHousehold(userA.accessToken, "Household A");
 
     // Create an income source in user A's household
     const csrfIncome = await getCsrfToken();

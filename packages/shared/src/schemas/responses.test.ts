@@ -40,7 +40,7 @@ const member = {
   householdId: "h1",
   userId: "u1",
   name: "Jane Smith",
-  role: "owner",
+  role: "owner" as const,
   dateOfBirth: null,
   retirementYear: null,
   joinedAt: ISO,
@@ -93,7 +93,7 @@ describe("household responses", () => {
         {
           id: "i1",
           email: "john@example.com",
-          intendedRole: "member",
+          intendedRole: "member" as const,
           expiresAt: ISO,
           createdAt: ISO,
         },

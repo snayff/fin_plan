@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import { forecastContribution, type ForecastInput } from "../isa-forecast.js";
+import { forecastContribution } from "../isa-forecast.js";
 
 const today = new Date("2026-08-01"); // mid-tax-year, ~248 days to 5 Apr 2027
 const end = new Date("2027-04-05");

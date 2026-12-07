@@ -1,9 +1,16 @@
+/**
+ * `--watch` mode for the isolated test runner (scripts/isolated-test-runner.ts).
+ * Re-runs the test files affected by each save, in fresh `bun test` processes,
+ * so per-file isolation still holds.
+ */
+
 import chokidar from "chokidar";
-import { mapSourceToTestFiles } from "./test-runner-helpers";
+import { filterTestFiles, mapSourceToTestFiles } from "./isolated-test-runner";
 
 interface WatchOptions {
   testFiles: string[];
   filterPattern: string | undefined;
+  watchGlobs: string[];
   runFiles: (files: string[]) => Promise<number>;
 }
 
@@ -12,17 +19,17 @@ const DEBOUNCE_MS = 150;
 export async function startWatchMode({
   testFiles,
   filterPattern,
+  watchGlobs,
   runFiles,
 }: WatchOptions): Promise<void> {
   console.log(
-    `\n👀  watching src/**/*.ts${filterPattern ? ` (filter: ${filterPattern})` : ""} — press Ctrl+C to exit\n`
+    `\n👀  watching ${watchGlobs.join(", ")}${filterPattern ? ` (filter: ${filterPattern})` : ""} — press Ctrl+C to exit\n`
   );
 
   // Initial run.
-  const initial = filterPattern ? testFiles.filter((f) => f.includes(filterPattern)) : testFiles;
-  await runFiles(initial);
+  await runFiles(filterTestFiles(testFiles, filterPattern));
 
-  let pending = new Set<string>();
+  const pending = new Set<string>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let running = false;
 
@@ -53,7 +60,7 @@ export async function startWatchMode({
     }, DEBOUNCE_MS);
   };
 
-  const watcher = chokidar.watch(["src/**/*.ts"], {
+  const watcher = chokidar.watch(watchGlobs, {
     ignored: ["**/node_modules/**", "**/*.d.ts"],
     ignoreInitial: true,
   });

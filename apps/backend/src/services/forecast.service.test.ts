@@ -615,7 +615,7 @@ describe("forecastService.getProjections — disposal integration", () => {
     prismaMock.householdSettings.findUnique.mockResolvedValue(defaultSettings as any);
     prismaMock.member.findMany.mockResolvedValue([] as any);
 
-    const result = await forecastService.getProjections("hh-1", 2);
+    const result = await forecastService.getProjections("hh-1", 3);
 
     // Already disposed → 0 at every data point
     expect(result.netWorth[0]!.nominal).toBe(0);
