@@ -122,6 +122,15 @@ describe("waterfallService.listIncome", () => {
 });
 ```
 
+**The mock is typed.** `prismaMock` is derived from the generated Prisma client
+(`Prisma.TypeMap`), so a model or method that does not exist fails type-check,
+each method's arguments are the real Prisma args, and a resolved value must use
+the model's real field names and types. Resolved values are deep-partial: a
+fixture spells out only the fields the code under test reads, but every field it
+spells out is checked, and loaded relations (`include`) and `_count` are allowed.
+`ModelFixture<"User">` names that type; `FullModelFixture<"User">` is a complete
+row. Avoid `as any` on fixtures: it switches that check off.
+
 **Transaction pattern:**
 
 ```typescript
@@ -239,15 +248,15 @@ it("computes correct tax year boundary", async () => {
 | File                                                | Purpose                                                                                                                                            |
 | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/backend/src/test/setup.ts`                    | Sets env vars before test imports: `DATABASE_URL` (from `TEST_DATABASE_URL` if set, else the local test DB), JWT and cookie secrets, `NODE_ENV=test` |
-| `apps/backend/src/test/fixtures/index.ts`           | Builders: `buildUser()`, `buildHousehold()`, `buildMember()`, `buildHouseholdInvite()`, per-model builders (items, assets, accounts, gifts, snapshots, settings) + `resetFixtureCounter()` |
-| `apps/backend/src/test/fixtures/scenario-builder.ts` | Builds whole multi-model scenarios (see `scenarios.ts`)                                                                                            |
-| `apps/backend/src/test/mocks/prisma.ts`             | `prismaMock` (all models mocked), `resetPrismaMocks()` (call in `beforeEach`)                                                                      |
+| `apps/backend/src/test/fixtures/index.ts`           | Builders typed against the schema: `buildUser()`, `buildHousehold()`, `buildMember()`, `buildHouseholdInvite()` + `resetFixtureCounter()` |
+| `apps/backend/src/test/mocks/prisma.ts`             | `prismaMock` (every model, typed from the Prisma client), `resetPrismaMocks()` (call in `beforeEach`), `ModelFixture` / `FullModelFixture` types |
+| `apps/backend/src/test/route-auth.test.ts`          | Walks the registered route table: every route except the public allowlist must run `authMiddleware` or `userOnlyAuth` first |
 | `apps/backend/src/test/helpers/fastify.ts`          | `buildTestApp()` — minimal Fastify instance for route tests (cookie and CSRF plugins only)                                                         |
 | `apps/backend/src/test/helpers/test-db.ts`          | Real-database helpers for journey tests (for example `truncateAllTables()`); guarded to `NODE_ENV=test`                                            |
 | `apps/backend/src/test/journeys/*.journey.test.ts`  | Journey tests — build the real app and run against the real test database; each calls `enforceContract(app)` so every response is checked against the API contract ([api-contract.md](api-contract.md)) |
 | `apps/backend/src/test/helpers/contract.ts`        | `enforceContract(app)`, `matchRoute()` and `buildAppWithRouteList()` for the API contract checks                                               |
 | `apps/backend/src/test/helpers/api-client.ts`      | `ApiTestClient` — calls a route by its contract key, with cookies, CSRF and bearer token handled                                                    |
-| `apps/backend/scripts/run-tests.ts`                 | Custom runner — spawns each `.test.ts` under `src/` (journeys included) in its own subprocess to prevent mock leakage                              |
+| `apps/backend/scripts/run-tests.ts`                 | Runs each `.test.ts` under `src/` (journeys included) in its own subprocess to prevent mock leakage, one at a time (the database tests share one database). A thin call into the shared `scripts/isolated-test-runner.ts` |
 
 **Fixture builders** — all accept an optional overrides object:
 
