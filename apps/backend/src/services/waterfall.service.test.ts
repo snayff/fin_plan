@@ -882,6 +882,56 @@ describe("waterfallService.getWaterfallSummary — totals round once, parts add 
   });
 });
 
+describe("waterfallService.getWaterfallSummary — subcategory totals count active items only", () => {
+  it("leaves future and expired items out, so the subcategory parts add up to the tier total", async () => {
+    const item = (id: string, subcategoryId: string, sortOrder: number) => ({
+      id,
+      householdId: "hh-1",
+      name: id,
+      spendType: "monthly" as const,
+      subcategoryId,
+      sortOrder,
+      lastReviewedAt: new Date("2026-01-01"),
+    });
+    prismaMock.incomeSource.findMany.mockResolvedValue([]);
+    prismaMock.committedItem.findMany.mockResolvedValue([
+      item("now-a", "sub-a", 0),
+      item("now-b", "sub-b", 1),
+      item("future", "sub-a", 2),
+      item("expired", "sub-b", 3),
+    ]);
+    prismaMock.discretionaryItem.findMany.mockResolvedValue([]);
+    prismaMock.subcategory.findMany.mockResolvedValue([
+      { id: "sub-a", name: "A", tier: "committed", sortOrder: 0 },
+      { id: "sub-b", name: "B", tier: "committed", sortOrder: 1 },
+    ]);
+    prismaMock.itemAmountPeriod.findMany.mockResolvedValue([
+      makePeriod("committed_item", "now-a", 100 / 3),
+      makePeriod("committed_item", "now-b", 100 / 3),
+      {
+        ...makePeriod("committed_item", "future", 500),
+        startDate: new Date("2999-01-01"),
+      },
+      {
+        ...makePeriod("committed_item", "expired", 700),
+        startDate: new Date("2000-01-01"),
+        endDate: new Date("2001-01-01"),
+      },
+    ]);
+
+    const summary = await waterfallService.getWaterfallSummary("hh-1");
+
+    expect(summary.committed.monthlyTotal).toBe(66.67);
+    const subs = summary.committed.bySubcategory;
+    expect(subs.map((s) => s.monthlyTotal)).toEqual([33.34, 33.33]);
+    expect(subs.map((s) => s.itemCount)).toEqual([1, 1]);
+    expect(subs.reduce((sum, s) => sum + s.monthlyTotal, 0)).toBeCloseTo(
+      summary.committed.monthlyTotal,
+      10
+    );
+  });
+});
+
 describe("waterfallService.deleteAll — with subcategories", () => {
   it("deletes all items, periods, and subcategories", async () => {
     prismaMock.incomeSource.findMany.mockResolvedValue([]);

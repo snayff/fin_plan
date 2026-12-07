@@ -216,6 +216,50 @@ describe("Export/Import Journey", () => {
 
   // ─── 2. Export is owner-only ──────────────────────────────────────────────
 
+  it("overwrite-imports a household's own export back into it", async () => {
+    const owner = await registerUser(uniqueEmail("ow-owner"), "Overwrite Owner");
+    const { householdId } = await createHousehold(owner.accessToken, "Own Household");
+    await seedHousehold(owner.accessToken);
+
+    // Renaming the account leaves the owner's member profile under the old
+    // name, so the export's owner member no longer matches the user's name.
+    const csrf = await getCsrfToken();
+    const renameRes = await app.inject({
+      method: "PATCH",
+      url: "/api/auth/me",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${owner.accessToken}`,
+        "x-csrf-token": csrf.token,
+        cookie: csrf.cookie,
+      },
+      payload: { name: "Overwrite Owner Renamed" },
+    });
+    expect(renameRes.statusCode).toBe(200);
+
+    const envelope = JSON.parse(
+      (await authedGet(owner.accessToken, "/api/households/export")).body
+    );
+    expect(envelope.members.map((m: { name: string }) => m.name)).toEqual(["Overwrite Owner"]);
+
+    const importRes = await authedPost(
+      owner.accessToken,
+      "/api/households/import?mode=overwrite",
+      envelope
+    );
+    expect(importRes.statusCode).toBe(200);
+    const result = JSON.parse(importRes.body);
+    expect(result.success).toBe(true);
+    expect(result.householdId).toBe(householdId);
+
+    // Same household, same data, and still exactly one owner member.
+    const income = JSON.parse((await authedGet(owner.accessToken, "/api/waterfall/income")).body);
+    expect(income.map((i: { name: string }) => i.name)).toEqual(["Salary"]);
+    const members = await prisma.member.findMany({ where: { householdId } });
+    expect(members.map((m) => m.role)).toEqual(["owner"]);
+    expect(members[0]?.userId).toBe(owner.userId);
+  });
+
   it("a non-owner member of the household cannot export", async () => {
     // Owner creates + seeds a household.
     const owner = await registerUser(uniqueEmail("owner2"), "Owner Two");

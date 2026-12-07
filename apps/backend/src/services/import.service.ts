@@ -149,6 +149,9 @@ export const importService = {
     const newHouseholdId = await prisma.$transaction(
       async (tx) => {
         let householdId: string;
+        // Name of the caller's own Member record in the target household. The
+        // import's member with this name is the caller, so it is not re-created.
+        let callerMemberName: string;
 
         if (mode === "create_new") {
           const household = await tx.household.create({ data: { name: data.household.name } });
@@ -162,6 +165,7 @@ export const importService = {
                 role: "owner",
               },
             });
+            callerMemberName = callerName;
           } catch (err: unknown) {
             if (isUniqueConstraintError(err)) {
               throw new ConflictError("A member with that name already exists in this household");
@@ -217,12 +221,20 @@ export const importService = {
           await tx.member.deleteMany({
             where: { householdId, NOT: { userId: callerUserId } },
           });
+          // The caller's member name can differ from their account name (a
+          // renamed account keeps its member profile's name), and it is the
+          // member name that an export lists and that must stay unique.
+          const callerMember = await tx.member.findFirst({
+            where: { householdId, userId: callerUserId },
+            select: { name: true },
+          });
+          callerMemberName = callerMember?.name ?? callerName;
         }
 
         // === IMPORT MEMBERS ===
-        // Skip importing a member whose name matches the caller — they already
-        // exist as the owner Member record.
-        const membersToImport = data.members.filter((m) => m.name !== callerName);
+        // Skip importing the member that is the caller — they already exist as
+        // the owner Member record.
+        const membersToImport = data.members.filter((m) => m.name !== callerMemberName);
         for (const m of membersToImport) {
           try {
             await tx.member.create({
