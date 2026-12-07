@@ -60,27 +60,8 @@ const snapshotServiceMock = {
   ),
 };
 
-const periodServiceMock = {
-  listPeriods: mock(() => Promise.resolve([])),
-  createPeriod: mock(() => Promise.resolve({ id: "p1", amount: 0 })),
-  updatePeriod: mock(() => Promise.resolve({ id: "p1" })),
-  deletePeriod: mock(() => Promise.resolve(undefined)),
-  getCurrentAmount: mock(() => Promise.resolve(0)),
-  getEffectiveAmountForMonth: mock(() => Promise.resolve(0)),
-  getLifecycleState: mock(() => Promise.resolve("active")),
-};
-
-const computeLifecycleStateMock = mock(() => "active");
-const findEffectivePeriodMock = mock(() => null);
-
 mock.module("../services/waterfall.service", () => ({
   waterfallService: waterfallServiceMock,
-}));
-
-mock.module("../services/period.service.js", () => ({
-  periodService: periodServiceMock,
-  computeLifecycleState: computeLifecycleStateMock,
-  findEffectivePeriod: findEffectivePeriodMock,
 }));
 
 const subcategoryServiceMock = {
@@ -233,9 +214,6 @@ beforeEach(() => {
   for (const method of Object.values(subcategoryServiceMock)) {
     if (typeof method?.mockReset === "function") method.mockReset();
   }
-  for (const method of Object.values(periodServiceMock)) {
-    if (typeof method?.mockReset === "function") method.mockReset();
-  }
 
   waterfallServiceMock.getWaterfallSummary.mockResolvedValue(mockSummary as any);
   waterfallServiceMock.listIncome.mockResolvedValue([mockIncomeSource] as any);
@@ -292,14 +270,6 @@ beforeEach(() => {
     createdAt: new Date(),
     updatedAt: new Date(),
   } as any);
-
-  periodServiceMock.listPeriods.mockResolvedValue([] as any);
-  periodServiceMock.createPeriod.mockResolvedValue({ id: "p1", amount: 0 } as any);
-  periodServiceMock.updatePeriod.mockResolvedValue({ id: "p1" } as any);
-  periodServiceMock.deletePeriod.mockResolvedValue(undefined as any);
-  periodServiceMock.getCurrentAmount.mockResolvedValue(0 as any);
-  periodServiceMock.getEffectiveAmountForMonth.mockResolvedValue(0 as any);
-  periodServiceMock.getLifecycleState.mockResolvedValue("active" as any);
 
   (authMiddleware as any).mockImplementation(async (request: any) => {
     const authHeader = request.headers.authorization;

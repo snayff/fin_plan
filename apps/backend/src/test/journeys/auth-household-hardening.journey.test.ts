@@ -90,7 +90,7 @@ describe("Auth and household request handling", () => {
   async function createHousehold(token: string, name: string) {
     const res = await post("/api/households", { token, payload: { name } });
     expect(res.statusCode).toBe(201);
-    return res.json().household.id as string;
+    return res.json().id as string;
   }
 
   async function invite(token: string, householdId: string, email: string, name: string) {
@@ -105,7 +105,7 @@ describe("Auth and household request handling", () => {
   async function me(token: string) {
     const res = await get("/api/auth/me", token);
     expect(res.statusCode).toBe(200);
-    return res.json().user as { id: string; activeHouseholdId: string | null };
+    return res.json() as { id: string; activeHouseholdId: string | null };
   }
 
   // ─── No active household ─────────────────────────────────────────────────
@@ -115,7 +115,7 @@ describe("Auth and household request handling", () => {
       const user = await register("nohh@test.com", "No Household");
 
       const logout = await post("/api/auth/logout", { token: user.token });
-      expect(logout.statusCode).toBe(200);
+      expect(logout.statusCode).toBe(204);
 
       const refresh = await post("/api/auth/refresh", { cookie: user.refreshCookie });
       expect(refresh.statusCode).toBe(401);
@@ -136,7 +136,7 @@ describe("Auth and household request handling", () => {
         token: second.json().accessToken,
         payload: { currentPassword: PASSWORD, newPassword: "AnotherPass456!" },
       });
-      expect(change.statusCode).toBe(200);
+      expect(change.statusCode).toBe(204);
     });
 
     it("can join a household via invite", async () => {
@@ -199,7 +199,7 @@ describe("Auth and household request handling", () => {
       await prisma.user.update({ where: { id: user.userId }, data: { activeHouseholdId: null } });
 
       expect((await me(user.token)).activeHouseholdId).toBe(hh);
-      expect((await post("/api/auth/logout", { token: user.token })).statusCode).toBe(200);
+      expect((await post("/api/auth/logout", { token: user.token })).statusCode).toBe(204);
     });
   });
 
@@ -299,7 +299,7 @@ describe("Auth and household request handling", () => {
         token: member.token,
         method: "DELETE",
       });
-      expect(leave.statusCode).toBe(200);
+      expect(leave.statusCode).toBe(204);
       const leaveAudit = await prisma.auditLog.findFirst({
         where: { action: "LEAVE_HOUSEHOLD", actorId: member.userId },
       });
@@ -328,8 +328,8 @@ describe("Auth and household request handling", () => {
       const r2 = await post("/api/auth/forgot-password", {
         payload: { email: "nobody@test.com" },
       });
-      expect(r1.statusCode).toBe(200);
-      expect(r2.statusCode).toBe(200);
+      expect(r1.statusCode).toBe(204);
+      expect(r2.statusCode).toBe(204);
       expect(r1.body).toBe(r2.body);
       expect(await prisma.auditLog.count({ where: { action: "PASSWORD_RESET_REQUEST" } })).toBe(2);
     });

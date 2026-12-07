@@ -20,8 +20,8 @@ export async function updateMemberRole(
   targetUserId: string,
   role: "member" | "admin",
   householdId: string
-): Promise<{ success: boolean }> {
-  return apiClient.patch<{ success: boolean }>(
+): Promise<unknown> {
+  return apiClient.patch<unknown>(
     `/api/households/${householdId}/members/${targetUserId}/role`,
     { role }
   );

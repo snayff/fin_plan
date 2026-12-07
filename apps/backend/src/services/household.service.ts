@@ -52,9 +52,9 @@ type UpdateMemberRoleParams = {
 };
 
 export async function updateMemberRole(
-  db: PrismaClient,
   { householdId, callerRole, targetUserId, newRole }: UpdateMemberRoleParams,
-  ctx: ActorCtx
+  ctx: ActorCtx,
+  db: PrismaClient = prisma
 ) {
   // The caller's membership + role are already resolved by the auth middleware;
   // only the target still needs a lookup.

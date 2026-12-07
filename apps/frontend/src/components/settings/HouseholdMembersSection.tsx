@@ -23,7 +23,7 @@ export function HouseholdMembersSection() {
   const navigate = useNavigate();
 
   const { data } = useHouseholdDetails(householdId);
-  const household = data?.household;
+  const household = data;
 
   const inviteMember = useInviteMember();
   const cancelInvite = useCancelInvite();

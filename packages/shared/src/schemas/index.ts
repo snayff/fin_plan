@@ -137,6 +137,8 @@ export {
 export {
   stalenessThresholdsSchema,
   updateSettingsSchema,
+  GROWTH_RATE_FIELDS,
+  touchesGrowthRates,
   type StalenessThresholds,
   type UpdateSettingsInput,
 } from "./settings.schemas";

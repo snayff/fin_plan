@@ -205,13 +205,14 @@ describe("GET /api/assets/accounts/:type", () => {
 });
 
 describe("DELETE /api/assets/assets/:assetId", () => {
-  it("deletes asset and returns 200", async () => {
+  it("deletes asset and returns 204 with no body", async () => {
     const app = await buildTestApp();
     app.register(assetsRoutes, { prefix: "/api/assets" });
     await app.ready();
 
     const res = await app.inject({ method: "DELETE", url: "/api/assets/assets/a-1" });
-    expect(res.statusCode).toBe(200);
+    expect(res.statusCode).toBe(204);
+    expect(res.body).toBe("");
     expect(mockAssetsService.deleteAsset).toHaveBeenCalledWith("hh-1", "a-1", expect.any(Object));
   });
 });

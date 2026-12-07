@@ -25,7 +25,7 @@ type Role = "owner" | "admin" | "member";
 function useRole(): Role | null {
   const user = useAuthStore((s) => s.user);
   const { data } = useHouseholdDetails(user?.activeHouseholdId ?? "");
-  const member = data?.household?.memberProfiles.find((m) => m.userId === user?.id);
+  const member = data?.memberProfiles.find((m) => m.userId === user?.id);
   return (member?.role as Role | undefined) ?? null;
 }
 
@@ -35,7 +35,7 @@ export default function HouseholdSettingsPage() {
   const householdId = user?.activeHouseholdId;
   const role = useRole();
   const { data } = useHouseholdDetails(householdId ?? "");
-  const householdName = data?.household?.name ?? "";
+  const householdName = data?.name ?? "";
 
   const items = useMemo<SettingsNavItem[]>(() => {
     const base: SettingsNavItem[] = [

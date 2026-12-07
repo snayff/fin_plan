@@ -28,7 +28,7 @@ describe("querySecurityActivity", () => {
     const rows = [makeRow()];
     prismaMock.auditLog.findMany.mockResolvedValue(rows as any);
 
-    await querySecurityActivity(prismaMock as any, { userId: "user-1", limit: 50 });
+    await querySecurityActivity({ userId: "user-1", limit: 50 });
 
     expect(prismaMock.auditLog.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -43,7 +43,7 @@ describe("querySecurityActivity", () => {
   it("excludes TOKEN_REFRESH events", async () => {
     prismaMock.auditLog.findMany.mockResolvedValue([] as any);
 
-    await querySecurityActivity(prismaMock as any, { userId: "user-1", limit: 50 });
+    await querySecurityActivity({ userId: "user-1", limit: 50 });
 
     expect(prismaMock.auditLog.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -58,7 +58,7 @@ describe("querySecurityActivity", () => {
     const rows = [makeRow()];
     prismaMock.auditLog.findMany.mockResolvedValue(rows as any);
 
-    const result = await querySecurityActivity(prismaMock as any, { userId: "user-1", limit: 50 });
+    const result = await querySecurityActivity({ userId: "user-1", limit: 50 });
 
     for (const entry of result.entries) {
       expect(entry).not.toHaveProperty("ipAddress");
@@ -87,7 +87,7 @@ describe("querySecurityActivity", () => {
     ];
     prismaMock.auditLog.findMany.mockResolvedValue(rows as any);
 
-    const result = await querySecurityActivity(prismaMock as any, { userId: "user-1", limit: 50 });
+    const result = await querySecurityActivity({ userId: "user-1", limit: 50 });
 
     expect(result.entries).toHaveLength(1);
     expect(result.entries[0]).toEqual({
@@ -106,7 +106,7 @@ describe("querySecurityActivity", () => {
     );
     prismaMock.auditLog.findMany.mockResolvedValue(rows as any);
 
-    const result = await querySecurityActivity(prismaMock as any, { userId: "user-1", limit: 2 });
+    const result = await querySecurityActivity({ userId: "user-1", limit: 2 });
 
     expect(result.entries).toHaveLength(2);
     expect(result.nextCursor).not.toBeNull();
@@ -117,7 +117,7 @@ describe("querySecurityActivity", () => {
     const rows = [makeRow()];
     prismaMock.auditLog.findMany.mockResolvedValue(rows as any);
 
-    const result = await querySecurityActivity(prismaMock as any, { userId: "user-1", limit: 50 });
+    const result = await querySecurityActivity({ userId: "user-1", limit: 50 });
 
     expect(result.nextCursor).toBeNull();
   });
@@ -129,7 +129,7 @@ describe("querySecurityActivity", () => {
     );
     prismaMock.auditLog.findMany.mockResolvedValueOnce(firstRows as any);
 
-    const firstPage = await querySecurityActivity(prismaMock as any, {
+    const firstPage = await querySecurityActivity({
       userId: "user-1",
       limit: 2,
     });
@@ -137,7 +137,7 @@ describe("querySecurityActivity", () => {
 
     // Second call with cursor
     prismaMock.auditLog.findMany.mockResolvedValueOnce([] as any);
-    await querySecurityActivity(prismaMock as any, { userId: "user-1", limit: 2, cursor });
+    await querySecurityActivity({ userId: "user-1", limit: 2, cursor });
 
     const secondCall = (prismaMock.auditLog.findMany as any).mock.calls[1][0];
     expect(secondCall.where).toHaveProperty("OR");
@@ -145,7 +145,7 @@ describe("querySecurityActivity", () => {
 
   it("throws 400 for invalid cursor", async () => {
     await expect(
-      querySecurityActivity(prismaMock as any, {
+      querySecurityActivity({
         userId: "user-1",
         limit: 50,
         cursor: "not-valid-base64!!",

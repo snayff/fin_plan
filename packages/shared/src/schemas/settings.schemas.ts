@@ -29,3 +29,20 @@ export const updateSettingsSchema = z.object({
 
 export type StalenessThresholds = z.infer<typeof stalenessThresholdsSchema>;
 export type UpdateSettingsInput = z.infer<typeof updateSettingsSchema>;
+
+/** Settings fields only an owner or admin may change: the forecast growth rates. */
+export const GROWTH_RATE_FIELDS = [
+  "currentRatePct",
+  "savingsRatePct",
+  "investmentRatePct",
+  "pensionRatePct",
+  "inflationRatePct",
+  "propertyRatePct",
+  "vehicleRatePct",
+  "otherAssetRatePct",
+] as const satisfies ReadonlyArray<keyof UpdateSettingsInput>;
+
+/** Whether a settings update changes any growth rate. */
+export function touchesGrowthRates(data: UpdateSettingsInput): boolean {
+  return GROWTH_RATE_FIELDS.some((f) => data[f] !== undefined);
+}

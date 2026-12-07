@@ -10,6 +10,12 @@
  *
  * Date fields are ISO 8601 strings (not Date objects) because JSON
  * serialisation converts dates to strings over the wire.
+ *
+ * Envelope: a successful body is the resource or result itself, never wrapped
+ * in a key named after it (`GET /api/auth/me` returns the user, not
+ * `{ user }`). Deletes and mutations with no result return 204 with no body.
+ * Results that combine several values (a session: `{ user, accessToken }`)
+ * are plain objects of those values.
  */
 
 import { z } from "zod";
@@ -72,11 +78,8 @@ export const authLoginResponseSchema = z
   })
   .strict();
 
-export const authMeResponseSchema = z
-  .object({
-    user: userResponseSchema,
-  })
-  .strict();
+/** GET/PATCH /api/auth/me: the user itself. */
+export const authMeResponseSchema = userResponseSchema;
 
 export const authRefreshResponseSchema = z
   .object({
@@ -120,26 +123,17 @@ export const householdMembershipResponseSchema = z
   })
   .strict();
 
-export const householdResponseSchema = z
-  .object({
-    household: householdCoreResponseSchema,
-  })
-  .strict();
+/** POST /api/households, PATCH /api/households/:id, invite join: the household. */
+export const householdResponseSchema = householdCoreResponseSchema;
 
-export const householdListResponseSchema = z
-  .object({
-    households: z.array(householdMembershipResponseSchema),
-  })
-  .strict();
+/** GET /api/households: the caller's memberships. */
+export const householdListResponseSchema = z.array(householdMembershipResponseSchema);
 
-export const householdDetailResponseSchema = z
-  .object({
-    household: householdCoreResponseSchema.extend({
-      members: z.array(z.record(z.unknown())),
-      invites: z.array(z.record(z.unknown())),
-    }),
-  })
-  .strict();
+/** GET /api/households/:id: the household with its members and invites. */
+export const householdDetailResponseSchema = householdCoreResponseSchema.extend({
+  members: z.array(z.record(z.unknown())),
+  invites: z.array(z.record(z.unknown())),
+});
 
 export type HouseholdCoreResponse = z.infer<typeof householdCoreResponseSchema>;
 export type HouseholdMembershipResponse = z.infer<typeof householdMembershipResponseSchema>;
@@ -267,12 +261,14 @@ export type PeriodResponse = z.infer<typeof periodResponseSchema>;
 
 // ─── Generic success / message responses ────────────────────────────────────
 
+/** No current route returns this: result-less mutations return 204. */
 export const successResponseSchema = z
   .object({
     success: z.literal(true),
   })
   .strict();
 
+/** Only the session-list routes, due for removal, still return a message. */
 export const messageResponseSchema = z
   .object({
     message: z.string(),

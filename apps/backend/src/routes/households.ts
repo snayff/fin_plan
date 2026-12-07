@@ -1,8 +1,6 @@
 import { FastifyInstance } from "fastify";
-import { z } from "zod";
 import { householdService, updateMemberRole } from "../services/household.service";
 import { authMiddleware, userOnlyAuth } from "../middleware/auth.middleware";
-import { prisma } from "../config/database.js";
 import { memberService } from "../services/member.service.js";
 import {
   createHouseholdSchema,
@@ -13,15 +11,10 @@ import {
   updateMemberSchema,
   deleteMemberSchema,
   idParamSchema,
-  idSchema,
+  memberParamsSchema,
+  inviteParamsSchema,
+  memberRoleParamsSchema,
 } from "@finplan/shared";
-
-// Route-param schemas — malformed ids surface as a consistent 400 via the shared
-// error handler instead of an untyped `request.params as { … }` cast reaching the
-// service/Prisma layer (#SEC-6).
-const memberParamsSchema = z.object({ id: idSchema, memberId: idSchema });
-const inviteParamsSchema = z.object({ id: idSchema, inviteId: idSchema });
-const memberRoleParamsSchema = z.object({ householdId: idSchema, userId: idSchema });
 import { actorCtx, actorCtxFor, actorIdentity } from "../lib/actor-ctx.js";
 import { assertActiveHousehold } from "../services/authorisation.js";
 import { exportImportRoutes } from "./export-import.routes.js";
@@ -49,7 +42,7 @@ export async function householdRoutes(fastify: FastifyInstance) {
   fastify.get("/households", { preHandler: [userOnlyAuth] }, async (request, reply) => {
     const userId = request.user!.userId;
     const memberships = await householdService.getUserHouseholds(userId);
-    return reply.send({ households: memberships });
+    return reply.send(memberships);
   });
 
   // Create a new household
@@ -57,7 +50,7 @@ export async function householdRoutes(fastify: FastifyInstance) {
     const userId = request.user!.userId;
     const { name } = createHouseholdSchema.parse(request.body);
     const household = await householdService.createHousehold(userId, name, actorIdentity(request));
-    return reply.status(201).send({ household });
+    return reply.status(201).send(household);
   });
 
   // Switch active household (target route). User-scoped auth, so a user whose
@@ -66,7 +59,7 @@ export async function householdRoutes(fastify: FastifyInstance) {
     const userId = request.user!.userId;
     const { id } = idParamSchema.parse(request.params);
     await householdService.switchHousehold(userId, id, actorCtxFor(request, id));
-    return reply.send({ success: true });
+    return reply.status(204).send();
   });
 
   // Get household details (members + pending invites)
@@ -75,7 +68,7 @@ export async function householdRoutes(fastify: FastifyInstance) {
     const { id } = idParamSchema.parse(request.params);
     assertActiveHousehold(id, request.householdId);
     const household = await householdService.getHouseholdDetails(request.householdId, userId);
-    return reply.send({ household });
+    return reply.send(household);
   });
 
   // Rename household (owner/admin; target route)
@@ -89,7 +82,7 @@ export async function householdRoutes(fastify: FastifyInstance) {
       name,
       actorCtxFor(request, id)
     );
-    return reply.send({ household });
+    return reply.send(household);
   });
 
   // Delete household (owner only) — cascades all household data
@@ -142,7 +135,7 @@ export async function householdRoutes(fastify: FastifyInstance) {
       const { id, memberId } = memberParamsSchema.parse(request.params);
       assertActiveHousehold(id, request.householdId);
       await householdService.removeMember(request.householdId, userId, memberId, actorCtx(request));
-      return reply.send({ success: true });
+      return reply.status(204).send();
     }
   );
 
@@ -155,7 +148,7 @@ export async function householdRoutes(fastify: FastifyInstance) {
       const { id, inviteId } = inviteParamsSchema.parse(request.params);
       assertActiveHousehold(id, request.householdId);
       await householdService.cancelInvite(request.householdId, userId, inviteId, actorCtx(request));
-      return reply.send({ success: true });
+      return reply.status(204).send();
     }
   );
 
@@ -167,7 +160,7 @@ export async function householdRoutes(fastify: FastifyInstance) {
       const userId = request.user!.userId;
       const { id } = idParamSchema.parse(request.params);
       await householdService.leaveHousehold(id, userId, actorCtxFor(request, id));
-      return reply.send({ success: true });
+      return reply.status(204).send();
     }
   );
 
@@ -185,7 +178,6 @@ export async function householdRoutes(fastify: FastifyInstance) {
       const { role: newRole } = updateMemberRoleSchema.parse(request.body);
 
       const updated = await updateMemberRole(
-        prisma,
         {
           householdId: request.householdId,
           callerRole: request.user!.role,
@@ -194,7 +186,7 @@ export async function householdRoutes(fastify: FastifyInstance) {
         },
         actorCtx(request)
       );
-      return reply.send({ member: updated });
+      return reply.send(updated);
     }
   );
 
@@ -206,7 +198,7 @@ export async function householdRoutes(fastify: FastifyInstance) {
       const { id } = idParamSchema.parse(request.params);
       assertActiveHousehold(id, request.householdId);
       const members = await memberService.listMembers(request.householdId);
-      return reply.send({ members });
+      return reply.send(members);
     }
   );
 
@@ -225,7 +217,7 @@ export async function householdRoutes(fastify: FastifyInstance) {
         data,
         actorCtx(request)
       );
-      return reply.status(201).send({ member });
+      return reply.status(201).send(member);
     }
   );
 
@@ -245,7 +237,7 @@ export async function householdRoutes(fastify: FastifyInstance) {
         data,
         actorCtx(request)
       );
-      return reply.send({ member });
+      return reply.send(member);
     }
   );
 
@@ -265,7 +257,7 @@ export async function householdRoutes(fastify: FastifyInstance) {
         actorCtx(request),
         reassignToMemberId
       );
-      return reply.send({ success: true });
+      return reply.status(204).send();
     }
   );
 }

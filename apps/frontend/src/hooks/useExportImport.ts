@@ -45,7 +45,7 @@ export function useImportHousehold() {
     onSuccess: async () => {
       if (accessToken) {
         try {
-          const { user } = await authService.getCurrentUser(accessToken);
+          const user = await authService.getCurrentUser(accessToken);
           setUser(user, accessToken);
         } catch {
           // /me failed transiently — still purge caches; auth state resyncs

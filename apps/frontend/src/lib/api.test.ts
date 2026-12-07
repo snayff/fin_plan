@@ -4,7 +4,7 @@ import { mockUser } from "../test/helpers/auth";
 import { authService } from "../services/auth.service";
 
 const refreshTokenMock = mock(() => Promise.resolve({ accessToken: "new-token" }));
-const getCurrentUserMock = mock(() => Promise.resolve({ user: mockUser }));
+const getCurrentUserMock = mock(() => Promise.resolve(mockUser));
 
 import { apiClient } from "./api";
 
@@ -16,7 +16,7 @@ describe("ApiClient token refresh", () => {
     refreshTokenMock.mockReset();
     getCurrentUserMock.mockReset();
     refreshTokenMock.mockResolvedValue({ accessToken: "new-token" });
-    getCurrentUserMock.mockResolvedValue({ user: mockUser });
+    getCurrentUserMock.mockResolvedValue(mockUser);
     (authService as any).refreshToken = refreshTokenMock;
     (authService as any).getCurrentUser = getCurrentUserMock;
   });
@@ -74,7 +74,7 @@ describe("ApiClient.resolveAccessToken (proactive pre-flight)", () => {
     refreshTokenMock.mockReset();
     getCurrentUserMock.mockReset();
     refreshTokenMock.mockResolvedValue({ accessToken: "refreshed-token" });
-    getCurrentUserMock.mockResolvedValue({ user: mockUser });
+    getCurrentUserMock.mockResolvedValue(mockUser);
     (authService as any).refreshToken = refreshTokenMock;
     (authService as any).getCurrentUser = getCurrentUserMock;
   });

@@ -1,6 +1,5 @@
 import type { FastifyInstance } from "fastify";
 import { authMiddleware } from "../middleware/auth.middleware.js";
-import { prisma } from "../config/database.js";
 import { queryAuditLog } from "../services/audit-log.service.js";
 import { assertOwnerOrAdmin } from "../services/authorisation.js";
 import { AuditLogQuerySchema } from "@finplan/shared";
@@ -16,10 +15,7 @@ export async function auditLogRoutes(app: FastifyInstance) {
 
     const query = AuditLogQuerySchema.parse(request.query);
 
-    const result = await queryAuditLog(prisma, {
-      householdId,
-      ...query,
-    });
+    const result = await queryAuditLog({ householdId, ...query });
 
     return reply.send(result);
   });

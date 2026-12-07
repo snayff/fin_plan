@@ -15,7 +15,7 @@ mock.module("../stores/authStore", () => ({
 
 const authService = {
   refreshToken: mock(async () => ({ accessToken: "refreshed-token" })),
-  getCurrentUser: mock(async () => ({ user: { id: "u1" } })),
+  getCurrentUser: mock(async () => ({ id: "u1" })),
 };
 mock.module("../services/auth.service", () => ({ authService }));
 

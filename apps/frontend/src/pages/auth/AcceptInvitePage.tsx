@@ -54,7 +54,7 @@ export default function AcceptInvitePage() {
       try {
         await householdService.joinViaInvite(token);
         setPageState({ status: "success", householdName });
-        const { user: updatedUser } = await authService.getCurrentUser(
+        const updatedUser = await authService.getCurrentUser(
           useAuthStore.getState().accessToken!
         );
         setUser(updatedUser, useAuthStore.getState().accessToken!);

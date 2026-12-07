@@ -1,6 +1,6 @@
 # Architecture (Current State)
 
-Last updated: 2026-12-06
+Last updated: 2026-12-07
 
 This document describes the architecture as implemented in the repository today. Where it and the code disagree, the code is right: fix this doc.
 
@@ -35,11 +35,15 @@ The project is a Bun + Turborepo monorepo:
 ### Layering Pattern
 
 1. **Routes layer** (`src/routes`)
-   - HTTP concerns only: auth preHandler, parse/validate payloads, call services, shape responses and status codes
+   - HTTP concerns only: auth preHandler, parse params, query and body with schemas from `@finplan/shared`, call one service, shape the reply and status code, and set or clear cookies
+   - no Prisma calls and no business rules; the only checks left in routes are role gates (`assertOwnerOrAdmin`) that apply before any work starts
    - build the audit context with `actorCtx(req)` and pass it to the service
+   - side effects that wrap every request of a plugin stay as route hooks (the waterfall snapshot baseline and refresh), because `snapshot.service` depends on the waterfall service
 2. **Service layer** (`src/services`, `src/services/waterfall/`)
    - business logic, household scoping and ownership checks
    - transaction boundaries (`prisma.$transaction`, or `audited()` for audited mutations)
+   - multi-step request flows that span several services live in flow services: `auth-flow.service.ts` (register, login, refresh, logout, password change and reset, with their audit events) and `invite-flow.service.ts` (invite lookup and accept)
+   - waterfall: one implementation per operation. `/yearly` routes use the committed operations (create pins `spendType: "yearly"`), `/savings` routes use the discretionary ones; `waterfall.service.ts` exposes them under both names. Amount periods live in `waterfall/periods.ts`; deleting an item's last period deletes the item
 3. **Cross-cutting** (`src/middleware`, `src/lib`, `src/utils`, `src/config`)
    - `middleware/auth.middleware.ts` — `authMiddleware` and `userOnlyAuth`
    - `middleware/errorHandler.ts` — the global error handler
@@ -56,7 +60,8 @@ The project is a Bun + Turborepo monorepo:
 - REST endpoints under `/api/*`, plus `GET /health`
 - 15 route plugins are registered in `src/app.ts` (`buildApp()`); `routes/households.ts` also registers the export/import routes
 - every non-public route has `authMiddleware` (active-household scoped) or `userOnlyAuth` (user scoped) as its `preHandler`. See [authorisation-model.md](authorisation-model.md) for the rules and the list of public routes.
-- response bodies: the auth and household routes wrap results in a named object (`{ household }`, `{ households }`); the other route families return the resource or list directly
+- request validation: every params, query and body schema comes from `packages/shared/src/schemas/` — routes never declare their own Zod schemas
+- response bodies: one envelope everywhere. A route returns the resource, list or result itself, never wrapped in a named object (`GET /api/auth/me` returns the user, `GET /api/households` returns the membership list). Results with more than one part are plain objects (`{ user, accessToken }` for a new session, `{ accessToken }` for refresh). Response schemas are in `packages/shared/src/schemas/responses.ts`. Errors use `{ error: { message, code } }`; see [error-handling.md](error-handling.md).
 
 #### Success Status Codes
 
@@ -72,7 +77,8 @@ Notes:
 
 - A create that the client treats as idempotent (upsert) returns **200**, not 201, because the row may already have existed.
 - 204 responses send **no body**. If a delete needs to return data (for example a cascade summary), it is a 200, not a 204.
-- Some older routes predate the rule: a few deletes and user-scoped actions return 200 with `{ success: true }` or `{ message }`.
+- Mutations with nothing to return (logout, password change, forgot and reset password, household switch and leave, member and invite removal, subcategory reset) are 204s.
+- The session-list routes (`GET`/`DELETE /api/auth/sessions`) still return `{ sessions }` and `{ message }`; they are due for removal.
 
 ### Server Plugins and Background Jobs
 
@@ -86,7 +92,7 @@ Notes:
 - response compression (brotli/gzip above 1 KB)
 - global rate limiting via `@fastify/rate-limit`, when `RATE_LIMIT_ENABLED` is on: `RATE_LIMIT_MAX` requests (default 500) per `RATE_LIMIT_TIME_WINDOW` (default 15 minutes), keyed per user when a valid Bearer token is present and per IP otherwise. Counters live in Redis when `RATE_LIMIT_REDIS_URL` is set, or in memory otherwise. Auth routes add tighter per-route limits.
 
-It also starts two background jobs: audit-log retention (`startRetentionJob`, 180 days; see [audit-logging.md](audit-logging.md)) and expired revoked-token cleanup (`startRevocationCleanup`).
+It also starts two background jobs: the retention pass (`startRetentionJob` in `services/retention.service.ts`: deletes audit rows older than 180 days and refresh tokens past their idle or absolute expiry, 60 seconds after boot and then daily; see [audit-logging.md](audit-logging.md)) and expired access-token blacklist cleanup (`startRevocationCleanup`).
 
 `src/server.ts` builds the app and listens. At start-up it warns if SMTP is not configured in production. A partial SMTP configuration fails the env validation at boot.
 

@@ -17,21 +17,21 @@ const snapshotService = {
 };
 const householdService = {
   getHouseholdDetails: mock(async () => ({
-    household: { memberProfiles: [{ id: "m1", userId: "u1", name: "Alex Smith", role: "owner" }] },
+    memberProfiles: [{ id: "m1", userId: "u1", name: "Alex Smith", role: "owner" }],
   })),
-  renameHousehold: mock(async () => ({ household: { id: "h1" } })),
+  renameHousehold: mock(async () => ({ id: "h1" })),
   inviteMember: mock(async () => ({ token: "t" })),
-  cancelInvite: mock(async () => ({ success: true })),
-  removeMember: mock(async () => ({ success: true })),
-  leaveHousehold: mock(async () => ({ success: true })),
+  cancelInvite: mock(async () => undefined),
+  removeMember: mock(async () => undefined),
+  leaveHousehold: mock(async () => undefined),
   deleteHousehold: mock(async () => undefined),
   createMember: mock(async () => ({ member: { id: "m2" } })),
   updateMember: mock(async () => ({ member: { id: "m1" } })),
-  deleteMember: mock(async () => ({ success: true })),
+  deleteMember: mock(async () => undefined),
 };
-const authService = { getCurrentUser: mock(async () => ({ user: { id: "u1" } })) };
+const authService = { getCurrentUser: mock(async () => ({ id: "u1" })) };
 const fetchAuditLog = mock(async () => ({ items: [], nextCursor: null }));
-const updateMemberRole = mock(async () => ({ success: true }));
+const updateMemberRole = mock(async () => ({}));
 const fetchSecurityActivity = mock(async () => ({ items: [], nextCursor: null }));
 
 const authState = {
@@ -257,7 +257,7 @@ describe("useSettings mutation hooks", () => {
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
     qc.setQueryData(hooks.SETTINGS_KEYS.household("h1"), {
-      household: { memberProfiles: [{ id: "m1", userId: "u1", name: "Alex", role: "member" }] },
+      memberProfiles: [{ id: "m1", userId: "u1", name: "Alex", role: "member" }],
     });
     const wrapper = ({ children }: { children: any }) =>
       createElement(QueryClientProvider, { client: qc }, children);

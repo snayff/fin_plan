@@ -71,7 +71,7 @@ describe("Forecast Journey", () => {
       payload: { name },
     });
     expect(res.statusCode).toBe(201);
-    return { householdId: JSON.parse(res.body).household.id as string };
+    return { householdId: JSON.parse(res.body).id as string };
   }
 
   async function authedPost(accessToken: string, url: string, payload?: unknown) {

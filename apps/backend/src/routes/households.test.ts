@@ -230,9 +230,9 @@ describe("GET /api/households", () => {
 
     expect(response.statusCode).toBe(200);
     const body = response.json();
-    expect(body.households).toBeDefined();
-    expect(body.households).toHaveLength(1);
-    expect(body.households[0].householdId).toBe("household-1");
+    expect(Array.isArray(body)).toBe(true);
+    expect(body).toHaveLength(1);
+    expect(body[0].householdId).toBe("household-1");
   });
 
   it("calls service with userId from auth", async () => {
@@ -268,8 +268,8 @@ describe("POST /api/households", () => {
 
     expect(response.statusCode).toBe(201);
     const body = response.json();
-    expect(body.household).toBeDefined();
-    expect(body.household.id).toBe("household-1");
+    expect(body).toBeDefined();
+    expect(body.id).toBe("household-1");
   });
 
   it("calls service with userId and household name", async () => {
@@ -336,10 +336,9 @@ describe("GET /api/households/:id", () => {
 
     expect(response.statusCode).toBe(200);
     const body = response.json();
-    expect(body.household).toBeDefined();
-    expect(body.household.id).toBe("household-1");
-    expect(body.household.members).toBeDefined();
-  });
+    expect(body).toBeDefined();
+    expect(body.id).toBe("household-1");
+      });
 
   it("calls service with the active householdId and userId", async () => {
     await app.inject({
@@ -383,8 +382,8 @@ describe("PATCH /api/households/:id", () => {
 
     expect(response.statusCode).toBe(200);
     const body = response.json();
-    expect(body.household).toBeDefined();
-    expect(body.household.name).toBe("Renamed Household");
+    expect(body).toBeDefined();
+    expect(body.name).toBe("Renamed Household");
   });
 
   it("calls service with householdId, userId, and new name", async () => {
@@ -431,16 +430,15 @@ describe("PATCH /api/households/:id", () => {
 });
 
 describe("POST /api/households/:id/switch", () => {
-  it("returns 200 with success", async () => {
+  it("returns 204 with no body", async () => {
     const response = await app.inject({
       method: "POST",
       url: "/api/households/household-1/switch",
       headers: authHeaders,
     });
 
-    expect(response.statusCode).toBe(200);
-    const body = response.json();
-    expect(body.success).toBe(true);
+    expect(response.statusCode).toBe(204);
+    expect(response.body).toBe("");
   });
 
   it("calls service with userId and householdId", async () => {
@@ -562,16 +560,15 @@ describe("POST /api/households/:id/invite", () => {
 });
 
 describe("DELETE /api/households/:id/members/:memberId", () => {
-  it("returns 200 with success", async () => {
+  it("returns 204 with no body", async () => {
     const response = await app.inject({
       method: "DELETE",
       url: "/api/households/household-1/members/member-user-2",
       headers: authHeaders,
     });
 
-    expect(response.statusCode).toBe(200);
-    const body = response.json();
-    expect(body.success).toBe(true);
+    expect(response.statusCode).toBe(204);
+    expect(response.body).toBe("");
   });
 
   it("calls service with householdId, userId, and memberId", async () => {
@@ -600,16 +597,15 @@ describe("DELETE /api/households/:id/members/:memberId", () => {
 });
 
 describe("DELETE /api/households/:id/invites/:inviteId", () => {
-  it("returns 200 with success", async () => {
+  it("returns 204 with no body", async () => {
     const response = await app.inject({
       method: "DELETE",
       url: "/api/households/household-1/invites/invite-1",
       headers: authHeaders,
     });
 
-    expect(response.statusCode).toBe(200);
-    const body = response.json();
-    expect(body.success).toBe(true);
+    expect(response.statusCode).toBe(204);
+    expect(response.body).toBe("");
   });
 
   it("calls service with householdId, userId, and inviteId", async () => {
@@ -638,16 +634,15 @@ describe("DELETE /api/households/:id/invites/:inviteId", () => {
 });
 
 describe("DELETE /api/households/:id/leave", () => {
-  it("returns 200 with success", async () => {
+  it("returns 204 with no body", async () => {
     const response = await app.inject({
       method: "DELETE",
       url: "/api/households/household-1/leave",
       headers: authHeaders,
     });
 
-    expect(response.statusCode).toBe(200);
-    const body = response.json();
-    expect(body.success).toBe(true);
+    expect(response.statusCode).toBe(204);
+    expect(response.body).toBe("");
   });
 
   it("calls service with householdId and userId", async () => {
@@ -751,9 +746,8 @@ describe("GET /api/households/:id/member-profiles", () => {
 
     expect(response.statusCode).toBe(200);
     const body = response.json();
-    expect(body.members).toBeDefined();
-    expect(Array.isArray(body.members)).toBe(true);
-    expect(body.members).toHaveLength(1);
+        expect(Array.isArray(body)).toBe(true);
+    expect(body).toHaveLength(1);
     expect(memberService.listMembers).toHaveBeenCalledWith("household-1");
   });
 
@@ -800,8 +794,8 @@ describe("POST /api/households/:id/member-profiles", () => {
 
     expect(response.statusCode).toBe(201);
     const body = response.json();
-    expect(body.member).toBeDefined();
-    expect(body.member.id).toBe("member-profile-1");
+    expect(body).toBeDefined();
+    expect(body.id).toBe("member-profile-1");
   });
 
   it("calls service with householdId, callerUserId, and parsed data", async () => {
@@ -898,8 +892,8 @@ describe("PATCH /api/households/:id/member-profiles/:memberId", () => {
 
     expect(response.statusCode).toBe(200);
     const body = response.json();
-    expect(body.member).toBeDefined();
-    expect(body.member.name).toBe("Updated Name");
+    expect(body).toBeDefined();
+    expect(body.name).toBe("Updated Name");
   });
 
   it("calls service with all parameters", async () => {
@@ -943,16 +937,15 @@ describe("PATCH /api/households/:id/member-profiles/:memberId", () => {
 });
 
 describe("DELETE /api/households/:id/member-profiles/:memberId", () => {
-  it("returns 200 with success", async () => {
+  it("returns 204 with no body", async () => {
     const response = await app.inject({
       method: "DELETE",
       url: "/api/households/household-1/member-profiles/member-profile-1",
       headers: authHeaders,
     });
 
-    expect(response.statusCode).toBe(200);
-    const body = response.json();
-    expect(body.success).toBe(true);
+    expect(response.statusCode).toBe(204);
+    expect(response.body).toBe("");
   });
 
   it("calls service without reassignment when body is empty", async () => {
@@ -1095,7 +1088,7 @@ describe("auth scope per route", () => {
       ...(payload ? { payload } : {}),
     });
 
-    expect(response.statusCode).toBe(200);
+    expect(response.statusCode).toBeLessThan(300);
     expect(userOnlyAuth).toHaveBeenCalled();
   });
 

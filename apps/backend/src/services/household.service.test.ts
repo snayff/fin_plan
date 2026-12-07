@@ -1230,9 +1230,7 @@ describe("updateMemberRole", () => {
     prismaMock.auditLog.create.mockResolvedValue({} as any);
 
     const ctx = { householdId: "hh_1", actorId: "user_1", actorName: "Owner" };
-    await updateMemberRole(
-      prismaMock as any,
-      { householdId: "hh_1", callerRole: "owner", targetUserId: "user_2", newRole: "admin" },
+    await updateMemberRole({ householdId: "hh_1", callerRole: "owner", targetUserId: "user_2", newRole: "admin" },
       ctx
     );
 
@@ -1249,9 +1247,7 @@ describe("updateMemberRole", () => {
     prismaMock.auditLog.create.mockResolvedValue({} as any);
 
     const ctx = { householdId: "hh_1", actorId: "user_1", actorName: "Admin" };
-    await updateMemberRole(
-      prismaMock as any,
-      { householdId: "hh_1", callerRole: "admin", targetUserId: "user_2", newRole: "admin" },
+    await updateMemberRole({ householdId: "hh_1", callerRole: "admin", targetUserId: "user_2", newRole: "admin" },
       ctx
     );
 
@@ -1264,7 +1260,7 @@ describe("updateMemberRole", () => {
     );
 
     await expect(
-      updateMemberRole(prismaMock as any, {
+      updateMemberRole({
         householdId: "hh_1",
         callerRole: "admin",
         targetUserId: "user_2",
@@ -1279,7 +1275,7 @@ describe("updateMemberRole", () => {
     );
 
     await expect(
-      updateMemberRole(prismaMock as any, {
+      updateMemberRole({
         householdId: "hh_1",
         callerRole: "owner",
         targetUserId: "user_2",
