@@ -3,9 +3,8 @@ import {
   INCOME_TYPE_LABELS,
   committedTotal,
   computeSurplus,
+  splitMonthly,
   sumMonthly,
-  toGBP,
-  toMonthlyAmount,
 } from "@finplan/shared";
 import type { IncomeType } from "@finplan/shared";
 import { computeLifecycleState } from "../period.service.js";
@@ -115,10 +114,16 @@ export async function getWaterfallSummary(householdId: string) {
     typeMap.set(src.incomeType, group);
   }
 
-  const byType = Array.from(typeMap.entries()).map(([type, sources]) => ({
+  // The types are parts of the income total, so their totals add up to it.
+  const typeGroups = Array.from(typeMap.entries());
+  const typeTotals = splitMonthly(
+    typeGroups.map(([, sources]) => sources),
+    (src) => src.frequency
+  ).parts;
+  const byType = typeGroups.map(([type, sources], i) => ({
     type,
     label: INCOME_TYPE_LABELS[type],
-    monthlyTotal: sumMonthly(sources, (src) => src.frequency),
+    monthlyTotal: typeTotals[i]!,
     sources,
   }));
 
@@ -144,8 +149,16 @@ export async function getWaterfallSummary(householdId: string) {
     ? activeDiscretionary.filter((i) => i.subcategoryId !== savingsSubcategory.id)
     : activeDiscretionary;
 
-  // Discretionary: all items summed for waterfall total
-  const discretionaryTotal = sumMonthly(activeDiscretionary, (c) => c.spendType);
+  // Discretionary: all items summed for waterfall total. Each item's monthly
+  // amount is its share of that total, so the items add up to it exactly.
+  const discretionarySplit = splitMonthly(
+    activeDiscretionary.map((item) => [item]),
+    (c) => c.spendType
+  );
+  const discretionaryTotal = discretionarySplit.total;
+  const monthlyShare = new Map(
+    activeDiscretionary.map((item, i) => [item.id, discretionarySplit.parts[i]!])
+  );
   const savingsTotal = sumMonthly(savingsItems, (a) => a.spendType);
 
   const surplus = computeSurplus({
@@ -206,13 +219,13 @@ export async function getWaterfallSummary(householdId: string) {
       bySubcategory: discretionaryBySubcategory,
       categories: categoryItems.map((c) => ({
         ...c,
-        monthlyBudget: toGBP(toMonthlyAmount(c.amount, c.spendType ?? "monthly")),
+        monthlyBudget: monthlyShare.get(c.id)!,
       })),
       savings: {
         total: savingsTotal,
         allocations: savingsItems.map((a) => ({
           ...a,
-          monthlyAmount: toGBP(toMonthlyAmount(a.amount, a.spendType ?? "monthly")),
+          monthlyAmount: monthlyShare.get(a.id)!,
         })),
       },
     },

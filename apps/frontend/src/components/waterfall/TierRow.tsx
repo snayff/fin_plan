@@ -20,6 +20,8 @@ interface Props {
   item: TierItemRowWithDraft;
   members: Member[];
   showPence: boolean;
+  /** This row's share of its group's monthly total (see the shared `splitMonthly`). */
+  monthlyAmount?: number;
   onSaveName: (name: string) => Promise<unknown>;
   onSaveAmount: (amount: number) => Promise<unknown>;
   onDelete: () => Promise<unknown>;
@@ -30,6 +32,7 @@ export function TierRow({
   item,
   members,
   showPence,
+  monthlyAmount,
   onSaveName,
   onSaveAmount,
   onDelete,
@@ -146,7 +149,10 @@ export function TierRow({
           data-testid="cell-monthly"
           className="px-2 py-1.5 text-right font-numeric tabular-nums text-sm text-text-tertiary"
         >
-          {formatCurrency(toMonthlyAmount(item.amount, item.spendType), showPence)}
+          {formatCurrency(
+            monthlyAmount ?? toMonthlyAmount(item.amount, item.spendType),
+            showPence
+          )}
         </td>
 
         {/* Delete button */}
