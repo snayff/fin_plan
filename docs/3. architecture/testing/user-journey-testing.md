@@ -42,7 +42,7 @@ Screenshot each key state.
 
 ## Seeding the Test User
 
-The test user is created automatically on every `bun run dev` startup (the dev script runs `bun src/db/seed.ts`). It is **idempotent** — if the user already exists, the seed skips silently.
+The seed (`apps/backend/src/db/seed.ts`) runs on every backend start — both the Docker backend container and `bun run dev`. It is **idempotent**: it upserts the test user (resetting the password and name) and household, and only creates sample items that are missing.
 
 **Manual seed:**
 
@@ -56,7 +56,7 @@ bun run db:seed
 cd apps/backend && bun src/setup-test-user.ts
 ```
 
-This script deletes and recreates the test user and household from scratch.
+This script deletes the test user and recreates it with a fresh, empty household named "Browser Test Household". It does not remove the seeded "Test Household", and it adds no sample data. Run `bun run db:seed` afterwards if you need the seeded data.
 
 ## Integration with `/verify-implementation`
 

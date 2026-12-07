@@ -397,3 +397,51 @@ describe("ItemForm — value-history period editor", () => {
     expect(createPeriodMutate.mock.calls[0]![0]).not.toHaveProperty("dueDate");
   });
 });
+
+describe("ItemForm — accessible names", () => {
+  it("names every field by its visible label", () => {
+    renderWithClient(
+      <ItemForm
+        mode="add"
+        config={TIER_CONFIGS.committed}
+        subcategories={subcategories}
+        initialSubcategoryId="sub-housing"
+        onSave={() => {}}
+        onCancel={() => {}}
+      />
+    );
+
+    // Required-field asterisks are hidden from the name; the field says required.
+    const name = screen.getByRole("textbox", { name: "Name" });
+    expect(name.getAttribute("aria-required")).toBe("true");
+    const amount = screen.getByRole("textbox", { name: "Amount" });
+    expect(amount.getAttribute("aria-required")).toBe("true");
+    expect(screen.getByRole("combobox", { name: "Frequency" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Category" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Assigned to" })).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Notes" })).toBeTruthy();
+    // A date input has no implicit role; its label is still associated.
+    const date = screen.getByLabelText("First payment") as HTMLInputElement;
+    expect(date.type).toBe("date");
+
+    // Names come from the visible labels, not from aria-label overrides.
+    for (const field of [name, amount, date]) {
+      expect(field.hasAttribute("aria-label")).toBe(false);
+    }
+  });
+
+  it("names the linked-account picker by its visible label for the Savings subcategory", () => {
+    renderWithClient(
+      <ItemForm
+        mode="add"
+        config={TIER_CONFIGS.discretionary}
+        subcategories={[{ id: "sub-savings", name: "Savings" }]}
+        initialSubcategoryId="sub-savings"
+        onSave={() => {}}
+        onCancel={() => {}}
+      />
+    );
+
+    expect(screen.getByRole("combobox", { name: "Link to account" })).toBeTruthy();
+  });
+});

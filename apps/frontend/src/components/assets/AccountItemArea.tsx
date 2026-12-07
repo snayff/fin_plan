@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { ACCOUNT_TYPE_LABELS } from "@finplan/shared";
 import type { AccountType } from "@finplan/shared";
 import {
   useAccountsByType,
@@ -29,14 +30,6 @@ function formatDisposedDate(dateStr: string | null): string {
     year: "numeric",
   });
 }
-
-const TYPE_LABELS: Record<AccountType, string> = {
-  Current: "Current",
-  Savings: "Savings",
-  Pension: "Pension",
-  StocksAndShares: "Stocks & Shares",
-  Other: "Other",
-};
 
 interface Props {
   type: AccountType;
@@ -79,7 +72,7 @@ export function AccountItemArea({ type, initialIsAdding }: Props) {
     (i) => i.disposedAt != null && new Date(i.disposedAt) <= now
   );
   const typeTotal = (items ?? []).reduce((sum, i) => sum + i.currentBalance, 0);
-  const label = TYPE_LABELS[type];
+  const label = ACCOUNT_TYPE_LABELS[type];
   const deletingItem =
     items?.find((i) => i.id === deletingId) ?? disposedItems.find((i) => i.id === deletingId);
 
@@ -115,7 +108,7 @@ export function AccountItemArea({ type, initialIsAdding }: Props) {
       <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/5">
         <div className="flex items-center gap-3">
           <h2 className="font-heading text-base font-bold text-foreground">{label}</h2>
-          <span className="text-xs text-foreground/40">
+          <span className="text-xs text-text-tertiary">
             {items?.length ?? 0} {(items?.length ?? 0) === 1 ? "item" : "items"}
           </span>
           <span className="font-numeric text-sm text-page-accent">

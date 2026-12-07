@@ -1,7 +1,7 @@
 import type { IncomeFrequency, SpendType } from "../schemas/waterfall.schemas";
 
-export const MONTHS_PER_YEAR = 12;
-export const WEEKS_PER_YEAR = 52;
+const MONTHS_PER_YEAR = 12;
+const WEEKS_PER_YEAR = 52;
 
 type AllFrequency = IncomeFrequency | SpendType | "weekly" | "quarterly";
 

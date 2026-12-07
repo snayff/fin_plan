@@ -32,7 +32,7 @@ export function HouseholdSwitcher() {
     onSuccess: async () => {
       if (accessToken) {
         try {
-          const { user: updatedUser } = await authService.getCurrentUser(accessToken);
+          const updatedUser = await authService.getCurrentUser(accessToken);
           setUser(updatedUser, accessToken);
         } catch {
           // /me failed transiently — still purge caches and navigate; auth
@@ -53,7 +53,7 @@ export function HouseholdSwitcher() {
     onSuccess: async () => {
       if (accessToken) {
         try {
-          const { user: updatedUser } = await authService.getCurrentUser(accessToken);
+          const updatedUser = await authService.getCurrentUser(accessToken);
           setUser(updatedUser, accessToken);
         } catch {
           // /me failed transiently — still purge caches and navigate; auth
@@ -70,7 +70,7 @@ export function HouseholdSwitcher() {
     },
   });
 
-  const households = data?.households ?? [];
+  const households = data ?? [];
   const activeId = user?.activeHouseholdId;
   const activeName =
     households.find((h) => h.household.id === activeId)?.household.name ?? "My household";
@@ -168,7 +168,7 @@ export function HouseholdSwitcher() {
               navigate("/settings/household");
             }}
           >
-            <Settings className="h-3.5 w-3.5 text-foreground/40" aria-hidden="true" />
+            <Settings className="h-3.5 w-3.5 text-text-tertiary" aria-hidden="true" />
             Household settings
           </button>
           <button

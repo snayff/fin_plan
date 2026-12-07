@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../config/database.js";
-import { AuthorizationError, NotFoundError } from "../utils/errors.js";
+import { NotFoundError } from "../utils/errors.js";
+import { requireOwner } from "./authorisation.js";
 import {
   AuditAction,
   CURRENT_EXPORT_SCHEMA_VERSION,
@@ -14,10 +15,7 @@ import { auditEvent, type ActorCtx } from "./audit.service.js";
  * Export is owner-only — admins and members cannot trigger full data export.
  */
 async function assertExportAccess(householdId: string, userId: string): Promise<void> {
-  const member = await prisma.member.findFirst({ where: { householdId, userId } });
-  if (!member || member.role !== "owner") {
-    throw new AuthorizationError("Only household owners can export data");
-  }
+  await requireOwner(householdId, userId, "Only household owners can export data");
 }
 
 /**
@@ -42,8 +40,47 @@ export const exportService = {
   async exportHousehold(
     householdId: string,
     userId: string,
-    ctx?: ActorCtx
+    ctx: ActorCtx
   ): Promise<HouseholdExport> {
+    const result = await this.buildExport(householdId, userId);
+
+    // One audit row per user-requested export (read-only, so a durable awaited write).
+    await auditEvent({
+      userId: ctx.actorId,
+      actorId: ctx.actorId,
+      actorName: ctx.actorName,
+      householdId: ctx.householdId,
+      action: AuditAction.EXPORT_DATA,
+      resource: "household",
+      resourceId: householdId,
+      ipAddress: ctx.ipAddress,
+      userAgent: ctx.userAgent,
+      metadata: {
+        counts: {
+          members: result.members.length,
+          subcategories: result.subcategories.length,
+          incomeSources: result.incomeSources.length,
+          committedItems: result.committedItems.length,
+          discretionaryItems: result.discretionaryItems.length,
+          assets: result.assets.length,
+          accounts: result.accounts.length,
+          purchaseItems: result.purchaseItems.length,
+          plannerYearBudgets: result.plannerYearBudgets.length,
+          giftPeople: result.gifts?.people.length ?? 0,
+          giftEvents: result.gifts?.events.length ?? 0,
+          giftAllocations: result.gifts?.allocations.length ?? 0,
+        },
+      },
+    });
+
+    return result;
+  },
+
+  /**
+   * Build the export without auditing it. Used directly only for the internal
+   * pre-import backup, which the IMPORT_DATA audit row already covers.
+   */
+  async buildExport(householdId: string, userId: string): Promise<HouseholdExport> {
     await assertExportAccess(householdId, userId);
 
     const result = await prisma.$transaction(
@@ -332,37 +369,6 @@ export const exportService = {
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead }
     );
-
-    // Write a single audit row for this export (read-only operation — durable awaited write).
-    if (ctx) {
-      await auditEvent({
-        userId: ctx.actorId,
-        actorId: ctx.actorId,
-        actorName: ctx.actorName,
-        householdId: ctx.householdId,
-        action: AuditAction.EXPORT_DATA,
-        resource: "household",
-        resourceId: householdId,
-        ipAddress: ctx.ipAddress,
-        userAgent: ctx.userAgent,
-        metadata: {
-          counts: {
-            members: result.members.length,
-            subcategories: result.subcategories.length,
-            incomeSources: result.incomeSources.length,
-            committedItems: result.committedItems.length,
-            discretionaryItems: result.discretionaryItems.length,
-            assets: result.assets.length,
-            accounts: result.accounts.length,
-            purchaseItems: result.purchaseItems.length,
-            plannerYearBudgets: result.plannerYearBudgets.length,
-            giftPeople: result.gifts?.people.length ?? 0,
-            giftEvents: result.gifts?.events.length ?? 0,
-            giftAllocations: result.gifts?.allocations.length ?? 0,
-          },
-        },
-      });
-    }
 
     return result;
   },

@@ -1,3 +1,4 @@
+import { INCOME_TYPE_LABELS, IncomeTypeEnum } from "@finplan/shared";
 import type { IncomeType, WaterfallSummary } from "@finplan/shared";
 
 /**
@@ -12,14 +13,7 @@ import type { IncomeType, WaterfallSummary } from "@finplan/shared";
  * § Decision 5 + Item 1 amendment.
  */
 
-export const INCOME_TYPES: IncomeType[] = [
-  "salary",
-  "dividends",
-  "freelance",
-  "rental",
-  "benefits",
-  "other",
-];
+export const INCOME_TYPES: readonly IncomeType[] = IncomeTypeEnum.options;
 
 export interface SelectedItem {
   id: string;
@@ -34,15 +28,6 @@ export type ResolvedView =
   | { type: "item"; item: SelectedItem }
   | { type: "income_type"; incomeType: IncomeType; label: string }
   | { type: "committed_bills" };
-
-const INCOME_TYPE_LABEL: Record<IncomeType, string> = {
-  salary: "Salary",
-  dividends: "Dividends",
-  freelance: "Freelance",
-  rental: "Rental",
-  benefits: "Benefits",
-  other: "Other",
-};
 
 /**
  * Resolve `?view=...` URL value into the right-panel discriminated union.
@@ -62,7 +47,7 @@ export function resolveOverviewView(
   if (raw.startsWith("type:")) {
     const t = raw.slice("type:".length) as IncomeType;
     if (INCOME_TYPES.includes(t)) {
-      return { type: "income_type", incomeType: t, label: INCOME_TYPE_LABEL[t] };
+      return { type: "income_type", incomeType: t, label: INCOME_TYPE_LABELS[t] };
     }
     return { type: "none" };
   }

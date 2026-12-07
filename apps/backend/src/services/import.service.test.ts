@@ -6,7 +6,7 @@ import type { ActorCtx } from "./audit.service";
 mock.module("../config/database", () => ({ prisma: prismaMock }));
 mock.module("./export.service", () => ({
   exportService: {
-    exportHousehold: mock(() =>
+    buildExport: mock(() =>
       Promise.resolve({
         schemaVersion: 2,
         exportedAt: "2026-01-01T00:00:00.000Z",
@@ -35,7 +35,9 @@ mock.module("./export.service", () => ({
 }));
 
 import { importService } from "./import.service";
-import { AuthorizationError, ValidationError } from "../utils/errors";
+
+const TEST_CTX = { householdId: "household-1", actorId: "u1", actorName: "Tester" };
+import { AuthorizationError, NotFoundError, ValidationError } from "../utils/errors";
 
 beforeEach(() => resetPrismaMocks());
 
@@ -85,7 +87,7 @@ describe("importService.validateImportData", () => {
 describe("importService.importHousehold", () => {
   it("rejects invalid data", async () => {
     await expect(
-      importService.importHousehold("h1", "u1", { not: "valid" }, "create_new")
+      importService.importHousehold("h1", "u1", { not: "valid" }, "create_new", TEST_CTX)
     ).rejects.toThrow(ValidationError);
   });
 
@@ -95,7 +97,8 @@ describe("importService.importHousehold", () => {
         "h1",
         "u1",
         { ...minimalExport, schemaVersion: 3 },
-        "create_new"
+        "create_new",
+        TEST_CTX
       )
     ).rejects.toThrow(ValidationError);
   });
@@ -103,15 +106,15 @@ describe("importService.importHousehold", () => {
   it("rejects overwrite when caller is not owner of target household", async () => {
     prismaMock.member.findFirst.mockResolvedValue(buildMember({ role: "member" }));
     await expect(
-      importService.importHousehold("h1", "u1", minimalExport, "overwrite")
+      importService.importHousehold("h1", "u1", minimalExport, "overwrite", TEST_CTX)
     ).rejects.toThrow(AuthorizationError);
   });
 
-  it("rejects overwrite when caller is not a member at all", async () => {
+  it("masks overwrite by a non-member as not found", async () => {
     prismaMock.member.findFirst.mockResolvedValue(null);
     await expect(
-      importService.importHousehold("h1", "u1", minimalExport, "overwrite")
-    ).rejects.toThrow(AuthorizationError);
+      importService.importHousehold("h1", "u1", minimalExport, "overwrite", TEST_CTX)
+    ).rejects.toThrow(NotFoundError);
   });
 
   it("create_new happy path creates a new household owned by caller", async () => {
@@ -141,7 +144,8 @@ describe("importService.importHousehold", () => {
       "ignored",
       "u1",
       minimalExport,
-      "create_new"
+      "create_new",
+      TEST_CTX
     );
 
     expect(result.success).toBe(true);
@@ -157,7 +161,7 @@ describe("importService.importHousehold", () => {
     prismaMock.household.create.mockRejectedValue(new Error("db exploded"));
 
     await expect(
-      importService.importHousehold("ignored", "u1", minimalExport, "create_new")
+      importService.importHousehold("ignored", "u1", minimalExport, "create_new", TEST_CTX)
     ).rejects.toThrow("db exploded");
   });
 
@@ -258,7 +262,13 @@ describe("importService.importHousehold", () => {
     });
     prismaMock.itemAmountPeriod.create.mockResolvedValue({ id: "period-1" });
 
-    const result = await importService.importHousehold("ignored", "u1", envelope, "create_new");
+    const result = await importService.importHousehold(
+      "ignored",
+      "u1",
+      envelope,
+      "create_new",
+      TEST_CTX
+    );
 
     expect(result.success).toBe(true);
     expect(result.householdId).toBe("new-hh-id");
@@ -391,7 +401,13 @@ describe("importService.importHousehold", () => {
       }),
     ]);
 
-    const result = await importService.importHousehold("household-1", "u1", envelope, "overwrite");
+    const result = await importService.importHousehold(
+      "household-1",
+      "u1",
+      envelope,
+      "overwrite",
+      TEST_CTX
+    );
 
     expect(result.success).toBe(true);
     expect(result.householdId).toBe("household-1");
@@ -529,7 +545,7 @@ describe("importService.importHousehold", () => {
     ]);
 
     await expect(
-      importService.importHousehold("ignored", "u1", envelope, "create_new")
+      importService.importHousehold("ignored", "u1", envelope, "create_new", TEST_CTX)
     ).rejects.toThrow(ValidationError);
 
     // The income source create should never have fired — the lookup throws first

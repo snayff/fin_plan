@@ -1,3 +1,4 @@
+import { SUBCATEGORY_NAME_MAX } from "@finplan/shared";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, X } from "lucide-react";
@@ -56,7 +57,7 @@ export function SubcategoryRow({
         <Input
           value={name}
           disabled={isReadOnly}
-          maxLength={24}
+          maxLength={SUBCATEGORY_NAME_MAX}
           onChange={(e) => onNameChange(e.target.value)}
           className={`h-8 text-sm ${error ? "border-destructive" : ""} ${isReadOnly ? "opacity-60" : ""}`}
           aria-label={`Subcategory name: ${name}`}

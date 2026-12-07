@@ -21,6 +21,7 @@ import type {
   CommittedItemResponse,
   YearBudgetResponse,
   WaterfallHistoryResponse,
+  WaterfallTier,
 } from "@finplan/shared";
 
 export const waterfallService = {
@@ -85,23 +86,21 @@ export const waterfallService = {
   deleteAll: () => apiClient.delete<void>("/api/waterfall/all", { confirm: true }),
 
   // Subcategories
-  getSubcategories: (tier: "income" | "committed" | "discretionary") =>
+  getSubcategories: (tier: WaterfallTier) =>
     apiClient.get<SubcategoryRow[]>(`/api/waterfall/subcategories/${tier}`),
 
   // Subcategory mutations
-  getSubcategoryCounts: (tier: "income" | "committed" | "discretionary") =>
+  getSubcategoryCounts: (tier: WaterfallTier) =>
     apiClient.get<Record<string, number>>(`/api/waterfall/subcategories/${tier}/counts`),
 
-  createSubcategory: (tier: "income" | "committed" | "discretionary", name: string) =>
+  createSubcategory: (tier: WaterfallTier, name: string) =>
     apiClient.post<SubcategoryRow>(`/api/waterfall/subcategories/${tier}`, { name }),
 
-  saveSubcategories: (
-    tier: "income" | "committed" | "discretionary",
-    data: BatchSaveSubcategoriesInput
-  ) => apiClient.put<SubcategoryRow[]>(`/api/waterfall/subcategories/${tier}`, data),
+  saveSubcategories: (tier: WaterfallTier, data: BatchSaveSubcategoriesInput) =>
+    apiClient.put<SubcategoryRow[]>(`/api/waterfall/subcategories/${tier}`, data),
 
   resetSubcategories: (data: ResetSubcategoriesInput) =>
-    apiClient.post<{ success: boolean }>("/api/waterfall/subcategories/reset", data),
+    apiClient.post<void>("/api/waterfall/subcategories/reset", data),
 
   // Planner year budget (waterfall-adjacent)
   getYearBudget: (year: number) => apiClient.get<YearBudgetResponse>(`/api/planner/budget/${year}`),
@@ -117,6 +116,6 @@ export const waterfallService = {
     apiClient.post<PeriodRow>("/api/waterfall/periods", data),
   updatePeriod: (id: string, data: UpdatePeriodInput) =>
     apiClient.patch<PeriodRow>(`/api/waterfall/periods/${id}`, data),
-  deletePeriod: (id: string) =>
-    apiClient.delete<void | { deleted: string; itemId: string }>(`/api/waterfall/periods/${id}`),
+  // Deleting an item's last period deletes the item too; either way 204.
+  deletePeriod: (id: string) => apiClient.delete<void>(`/api/waterfall/periods/${id}`),
 };

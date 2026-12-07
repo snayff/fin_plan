@@ -17,6 +17,7 @@ import type {
   IncomeSourceResponse,
   CommittedItemResponse,
   DiscretionaryItemResponse,
+  WaterfallTier,
 } from "@finplan/shared";
 
 /**
@@ -156,7 +157,7 @@ export const TIER_ITEM_KEYS = {
   items: queryKeys.waterfall.tierItems,
 };
 
-export function useSubcategories(tier: "income" | "committed" | "discretionary") {
+export function useSubcategories(tier: WaterfallTier) {
   return useQuery({
     queryKey: WATERFALL_KEYS.subcategories(tier),
     queryFn: () => waterfallService.getSubcategories(tier),
@@ -172,7 +173,7 @@ const spendTypeToFrequency: Record<string, IncomeFrequency> = {
   one_off: "one_off",
 };
 
-export function useCreateItem(tier: "income" | "committed" | "discretionary") {
+export function useCreateItem(tier: WaterfallTier) {
   const qc = useQueryClient();
   return useMutation<WaterfallItemResponse, Error, Record<string, unknown>>({
     mutationFn: (data) => {
@@ -201,10 +202,7 @@ export function useCreateItem(tier: "income" | "committed" | "discretionary") {
   });
 }
 
-export function useConfirmWaterfallItem(
-  tier: "income" | "committed" | "discretionary",
-  id: string
-) {
+export function useConfirmWaterfallItem(tier: WaterfallTier, id: string) {
   const qc = useQueryClient();
   return useMutation<WaterfallItemResponse, Error, void, { snapshot: TierItemRow[] | undefined }>({
     mutationFn: () => {
@@ -241,7 +239,7 @@ export function useConfirmWaterfallItem(
   });
 }
 
-export function useDeleteItem(tier: "income" | "committed" | "discretionary", id: string) {
+export function useDeleteItem(tier: WaterfallTier, id: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () => {
@@ -260,7 +258,7 @@ export function useDeleteItem(tier: "income" | "committed" | "discretionary", id
   });
 }
 
-export function useTierUpdateItem(tier: "income" | "committed" | "discretionary", id: string) {
+export function useTierUpdateItem(tier: WaterfallTier, id: string) {
   const qc = useQueryClient();
   return useMutation<WaterfallItemResponse, Error, Record<string, unknown>>({
     mutationFn: (data) => {
@@ -331,44 +329,11 @@ function normaliseIncomeFrequency(frequency: string): SpendType {
   return "monthly";
 }
 
-/** Raw period row as returned by the waterfall service before date coercion. */
-interface RawPeriod {
-  id: string;
-  startDate: string | Date;
-  endDate?: string | Date | null;
-  amount: number;
-  dueDate?: string | Date | null;
-}
+/** A tier item as the API sends it (dates are ISO strings). */
+type TierItemSource = IncomeSourceResponse | CommittedItemResponse | DiscretionaryItemResponse;
 
-/**
- * Superset of the fields the tier mappers read from a waterfall item row.
- * Income rows carry `frequency`; committed/discretionary rows carry `spendType`.
- * Declared locally because the waterfall service response types are in flux.
- */
-interface TierItemSource {
-  id: string;
-  name: string;
-  amount: number;
-  subcategoryId?: string | null;
-  notes?: string | null;
-  dueDate?: string | Date | null;
-  lastReviewedAt: string | Date;
-  createdAt: string | Date;
-  sortOrder?: number | null;
-  memberId?: string | null;
-  lifecycleState?: TierItemRow["lifecycleState"] | null;
-  periods?: RawPeriod[] | null;
-  linkedAccountId?: string | null;
-  linkedAccount?: TierItemRow["linkedAccount"] | null;
-  isPlannerOwned?: boolean;
-  frequency?: string;
-  spendType?: string;
-  /** Income rows only. */
-  incomeType?: string;
-}
-
-function mapTierItem(r: TierItemSource, spendType: string): TierItemRow {
-  const periods = (r.periods ?? []).map((p) => ({
+function mapTierItem(r: TierItemSource, spendType: SpendType): TierItemRow {
+  const periods = r.periods.map((p) => ({
     id: p.id,
     startDate: new Date(p.startDate),
     endDate: p.endDate ? new Date(p.endDate) : null,
@@ -378,12 +343,12 @@ function mapTierItem(r: TierItemSource, spendType: string): TierItemRow {
 
   // Find next future period for scheduled change indicator
   const now = new Date();
-  const nextPeriod = periods.find((p: { startDate: Date }) => p.startDate > now) ?? null;
+  const nextPeriod = periods.find((p) => p.startDate > now) ?? null;
 
   // A period can move the payment date (inherited by later periods), so the
   // date in force today is the latest period dueDate that has started.
   let dueDate: Date | null = r.dueDate ? new Date(r.dueDate) : null;
-  for (const p of periods as Array<{ startDate: Date; dueDate: Date | null }>) {
+  for (const p of periods) {
     if (p.startDate > now) break;
     if (p.dueDate) dueDate = p.dueDate;
   }
@@ -392,48 +357,46 @@ function mapTierItem(r: TierItemSource, spendType: string): TierItemRow {
     id: r.id,
     name: r.name,
     amount: r.amount,
-    spendType: spendType as SpendType,
-    subcategoryId: r.subcategoryId ?? "",
-    notes: r.notes ?? null,
+    spendType,
+    subcategoryId: r.subcategoryId,
+    notes: r.notes,
     dueDate,
     lastReviewedAt: new Date(r.lastReviewedAt),
     createdAt: new Date(r.createdAt),
-    sortOrder: r.sortOrder ?? 0,
-    memberId: r.memberId ?? null,
-    lifecycleState: r.lifecycleState ?? "active",
+    sortOrder: r.sortOrder,
+    memberId: r.memberId,
+    lifecycleState: r.lifecycleState,
     periods,
     nextPeriod,
-    linkedAccountId: r.linkedAccountId ?? null,
-    linkedAccount: r.linkedAccount ?? null,
-    isPlannerOwned: r.isPlannerOwned === true,
-    ...(r.incomeType ? { incomeType: r.incomeType } : {}),
+    linkedAccountId: "linkedAccountId" in r ? r.linkedAccountId : null,
+    linkedAccount: "linkedAccount" in r ? r.linkedAccount : null,
+    isPlannerOwned: "isPlannerOwned" in r && r.isPlannerOwned,
+    ...("incomeType" in r ? { incomeType: r.incomeType } : {}),
   };
 }
 
-async function fetchTierItems(
-  tier: "income" | "committed" | "discretionary"
-): Promise<TierItemRow[]> {
+async function fetchTierItems(tier: WaterfallTier): Promise<TierItemRow[]> {
   if (tier === "income") {
-    const rows = (await waterfallService.listIncome()) as TierItemSource[];
-    return rows.map((r) => mapTierItem(r, normaliseIncomeFrequency(r.frequency ?? "monthly")));
+    const rows = await waterfallService.listIncome();
+    return rows.map((r) => mapTierItem(r, normaliseIncomeFrequency(r.frequency)));
   }
   if (tier === "committed") {
-    const rows = (await waterfallService.listCommitted()) as TierItemSource[];
-    return rows.map((r) => mapTierItem(r, r.spendType ?? "monthly"));
+    const rows = await waterfallService.listCommitted();
+    return rows.map((r) => mapTierItem(r, r.spendType));
   }
   // discretionary
-  const rows = (await waterfallService.listDiscretionary()) as TierItemSource[];
-  return rows.map((r) => mapTierItem(r, r.spendType ?? "monthly"));
+  const rows = await waterfallService.listDiscretionary();
+  return rows.map((r) => mapTierItem(r, r.spendType));
 }
 
-export function useTierItems(tier: "income" | "committed" | "discretionary") {
+export function useTierItems(tier: WaterfallTier) {
   return useQuery({
     queryKey: TIER_ITEM_KEYS.items(tier),
     queryFn: () => fetchTierItems(tier),
   });
 }
 
-export function useCreateSubcategory(tier: "income" | "committed" | "discretionary") {
+export function useCreateSubcategory(tier: WaterfallTier) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (name: string) => waterfallService.createSubcategory(tier, name),

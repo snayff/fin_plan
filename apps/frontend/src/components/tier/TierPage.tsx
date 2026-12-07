@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from "react";
-import { toMonthlyAmount, toGBP } from "@finplan/shared";
+import { splitMonthly, sumMonthly } from "@finplan/shared";
 import SubcategoryList from "./SubcategoryList";
 import ItemArea, { type LockedManager } from "./ItemArea";
 import { TwoPanelLayout } from "@/components/layout/TwoPanelLayout";
@@ -78,14 +78,21 @@ export default function TierPage({ tier }: TierPageProps) {
           items: [],
         };
       }
-      const monthly = toMonthlyAmount(item.amount, item.spendType);
-      groups[sid].total += monthly;
       groups[sid].items.push(item);
     }
+    // The subcategory totals are parts of the tier total, so they add up to it.
+    const list = Object.values(groups);
+    const { parts } = splitMonthly(
+      list.map((g) => g.items),
+      (i) => i.spendType
+    );
+    list.forEach((group, i) => {
+      group.total = parts[i]!;
+    });
     return groups;
   }, [subcategories, allItems]);
 
-  const tierTotal = Object.values(subcategoryTotals).reduce((sum, s) => sum + s.total, 0);
+  const tierTotal = useMemo(() => sumMonthly(allItems ?? [], (i) => i.spendType), [allItems]);
 
   // URL is the single source of truth for selection.
   // Validator runs against loaded subcategories; invalid ids silently clear.
@@ -186,7 +193,7 @@ export default function TierPage({ tier }: TierPageProps) {
                   >
                     <span className="text-foreground/50">Total</span>
                     <span className={`font-numeric font-semibold ${config.textClass}`}>
-                      <AnimatedCurrency value={toGBP(tierTotal)} />
+                      <AnimatedCurrency value={tierTotal} />
                     </span>
                   </div>
                 )}

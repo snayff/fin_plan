@@ -36,30 +36,33 @@ describe("hashPassword", () => {
 
 ```typescript
 import { describe, it, expect } from "bun:test";
-import { CreateIncomeSourceInputSchema } from "./waterfall.schemas";
+import { createIncomeSourceSchema } from "./waterfall.schemas";
 
-describe("CreateIncomeSourceInputSchema", () => {
+describe("createIncomeSourceSchema", () => {
   it("accepts valid input", () => {
-    const result = CreateIncomeSourceInputSchema.safeParse({
+    const result = createIncomeSourceSchema.safeParse({
       name: "Salary",
       amount: 5000,
       frequency: "monthly",
+      dueDate: "2026-04-15",
     });
     expect(result.success).toBe(true);
   });
   it("rejects negative amount", () => {
-    const result = CreateIncomeSourceInputSchema.safeParse({
+    const result = createIncomeSourceSchema.safeParse({
       name: "Salary",
       amount: -1,
       frequency: "monthly",
+      dueDate: "2026-04-15",
     });
     expect(result.success).toBe(false);
   });
   it("rejects unknown frequency", () => {
-    const result = CreateIncomeSourceInputSchema.safeParse({
+    const result = createIncomeSourceSchema.safeParse({
       name: "Salary",
       amount: 5000,
-      frequency: "weekly",
+      frequency: "fortnightly",
+      dueDate: "2026-04-15",
     });
     expect(result.success).toBe(false);
   });
@@ -81,37 +84,40 @@ import { describe, it, expect, mock, beforeEach } from "bun:test";
 import { prismaMock, resetPrismaMocks } from "../test/mocks/prisma";
 
 // Mock must be declared before importing the module under test
-mock.module("../config/database", () => ({ prisma: prismaMock }));
+mock.module("../config/database.js", () => ({ prisma: prismaMock }));
 
-import { waterfallService } from "./waterfall.service";
+const { waterfallService } = await import("./waterfall.service.js");
 
-beforeEach(() => resetPrismaMocks());
+beforeEach(() => {
+  resetPrismaMocks();
+  // listIncome also reads amount periods; default to none
+  prismaMock.itemAmountPeriod.findMany.mockResolvedValue([]);
+});
 
-describe("waterfallService.listIncomeSources", () => {
+describe("waterfallService.listIncome", () => {
   it("returns income sources for the household", async () => {
     prismaMock.incomeSource.findMany.mockResolvedValue([
       {
         id: "inc-1",
         householdId: "hh-1",
         name: "Salary",
-        amount: 5000,
         frequency: "monthly",
-        incomeType: "salary",
+        dueDate: new Date("2026-04-25"),
         sortOrder: 0,
-        endedAt: null,
+        subcategoryId: "sub-1",
         lastReviewedAt: new Date(),
         createdAt: new Date(),
         updatedAt: new Date(),
       },
     ]);
-    const result = await waterfallService.listIncomeSources("hh-1");
+    const result = await waterfallService.listIncome("hh-1");
     expect(result).toHaveLength(1);
     expect(result[0]!.name).toBe("Salary");
   });
 
-  it("throws if household not found", async () => {
-    prismaMock.incomeSource.findMany.mockRejectedValue(new Error("Not found"));
-    await expect(waterfallService.listIncomeSources("missing")).rejects.toThrow();
+  it("propagates database errors", async () => {
+    prismaMock.incomeSource.findMany.mockRejectedValue(new Error("db down"));
+    await expect(waterfallService.listIncome("hh-1")).rejects.toThrow();
   });
 });
 ```
@@ -119,7 +125,8 @@ describe("waterfallService.listIncomeSources", () => {
 **Transaction pattern:**
 
 ```typescript
-// $transaction receives the prisma client as argument — mocked automatically
+// $transaction calls the callback with prismaMock by default, and resetPrismaMocks()
+// restores that default. Override it only to simulate a failing transaction.
 prismaMock.$transaction.mockImplementation(async (fn) => fn(prismaMock));
 ```
 
@@ -134,26 +141,45 @@ prismaMock.$transaction.mockImplementation(async (fn) => fn(prismaMock));
 **Snippet:**
 
 ```typescript
-import { describe, it, expect, mock, beforeEach, afterEach } from "bun:test";
-import { prismaMock, resetPrismaMocks } from "../test/mocks/prisma";
-mock.module("../config/database", () => ({ prisma: prismaMock }));
+import { describe, it, expect, mock, beforeAll, beforeEach, afterAll } from "bun:test";
+import type { FastifyInstance } from "fastify";
+import { buildTestApp } from "../test/helpers/fastify";
+import { errorHandler } from "../middleware/errorHandler";
+import { AuthenticationError } from "../utils/errors";
 
-// Mock the service layer — don't test business logic here
+// Mock the service layer — don't test business logic here.
+// The real test mocks every method the route file uses.
 const waterfallServiceMock = {
-  getSummary: mock(() =>
+  getWaterfallSummary: mock(() =>
     Promise.resolve({ income: {}, committed: {}, discretionary: {}, surplus: {} })
   ),
 };
 mock.module("../services/waterfall.service", () => ({ waterfallService: waterfallServiceMock }));
 
-import { buildTestApp } from "../test/helpers/fastify";
-import type { FastifyInstance } from "fastify";
+// Mock auth so tests control who the caller is
+mock.module("../middleware/auth.middleware", () => ({ authMiddleware: mock(() => {}) }));
+
+import { authMiddleware } from "../middleware/auth.middleware";
+import { waterfallRoutes } from "./waterfall.routes";
 
 let app: FastifyInstance;
-beforeEach(async () => {
+beforeAll(async () => {
   app = await buildTestApp();
+  app.setErrorHandler(errorHandler);
+  await app.register(waterfallRoutes, { prefix: "/api/waterfall" });
+  await app.ready();
 });
-afterEach(async () => app.close());
+afterAll(async () => app.close());
+
+beforeEach(() => {
+  (authMiddleware as any).mockImplementation(async (request: any) => {
+    if (!request.headers.authorization?.startsWith("Bearer ")) {
+      throw new AuthenticationError("No authorization token provided");
+    }
+    request.user = { userId: "user-1", email: "test@test.com" };
+    request.householdId = "hh-1";
+  });
+});
 
 describe("GET /api/waterfall", () => {
   it("returns 401 without auth token", async () => {
@@ -181,56 +207,57 @@ describe("GET /api/waterfall", () => {
 **Convention:** Add an optional `now` parameter with `new Date()` as the default. Call sites that don't pass `now` behave identically to before. Tests pass a synthetic date to exercise boundary conditions.
 
 ```typescript
-// Service function — accepts optional now
-async getIsaAllowance(householdId: string, now: Date = new Date()): Promise<IsaAllowance> {
-  // Use `now` instead of `new Date()` throughout
+// Service function — accepts optional `today`
+async getIsaAllowanceSummary(householdId: string, today: Date = new Date()) {
+  // Use `today` instead of `new Date()` throughout
 }
 
 // Test — injects synthetic date
 it("computes correct tax year boundary", async () => {
-  const now = new Date("2026-03-15");
-  const result = await wealthService.getIsaAllowance("hh-1", now);
+  const today = new Date("2026-03-15");
+  const result = await assetsService.getIsaAllowanceSummary("hh-1", today);
   expect(result.taxYearStart).toContain("2025"); // Before April 6
 });
 ```
 
 **Functions using this pattern:**
 
-| Function             | File                          | Boundary tested                 |
-| -------------------- | ----------------------------- | ------------------------------- |
-| `ensureJan1Snapshot` | `snapshot.service.ts`         | Jan 1 auto-snapshot creation    |
-| `getIsaAllowance`    | `wealth.service.ts`           | ISA tax year start/end          |
-| `getUpcomingGifts`   | `planner.service.ts`          | Gift event done/upcoming status |
-| `monthsElapsed`      | `frontend/utils/staleness.ts` | Staleness month calculation     |
-| `isStale`            | `frontend/utils/staleness.ts` | Staleness threshold comparison  |
-| `stalenessLabel`     | `frontend/utils/staleness.ts` | Human-readable staleness text   |
+| Function                                                                         | File                          | Boundary tested                |
+| -------------------------------------------------------------------------------- | ----------------------------- | ------------------------------ |
+| `ensureJan1Snapshot`, `ensureTodayAutoSnapshot`                                  | `snapshot.service.ts`         | Auto-snapshot creation         |
+| `getIsaAllowanceSummary`                                                         | `assets.service.ts`           | ISA tax year start/end         |
+| `setCurrentAmount`, `syncCurrentDueDate`, `getCurrentAmount`, `getLifecycleState` | `period.service.ts`           | Which amount period is current |
+| `buildEvents`                                                                    | `cashflow.service.ts`         | Projected disposal proceeds    |
+| `monthsElapsed`                                                                  | `frontend/utils/staleness.ts` | Staleness month calculation    |
+| `isStale`                                                                        | `frontend/utils/staleness.ts` | Staleness threshold comparison |
+| `stalenessLabel`                                                                 | `frontend/utils/staleness.ts` | Human-readable staleness text  |
 
 ---
 
 ## Infrastructure Reference
 
-| File                                       | Purpose                                                                                                                            |
-| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/backend/src/test/setup.ts`           | Sets env vars before test imports: test DB URL, JWT secrets, `NODE_ENV=test`                                                       |
-| `apps/backend/src/test/fixtures/index.ts`  | Builder functions: `buildUser()`, `buildHousehold()`, `buildHouseholdMember()`, `buildHouseholdInvite()` + `resetFixtureCounter()` |
-| `apps/backend/src/test/mocks/prisma.ts`    | `prismaMock` (all models mocked), `resetPrismaMocks()` (call in `beforeEach`)                                                      |
-| `apps/backend/src/test/helpers/fastify.ts` | `buildTestApp()` — minimal Fastify instance for route tests (cookie plugin only)                                                   |
-| `apps/backend/scripts/run-tests.ts`        | Custom runner — spawns each `.test.ts` in its own subprocess to prevent mock leakage                                               |
+| File                                                | Purpose                                                                                                                                            |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/backend/src/test/setup.ts`                    | Sets env vars before test imports: `DATABASE_URL` (from `TEST_DATABASE_URL` if set, else the local test DB), JWT and cookie secrets, `NODE_ENV=test` |
+| `apps/backend/src/test/fixtures/index.ts`           | Builders: `buildUser()`, `buildHousehold()`, `buildMember()`, `buildHouseholdInvite()`, per-model builders (items, assets, accounts, gifts, snapshots, settings) + `resetFixtureCounter()` |
+| `apps/backend/src/test/fixtures/scenario-builder.ts` | Builds whole multi-model scenarios (see `scenarios.ts`)                                                                                            |
+| `apps/backend/src/test/mocks/prisma.ts`             | `prismaMock` (all models mocked), `resetPrismaMocks()` (call in `beforeEach`)                                                                      |
+| `apps/backend/src/test/helpers/fastify.ts`          | `buildTestApp()` — minimal Fastify instance for route tests (cookie and CSRF plugins only)                                                         |
+| `apps/backend/src/test/helpers/test-db.ts`          | Real-database helpers for journey tests (for example `truncateAllTables()`); guarded to `NODE_ENV=test`                                            |
+| `apps/backend/src/test/journeys/*.journey.test.ts`  | Journey tests — build the real app and run against the real test database; each calls `enforceContract(app)` so every response is checked against the API contract ([api-contract.md](api-contract.md)) |
+| `apps/backend/src/test/helpers/contract.ts`        | `enforceContract(app)`, `matchRoute()` and `buildAppWithRouteList()` for the API contract checks                                               |
+| `apps/backend/src/test/helpers/api-client.ts`      | `ApiTestClient` — calls a route by its contract key, with cookies, CSRF and bearer token handled                                                    |
+| `apps/backend/scripts/run-tests.ts`                 | Custom runner — spawns each `.test.ts` under `src/` (journeys included) in its own subprocess to prevent mock leakage                              |
 
 **Fixture builders** — all accept an optional overrides object:
 
 ```typescript
-import {
-  buildUser,
-  buildHousehold,
-  buildHouseholdMember,
-  resetFixtureCounter,
-} from "../test/fixtures";
+import { buildUser, buildHousehold, buildMember, resetFixtureCounter } from "../test/fixtures";
 
 // IDs are deterministic: 00000000-0000-0000-0000-000000000001, ...000002, etc.
 const user = buildUser({ email: "custom@test.com" });
 const household = buildHousehold({ name: "My Household" });
-const member = buildHouseholdMember({ role: "owner", userId: user.id, householdId: household.id });
+const member = buildMember({ role: "owner", userId: user.id, householdId: household.id });
 
 beforeEach(() => resetFixtureCounter()); // reset counter between tests if deterministic IDs matter
 ```
@@ -250,8 +277,8 @@ beforeEach(() => resetFixtureCounter()); // reset counter between tests if deter
 ### Route test
 
 1. Create `<name>.routes.test.ts` beside the route
-2. Mock `../config/database` + the service module
-3. Use `buildTestApp()` and `app.inject()`
+2. Mock the service module(s) and `../middleware/auth.middleware` (and `../config/database` if the route touches Prisma directly)
+3. Use `buildTestApp()`, set `errorHandler`, register the route plugin, then call `app.inject()`
 4. Assert: 401 without auth, 400 for bad input, correct status code + response body for happy path
 
 ### Schema test
@@ -264,5 +291,4 @@ beforeEach(() => resetFixtureCounter()); // reset counter between tests if deter
 
 ## Current Gaps
 
-- Real DB integration tests (Testcontainers) to catch Prisma query correctness
 - Expand service coverage — not all services have tests yet

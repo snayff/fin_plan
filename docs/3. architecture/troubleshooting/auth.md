@@ -1,6 +1,6 @@
 # Auth Troubleshooting
 
-See [auth-session-lifecycle.md](../auth-session-lifecycle.md) for the session policy and security model.
+See [auth-session-lifecycle.md](../system/auth-session-lifecycle.md) for the session policy and security model.
 
 ## Symptom: redirected to login on page refresh
 

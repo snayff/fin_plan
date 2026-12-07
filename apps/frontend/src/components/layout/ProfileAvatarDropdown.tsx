@@ -22,7 +22,7 @@ export const ProfileAvatarDropdown = forwardRef<HTMLDivElement, ProfileAvatarDro
       >
         <div className="px-2.5 pt-1 pb-1">
           <div className="text-sm font-semibold text-foreground truncate">{userName}</div>
-          <div className="text-xs text-foreground/40 truncate">{userEmail}</div>
+          <div className="text-xs text-text-tertiary truncate">{userEmail}</div>
         </div>
         <div className="h-px bg-foreground/10 my-1.5" />
         <button
@@ -35,7 +35,7 @@ export const ProfileAvatarDropdown = forwardRef<HTMLDivElement, ProfileAvatarDro
           }}
           className="flex items-center gap-2.5 w-full px-2.5 py-2 rounded text-sm text-foreground/85 hover:bg-accent/12 hover:text-foreground transition-colors focus-visible:outline-none focus-visible:bg-accent/12"
         >
-          <User className="h-3.5 w-3.5 text-foreground/40" aria-hidden="true" />
+          <User className="h-3.5 w-3.5 text-text-tertiary" aria-hidden="true" />
           Profile settings
         </button>
         <button
@@ -48,7 +48,7 @@ export const ProfileAvatarDropdown = forwardRef<HTMLDivElement, ProfileAvatarDro
           }}
           className="flex items-center gap-2.5 w-full px-2.5 py-2 rounded text-sm text-foreground/85 hover:bg-accent/12 hover:text-foreground transition-colors focus-visible:outline-none focus-visible:bg-accent/12"
         >
-          <LogOut className="h-3.5 w-3.5 text-foreground/40" aria-hidden="true" />
+          <LogOut className="h-3.5 w-3.5 text-text-tertiary" aria-hidden="true" />
           Sign out
         </button>
       </div>

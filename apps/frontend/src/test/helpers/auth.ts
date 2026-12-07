@@ -1,19 +1,8 @@
 import { useAuthStore } from "../../stores/authStore";
-import type { User } from "../../services/auth.service";
+import { userFixture } from "../msw/fixtures";
 
-export const mockUser: User = {
-  id: "user-1",
-  email: "test@test.com",
-  name: "Test User",
-  createdAt: "2025-01-01T00:00:00Z",
-  updatedAt: "2025-01-01T00:00:00Z",
-  preferences: {
-    currency: "GBP",
-    dateFormat: "DD/MM/YYYY",
-    theme: "light",
-    defaultInflationRate: 2.5,
-  },
-};
+/** The signed-in user: the same record the default `GET /api/auth/me` handler serves. */
+export const mockUser = userFixture;
 
 export function setAuthenticated(user = mockUser, token = "mock-access-token") {
   useAuthStore.setState({

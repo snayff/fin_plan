@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { ASSET_TYPE_LABELS } from "@finplan/shared";
 import type { AssetType } from "@finplan/shared";
 import {
   useAssetsByType,
@@ -26,12 +27,6 @@ import { GhostedListEmpty } from "@/components/ui/GhostedListEmpty";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { formatCurrency } from "@/utils/format";
 import { useSettings, getStalenessMonths } from "@/hooks/useSettings";
-
-const TYPE_LABELS: Record<AssetType, string> = {
-  Property: "Property",
-  Vehicle: "Vehicle",
-  Other: "Other",
-};
 
 interface Props {
   type: AssetType;
@@ -64,7 +59,7 @@ export function AssetItemArea({ type, initialIsAdding }: Props) {
     (i) => i.disposedAt != null && new Date(i.disposedAt) <= now
   );
   const typeTotal = (items ?? []).reduce((sum, i) => sum + i.currentBalance, 0);
-  const label = TYPE_LABELS[type];
+  const label = ASSET_TYPE_LABELS[type];
   const deletingItem =
     items?.find((i) => i.id === deletingId) ?? disposedItems.find((i) => i.id === deletingId);
 
@@ -100,7 +95,7 @@ export function AssetItemArea({ type, initialIsAdding }: Props) {
       <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/5">
         <div className="flex items-center gap-3">
           <h2 className="font-heading text-base font-bold text-foreground">{label}</h2>
-          <span className="text-xs text-foreground/40">
+          <span className="text-xs text-text-tertiary">
             {items?.length ?? 0} {(items?.length ?? 0) === 1 ? "item" : "items"}
           </span>
           <span className="font-numeric text-sm text-page-accent">

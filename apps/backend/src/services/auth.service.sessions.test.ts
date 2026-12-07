@@ -10,7 +10,6 @@ mock.module("../config/database", () => ({
 mock.module("../utils/password", () => ({
   hashPassword: mock(() => Promise.resolve("$2b$10$mockedHashValue")),
   verifyPassword: mock(() => {}),
-  MAX_PASSWORD_LENGTH: 128,
   TIMING_EQUALIZATION_HASH: "$2b$12$mockedTimingEqualizationHash",
 }));
 
@@ -190,23 +189,5 @@ describe("authService.getUserSessions", () => {
         orderBy: { createdAt: "desc" },
       })
     );
-  });
-});
-
-describe("authService.cleanupExpiredTokens", () => {
-  it("deletes idle- or absolutely-expired tokens and returns the count", async () => {
-    prismaMock.refreshToken.deleteMany.mockResolvedValue({ count: 5 } as any);
-
-    const removed = await authService.cleanupExpiredTokens();
-
-    expect(removed).toBe(5);
-    expect(prismaMock.refreshToken.deleteMany).toHaveBeenCalledWith({
-      where: {
-        OR: [
-          { expiresAt: { lt: expect.any(Date) } },
-          { sessionExpiresAt: { lt: expect.any(Date) } },
-        ],
-      },
-    });
   });
 });

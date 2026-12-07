@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from "bun:test";
 import { buildApp } from "../../app";
+import { enforceContract } from "../helpers/contract";
 import { truncateAllTables } from "../helpers/test-db";
 import type { FastifyInstance } from "fastify";
 
@@ -8,6 +9,7 @@ describe("Household Journey", () => {
 
   beforeAll(async () => {
     app = await buildApp();
+    enforceContract(app);
     await app.ready();
   });
 
@@ -85,7 +87,7 @@ describe("Household Journey", () => {
 
     expect(res.statusCode).toBe(201);
     const body = JSON.parse(res.body);
-    return { householdId: body.household.id as string };
+    return { householdId: body.id as string };
   }
 
   /**
@@ -103,7 +105,7 @@ describe("Household Journey", () => {
       },
     });
 
-    expect(res.statusCode).toBe(200);
+    expect(res.statusCode).toBe(204);
   }
 
   // ─── 1. Create household and verify membership ──────────────────────────
@@ -124,9 +126,9 @@ describe("Household Journey", () => {
 
     expect(listRes.statusCode).toBe(200);
     const listBody = JSON.parse(listRes.body);
-    expect(listBody.households).toHaveLength(1);
-    expect(listBody.households[0].householdId).toBe(householdId);
-    expect(listBody.households[0].role).toBe("owner");
+    expect(listBody).toHaveLength(1);
+    expect(listBody[0].householdId).toBe(householdId);
+    expect(listBody[0].role).toBe("owner");
   });
 
   // ─── 2. Create additional household and switch ──────────────────────────
@@ -153,7 +155,7 @@ describe("Household Journey", () => {
 
     expect(meRes.statusCode).toBe(200);
     const meBody = JSON.parse(meRes.body);
-    expect(meBody.user.activeHouseholdId).toBe(hh1);
+    expect(meBody.activeHouseholdId).toBe(hh1);
 
     // Switch to hh2
     await switchHousehold(accessToken, hh2);
@@ -166,7 +168,7 @@ describe("Household Journey", () => {
 
     expect(meRes2.statusCode).toBe(200);
     const meBody2 = JSON.parse(meRes2.body);
-    expect(meBody2.user.activeHouseholdId).toBe(hh2);
+    expect(meBody2.activeHouseholdId).toBe(hh2);
 
     // List should show 2 households
     const listRes = await app.inject({
@@ -177,7 +179,7 @@ describe("Household Journey", () => {
 
     expect(listRes.statusCode).toBe(200);
     const listBody = JSON.parse(listRes.body);
-    expect(listBody.households).toHaveLength(2);
+    expect(listBody).toHaveLength(2);
   });
 
   // ─── 3. Household data isolation (zero-trust validation) ────────────────
@@ -279,7 +281,7 @@ describe("Household Journey", () => {
       headers: { authorization: `Bearer ${userA.accessToken}` },
     });
     const preJoinBody = JSON.parse(preJoinDetails.body);
-    const placeholder = preJoinBody.household.memberProfiles.find(
+    const placeholder = preJoinBody.memberProfiles.find(
       (m: { name: string }) => m.name === placeholderName
     );
     expect(placeholder).toBeDefined();
@@ -327,12 +329,12 @@ describe("Household Journey", () => {
     expect(detailsRes.statusCode).toBe(200);
     const detailsBody = JSON.parse(detailsRes.body);
     // memberProfiles includes linked user-members
-    expect(detailsBody.household.memberProfiles.length).toBeGreaterThanOrEqual(2);
+    expect(detailsBody.memberProfiles.length).toBeGreaterThanOrEqual(2);
 
     // Joining linked user B to the existing placeholder rather than creating a
     // duplicate: the placeholder row now carries user B's id and there is still
     // exactly one member with the placeholder name.
-    const linked = detailsBody.household.memberProfiles.filter(
+    const linked = detailsBody.memberProfiles.filter(
       (m: { name: string }) => m.name === placeholderName
     );
     expect(linked).toHaveLength(1);
@@ -447,7 +449,7 @@ describe("Household Journey", () => {
 
     expect(detailsRes.statusCode).toBe(200);
     const detailsBody = JSON.parse(detailsRes.body);
-    const memberB = detailsBody.household.memberProfiles.find(
+    const memberB = detailsBody.memberProfiles.find(
       (m: { userId: string | null }) => m.userId === userB.userId
     );
     expect(memberB).toBeDefined();
@@ -464,7 +466,7 @@ describe("Household Journey", () => {
       },
     });
 
-    expect(removeRes.statusCode).toBe(200);
+    expect(removeRes.statusCode).toBe(204);
 
     // User B can no longer switch back to household A
     const csrfSwitch = await getCsrfToken();

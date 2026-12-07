@@ -125,6 +125,17 @@ export type ActorCtx = {
   userAgent?: string;
 };
 
+/** The actor fields of an audit entry, spread from the caller's context. */
+export function actorFields(ctx: ActorCtx) {
+  return {
+    householdId: ctx.householdId,
+    actorId: ctx.actorId,
+    actorName: ctx.actorName,
+    ipAddress: ctx.ipAddress,
+    userAgent: ctx.userAgent,
+  };
+}
+
 export type AuditChange = {
   field: string;
   before?: unknown;
@@ -245,6 +256,11 @@ export async function auditEventTx(
   tx: Prisma.TransactionClient,
   entry: TxAuditEntry
 ): Promise<void> {
+  if (!entry.resourceId) {
+    // Throwing rolls the surrounding transaction back: an audit row must name
+    // the row it describes. For creates, resolve the id from the insert.
+    throw new Error(`Audit ${entry.action}: resourceId is empty`);
+  }
   const { changes, ...rest } = entry;
   await tx.auditLog.create({
     data: {
@@ -258,12 +274,22 @@ export async function auditEventTx(
 
 export type AuditedParams<T> = {
   db: PrismaClient;
+  /** Who acted, and in which household. Required: no mutation is audited anonymously. */
   ctx: ActorCtx;
   action: string;
   resource: string;
+  /**
+   * The affected row's id. For a create, pass a function that reads the id off
+   * the mutation's result, e.g. `(created) => created.id`.
+   */
   resourceId: string | ((after: T) => string);
   beforeFetch: (tx: PrismaClient) => Promise<Record<string, unknown> | null>;
   mutation: (tx: PrismaClient) => Promise<T>;
+  /**
+   * The mutation removes the row. Its result (the deleted row) is then not
+   * diffed as an "after" state, so the audit row records the removed fields.
+   */
+  deletes?: boolean;
 };
 
 export async function audited<T>({
@@ -274,13 +300,14 @@ export async function audited<T>({
   resourceId,
   beforeFetch,
   mutation,
+  deletes = false,
 }: AuditedParams<T>): Promise<T> {
   return db.$transaction(async (tx) => {
     const beforeState = await beforeFetch(tx as unknown as PrismaClient);
     const result = await mutation(tx as unknown as PrismaClient);
 
     const afterState =
-      result !== null && typeof result === "object" && !Array.isArray(result)
+      !deletes && result !== null && typeof result === "object" && !Array.isArray(result)
         ? (result as Record<string, unknown>)
         : null;
 

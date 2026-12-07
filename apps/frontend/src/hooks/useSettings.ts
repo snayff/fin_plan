@@ -1,10 +1,15 @@
 import { useQuery, useMutation, useQueryClient, useInfiniteQuery } from "@tanstack/react-query";
 import { settingsService } from "@/services/settings.service";
 import { snapshotService } from "@/services/snapshot.service";
-import { householdService } from "@/services/household.service";
+import { householdService, type HouseholdDetails } from "@/services/household.service";
 import { useAuthStore } from "@/stores/authStore";
 import { authService } from "@/services/auth.service";
-import type { UpdateSettingsInput, AuditLogQuery, StalenessThresholds } from "@finplan/shared";
+import type {
+  UpdateSettingsInput,
+  AuditLogQuery,
+  StalenessThresholds,
+  AssignableRole,
+} from "@finplan/shared";
 import { fetchAuditLog, updateMemberRole } from "@/services/auditLog.service";
 import { fetchSecurityActivity } from "@/services/securityActivity.service";
 import { purgeStaleQueries } from "@/lib/queryClient";
@@ -209,7 +214,7 @@ export function useLeaveHousehold() {
     onSuccess: async () => {
       // Guard the refetch so a transient /me failure still purges stale caches.
       try {
-        const { user } = await authService.getCurrentUser(accessToken!);
+        const user = await authService.getCurrentUser(accessToken!);
         setUser(user, accessToken!);
       } catch {
         // Auth state will resync on the next request; proceed to purge regardless.
@@ -235,7 +240,7 @@ export function useDeleteHousehold() {
       // so re-fetching the user lets the auth state reflect the post-deletion reality.
       // Guard the refetch so a transient /me failure still purges stale caches.
       try {
-        const { user } = await authService.getCurrentUser(accessToken!);
+        const user = await authService.getCurrentUser(accessToken!);
         setUser(user, accessToken!);
       } catch {
         // Auth state will resync on the next request; proceed to purge regardless.
@@ -277,7 +282,7 @@ export function useHouseholdMembers() {
   const user = useAuthStore((s) => s.user);
   const householdId = user?.activeHouseholdId ?? "";
   const { data } = useHouseholdDetails(householdId);
-  const members = data?.household?.memberProfiles ?? [];
+  const members = data?.memberProfiles ?? [];
   return {
     data: members.map((m) => ({
       id: m.id,
@@ -363,18 +368,10 @@ export function useDismissWaterfallTip() {
   });
 }
 
-type HouseholdDetails = {
-  household: {
-    memberProfiles: Array<{ id: string; userId: string; name: string; role: "member" | "admin" }>;
-    [key: string]: unknown;
-  };
-  [key: string]: unknown;
-};
-
 export function useUpdateMemberRole(householdId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ targetUserId, role }: { targetUserId: string; role: "member" | "admin" }) =>
+    mutationFn: ({ targetUserId, role }: { targetUserId: string; role: AssignableRole }) =>
       updateMemberRole(targetUserId, role, householdId),
     onMutate: async ({ targetUserId, role }) => {
       const key = SETTINGS_KEYS.household(householdId);
@@ -383,12 +380,9 @@ export function useUpdateMemberRole(householdId: string) {
       if (snapshot) {
         queryClient.setQueryData<HouseholdDetails>(key, {
           ...snapshot,
-          household: {
-            ...snapshot.household,
-            memberProfiles: snapshot.household.memberProfiles.map((m) =>
-              m.userId === targetUserId ? { ...m, role } : m
-            ),
-          },
+          memberProfiles: snapshot.memberProfiles.map((m) =>
+            m.userId === targetUserId ? { ...m, role } : m
+          ),
         });
       }
       return { snapshot };

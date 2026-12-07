@@ -1,5 +1,4 @@
 import type { FastifyInstance } from "fastify";
-import { z } from "zod";
 import { authMiddleware } from "../middleware/auth.middleware.js";
 import { cashflowService } from "../services/cashflow.service.js";
 import { actorCtx } from "../lib/actor-ctx.js";
@@ -9,11 +8,8 @@ import {
   cashflowShortfallQuerySchema,
   updateLinkedAccountSchema,
   bulkUpdateLinkedAccountsSchema,
+  cashflowAccountIdParamSchema,
 } from "@finplan/shared";
-
-const accountIdParamSchema = z.object({
-  accountId: z.string().min(1).max(64),
-});
 
 export async function cashflowRoutes(fastify: FastifyInstance) {
   const pre = { preHandler: [authMiddleware] };
@@ -58,7 +54,7 @@ export async function cashflowRoutes(fastify: FastifyInstance) {
   });
 
   fastify.patch("/linkable-accounts/:accountId", preMutation, async (req, reply) => {
-    const { accountId } = accountIdParamSchema.parse(req.params);
+    const { accountId } = cashflowAccountIdParamSchema.parse(req.params);
     const data = updateLinkedAccountSchema.parse(req.body);
     const updated = await cashflowService.updateAccountCashflowLink(
       req.householdId!,

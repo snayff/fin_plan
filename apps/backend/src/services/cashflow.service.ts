@@ -10,7 +10,7 @@ import { audited, auditEventTx, computeDiff } from "./audit.service.js";
 import type { ActorCtx } from "./audit.service.js";
 import { findEffectivePeriod } from "./period.service.js";
 import { computeDisposalProceeds } from "./forecast.service.js";
-import { toMonthlyAmount, clampedUTCDate } from "@finplan/shared";
+import { toMonthlyAmount, clampedUTCDate, toGBP } from "@finplan/shared";
 import type {
   LinkableAccountRow,
   BulkUpdateLinkedAccountsInput,
@@ -20,6 +20,8 @@ import type {
   CashflowShortfall,
   CashflowShortfallQuery,
   ShortfallItem,
+  IncomeFrequency,
+  SpendType,
 } from "@finplan/shared";
 
 const LINKABLE_TYPES = ["Current", "Savings"] as const;
@@ -44,6 +46,17 @@ function toIsoDate(d: Date): string {
   const m = String(d.getUTCMonth() + 1).padStart(2, "0");
   const day = String(d.getUTCDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
+}
+
+/**
+ * The start (00:00 UTC) of the day containing `d`. The projection walks whole
+ * UTC days and matches events to a day by exact timestamp, so every date it
+ * reads is normalised to its day first. Without this an item created mid-day
+ * (its opening period starts at the moment of creation) missed a payment due
+ * that same day, and an event carrying a time of day matched no day at all.
+ */
+function utcDay(d: Date): Date {
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
 }
 
 interface ProjectionEvent {
@@ -105,7 +118,8 @@ function buildLiquidationEvent(
   now: Date
 ): ProjectionEvent | null {
   if (!linkedAccountIds.has(source.disposalAccountId)) return null;
-  if (source.disposedAt < from || source.disposedAt >= to) return null;
+  const disposalDay = utcDay(source.disposedAt);
+  if (disposalDay < from || disposalDay >= to) return null;
   // No balance recorded → skip (we can't project from nothing).
   if (source.startBalanceDate == null) return null;
   // Shared with the forecast service so the two never disagree (#128): date-precise
@@ -120,8 +134,8 @@ function buildLiquidationEvent(
   });
   if (projectedValue == null) return null;
   return {
-    date: source.disposedAt,
-    amount: Math.round(projectedValue * 100) / 100,
+    date: disposalDay,
+    amount: toGBP(projectedValue),
     itemType: source.kind === "asset" ? "asset_liquidation" : "account_liquidation",
     label: `Sell ${source.name}`,
     itemId: source.id,
@@ -160,7 +174,7 @@ function buildEvents(
 ): ProjectionEvent[] {
   const events: ProjectionEvent[] = [];
 
-  type FrequencyKey = "monthly" | "annual" | "yearly" | "one_off" | "weekly" | "quarterly";
+  type FrequencyKey = IncomeFrequency | SpendType;
 
   function expandRecurring(
     item: IncomeSource | CommittedItem,
@@ -453,12 +467,19 @@ function computeMonthlyDiscretionaryBaseline(
 }
 
 async function loadPlanContext(householdId: string) {
-  const [income, committed, discretionary, disposalSources] = await Promise.all([
+  const [incomeRows, committedRows, discretionaryRows, disposalSources] = await Promise.all([
     prisma.incomeSource.findMany({ where: { householdId } }),
     prisma.committedItem.findMany({ where: { householdId } }),
     prisma.discretionaryItem.findMany({ where: { householdId } }),
     loadDisposalSources(householdId),
   ]);
+  // Normalise every date the day-walk compares to its UTC day (see utcDay).
+  const income = incomeRows.map((i) => ({ ...i, dueDate: utcDay(i.dueDate) }));
+  const committed = committedRows.map((c) => ({ ...c, dueDate: utcDay(c.dueDate) }));
+  const discretionary = discretionaryRows.map((d) => ({
+    ...d,
+    dueDate: d.dueDate ? utcDay(d.dueDate) : null,
+  }));
   const allRefs = [
     ...income.map((i) => ({ type: "income_source" as const, id: i.id })),
     ...committed.map((c) => ({ type: "committed_item" as const, id: c.id })),
@@ -475,13 +496,241 @@ async function loadPlanContext(householdId: string) {
         })
       : [];
   const periodsByKey = new Map<string, ItemAmountPeriod[]>();
-  for (const p of periods) {
+  for (const row of periods) {
+    const p = {
+      ...row,
+      startDate: utcDay(row.startDate),
+      endDate: row.endDate ? utcDay(row.endDate) : null,
+      dueDate: row.dueDate ? utcDay(row.dueDate) : null,
+    };
     const k = `${p.itemType}:${p.itemId}`;
     const arr = periodsByKey.get(k) ?? [];
     arr.push(p);
     periodsByKey.set(k, arr);
   }
   return { income, committed, discretionary, periodsByKey, disposalSources };
+}
+
+/**
+ * The projection with full-precision money values. Callers round once, at the
+ * output (see roundProjection), so intermediate balances never accumulate
+ * rounding error.
+ */
+async function computeProjection(
+  householdId: string,
+  input: ProjectionInput
+): Promise<CashflowProjection> {
+  const linked = await prisma.account.findMany({
+    where: { householdId, isCashflowLinked: true, type: { in: ["Current", "Savings"] } },
+    include: {
+      balances: { orderBy: [{ date: "desc" }, { createdAt: "desc" }], take: 1 },
+    },
+  });
+  const latestBalances = linked
+    .map((a) => a.balances[0])
+    .filter((b): b is NonNullable<typeof b> => b != null);
+  const startingBalance = latestBalances.reduce((s, b) => s + b.value, 0);
+
+  const youngest =
+    latestBalances.length > 0 ? latestBalances.reduce((y, b) => (b.date > y.date ? b : y)) : null;
+  const oldest =
+    latestBalances.length > 0 ? latestBalances.reduce((o, b) => (b.date < o.date ? b : o)) : null;
+
+  const today = utcDay(new Date());
+  const anchor = youngest ? utcDay(youngest.date) : today;
+
+  const { income, committed, discretionary, periodsByKey, disposalSources } =
+    await loadPlanContext(householdId);
+  const linkedAccountIds = new Set(linked.map((a) => a.id));
+
+  const startYear = input.startYear ?? today.getUTCFullYear();
+  const startMonth = input.startMonth ?? today.getUTCMonth() + 1;
+  const monthCount = input.monthCount;
+
+  // Replay anchor → start of visible window so month 1 always opens at the
+  // start-of-month balance. Two symmetric branches:
+  //   - anchor < window start: walk forward, applying events.
+  //   - anchor > window start: walk backward, inverting events. The user
+  //     just updated their balance mid-month, and we need to derive the
+  //     hypothetical 1st-of-month figure so the current month renders
+  //     identically to every other month.
+  const visibleWindowStart = startOfMonth(startYear, startMonth);
+  let balance = startingBalance;
+  if (anchor < visibleWindowStart) {
+    const replayEvents = buildEvents(
+      anchor,
+      visibleWindowStart,
+      income,
+      committed,
+      discretionary,
+      periodsByKey,
+      disposalSources,
+      linkedAccountIds,
+      today
+    );
+    const cursor = new Date(anchor);
+    for (const e of replayEvents) {
+      while (cursor < e.date) {
+        const baseline = computeMonthlyDiscretionaryBaseline(discretionary, periodsByKey, cursor);
+        balance -= baseline / daysInMonth(cursor.getUTCFullYear(), cursor.getUTCMonth() + 1);
+        cursor.setUTCDate(cursor.getUTCDate() + 1);
+      }
+      balance += e.amount;
+    }
+    while (cursor < visibleWindowStart) {
+      const baseline = computeMonthlyDiscretionaryBaseline(discretionary, periodsByKey, cursor);
+      balance -= baseline / daysInMonth(cursor.getUTCFullYear(), cursor.getUTCMonth() + 1);
+      cursor.setUTCDate(cursor.getUTCDate() + 1);
+    }
+  } else if (anchor > visibleWindowStart) {
+    const replayEvents = buildEvents(
+      visibleWindowStart,
+      anchor,
+      income,
+      committed,
+      discretionary,
+      periodsByKey,
+      disposalSources,
+      linkedAccountIds,
+      today
+    );
+    const eventsByDay = new Map<number, number>();
+    for (const e of replayEvents) {
+      const key = e.date.getTime();
+      eventsByDay.set(key, (eventsByDay.get(key) ?? 0) + e.amount);
+    }
+    const cursor = new Date(anchor);
+    while (cursor > visibleWindowStart) {
+      cursor.setUTCDate(cursor.getUTCDate() - 1);
+      const baseline = computeMonthlyDiscretionaryBaseline(discretionary, periodsByKey, cursor);
+      balance += baseline / daysInMonth(cursor.getUTCFullYear(), cursor.getUTCMonth() + 1);
+      const evAmount = eventsByDay.get(cursor.getTime());
+      if (evAmount !== undefined) {
+        balance -= evAmount;
+      }
+    }
+  }
+
+  const months: CashflowProjection["months"] = [];
+  let tightestDipValue = Infinity;
+  let tightestDipDate: Date | null = null;
+  let cursorYear = startYear;
+  let cursorMonth = startMonth;
+  let runningOpening = balance;
+
+  for (let i = 0; i < monthCount; i++) {
+    const monthStart = startOfMonth(cursorYear, cursorMonth);
+    const monthEnd = new Date(Date.UTC(cursorYear, cursorMonth, 1));
+    const monthEvents = buildEvents(
+      monthStart,
+      monthEnd,
+      income,
+      committed,
+      discretionary,
+      periodsByKey,
+      disposalSources,
+      linkedAccountIds,
+      today
+    );
+
+    const dailyBaseline =
+      computeMonthlyDiscretionaryBaseline(discretionary, periodsByKey, monthStart) /
+      daysInMonth(cursorYear, cursorMonth);
+
+    let intra = runningOpening;
+    let monthLow = intra;
+    let monthLowDay = 1;
+    let eIdx = 0;
+    const days = daysInMonth(cursorYear, cursorMonth);
+    for (let day = 1; day <= days; day++) {
+      const dayDate = new Date(Date.UTC(cursorYear, cursorMonth - 1, day));
+      intra -= dailyBaseline;
+      while (eIdx < monthEvents.length && monthEvents[eIdx]!.date.getTime() === dayDate.getTime()) {
+        intra += monthEvents[eIdx]!.amount;
+        eIdx++;
+      }
+      if (intra < monthLow) {
+        monthLow = intra;
+        monthLowDay = day;
+      }
+      if (intra < tightestDipValue) {
+        tightestDipValue = intra;
+        tightestDipDate = new Date(dayDate);
+      }
+    }
+    const closingBalance = intra;
+    const netChange = closingBalance - runningOpening;
+    months.push({
+      year: cursorYear,
+      month: cursorMonth,
+      netChange,
+      openingBalance: runningOpening,
+      closingBalance,
+      dipBelowZero: monthLow < 0,
+      tightestPoint: { value: monthLow, day: monthLowDay },
+    });
+    runningOpening = closingBalance;
+    cursorMonth++;
+    if (cursorMonth > 12) {
+      cursorMonth = 1;
+      cursorYear++;
+    }
+  }
+
+  const projectedEndBalance = months[months.length - 1]?.closingBalance ?? balance;
+
+  // Average monthly surplus must reflect a *typical* full month. When the
+  // window opens on the real-time current month, month[0] is only partially
+  // elapsed — including it skews the average (#117). Drop it from the average
+  // (but keep it in `months` and in projectedEndBalance). Guard against a
+  // single-month window, where there is nothing left to average over.
+  const firstIsCurrentMonth =
+    startYear === today.getUTCFullYear() && startMonth === today.getUTCMonth() + 1;
+  const averagedMonths = firstIsCurrentMonth && months.length > 1 ? months.slice(1) : months;
+  const avgMonthlySurplus =
+    averagedMonths.length > 0
+      ? averagedMonths.reduce((s, m) => s + m.netChange, 0) / averagedMonths.length
+      : 0;
+
+  return {
+    startingBalance: balance,
+    latestKnownBalance: startingBalance,
+    windowStart: { year: startYear, month: startMonth },
+    months,
+    projectedEndBalance,
+    tightestDip: {
+      value: tightestDipValue === Infinity ? balance : tightestDipValue,
+      date: tightestDipDate ? toIsoDate(tightestDipDate) : toIsoDate(today),
+    },
+    avgMonthlySurplus,
+    oldestLinkedBalanceDate: oldest ? toIsoDate(oldest.date) : null,
+    youngestLinkedBalanceDate: youngest ? toIsoDate(youngest.date) : null,
+    linkedAccountCount: linked.length,
+  };
+}
+
+/** Round every money value of a projection with toGBP, once, at the output. */
+function roundProjection(p: CashflowProjection): CashflowProjection {
+  return {
+    ...p,
+    startingBalance: toGBP(p.startingBalance),
+    latestKnownBalance: toGBP(p.latestKnownBalance),
+    months: p.months.map((m) => {
+      const openingBalance = toGBP(m.openingBalance);
+      const closingBalance = toGBP(m.closingBalance);
+      return {
+        ...m,
+        openingBalance,
+        closingBalance,
+        // From the rounded ends, so opening + netChange always equals closing.
+        netChange: toGBP(closingBalance - openingBalance),
+        tightestPoint: { ...m.tightestPoint, value: toGBP(m.tightestPoint.value) },
+      };
+    }),
+    projectedEndBalance: toGBP(p.projectedEndBalance),
+    tightestDip: { ...p.tightestDip, value: toGBP(p.tightestDip.value) },
+    avgMonthlySurplus: toGBP(p.avgMonthlySurplus),
+  };
 }
 
 export const cashflowService = {
@@ -598,197 +847,7 @@ export const cashflowService = {
   },
 
   async getProjection(householdId: string, input: ProjectionInput): Promise<CashflowProjection> {
-    const linked = await prisma.account.findMany({
-      where: { householdId, isCashflowLinked: true, type: { in: ["Current", "Savings"] } },
-      include: {
-        balances: { orderBy: [{ date: "desc" }, { createdAt: "desc" }], take: 1 },
-      },
-    });
-    const latestBalances = linked
-      .map((a) => a.balances[0])
-      .filter((b): b is NonNullable<typeof b> => b != null);
-    const startingBalance = latestBalances.reduce((s, b) => s + b.value, 0);
-
-    const youngest =
-      latestBalances.length > 0 ? latestBalances.reduce((y, b) => (b.date > y.date ? b : y)) : null;
-    const oldest =
-      latestBalances.length > 0 ? latestBalances.reduce((o, b) => (b.date < o.date ? b : o)) : null;
-
-    const today = new Date();
-    today.setUTCHours(0, 0, 0, 0);
-    const anchor = youngest?.date ?? today;
-
-    const { income, committed, discretionary, periodsByKey, disposalSources } =
-      await loadPlanContext(householdId);
-    const linkedAccountIds = new Set(linked.map((a) => a.id));
-
-    const startYear = input.startYear ?? today.getUTCFullYear();
-    const startMonth = input.startMonth ?? today.getUTCMonth() + 1;
-    const monthCount = input.monthCount;
-
-    // Replay anchor → start of visible window so month 1 always opens at the
-    // start-of-month balance. Two symmetric branches:
-    //   - anchor < window start: walk forward, applying events.
-    //   - anchor > window start: walk backward, inverting events. The user
-    //     just updated their balance mid-month, and we need to derive the
-    //     hypothetical 1st-of-month figure so the current month renders
-    //     identically to every other month.
-    const visibleWindowStart = startOfMonth(startYear, startMonth);
-    let balance = startingBalance;
-    if (anchor < visibleWindowStart) {
-      const replayEvents = buildEvents(
-        anchor,
-        visibleWindowStart,
-        income,
-        committed,
-        discretionary,
-        periodsByKey,
-        disposalSources,
-        linkedAccountIds,
-        today
-      );
-      const cursor = new Date(anchor);
-      for (const e of replayEvents) {
-        while (cursor < e.date) {
-          const baseline = computeMonthlyDiscretionaryBaseline(discretionary, periodsByKey, cursor);
-          balance -= baseline / daysInMonth(cursor.getUTCFullYear(), cursor.getUTCMonth() + 1);
-          cursor.setUTCDate(cursor.getUTCDate() + 1);
-        }
-        balance += e.amount;
-      }
-      while (cursor < visibleWindowStart) {
-        const baseline = computeMonthlyDiscretionaryBaseline(discretionary, periodsByKey, cursor);
-        balance -= baseline / daysInMonth(cursor.getUTCFullYear(), cursor.getUTCMonth() + 1);
-        cursor.setUTCDate(cursor.getUTCDate() + 1);
-      }
-    } else if (anchor > visibleWindowStart) {
-      const replayEvents = buildEvents(
-        visibleWindowStart,
-        anchor,
-        income,
-        committed,
-        discretionary,
-        periodsByKey,
-        disposalSources,
-        linkedAccountIds,
-        today
-      );
-      const eventsByDay = new Map<number, number>();
-      for (const e of replayEvents) {
-        const key = e.date.getTime();
-        eventsByDay.set(key, (eventsByDay.get(key) ?? 0) + e.amount);
-      }
-      const cursor = new Date(anchor);
-      while (cursor > visibleWindowStart) {
-        cursor.setUTCDate(cursor.getUTCDate() - 1);
-        const baseline = computeMonthlyDiscretionaryBaseline(discretionary, periodsByKey, cursor);
-        balance += baseline / daysInMonth(cursor.getUTCFullYear(), cursor.getUTCMonth() + 1);
-        const evAmount = eventsByDay.get(cursor.getTime());
-        if (evAmount !== undefined) {
-          balance -= evAmount;
-        }
-      }
-    }
-
-    const months: CashflowProjection["months"] = [];
-    let tightestDipValue = Infinity;
-    let tightestDipDate: Date | null = null;
-    let cursorYear = startYear;
-    let cursorMonth = startMonth;
-    let runningOpening = balance;
-
-    for (let i = 0; i < monthCount; i++) {
-      const monthStart = startOfMonth(cursorYear, cursorMonth);
-      const monthEnd = new Date(Date.UTC(cursorYear, cursorMonth, 1));
-      const monthEvents = buildEvents(
-        monthStart,
-        monthEnd,
-        income,
-        committed,
-        discretionary,
-        periodsByKey,
-        disposalSources,
-        linkedAccountIds,
-        today
-      );
-
-      const dailyBaseline =
-        computeMonthlyDiscretionaryBaseline(discretionary, periodsByKey, monthStart) /
-        daysInMonth(cursorYear, cursorMonth);
-
-      let intra = runningOpening;
-      let monthLow = intra;
-      let monthLowDay = 1;
-      let eIdx = 0;
-      const days = daysInMonth(cursorYear, cursorMonth);
-      for (let day = 1; day <= days; day++) {
-        const dayDate = new Date(Date.UTC(cursorYear, cursorMonth - 1, day));
-        intra -= dailyBaseline;
-        while (
-          eIdx < monthEvents.length &&
-          monthEvents[eIdx]!.date.getTime() === dayDate.getTime()
-        ) {
-          intra += monthEvents[eIdx]!.amount;
-          eIdx++;
-        }
-        if (intra < monthLow) {
-          monthLow = intra;
-          monthLowDay = day;
-        }
-        if (intra < tightestDipValue) {
-          tightestDipValue = intra;
-          tightestDipDate = new Date(dayDate);
-        }
-      }
-      const closingBalance = intra;
-      const netChange = closingBalance - runningOpening;
-      months.push({
-        year: cursorYear,
-        month: cursorMonth,
-        netChange,
-        openingBalance: runningOpening,
-        closingBalance,
-        dipBelowZero: monthLow < 0,
-        tightestPoint: { value: monthLow, day: monthLowDay },
-      });
-      runningOpening = closingBalance;
-      cursorMonth++;
-      if (cursorMonth > 12) {
-        cursorMonth = 1;
-        cursorYear++;
-      }
-    }
-
-    const projectedEndBalance = months[months.length - 1]?.closingBalance ?? balance;
-
-    // Average monthly surplus must reflect a *typical* full month. When the
-    // window opens on the real-time current month, month[0] is only partially
-    // elapsed — including it skews the average (#117). Drop it from the average
-    // (but keep it in `months` and in projectedEndBalance). Guard against a
-    // single-month window, where there is nothing left to average over.
-    const firstIsCurrentMonth =
-      startYear === today.getUTCFullYear() && startMonth === today.getUTCMonth() + 1;
-    const averagedMonths = firstIsCurrentMonth && months.length > 1 ? months.slice(1) : months;
-    const avgMonthlySurplus =
-      averagedMonths.length > 0
-        ? averagedMonths.reduce((s, m) => s + m.netChange, 0) / averagedMonths.length
-        : 0;
-
-    return {
-      startingBalance: balance,
-      latestKnownBalance: startingBalance,
-      windowStart: { year: startYear, month: startMonth },
-      months,
-      projectedEndBalance,
-      tightestDip: {
-        value: tightestDipValue === Infinity ? balance : tightestDipValue,
-        date: tightestDipDate ? toIsoDate(tightestDipDate) : toIsoDate(today),
-      },
-      avgMonthlySurplus,
-      oldestLinkedBalanceDate: oldest ? toIsoDate(oldest.date) : null,
-      youngestLinkedBalanceDate: youngest ? toIsoDate(youngest.date) : null,
-      linkedAccountCount: linked.length,
-    };
+    return roundProjection(await computeProjection(householdId, input));
   },
 
   async getMonthDetail(
@@ -796,8 +855,7 @@ export const cashflowService = {
     targetYear: number,
     targetMonth: number
   ): Promise<CashflowMonthDetail> {
-    const today = new Date();
-    today.setUTCHours(0, 0, 0, 0);
+    const today = utcDay(new Date());
     const startYear = today.getUTCFullYear();
     const startMonth = today.getUTCMonth() + 1;
     const monthOffset = (targetYear - startYear) * 12 + (targetMonth - startMonth);
@@ -806,7 +864,7 @@ export const cashflowService = {
     }
     const monthCount = monthOffset + 1;
 
-    const projection = await this.getProjection(householdId, {
+    const projection = await computeProjection(householdId, {
       startYear,
       startMonth,
       monthCount,
@@ -859,24 +917,24 @@ export const cashflowService = {
         eventRows.push({
           date: toIsoDate(ev.date),
           label: ev.label,
-          amount: ev.amount,
+          amount: toGBP(ev.amount),
           itemType: ev.itemType,
-          runningBalanceAfter: intra,
+          runningBalanceAfter: toGBP(intra),
         });
         eIdx++;
       }
-      dailyTrace.push({ day, balance: intra });
+      dailyTrace.push({ day, balance: toGBP(intra) });
     }
 
     return {
       year: targetYear,
       month: targetMonth,
-      startingBalance: month.openingBalance,
-      endBalance: month.closingBalance,
-      netChange: month.netChange,
-      tightestPoint: month.tightestPoint,
-      amortisedDailyDiscretionary,
-      monthlyDiscretionaryTotal,
+      startingBalance: toGBP(month.openingBalance),
+      endBalance: toGBP(month.closingBalance),
+      netChange: toGBP(toGBP(month.closingBalance) - toGBP(month.openingBalance)),
+      tightestPoint: { ...month.tightestPoint, value: toGBP(month.tightestPoint.value) },
+      amortisedDailyDiscretionary: toGBP(amortisedDailyDiscretionary),
+      monthlyDiscretionaryTotal: toGBP(monthlyDiscretionaryTotal),
       dailyTrace,
       events: eventRows,
     };
@@ -899,8 +957,7 @@ export const cashflowService = {
       .filter((b): b is NonNullable<typeof b> => b != null);
     const startingBalance = latestBalances.reduce((s, b) => s + b.value, 0);
 
-    const today = new Date();
-    today.setUTCHours(0, 0, 0, 0);
+    const today = utcDay(new Date());
     const windowEnd = new Date(today);
     windowEnd.setUTCDate(windowEnd.getUTCDate() + windowDays);
 
@@ -911,7 +968,7 @@ export const cashflowService = {
     // Anchor-replay to compute today's projected balance
     const youngest =
       latestBalances.length > 0 ? latestBalances.reduce((y, b) => (b.date > y.date ? b : y)) : null;
-    const anchor = youngest?.date ?? today;
+    const anchor = youngest ? utcDay(youngest.date) : today;
 
     let balanceToday = startingBalance;
     if (anchor < today) {
@@ -1003,7 +1060,7 @@ export const cashflowService = {
             itemName: ev.label,
             tierKey,
             dueDate: toIsoDate(ev.date),
-            amount: -ev.amount,
+            amount: toGBP(-ev.amount),
           });
         }
         running = newBalance;
@@ -1023,8 +1080,8 @@ export const cashflowService = {
 
     return {
       items: uncovered,
-      balanceToday,
-      lowest: { value: lowestValue, date: toIsoDate(lowestDate) },
+      balanceToday: toGBP(balanceToday),
+      lowest: { value: toGBP(lowestValue), date: toIsoDate(lowestDate) },
       linkedAccountCount: linked.length,
     };
   },

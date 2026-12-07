@@ -211,13 +211,14 @@ describe("GET /api/assets/accounts/:type", () => {
 });
 
 describe("DELETE /api/assets/assets/:assetId", () => {
-  it("deletes asset and returns 200", async () => {
+  it("deletes asset and returns 204 with no body", async () => {
     const app = await buildTestApp();
     app.register(assetsRoutes, { prefix: "/api/assets" });
     await app.ready();
 
     const res = await app.inject({ method: "DELETE", url: "/api/assets/assets/a-1" });
-    expect(res.statusCode).toBe(200);
+    expect(res.statusCode).toBe(204);
+    expect(res.body).toBe("");
     expect(mockAssetsService.deleteAsset).toHaveBeenCalledWith("hh-1", "a-1", expect.any(Object));
   });
 });
@@ -319,7 +320,9 @@ describe("balance entry routes (assets)", () => {
   }
 
   it("GET lists the full balance history", async () => {
-    const res = await (await app()).inject({
+    const res = await (
+      await app()
+    ).inject({
       method: "GET",
       url: "/api/assets/assets/x-1/balances",
     });
@@ -328,7 +331,9 @@ describe("balance entry routes (assets)", () => {
   });
 
   it("PATCH updates a single entry", async () => {
-    const res = await (await app()).inject({
+    const res = await (
+      await app()
+    ).inject({
       method: "PATCH",
       url: "/api/assets/assets/x-1/balances/b-1",
       payload: { value: 200, date: "2026-02-01" },
@@ -344,7 +349,9 @@ describe("balance entry routes (assets)", () => {
   });
 
   it("PATCH rejects an empty body", async () => {
-    const res = await (await app()).inject({
+    const res = await (
+      await app()
+    ).inject({
       method: "PATCH",
       url: "/api/assets/assets/x-1/balances/b-1",
       payload: {},
@@ -354,7 +361,9 @@ describe("balance entry routes (assets)", () => {
   });
 
   it("PATCH rejects a non-positive value", async () => {
-    const res = await (await app()).inject({
+    const res = await (
+      await app()
+    ).inject({
       method: "PATCH",
       url: "/api/assets/assets/x-1/balances/b-1",
       payload: { value: -5 },
@@ -363,11 +372,13 @@ describe("balance entry routes (assets)", () => {
   });
 
   it("DELETE removes a single entry", async () => {
-    const res = await (await app()).inject({
+    const res = await (
+      await app()
+    ).inject({
       method: "DELETE",
       url: "/api/assets/assets/x-1/balances/b-1",
     });
-    expect(res.statusCode).toBe(200);
+    expect(res.statusCode).toBe(204);
     expect(mockAssetsService.deleteAssetBalance).toHaveBeenCalledWith(
       "hh-1",
       "x-1",
@@ -387,7 +398,9 @@ describe("balance entry routes (accounts)", () => {
   }
 
   it("GET lists the full balance history", async () => {
-    const res = await (await app()).inject({
+    const res = await (
+      await app()
+    ).inject({
       method: "GET",
       url: "/api/assets/accounts/x-1/balances",
     });
@@ -396,7 +409,9 @@ describe("balance entry routes (accounts)", () => {
   });
 
   it("PATCH updates a single entry", async () => {
-    const res = await (await app()).inject({
+    const res = await (
+      await app()
+    ).inject({
       method: "PATCH",
       url: "/api/assets/accounts/x-1/balances/b-1",
       payload: { value: 200, date: "2026-02-01" },
@@ -412,7 +427,9 @@ describe("balance entry routes (accounts)", () => {
   });
 
   it("PATCH rejects an empty body", async () => {
-    const res = await (await app()).inject({
+    const res = await (
+      await app()
+    ).inject({
       method: "PATCH",
       url: "/api/assets/accounts/x-1/balances/b-1",
       payload: {},
@@ -422,7 +439,9 @@ describe("balance entry routes (accounts)", () => {
   });
 
   it("PATCH rejects a non-positive value", async () => {
-    const res = await (await app()).inject({
+    const res = await (
+      await app()
+    ).inject({
       method: "PATCH",
       url: "/api/assets/accounts/x-1/balances/b-1",
       payload: { value: -5 },
@@ -431,11 +450,13 @@ describe("balance entry routes (accounts)", () => {
   });
 
   it("DELETE removes a single entry", async () => {
-    const res = await (await app()).inject({
+    const res = await (
+      await app()
+    ).inject({
       method: "DELETE",
       url: "/api/assets/accounts/x-1/balances/b-1",
     });
-    expect(res.statusCode).toBe(200);
+    expect(res.statusCode).toBe(204);
     expect(mockAssetsService.deleteAccountBalance).toHaveBeenCalledWith(
       "hh-1",
       "x-1",

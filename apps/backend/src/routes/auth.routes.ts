@@ -4,55 +4,37 @@ import type {
   RouteShorthandOptions,
   onRequestHookHandler,
 } from "fastify";
-import { z } from "zod";
 import { authService } from "../services/auth.service";
+import { authFlowService } from "../services/auth-flow.service";
 import { auditEvent } from "../services/audit.service";
-import { authMiddleware, userOnlyAuth } from "../middleware/auth.middleware";
-import { blacklistToken } from "../utils/tokenBlacklist";
+import { userOnlyAuth } from "../middleware/auth.middleware";
 import { setRefreshTokenCookie, clearRefreshTokenCookie } from "../lib/refresh-cookie";
-import { decodeToken } from "../utils/jwt";
+import { replyWithSession } from "../lib/session-reply";
 import { NotFoundError, ValidationError } from "../utils/errors";
-import { MAX_PASSWORD_LENGTH } from "../utils/password";
-import { sendPasswordResetEmail } from "../utils/mailer";
 import {
-  AuditAction,
   changePasswordSchema,
   forgotPasswordSchema,
+  loginSchema,
+  registerSchema,
   resetPasswordSchema,
+  updateProfileSchema,
 } from "@finplan/shared";
 
 function requestContext(request: FastifyRequest) {
   return { ipAddress: request.ip, userAgent: request.headers["user-agent"] };
 }
 
-/** Blacklist the access token from the current request so it can't be reused after logout. */
-async function blacklistCurrentToken(request: FastifyRequest): Promise<void> {
+/** The bearer token of the current request, if any. */
+function bearerToken(request: FastifyRequest): string | undefined {
   const authHeader = request.headers.authorization;
-  if (!authHeader) return;
-  const token = authHeader.split(" ")[1];
-  if (!token) return;
-  const payload = decodeToken(token);
-  if (payload?.jti) {
-    const expiresAt = payload.exp ? new Date(payload.exp * 1000) : undefined;
-    await blacklistToken(payload.jti, expiresAt);
-  }
+  return authHeader?.split(" ")[1] || undefined;
 }
 
-const registerSchema = z.object({
-  email: z.string().trim().max(254).email(),
-  password: z.string().min(12).max(MAX_PASSWORD_LENGTH),
-  name: z.string().trim().min(1).max(100),
-});
-
-const loginSchema = z.object({
-  email: z.string().trim().max(254).email(),
-  password: z.string().min(1).max(MAX_PASSWORD_LENGTH),
-  rememberMe: z.boolean().optional().default(false),
-});
-const updateProfileSchema = z.object({
-  name: z.string().trim().min(1).max(100),
-});
-
+/*
+ * Routes here parse input, call authFlowService (which does the work and
+ * writes the audit events) and shape the reply, including the refresh cookie.
+ * The three /sessions routes are due for removal and are left as they are.
+ */
 export async function authRoutes(fastify: FastifyInstance) {
   // CSRF protection for state-changing endpoints.
   // Tokens are issued by GET /csrf-token and sent back in the X-CSRF-Token
@@ -128,21 +110,8 @@ export async function authRoutes(fastify: FastifyInstance) {
    */
   fastify.post("/register", registerOpts, async (request, reply) => {
     const body = registerSchema.parse(request.body);
-    const result = await authService.register(body);
-
-    await auditEvent({
-      userId: result.user.id,
-      action: "REGISTER",
-      resource: "user",
-      resourceId: result.user.id,
-      ...requestContext(request),
-    });
-
-    // Set refresh token in httpOnly cookie
-    setRefreshTokenCookie(reply, result.refreshToken, { rememberMe: false });
-
-    const { refreshToken: _rt, ...publicResult } = result;
-    return reply.status(201).send(publicResult);
+    const session = await authFlowService.register(body, requestContext(request));
+    return replyWithSession(reply, session, { rememberMe: false, statusCode: 201 });
   });
 
   /**
@@ -152,51 +121,8 @@ export async function authRoutes(fastify: FastifyInstance) {
    */
   fastify.post("/login", loginOpts, async (request, reply) => {
     const body = loginSchema.parse(request.body);
-    const ctx = requestContext(request);
-
-    try {
-      const result = await authService.login({
-        ...body,
-        ...ctx,
-      });
-
-      // Durability trade-off: if auditEvent exhausts retries it rethrows, returning a 500
-      // even though login succeeded. Accepted — silent audit loss is worse than a transient 500.
-      await auditEvent({
-        userId: result.user.id,
-        action: "LOGIN_SUCCESS",
-        resource: "session",
-        ...ctx,
-      });
-
-      // Set refresh token in httpOnly cookie
-      setRefreshTokenCookie(reply, result.refreshToken, {
-        rememberMe: body.rememberMe,
-      });
-
-      const { refreshToken: _rt, ...publicResult } = result;
-      return reply.status(200).send(publicResult);
-    } catch (error) {
-      // Attribute the failed attempt to the targeted account when the email
-      // matches an existing user. Best-effort only — the client response
-      // stays generic regardless.
-      let targetUserId: string | undefined;
-      try {
-        const targetUser = await authService.findUserByEmail(body.email);
-        targetUserId = targetUser?.id;
-      } catch {
-        // Attribution must never block the audit write or change the response
-      }
-
-      await auditEvent({
-        ...(targetUserId ? { userId: targetUserId } : {}),
-        action: "LOGIN_FAILED",
-        resource: "session",
-        metadata: { email: body.email },
-        ...ctx,
-      });
-      throw error;
-    }
+    const session = await authFlowService.login(body, requestContext(request));
+    return replyWithSession(reply, session, { rememberMe: body.rememberMe, statusCode: 200 });
   });
 
   /**
@@ -210,14 +136,7 @@ export async function authRoutes(fastify: FastifyInstance) {
    * 401 those users and break session restore.
    */
   fastify.get("/me", { preHandler: userOnlyAuth }, async (request, reply) => {
-    const userId = request.user!.userId;
-    const user = await authService.findUserById(userId);
-
-    if (!user) {
-      throw new NotFoundError("User not found");
-    }
-
-    return reply.status(200).send({ user });
+    return reply.send(await authFlowService.getCurrentUser(request.user!.userId));
   });
 
   /**
@@ -226,20 +145,13 @@ export async function authRoutes(fastify: FastifyInstance) {
    * (see GET /me rationale above).
    */
   fastify.patch("/me", { preHandler: userOnlyAuth }, async (request, reply) => {
-    const userId = request.user!.userId;
-    const body = updateProfileSchema.parse(request.body);
-    const existingUser = await authService.findUserById(userId);
-    const oldName = existingUser?.name ?? null;
-    const user = await authService.updateUserName(userId, body.name);
-    await auditEvent({
-      userId,
-      action: AuditAction.UPDATE_PROFILE,
-      resource: "user",
-      resourceId: userId,
-      metadata: { before: { name: oldName }, after: { name: body.name } },
-      ...requestContext(request),
-    });
-    return reply.status(200).send({ user });
+    const { name } = updateProfileSchema.parse(request.body);
+    const user = await authFlowService.updateProfile(
+      request.user!.userId,
+      name,
+      requestContext(request)
+    );
+    return reply.send(user);
   });
 
   /**
@@ -251,31 +163,20 @@ export async function authRoutes(fastify: FastifyInstance) {
    */
   fastify.post("/refresh", refreshOpts, async (request, reply) => {
     const refreshToken = request.cookies.refreshToken;
-
     if (!refreshToken) {
       throw new ValidationError("Refresh token required");
     }
 
-    const ctx = requestContext(request);
-    const result = await authService.refreshAccessToken(refreshToken, ctx);
+    const result = await authFlowService.refresh(refreshToken, requestContext(request));
 
-    await auditEvent({
-      userId: result.userId,
-      action: "TOKEN_REFRESH",
-      resource: "session",
-      ...ctx,
-    });
-
+    // Always set the rotated refresh token as a new cookie; only the access
+    // token goes in the body.
     const maxAgeSeconds = Math.max(1, Math.floor((result.expiresAt.getTime() - Date.now()) / 1000));
-
-    // Always set the rotated refresh token as a new cookie.
     setRefreshTokenCookie(reply, result.refreshToken, {
       rememberMe: result.rememberMe,
       maxAgeSeconds,
     });
-
-    // Only return the access token to the client
-    return reply.status(200).send({ accessToken: result.accessToken });
+    return reply.send({ accessToken: result.accessToken });
   });
 
   /**
@@ -289,32 +190,20 @@ export async function authRoutes(fastify: FastifyInstance) {
 
   /**
    * POST /api/auth/logout
-   * Logout user - clears refresh token cookie
-   * Requires a CSRF token in addition to the access token.
+   * Logout user: revokes the access token and every refresh token, clears the
+   * refresh cookie. Requires a CSRF token in addition to the access token.
    */
   fastify.post(
     "/logout",
-    { onRequest: csrfProtection, preHandler: authMiddleware },
+    { onRequest: csrfProtection, preHandler: userOnlyAuth },
     async (request, reply) => {
-      const userId = request.user!.userId;
-
-      // Blacklist the current access token so it can't be reused
-      await blacklistCurrentToken(request);
-
-      // Revoke all refresh tokens for this user
-      await authService.revokeAllUserTokens(userId);
-
-      await auditEvent({
-        userId,
-        action: "LOGOUT",
-        resource: "session",
-        ...requestContext(request),
-      });
-
-      // Clear refresh token cookie
+      await authFlowService.logout(
+        request.user!.userId,
+        bearerToken(request),
+        requestContext(request)
+      );
       clearRefreshTokenCookie(reply);
-
-      return reply.status(200).send({ message: "Logged out successfully" });
+      return reply.status(204).send();
     }
   );
 
@@ -327,57 +216,31 @@ export async function authRoutes(fastify: FastifyInstance) {
    */
   fastify.post(
     "/change-password",
-    { onRequest: csrfProtection, preHandler: authMiddleware },
+    { onRequest: csrfProtection, preHandler: userOnlyAuth },
     async (request, reply) => {
-      const userId = request.user!.userId;
       const body = changePasswordSchema.parse(request.body);
-
-      await authService.changePassword(userId, body.currentPassword, body.newPassword);
-
-      // Terminate the acting session too: blacklist its access token and clear
-      // the refresh cookie. changePassword already revoked the refresh tokens.
-      await blacklistCurrentToken(request);
+      await authFlowService.changePassword(
+        request.user!.userId,
+        body,
+        bearerToken(request),
+        requestContext(request)
+      );
+      // The acting session ends too: clear its refresh cookie.
       clearRefreshTokenCookie(reply);
-
-      await auditEvent({
-        userId,
-        action: "CHANGE_PASSWORD",
-        resource: "user",
-        resourceId: userId,
-        ...requestContext(request),
-      });
-
-      return reply.status(200).send({ message: "Password changed successfully" });
+      return reply.status(204).send();
     }
   );
 
   /**
    * POST /api/auth/forgot-password
-   * Request a password-reset email (SEC-2). Always returns the same generic
-   * 200 response regardless of whether the account exists — no enumeration.
-   * When the account exists, a single-use, 1-hour reset token is emailed.
+   * Request a password-reset email (SEC-2). Always returns the same 204,
+   * whether or not the account exists — no enumeration. When the account
+   * exists, a single-use, 1-hour reset token is emailed.
    */
   fastify.post("/forgot-password", forgotPasswordOpts, async (request, reply) => {
-    const body = forgotPasswordSchema.parse(request.body);
-    const ctx = requestContext(request);
-
-    const result = await authService.createPasswordResetToken(body.email);
-
-    if (result) {
-      // Fire the email + audit only when an account matched. Both are wrapped so
-      // a mail/audit failure never changes the generic response the client sees.
-      await sendPasswordResetEmail(result.email, result.token, request.log);
-      await auditEvent({
-        action: "PASSWORD_RESET_REQUEST",
-        resource: "user",
-        metadata: { email: result.email },
-        ...ctx,
-      });
-    }
-
-    return reply
-      .status(200)
-      .send({ message: "If an account exists for that email, a reset link has been sent." });
+    const { email } = forgotPasswordSchema.parse(request.body);
+    await authFlowService.forgotPassword(email, requestContext(request), request.log);
+    return reply.status(204).send();
   });
 
   /**
@@ -388,27 +251,15 @@ export async function authRoutes(fastify: FastifyInstance) {
    */
   fastify.post("/reset-password", resetPasswordOpts, async (request, reply) => {
     const body = resetPasswordSchema.parse(request.body);
-
-    const userId = await authService.resetPassword(body.token, body.newPassword);
-
-    await auditEvent({
-      userId,
-      action: "PASSWORD_RESET",
-      resource: "user",
-      resourceId: userId,
-      ...requestContext(request),
-    });
-
-    return reply
-      .status(200)
-      .send({ message: "Password reset successfully. Please log in with your new password." });
+    await authFlowService.resetPassword(body, requestContext(request));
+    return reply.status(204).send();
   });
 
   /**
    * GET /api/auth/sessions
    * List active sessions for the current user
    */
-  fastify.get("/sessions", { preHandler: authMiddleware }, async (request, reply) => {
+  fastify.get("/sessions", { preHandler: userOnlyAuth }, async (request, reply) => {
     const userId = request.user!.userId;
     const sessions = await authService.getUserSessions(userId);
     return reply.send({ sessions });
@@ -418,7 +269,7 @@ export async function authRoutes(fastify: FastifyInstance) {
    * DELETE /api/auth/sessions/:familyId
    * Revoke a specific session
    */
-  fastify.delete("/sessions/:familyId", { preHandler: authMiddleware }, async (request, reply) => {
+  fastify.delete("/sessions/:familyId", { preHandler: userOnlyAuth }, async (request, reply) => {
     const userId = request.user!.userId;
     const { familyId } = request.params as { familyId: string };
 
@@ -442,7 +293,7 @@ export async function authRoutes(fastify: FastifyInstance) {
    * DELETE /api/auth/sessions
    * Revoke all sessions (logout everywhere)
    */
-  fastify.delete("/sessions", { preHandler: authMiddleware }, async (request, reply) => {
+  fastify.delete("/sessions", { preHandler: userOnlyAuth }, async (request, reply) => {
     const userId = request.user!.userId;
 
     await authService.revokeAllUserTokens(userId);

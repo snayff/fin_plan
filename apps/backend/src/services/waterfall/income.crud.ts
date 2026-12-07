@@ -8,11 +8,11 @@ import { assertOwned } from "../ownership.js";
 import { subcategoryService } from "../subcategory.service.js";
 import {
   createInitialPeriod,
+  openingPeriod,
   enrichItemsWithPeriods,
   validateMemberOwnership,
   validateSubcategoryOwnership,
 } from "./shared.js";
-import type { InitialPeriodInput } from "./shared.js";
 
 // ─── Income sources ──────────────────────────────────────────────────────────
 
@@ -24,11 +24,18 @@ export async function listIncome(householdId: string) {
   return enrichItemsWithPeriods(householdId, items, "income_source");
 }
 
+/** One income source as the list returns it: with its amount and periods. */
+export async function getIncome(householdId: string, id: string) {
+  const item = await prisma.incomeSource.findUnique({ where: { id } });
+  assertOwned(item, householdId, "Income source");
+  const [enriched] = await enrichItemsWithPeriods(householdId, [item!], "income_source");
+  return enriched!;
+}
+
 export async function createIncome(
   householdId: string,
   data: CreateIncomeSourceInput,
-  ctx: ActorCtx,
-  initialPeriod?: InitialPeriodInput
+  ctx: ActorCtx
 ) {
   const subcategoryId =
     data.subcategoryId ?? (await subcategoryService.getDefaultSubcategoryId(householdId, "income"));
@@ -44,15 +51,13 @@ export async function createIncome(
     ctx,
     action: "CREATE_INCOME_SOURCE",
     resource: "income-source",
-    resourceId: "",
+    resourceId: (created: { id: string }) => created.id,
     beforeFetch: async () => null,
     mutation: async (tx) => {
       const s = await tx.incomeSource.create({
         data: { ...itemData, subcategoryId, householdId, lastReviewedAt: new Date() },
       });
-      if (initialPeriod) {
-        await createInitialPeriod(tx, householdId, "income_source", s.id, initialPeriod);
-      }
+      await createInitialPeriod(tx, householdId, "income_source", s.id, openingPeriod(data));
       return s;
     },
   });
@@ -86,7 +91,7 @@ export async function updateIncome(
       if (!row) return null;
       const before: Record<string, unknown> = { ...row };
       if (amount !== undefined) {
-        before.amount = await periodService.getCurrentAmount(householdId, "income_source", id);
+        before.amount = await periodService.getCurrentAmount(tx, householdId, "income_source", id);
       }
       return before;
     },

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from "bun:test";
 import { buildApp } from "../../app";
+import { enforceContract } from "../helpers/contract";
 import { truncateAllTables } from "../helpers/test-db";
 import { prisma } from "../../config/database";
 import type { FastifyInstance } from "fastify";
@@ -9,6 +10,7 @@ describe("Export/Import Journey", () => {
 
   beforeAll(async () => {
     app = await buildApp();
+    enforceContract(app);
     await app.ready();
   });
 
@@ -76,7 +78,7 @@ describe("Export/Import Journey", () => {
       payload: { name },
     });
     expect(res.statusCode).toBe(201);
-    return { householdId: JSON.parse(res.body).household.id as string };
+    return { householdId: JSON.parse(res.body).id as string };
   }
 
   async function authedPost(accessToken: string, url: string, payload?: unknown) {
@@ -185,7 +187,7 @@ describe("Export/Import Journey", () => {
 
     // Switch the importer to the newly-created household and verify the data.
     const switchRes = await switchHousehold(importer.accessToken, importResult.householdId);
-    expect(switchRes.statusCode).toBe(200);
+    expect(switchRes.statusCode).toBe(204);
 
     const income = JSON.parse(
       (await authedGet(importer.accessToken, "/api/waterfall/income")).body
@@ -236,7 +238,7 @@ describe("Export/Import Journey", () => {
 
     // Switch the member into the shared household so it is their active one.
     const switchRes = await switchHousehold(member.accessToken, householdId);
-    expect(switchRes.statusCode).toBe(200);
+    expect(switchRes.statusCode).toBe(204);
 
     // Export must be rejected for the non-owner member (403).
     const exportRes = await authedGet(member.accessToken, "/api/households/export");

@@ -1,10 +1,6 @@
 import { create } from "zustand";
-import {
-  authService,
-  type User,
-  type LoginData,
-  type RegisterData,
-} from "../services/auth.service";
+import type { LoginInput, RegisterInput } from "@finplan/shared";
+import { authService, type User } from "../services/auth.service";
 import type { ApiError } from "../lib/api";
 import { decodeAccessTokenExpMs } from "../lib/jwt";
 import { resetClientCaches } from "../lib/sessionCleanup";
@@ -19,8 +15,8 @@ interface AuthState {
   isLoading: boolean;
   error: string | null;
 
-  register: (data: RegisterData) => Promise<void>;
-  login: (data: LoginData) => Promise<void>;
+  register: (data: RegisterInput) => Promise<void>;
+  login: (data: LoginInput) => Promise<void>;
   logout: () => Promise<void>;
   initializeAuth: () => Promise<void>;
   clearError: () => void;
@@ -123,7 +119,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     initializationPromise = (async () => {
       try {
         const { accessToken } = await authService.refreshToken();
-        const { user } = await authService.getCurrentUser(accessToken);
+        const user = await authService.getCurrentUser(accessToken);
         get().setUser(user, accessToken);
       } catch (error) {
         const apiError = error as ApiError;

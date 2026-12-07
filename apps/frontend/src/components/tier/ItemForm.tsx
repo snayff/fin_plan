@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { NOTES_MAX } from "@finplan/shared";
+import { useId, useState } from "react";
 import {
   Select,
   SelectContent,
@@ -212,6 +213,20 @@ export default function ItemForm({
     });
   }
 
+  // Each visible label is tied to its field (htmlFor/id), so the field's
+  // accessible name is exactly the text a sighted or voice-control user sees.
+  // Required-field asterisks sit outside the <label> and are aria-hidden; the
+  // fields carry aria-required instead.
+  const fieldId = useId();
+  const ids = {
+    name: `${fieldId}-name`,
+    amount: `${fieldId}-amount`,
+    frequency: `${fieldId}-frequency`,
+    dueDate: `${fieldId}-due-date`,
+    category: `${fieldId}-category`,
+    member: `${fieldId}-member`,
+    notes: `${fieldId}-notes`,
+  };
   const labelClass = "label-chart";
   const inputClass =
     "rounded-md border border-foreground/10 bg-foreground/[0.04] px-3 py-1.5 text-sm text-text-secondary placeholder:italic placeholder:text-text-muted focus:outline-none focus:border-page-accent/60";
@@ -228,14 +243,21 @@ export default function ItemForm({
         {/* Name */}
         <div className="col-span-2 flex flex-col gap-1">
           <span className={labelClass}>
-            Name <span className="text-text-muted">*</span>
+            <label id={`${ids.name}-label`} htmlFor={ids.name}>
+              Name
+            </label>{" "}
+            <span className="text-text-muted" aria-hidden="true">
+              *
+            </span>
           </span>
           <input
+            id={ids.name}
+            aria-labelledby={`${ids.name}-label`}
             type="text"
             placeholder={getItemNamePlaceholder(currentSubcategoryName, tier)}
             value={name}
             onChange={(e) => setName(e.target.value)}
-            aria-label="Name"
+            aria-required="true"
             autoFocus={mode === "add"}
             className={`${inputClass} col-span-2`}
           />
@@ -244,9 +266,16 @@ export default function ItemForm({
         {/* Amount */}
         <div className="flex flex-col gap-1">
           <span className={labelClass}>
-            Amount <span className="text-text-muted">*</span>
+            <label id={`${ids.amount}-label`} htmlFor={ids.amount}>
+              Amount
+            </label>{" "}
+            <span className="text-text-muted" aria-hidden="true">
+              *
+            </span>
           </span>
           <input
+            id={ids.amount}
+            aria-labelledby={`${ids.amount}-label`}
             type="text"
             inputMode="decimal"
             placeholder="0.00"
@@ -257,7 +286,8 @@ export default function ItemForm({
             }}
             onFocus={() => setAmountFocused(true)}
             onBlur={() => setAmountFocused(false)}
-            aria-label="Amount"
+            aria-required="true"
+            aria-invalid={amountError ? true : undefined}
             className={[
               inputClass,
               "font-numeric",
@@ -269,10 +299,12 @@ export default function ItemForm({
 
         {/* Frequency */}
         <div className="flex flex-col gap-1">
-          <span className={labelClass}>Frequency</span>
+          <label htmlFor={ids.frequency} className={labelClass}>
+            Frequency
+          </label>
           <Select value={spendType} onValueChange={(v) => setSpendType(v as SpendType)}>
             <SelectTrigger
-              aria-label="Spend type"
+              id={ids.frequency}
               className="h-auto rounded-md border-foreground/10 bg-foreground/[0.04] py-1.5 text-sm focus:ring-page-accent/40"
             >
               <SelectValue />
@@ -290,15 +322,24 @@ export default function ItemForm({
         {/* Due date */}
         {showDueDate && (
           <div className="col-span-2 flex flex-col gap-1">
-            <label className={labelClass}>
-              {dueDateLabel}
-              {dueDateRequired && <span className="text-text-muted"> *</span>}
-            </label>
+            <span className={labelClass}>
+              <label id={`${ids.dueDate}-label`} htmlFor={ids.dueDate}>
+                {dueDateLabel}
+              </label>
+              {dueDateRequired && (
+                <span className="text-text-muted" aria-hidden="true">
+                  {" "}
+                  *
+                </span>
+              )}
+            </span>
             <input
+              id={ids.dueDate}
+              aria-labelledby={`${ids.dueDate}-label`}
               type="date"
               value={dueDate}
               onChange={(e) => setDueDate(e.target.value)}
-              aria-label={dueDateLabel}
+              aria-required={dueDateRequired ? "true" : undefined}
               className={inputClass}
             />
           </div>
@@ -306,10 +347,12 @@ export default function ItemForm({
 
         {/* Category */}
         <div className="col-span-2 flex flex-col gap-1">
-          <span className={labelClass}>Category</span>
+          <label htmlFor={ids.category} className={labelClass}>
+            Category
+          </label>
           <Select value={subcategoryId} onValueChange={handleSubcategoryChange}>
             <SelectTrigger
-              aria-label="Subcategory"
+              id={ids.category}
               className="h-auto rounded-md border-foreground/10 bg-foreground/[0.04] py-1.5 text-sm focus:ring-page-accent/40"
             >
               <SelectValue />
@@ -331,13 +374,15 @@ export default function ItemForm({
 
         {/* Member */}
         <div className="col-span-2 flex flex-col gap-1">
-          <span className={labelClass}>Assigned to</span>
+          <label htmlFor={ids.member} className={labelClass}>
+            Assigned to
+          </label>
           <Select
             value={memberId ?? "__household__"}
             onValueChange={(v) => setMemberId(v === "__household__" ? null : v)}
           >
             <SelectTrigger
-              aria-label="Assigned to"
+              id={ids.member}
               className="h-auto rounded-md border-foreground/10 bg-foreground/[0.04] py-1.5 text-sm focus:ring-page-accent/40"
             >
               <SelectValue />
@@ -355,14 +400,17 @@ export default function ItemForm({
 
         {/* Notes */}
         <div className="col-span-2 flex flex-col gap-1">
-          <span className={labelClass}>Notes</span>
+          <label id={`${ids.notes}-label`} htmlFor={ids.notes} className={labelClass}>
+            Notes
+          </label>
           <textarea
+            id={ids.notes}
+            aria-labelledby={`${ids.notes}-label`}
             placeholder="Any details worth remembering"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            aria-label="Notes"
             rows={2}
-            maxLength={500}
+            maxLength={NOTES_MAX}
             className={`${inputClass} w-full resize-none`}
           />
         </div>

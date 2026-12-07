@@ -90,7 +90,7 @@ describe("useAuthStore", () => {
   describe("initializeAuth", () => {
     it("hydrates auth state on refresh-token success", async () => {
       (authService.refreshToken as any).mockResolvedValue({ accessToken: "new-access-token" });
-      (authService.getCurrentUser as any).mockResolvedValue({ user: mockUser });
+      (authService.getCurrentUser as any).mockResolvedValue(mockUser);
 
       await useAuthStore.getState().initializeAuth();
 

@@ -12,14 +12,18 @@ import type {
   BalanceEntryResponse,
   IsaAllowanceSummary,
   AssetItem,
+  AssetResponse,
+  AssetBalanceResponse,
   AccountItem,
+  AccountResponse,
+  AccountBalanceResponse,
   AssetsSummary,
 } from "@finplan/shared";
 
-// AssetItem, AccountItem, LinkedContributionItem and AssetsSummary are the
-// canonical response contracts — defined once in @finplan/shared/responses and
-// re-exported here so existing consumers importing them from this module keep
-// working.
+// The wire types are defined once, in @finplan/shared (responses.ts), and
+// re-exported here for the components that import them from this module.
+// A list returns items with their balances; create, update and confirm
+// return the stored row.
 export type {
   AssetItem,
   AccountItem,
@@ -59,17 +63,19 @@ export const assetsApiService = {
       `/api/assets/assets/${type}${opts.includeDisposed ? "?disposed=true" : ""}`
     ),
 
-  createAsset: (data: CreateAssetInput) => apiClient.post<AssetItem>("/api/assets/assets", data),
+  createAsset: (data: CreateAssetInput) =>
+    apiClient.post<AssetResponse>("/api/assets/assets", data),
 
   updateAsset: (assetId: string, data: UpdateAssetInput) =>
-    apiClient.patch<AssetItem>(`/api/assets/assets/${assetId}`, data),
+    apiClient.patch<AssetResponse>(`/api/assets/assets/${assetId}`, data),
 
-  deleteAsset: (assetId: string) => apiClient.delete(`/api/assets/assets/${assetId}`),
+  deleteAsset: (assetId: string) => apiClient.delete<void>(`/api/assets/assets/${assetId}`),
 
   recordAssetBalance: (assetId: string, data: RecordAssetBalanceInput) =>
-    apiClient.post(`/api/assets/assets/${assetId}/balance`, data),
+    apiClient.post<AssetBalanceResponse>(`/api/assets/assets/${assetId}/balance`, data),
 
-  confirmAsset: (assetId: string) => apiClient.post(`/api/assets/assets/${assetId}/confirm`, {}),
+  confirmAsset: (assetId: string) =>
+    apiClient.post<AssetResponse>(`/api/assets/assets/${assetId}/confirm`, {}),
 
   listAccountsByType: (type: AccountType, opts: { includeDisposed?: boolean } = {}) =>
     apiClient.get<AccountItem[]>(
@@ -77,18 +83,18 @@ export const assetsApiService = {
     ),
 
   createAccount: (data: CreateAccountInput) =>
-    apiClient.post<AccountItem>("/api/assets/accounts", data),
+    apiClient.post<AccountResponse>("/api/assets/accounts", data),
 
   updateAccount: (accountId: string, data: UpdateAccountInput) =>
-    apiClient.patch<AccountItem>(`/api/assets/accounts/${accountId}`, data),
+    apiClient.patch<AccountResponse>(`/api/assets/accounts/${accountId}`, data),
 
-  deleteAccount: (accountId: string) => apiClient.delete(`/api/assets/accounts/${accountId}`),
+  deleteAccount: (accountId: string) => apiClient.delete<void>(`/api/assets/accounts/${accountId}`),
 
   recordAccountBalance: (accountId: string, data: RecordAccountBalanceInput) =>
-    apiClient.post(`/api/assets/accounts/${accountId}/balance`, data),
+    apiClient.post<AccountBalanceResponse>(`/api/assets/accounts/${accountId}/balance`, data),
 
   confirmAccount: (accountId: string) =>
-    apiClient.post(`/api/assets/accounts/${accountId}/confirm`, {}),
+    apiClient.post<AccountResponse>(`/api/assets/accounts/${accountId}/confirm`, {}),
 };
 
 export async function getIsaAllowance(): Promise<IsaAllowanceSummary> {

@@ -42,7 +42,7 @@ export function SettingsLeftPanel({
       <div className="shrink-0">
         <PageHeader title={title} contextName={contextName} />
         {subLabel && (
-          <p className="px-4 -mt-2 pb-3 text-xs font-medium text-foreground/40">{subLabel}</p>
+          <p className="px-4 -mt-2 pb-3 text-xs font-medium text-text-tertiary">{subLabel}</p>
         )}
       </div>
       <nav aria-label="Settings sections" className="flex-1 min-h-0 overflow-y-auto">
@@ -72,8 +72,8 @@ export function SettingsLeftPanel({
         ))}
       </nav>
       <div className="shrink-0 border-t border-foreground/10 px-4 py-3 flex justify-between text-sm">
-        <span className="text-foreground/40">finplan</span>
-        <span className="font-numeric text-xs text-foreground/30">v{version}</span>
+        <span className="text-text-tertiary">finplan</span>
+        <span className="font-numeric text-xs text-text-tertiary">v{version}</span>
       </div>
     </div>
   );

@@ -45,11 +45,13 @@ mock.module("../services/audit.service.js", () => ({
   audited: async ({ mutation }: any) => mutation(prismaMock),
   auditEventTx: async (tx: any, entry: any) => tx.auditLog.create({ data: entry }),
   computeDiff: () => [],
+  actorFields: (ctx: object) => ctx,
 }));
 mock.module("../services/audit.service", () => ({
   audited: async ({ mutation }: any) => mutation(prismaMock),
   auditEventTx: async (tx: any, entry: any) => tx.auditLog.create({ data: entry }),
   computeDiff: () => [],
+  actorFields: (ctx: object) => ctx,
 }));
 
 const { cashflowRoutes } = await import("./cashflow.routes.js");

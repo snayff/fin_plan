@@ -49,11 +49,11 @@ export default function WelcomePage() {
     if (!name.trim()) return;
     setSaving(true);
     try {
-      const { household } = await householdService.createHousehold(name.trim());
+      const household = await householdService.createHousehold(name.trim());
       await householdService.switchHousehold(household.id);
       // Refresh user to get updated activeHouseholdId
       if (accessToken) {
-        const { user: refreshed } = await authService.getCurrentUser(accessToken);
+        const refreshed = await authService.getCurrentUser(accessToken);
         setUser(refreshed, accessToken);
       }
       purgeStaleQueries(qc);

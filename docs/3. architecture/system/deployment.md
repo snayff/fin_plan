@@ -2,7 +2,7 @@
 
 ## Overview
 
-Finplan deploys to a self-hosted Coolify instance via GitHub Actions. Deployments are triggered automatically on push to the production branch after the CI check jobs pass.
+Finplan deploys to a self-hosted Coolify instance via GitHub Actions. The deploy job is **currently disabled** (see [CI Workflow](#ci-workflow-ciyml-deploy-job) below); when enabled, it runs on push to the production branch after the CI check jobs pass.
 
 Concrete deployment values (server address, SSH user, internal service ports, webhook URLs, `authorized_keys` contents) are **not** stored in this repository — it is public. They live in the private deployment runbook alongside the other infrastructure credentials. Placeholders such as `<DEPLOY_USER>` below refer to entries in that runbook.
 
@@ -73,12 +73,23 @@ The server's SSH host key is stored in `COOLIFY_HOST_KEY` and written to `known_
 
 ## CI Workflow (`ci.yml` deploy job)
 
+> **Currently disabled.** The job is set to `if: false` until the self-hosted runner in `docs/4. planning/_future/ci-self-hosted-runner/plan.md` lands. Re-enabling it means restoring the condition shown below.
+
 ```yaml
 deploy:
   name: Deploy to Coolify
   runs-on: ubuntu-latest
   if: github.event_name == 'push' && github.ref == 'refs/heads/production'
-  needs: [lint-and-typecheck, test, check-compile, security-audit]
+  needs:
+    [
+      lint-and-typecheck,
+      test,
+      check-compile,
+      security-audit,
+      privacy-scan,
+      frontend-perf-size,
+      frontend-perf-lhci,
+    ]
   environment: PROD
 
   steps:
@@ -93,7 +104,7 @@ deploy:
       run: ssh -i ~/.ssh/deploy_key -o ConnectTimeout=10 "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}"
 ```
 
-The `needs:` list gates the deploy on the lint/type-check, test, compile, and dependency-audit jobs — a direct push to the production branch cannot deploy unless those jobs pass on that push.
+When the job is re-enabled, the `needs:` list gates the deploy on every check job (lint/type-check, test, compile, dependency audit, privacy scan, bundle size and Lighthouse) — a direct push to the production branch cannot deploy unless those jobs pass on that push.
 
 ## If You Need to Rotate the Key
 

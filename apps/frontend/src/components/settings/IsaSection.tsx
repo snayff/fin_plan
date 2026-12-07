@@ -1,3 +1,4 @@
+import { SETTINGS_DEFAULTS } from "@finplan/shared";
 import { Input } from "@/components/ui/input";
 import { useSettings, useUpdateSettings } from "@/hooks/useSettings";
 import { useAutoSave } from "@/hooks/useAutoSave";
@@ -10,7 +11,7 @@ export function IsaSection() {
   const updateSettings = useUpdateSettings();
 
   const { value, setValue, status, errorMessage } = useAutoSave<number>({
-    initialValue: settings?.isaAnnualLimit ?? 20000,
+    initialValue: settings?.isaAnnualLimit ?? SETTINGS_DEFAULTS.isaAnnualLimit,
     onSave: async (next) => {
       await updateSettings.mutateAsync({ isaAnnualLimit: next });
     },

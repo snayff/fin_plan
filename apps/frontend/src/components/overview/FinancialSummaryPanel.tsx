@@ -6,6 +6,7 @@ import { TierSummaryCard } from "./TierSummaryCard";
 import { WaterfallSankey } from "./WaterfallSankey";
 import { TierDoughnut } from "./TierDoughnut";
 import { extractDrillItems } from "@/utils/doughnutData";
+import { committedTotal } from "@finplan/shared";
 import type { WaterfallSummary } from "@finplan/shared";
 
 interface FinancialSummaryPanelProps {
@@ -95,11 +96,11 @@ export function FinancialSummaryPanel({
         className="flex h-full items-center justify-center"
       >
         <div className="text-center">
-          <p className="text-sm text-foreground/40 mb-2">Could not load summary</p>
+          <p className="text-sm text-text-tertiary mb-2">Could not load summary</p>
           <button
             type="button"
             onClick={() => void refetch()}
-            className="text-xs text-foreground/30 hover:text-foreground/50 underline"
+            className="text-xs text-text-tertiary hover:text-foreground/50 underline"
           >
             Retry
           </button>
@@ -142,10 +143,7 @@ export function FinancialSummaryPanel({
                 <p className="label-detail mb-2 text-tier-committed">Committed</p>
                 <TierDoughnut
                   tier="committed"
-                  tierTotal={
-                    waterfallSummary.committed.monthlyTotal +
-                    waterfallSummary.committed.monthlyAvg12
-                  }
+                  tierTotal={committedTotal(waterfallSummary.committed)}
                   subcategories={waterfallSummary.committed.bySubcategory}
                   items={committedItems}
                   isSnapshot={isSnapshot}

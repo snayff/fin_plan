@@ -9,7 +9,6 @@ mock.module("../config/database", () => ({
 mock.module("../utils/password", () => ({
   hashPassword: mock(() => Promise.resolve("$2b$12$newHashedValue")),
   verifyPassword: mock(() => Promise.resolve(true)),
-  MAX_PASSWORD_LENGTH: 128,
   TIMING_EQUALIZATION_HASH: "$2b$12$mockedTimingEqualizationHash",
 }));
 
@@ -95,7 +94,11 @@ describe("authService.createPasswordResetToken", () => {
 
     const result = await authService.createPasswordResetToken("USER@test.com");
 
-    expect(result).toEqual({ token: "signed-reset-token", email: "user@test.com" });
+    expect(result).toEqual({
+      token: "signed-reset-token",
+      email: "user@test.com",
+      userId: "user-1",
+    });
     expect(generatePasswordResetToken).toHaveBeenCalledWith("user-1", "$2b$12$h");
   });
 

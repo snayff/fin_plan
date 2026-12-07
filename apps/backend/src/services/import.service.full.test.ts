@@ -5,11 +5,13 @@ import { buildMember } from "../test/fixtures";
 mock.module("../config/database", () => ({ prisma: prismaMock }));
 mock.module("./export.service", () => ({
   exportService: {
-    exportHousehold: mock(() => Promise.resolve({ household: { name: "Backup" } })),
+    buildExport: mock(() => Promise.resolve({ household: { name: "Backup" } })),
   },
 }));
 
 import { importService } from "./import.service";
+
+const TEST_CTX = { householdId: "household-1", actorId: "u1", actorName: "Tester" };
 
 const ISO = "2026-01-01T00:00:00.000Z";
 
@@ -240,10 +242,24 @@ describe("importService.importHousehold — full create_new restore", () => {
     );
   });
 
-  it("skips the audit row when no ctx is supplied", async () => {
+  it("writes one IMPORT_DATA audit row under the new household", async () => {
     wireCreateMocks();
-    await importService.importHousehold("ignored", "u1", fullExport(), "create_new");
-    expect(prismaMock.auditLog.create).not.toHaveBeenCalled();
+    const result = await importService.importHousehold(
+      "ignored",
+      "u1",
+      fullExport(),
+      "create_new",
+      TEST_CTX
+    );
+    const rows = (prismaMock.auditLog.create.mock.calls as any[]).map((c) => c[0].data);
+    expect(rows).toEqual([
+      expect.objectContaining({
+        action: "IMPORT_DATA",
+        householdId: result.householdId,
+        resourceId: result.householdId,
+        actorId: "u1",
+      }),
+    ]);
   });
 
   it("throws when a waterfall history entry references an unknown item", async () => {
@@ -253,7 +269,7 @@ describe("importService.importHousehold — full create_new restore", () => {
       { itemType: "income_source", itemName: "Ghost", value: 1, recordedAt: ISO },
     ];
     await expect(
-      importService.importHousehold("ignored", "u1", envelope, "create_new")
+      importService.importHousehold("ignored", "u1", envelope, "create_new", TEST_CTX)
     ).rejects.toThrow(/no matching item/);
   });
 
@@ -274,7 +290,7 @@ describe("importService.importHousehold — full create_new restore", () => {
       },
     ];
     await expect(
-      importService.importHousehold("ignored", "u1", envelope, "create_new")
+      importService.importHousehold("ignored", "u1", envelope, "create_new", TEST_CTX)
     ).rejects.toThrow(/unknown person/);
   });
 });
@@ -295,7 +311,8 @@ describe("importService.importHousehold — overwrite restore", () => {
       "hh-existing",
       "u1",
       fullExport(),
-      "overwrite"
+      "overwrite",
+      TEST_CTX
     );
 
     expect(result).toMatchObject({

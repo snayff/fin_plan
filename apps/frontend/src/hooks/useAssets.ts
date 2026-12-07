@@ -6,17 +6,10 @@ import {
   type BalanceOwnerKind,
 } from "../services/assets.service.js";
 import { showError } from "@/lib/toast";
+import { accountTypeSchema } from "@finplan/shared";
 import type { AssetType, AccountType } from "@finplan/shared";
 import { queryKeys, ISA_ALLOWANCE_KEY } from "./queryKeys.js";
 import { invalidateAssetDependents } from "./invalidation.js";
-
-const ALL_ACCOUNT_TYPES: AccountType[] = [
-  "Current",
-  "Savings",
-  "Pension",
-  "StocksAndShares",
-  "Other",
-];
 
 /**
  * Re-exported for existing consumers. Sourced from the central `queryKeys`
@@ -227,7 +220,7 @@ export function useConfirmAsset() {
  */
 export function useAllAccounts(): { data: AccountItem[]; isLoading: boolean } {
   const queries = useQueries({
-    queries: ALL_ACCOUNT_TYPES.map((type) => ({
+    queries: accountTypeSchema.options.map((type) => ({
       queryKey: ASSETS_QUERY_KEYS.accountsByType(type),
       queryFn: () => assetsApiService.listAccountsByType(type),
     })),

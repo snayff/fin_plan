@@ -1,10 +1,5 @@
 import { prisma } from "../config/database";
-import {
-  hashPassword,
-  verifyPassword,
-  MAX_PASSWORD_LENGTH,
-  TIMING_EQUALIZATION_HASH,
-} from "../utils/password";
+import { hashPassword, verifyPassword, TIMING_EQUALIZATION_HASH } from "../utils/password";
 import {
   generateAccessToken,
   generateRefreshToken,
@@ -17,12 +12,7 @@ import {
   verifyPasswordResetToken,
   peekPasswordResetTokenUserId,
 } from "../utils/password-reset-token";
-import {
-  AuthenticationError,
-  ConflictError,
-  NotFoundError,
-  ValidationError,
-} from "../utils/errors";
+import { AuthenticationError, NotFoundError, ValidationError } from "../utils/errors";
 import { Prisma } from "@prisma/client";
 
 import type { User } from "@prisma/client";
@@ -39,10 +29,32 @@ export interface LoginInput {
   rememberMe?: boolean;
 }
 
+export type PublicUser = Omit<User, "passwordHash" | "twoFactorSecret" | "twoFactorEnabled">;
+
 export interface AuthResponse {
-  user: Omit<User, "passwordHash" | "twoFactorSecret" | "twoFactorEnabled">;
+  user: PublicUser;
   accessToken: string;
   refreshToken: string;
+}
+
+export interface SessionOptions {
+  rememberMe: boolean;
+  ipAddress?: string;
+  userAgent?: string;
+}
+
+/** Generic failure for every registration path, so it never confirms an account exists. */
+export const REGISTRATION_FAILED = "Registration failed";
+
+/** Strip credential and 2FA fields: the only user shape that leaves the API. */
+export function toPublicUser(user: User): PublicUser {
+  const {
+    passwordHash: _passwordHash,
+    twoFactorSecret: _twoFactorSecret,
+    twoFactorEnabled: _twoFactorEnabled,
+    ...publicUser
+  } = user;
+  return publicUser;
 }
 
 const IDLE_SESSION_TIMEOUT_MS = 7 * 24 * 60 * 60 * 1000;
@@ -67,38 +79,16 @@ export const authService = {
   async register(input: RegisterInput): Promise<AuthResponse> {
     const { email, password, name } = input;
 
-    // Validate input
-    if (!email || !password || !name) {
-      throw new ValidationError("Email, password, and name are required");
-    }
+    // Hash before the existence check so both outcomes cost the same.
+    const passwordHash = await hashPassword(password);
 
-    // Validate email format
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
-      throw new ValidationError("Invalid email format");
-    }
-
-    // Validate password strength (minimum 12 characters)
-    if (password.length < 12) {
-      throw new ValidationError("Password must be at least 12 characters long");
-    }
-
-    // Bound password length (bcrypt input limit)
-    if (password.length > MAX_PASSWORD_LENGTH) {
-      throw new ValidationError(`Password must be at most ${MAX_PASSWORD_LENGTH} characters long`);
-    }
-
-    // Check if user already exists
     const existingUser = await prisma.user.findUnique({
       where: { email: email.toLowerCase() },
     });
 
     if (existingUser) {
-      throw new ConflictError("Registration could not be completed. Please try again or log in.");
+      throw new ValidationError(REGISTRATION_FAILED);
     }
-
-    // Hash password
-    const passwordHash = await hashPassword(password);
 
     // Create user with default preferences
     const user = await prisma.user.create({
@@ -115,38 +105,39 @@ export const authService = {
       },
     });
 
-    // Generate tokens — user starts with no household (created via WelcomePage)
+    // User starts with no household (created via WelcomePage)
+    const tokens = await this.issueSession(user, { rememberMe: false });
+    return { user: toPublicUser(user), ...tokens };
+  },
+
+  /**
+   * Start a new session for an authenticated user: a fresh access token and a
+   * refresh token in a new family. Every flow that signs a user in (register,
+   * login, invite accept) issues its session here, so lifetimes and
+   * remember-me are recorded the same way everywhere.
+   */
+  async issueSession(
+    user: Pick<User, "id" | "email">,
+    { rememberMe, ipAddress, userAgent }: SessionOptions
+  ): Promise<{ accessToken: string; refreshToken: string }> {
     const accessToken = generateAccessToken({ userId: user.id, email: user.email });
     const refreshToken = generateRefreshToken({ userId: user.id });
 
-    // Store refresh token with family tracking
-    const now = new Date();
-    const { expiresAt, sessionExpiresAt } = calculateSessionExpiries(now);
-    const familyId = generateTokenFamily();
+    const { expiresAt, sessionExpiresAt } = calculateSessionExpiries(new Date());
     await prisma.refreshToken.create({
       data: {
         userId: user.id,
         tokenHash: hashToken(refreshToken),
-        familyId,
+        familyId: generateTokenFamily(),
         expiresAt,
         sessionExpiresAt,
-        rememberMe: false,
+        rememberMe,
+        ipAddress,
+        userAgent,
       },
     });
 
-    // Remove password hash from response
-    const {
-      passwordHash: _,
-      twoFactorSecret: _2,
-      twoFactorEnabled: _3,
-      ...userWithoutPassword
-    } = user;
-
-    return {
-      user: userWithoutPassword,
-      accessToken,
-      refreshToken,
-    };
+    return { accessToken, refreshToken };
   },
 
   /**
@@ -156,11 +147,6 @@ export const authService = {
     input: LoginInput & { ipAddress?: string; userAgent?: string }
   ): Promise<AuthResponse> {
     const { email, password, rememberMe = false, ipAddress, userAgent } = input;
-
-    // Validate input
-    if (!email || !password) {
-      throw new ValidationError("Email and password are required");
-    }
 
     // Find user
     const user = await prisma.user.findUnique({
@@ -181,63 +167,22 @@ export const authService = {
       throw new AuthenticationError("Invalid credentials");
     }
 
-    // Generate tokens
-    const accessToken = generateAccessToken({ userId: user.id, email: user.email });
-    const refreshToken = generateRefreshToken({ userId: user.id });
-
-    // Store refresh token with family tracking
-    const now = new Date();
-    const { expiresAt, sessionExpiresAt } = calculateSessionExpiries(now);
-    const familyId = generateTokenFamily();
-    await prisma.refreshToken.create({
-      data: {
-        userId: user.id,
-        tokenHash: hashToken(refreshToken),
-        familyId,
-        expiresAt,
-        sessionExpiresAt,
-        rememberMe: Boolean(rememberMe),
-        ipAddress,
-        userAgent,
-      },
+    const tokens = await this.issueSession(user, {
+      rememberMe: Boolean(rememberMe),
+      ipAddress,
+      userAgent,
     });
-
-    // Remove password hash from response
-    const {
-      passwordHash: _,
-      twoFactorSecret: _2,
-      twoFactorEnabled: _3,
-      ...userWithoutPassword
-    } = user;
-
-    return {
-      user: userWithoutPassword,
-      accessToken,
-      refreshToken,
-    };
+    return { user: toPublicUser(user), ...tokens };
   },
 
   /**
    * Find user by ID
    */
-  async findUserById(
-    userId: string
-  ): Promise<Omit<User, "passwordHash" | "twoFactorSecret" | "twoFactorEnabled"> | null> {
+  async findUserById(userId: string): Promise<PublicUser | null> {
     const user = await prisma.user.findUnique({
       where: { id: userId },
     });
-
-    if (!user) {
-      return null;
-    }
-
-    const {
-      passwordHash: _,
-      twoFactorSecret: _2,
-      twoFactorEnabled: _3,
-      ...userWithoutPassword
-    } = user;
-    return userWithoutPassword;
+    return user ? toPublicUser(user) : null;
   },
 
   /**
@@ -252,22 +197,13 @@ export const authService = {
   /**
    * Update user display name
    */
-  async updateUserName(
-    userId: string,
-    name: string
-  ): Promise<Omit<User, "passwordHash" | "twoFactorSecret" | "twoFactorEnabled">> {
+  async updateUserName(userId: string, name: string): Promise<PublicUser> {
     try {
       const user = await prisma.user.update({
         where: { id: userId },
         data: { name },
       });
-      const {
-        passwordHash: _,
-        twoFactorSecret: _2,
-        twoFactorEnabled: _3,
-        ...userWithoutPassword
-      } = user;
-      return userWithoutPassword;
+      return toPublicUser(user);
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
         throw new NotFoundError("User not found");
@@ -449,13 +385,6 @@ export const authService = {
       throw new AuthenticationError("Current password is incorrect");
     }
 
-    if (newPassword.length < 12) {
-      throw new ValidationError("Password must be at least 12 characters long");
-    }
-    if (newPassword.length > MAX_PASSWORD_LENGTH) {
-      throw new ValidationError(`Password must be at most ${MAX_PASSWORD_LENGTH} characters long`);
-    }
-
     const passwordHash = await hashPassword(newPassword);
     await prisma.user.update({
       where: { id: userId },
@@ -475,7 +404,9 @@ export const authService = {
    * bound to a fingerprint of the current password hash, so it stops validating
    * the moment the password changes.
    */
-  async createPasswordResetToken(email: string): Promise<{ token: string; email: string } | null> {
+  async createPasswordResetToken(
+    email: string
+  ): Promise<{ token: string; email: string; userId: string } | null> {
     const user = await prisma.user.findUnique({
       where: { email: email.toLowerCase() },
     });
@@ -484,7 +415,7 @@ export const authService = {
     }
 
     const token = generatePasswordResetToken(user.id, user.passwordHash);
-    return { token, email: user.email };
+    return { token, email: user.email, userId: user.id };
   },
 
   /**
@@ -514,13 +445,6 @@ export const authService = {
     const verified = verifyPasswordResetToken(token, user.passwordHash);
     if (!verified || verified.userId !== user.id) {
       throw genericError;
-    }
-
-    if (newPassword.length < 12) {
-      throw new ValidationError("Password must be at least 12 characters long");
-    }
-    if (newPassword.length > MAX_PASSWORD_LENGTH) {
-      throw new ValidationError(`Password must be at most ${MAX_PASSWORD_LENGTH} characters long`);
     }
 
     const passwordHash = await hashPassword(newPassword);
@@ -581,17 +505,5 @@ export const authService = {
       data: { isRevoked: true },
     });
     return result.count > 0;
-  },
-
-  /**
-   * Clean up expired refresh tokens (housekeeping)
-   */
-  async cleanupExpiredTokens(): Promise<number> {
-    const result = await prisma.refreshToken.deleteMany({
-      where: {
-        OR: [{ expiresAt: { lt: new Date() } }, { sessionExpiresAt: { lt: new Date() } }],
-      },
-    });
-    return result.count;
   },
 };

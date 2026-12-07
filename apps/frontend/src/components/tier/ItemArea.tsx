@@ -11,7 +11,7 @@ import { GhostedListEmpty } from "@/components/ui/GhostedListEmpty";
 import { getEmptyStateCopy } from "./emptyStateCopy";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { useCreateItem, useDeleteItem, type TierItemRow } from "@/hooks/useWaterfall";
-import { toGBP, toMonthlyAmount } from "@finplan/shared";
+import { sumMonthly, toMonthlyAmount } from "@finplan/shared";
 import type { ItemLifecycleState } from "@finplan/shared";
 import { AnimatedCurrency } from "@/components/common/AnimatedCurrency";
 import type { TierConfig, TierKey } from "./tierConfig";
@@ -137,9 +137,7 @@ export default function ItemArea({
   }, [filteredItems, sortField, sortDir, recentlyAddedItemId]);
 
   // Monthly-equivalent total
-  const total = items.reduce((sum, item) => {
-    return sum + toMonthlyAmount(item.amount, item.spendType);
-  }, 0);
+  const total = sumMonthly(items, (item) => item.spendType);
 
   const deletingItem = items.find((it) => it.id === deletingItemId);
 
@@ -173,13 +171,13 @@ export default function ItemArea({
           )}
           <h2 className="font-heading text-base font-bold text-foreground">{subcategory.name}</h2>
           {lockedManager && (
-            <Lock className="h-3.5 w-3.5 text-foreground/40" aria-label="Synced subcategory" />
+            <Lock className="h-3.5 w-3.5 text-text-tertiary" aria-label="Synced subcategory" />
           )}
-          <span className="text-xs text-foreground/40">
+          <span className="text-xs text-text-tertiary">
             {items.length} {items.length === 1 ? "item" : "items"}
           </span>
           <span className={`font-numeric text-sm ${config.textClass}`}>
-            <AnimatedCurrency value={toGBP(total)} />
+            <AnimatedCurrency value={total} />
           </span>
         </div>
         <div className="flex items-center gap-1.5">
@@ -240,7 +238,7 @@ export default function ItemArea({
                 setSortDir(sortDir === "asc" ? "desc" : "asc");
                 setRecentlyAddedItemId(null);
               }}
-              className="text-foreground/40 hover:text-foreground/70 transition-colors text-xs w-5 h-5 flex items-center justify-center"
+              className="text-text-tertiary hover:text-foreground/70 transition-colors text-xs w-5 h-5 flex items-center justify-center"
               title={sortDir === "asc" ? "Ascending" : "Descending"}
             >
               {sortDir === "asc" ? "↑" : "↓"}

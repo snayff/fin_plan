@@ -1,3 +1,4 @@
+import { NEW_PASSWORD_MIN } from "@finplan/shared";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { authService } from "../../services/auth.service";
@@ -32,8 +33,8 @@ export default function ResetPasswordPage() {
       setError("Passwords do not match");
       return;
     }
-    if (password.length < 12) {
-      setError("Password must be at least 12 characters");
+    if (password.length < NEW_PASSWORD_MIN) {
+      setError(`Password must be at least ${NEW_PASSWORD_MIN} characters`);
       return;
     }
 
@@ -90,7 +91,7 @@ export default function ResetPasswordPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="mt-1"
-                  placeholder="Min. 12 characters"
+                  placeholder={`Min. ${NEW_PASSWORD_MIN} characters`}
                 />
               </div>
 

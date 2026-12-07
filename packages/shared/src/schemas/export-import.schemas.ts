@@ -1,5 +1,15 @@
 import { z } from "zod";
-import { IncomeFrequencyEnum, SpendTypeEnum } from "./waterfall.schemas";
+import {
+  IncomeFrequencyEnum,
+  IncomeTypeEnum,
+  PeriodItemTypeEnum,
+  SpendTypeEnum,
+  WaterfallTierEnum,
+} from "./waterfall.schemas";
+import { HouseholdRoleEnum } from "./household.schemas";
+import { accountTypeSchema, assetTypeSchema } from "./assets.schemas";
+import { PurchasePriorityEnum, PurchaseStatusEnum } from "./planner.schemas";
+import { GiftAllocationStatusEnum, GiftDateTypeEnum, GiftPlannerModeEnum } from "./gifts.schemas";
 import { MONEY_MAX, boundedDate } from "./common.schemas";
 
 const CURRENT_SCHEMA_VERSION = 2;
@@ -15,13 +25,13 @@ const importSortOrder = z.number().int().min(-1_000_000).max(1_000_000);
 
 const exportMemberSchema = z.object({
   name: importName,
-  role: z.enum(["owner", "admin", "member"]),
+  role: HouseholdRoleEnum,
   dateOfBirth: z.string().datetime().nullable().optional(),
   retirementYear: importYear.nullable().optional(),
 });
 
 const exportSubcategorySchema = z.object({
-  tier: z.enum(["income", "committed", "discretionary"]),
+  tier: WaterfallTierEnum,
   name: importName,
   sortOrder: importSortOrder,
   isLocked: z.boolean(),
@@ -33,7 +43,7 @@ const exportIncomeSourceSchema = z.object({
   subcategoryName: importName,
   name: importName,
   frequency: IncomeFrequencyEnum,
-  incomeType: z.enum(["salary", "dividends", "freelance", "rental", "benefits", "other"]),
+  incomeType: IncomeTypeEnum,
   dueDate: boundedDate,
   ownerName: importName.nullable().optional(),
   sortOrder: importSortOrder,
@@ -88,7 +98,7 @@ const exportDiscretionaryItemSchema = z.object({
 });
 
 const exportItemAmountPeriodSchema = z.object({
-  itemType: z.enum(["income_source", "committed_item", "discretionary_item"]),
+  itemType: PeriodItemTypeEnum,
   itemName: importName,
   startDate: z.string().max(40),
   endDate: z.string().max(40).nullable().optional(),
@@ -97,7 +107,7 @@ const exportItemAmountPeriodSchema = z.object({
 });
 
 const exportWaterfallHistorySchema = z.object({
-  itemType: z.enum(["income_source", "committed_item", "discretionary_item"]),
+  itemType: PeriodItemTypeEnum,
   itemName: importName,
   value: importMoney,
   recordedAt: z.string().datetime(),
@@ -105,7 +115,7 @@ const exportWaterfallHistorySchema = z.object({
 
 const exportAssetSchema = z.object({
   name: importName,
-  type: z.enum(["Property", "Vehicle", "Other"]),
+  type: assetTypeSchema,
   ownerName: importName.nullable().optional(),
   growthRatePct: z.number().finite().min(-100).max(100).nullable().optional(),
   lastReviewedAt: z.string().datetime().nullable().optional(),
@@ -120,7 +130,7 @@ const exportAssetSchema = z.object({
 
 const exportAccountSchema = z.object({
   name: importName,
-  type: z.enum(["Current", "Savings", "Pension", "StocksAndShares", "Other"]),
+  type: accountTypeSchema,
   ownerName: importName.nullable().optional(),
   growthRatePct: z.number().finite().min(-100).max(100).nullable().optional(),
   isCashflowLinked: z.boolean().default(false),
@@ -140,11 +150,11 @@ const exportPurchaseItemSchema = z.object({
   yearAdded: importYear,
   name: importName,
   estimatedCost: importMoney,
-  priority: z.enum(["lowest", "low", "medium", "high"]),
+  priority: PurchasePriorityEnum,
   scheduledThisYear: z.boolean(),
   fundingSources: z.array(z.string().max(100)).max(50),
   fundingAccountId: z.string().max(64).nullable().optional(),
-  status: z.enum(["not_started", "in_progress", "done"]),
+  status: PurchaseStatusEnum,
   reason: importNotes.nullable().optional(),
   comment: importNotes.nullable().optional(),
 });
@@ -164,7 +174,7 @@ const exportGiftPersonSchemaV2 = z.object({
 
 const exportGiftEventSchemaV2 = z.object({
   name: importName,
-  dateType: z.enum(["shared", "personal"]),
+  dateType: GiftDateTypeEnum,
   dateMonth: z.number().int().min(1).max(12).nullable().optional(),
   dateDay: z.number().int().min(1).max(31).nullable().optional(),
   isLocked: z.boolean(),
@@ -177,14 +187,14 @@ const exportGiftAllocationSchemaV2 = z.object({
   year: importYear,
   planned: importMoney,
   spent: importMoney.nullable().optional(),
-  status: z.enum(["planned", "bought", "skipped"]),
+  status: GiftAllocationStatusEnum,
   notes: importNotes.nullable().optional(),
   dateMonth: z.number().int().min(1).max(12).nullable().optional(),
   dateDay: z.number().int().min(1).max(31).nullable().optional(),
 });
 
 const exportGiftPlannerSettingsSchemaV2 = z.object({
-  mode: z.enum(["synced", "independent"]),
+  mode: GiftPlannerModeEnum,
   syncedDiscretionaryItemId: z.string().max(64).nullable(),
 });
 

@@ -4,6 +4,8 @@ import { prismaMock, resetPrismaMocks } from "../test/mocks/prisma";
 mock.module("../config/database", () => ({ prisma: prismaMock }));
 
 import { importService } from "./import.service";
+
+const TEST_CTX = { householdId: "household-1", actorId: "u1", actorName: "Tester" };
 import { AuthorizationError, NotFoundError, ValidationError } from "../utils/errors";
 
 beforeEach(() => resetPrismaMocks());
@@ -22,9 +24,16 @@ describe("importService.validateImportData — duplicate members", () => {
 describe("importService.restoreFromBackup — guards", () => {
   const owner = { id: "m-1", householdId: "hh-1", userId: "u-1", role: "owner" } as any;
 
-  it("rejects callers who are not the household owner", async () => {
+  it("masks a non-member caller as not found", async () => {
     prismaMock.member.findFirst.mockResolvedValue(null);
-    await expect(importService.restoreFromBackup("hh-1", "u-1", "b-1")).rejects.toThrow(
+    await expect(importService.restoreFromBackup("hh-1", "u-1", "b-1", TEST_CTX)).rejects.toThrow(
+      NotFoundError
+    );
+  });
+
+  it("rejects members who are not the household owner", async () => {
+    prismaMock.member.findFirst.mockResolvedValue({ ...owner, role: "admin" });
+    await expect(importService.restoreFromBackup("hh-1", "u-1", "b-1", TEST_CTX)).rejects.toThrow(
       AuthorizationError
     );
   });
@@ -32,7 +41,7 @@ describe("importService.restoreFromBackup — guards", () => {
   it("throws NotFoundError when the backup does not exist", async () => {
     prismaMock.member.findFirst.mockResolvedValue(owner);
     prismaMock.importBackup.findUnique.mockResolvedValue(null);
-    await expect(importService.restoreFromBackup("hh-1", "u-1", "b-1")).rejects.toThrow(
+    await expect(importService.restoreFromBackup("hh-1", "u-1", "b-1", TEST_CTX)).rejects.toThrow(
       NotFoundError
     );
   });
@@ -45,7 +54,7 @@ describe("importService.restoreFromBackup — guards", () => {
       expiresAt: new Date(Date.now() + 1000),
       data: {},
     } as any);
-    await expect(importService.restoreFromBackup("hh-1", "u-1", "b-1")).rejects.toThrow(
+    await expect(importService.restoreFromBackup("hh-1", "u-1", "b-1", TEST_CTX)).rejects.toThrow(
       NotFoundError
     );
   });
@@ -58,7 +67,7 @@ describe("importService.restoreFromBackup — guards", () => {
       expiresAt: new Date(Date.now() - 1000),
       data: {},
     } as any);
-    await expect(importService.restoreFromBackup("hh-1", "u-1", "b-1")).rejects.toThrow(
+    await expect(importService.restoreFromBackup("hh-1", "u-1", "b-1", TEST_CTX)).rejects.toThrow(
       ValidationError
     );
   });

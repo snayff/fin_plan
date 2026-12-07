@@ -23,7 +23,8 @@ import {
   createMemberSchema,
 } from "../household.schemas";
 import { createGiftPersonSchema } from "../gifts.schemas";
-import { MONEY_MAX, NAME_MAX, NOTES_MAX } from "../common.schemas";
+import { NAME_MAX, NOTES_MAX } from "../../constants";
+import { MONEY_MAX } from "../common.schemas";
 
 const NON_FINITE = [Infinity, -Infinity, NaN, 1e308];
 

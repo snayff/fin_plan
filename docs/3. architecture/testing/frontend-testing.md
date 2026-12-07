@@ -6,15 +6,14 @@
 
 **Files:** `*.test.tsx` beside the component or page
 
-**Snippet:**
+**Snippet** (illustrative — `MyPage`, its test id and its error text stand in for a real page):
 
 ```typescript
 import { describe, it, expect, mock } from "bun:test";
 import { screen } from "@testing-library/react";
 import { renderWithProviders } from "@/test/helpers/render";
-import { setAuthenticated } from "@/test/helpers/auth";
-import { mockUser } from "@/test/msw/handlers";
-import { WaterfallPage } from "./WaterfallPage";
+import { setAuthenticated, mockUser } from "@/test/helpers/auth";
+import { MyPage } from "./MyPage";
 
 // Mock hooks when you want to control exact data or avoid real queries
 mock.module("@/hooks/useWaterfall", () => ({
@@ -25,10 +24,10 @@ mock.module("@/hooks/useWaterfall", () => ({
   }),
 }));
 
-describe("WaterfallPage", () => {
+describe("MyPage", () => {
   it("shows loading state", () => {
     setAuthenticated(mockUser, "test-token");
-    renderWithProviders(<WaterfallPage />);
+    renderWithProviders(<MyPage />);
     expect(screen.getByTestId("loading")).toBeTruthy();
   });
 
@@ -37,13 +36,13 @@ describe("WaterfallPage", () => {
     mock.module("@/hooks/useWaterfall", () => ({
       useWaterfallSummary: () => ({ data: undefined, isLoading: false, isError: true }),
     }));
-    renderWithProviders(<WaterfallPage />);
+    renderWithProviders(<MyPage />);
     expect(screen.getByText("Failed to load")).toBeTruthy();
   });
 });
 ```
 
-**Prefer mocking hooks over MSW** for component tests — it's faster and more explicit. Use MSW for service-layer tests where you want to test the full HTTP → parse → state cycle.
+**Prefer mocking hooks over MSW** for component tests — it's faster and more explicit. Use MSW for service-layer tests where you want to test the full HTTP → parse → state cycle. Any request a test does make must have a handler: the defaults cover every read route, and `mockRoute` declares the rest.
 
 ---
 
@@ -51,85 +50,50 @@ describe("WaterfallPage", () => {
 
 ### `apps/frontend/src/test/setup.ts`
 
-Global test setup — runs before every test file via `bunfig.toml`. It:
+Global test setup — preloaded before every test file, after `src/test/happydom.ts` (which registers the happy-dom globals). Both `bunfig.toml` and the isolated runner (`scripts/run-tests.ts`) pass these preloads. It:
 
-- Starts the MSW server (`beforeAll`)
+- Registers the `jest-dom` and `jest-axe` matchers
+- Starts the MSW server with `onUnhandledRequest: "error"` (`beforeAll`)
 - Resets handlers after each test (`afterEach`)
 - Clears DOM body (`afterEach`)
 - Resets `window.location.href` to prevent auth redirect bleed
 - Clears the API client's CSRF token cache
 - Resets the auth store to unauthenticated state
+- Fails the test if a request reached no MSW handler, or a handler threw (`afterEach`)
 - Closes MSW server (`afterAll`)
 
-### `apps/frontend/src/test/msw/handlers.ts`
+### `apps/frontend/src/test/msw/`
 
-All default mock handlers. Organised by route group:
+MSW is built from the shared API contract. The full guide is [api-contract.md](api-contract.md).
 
-| Group          | Routes                                                                       |
-| -------------- | ---------------------------------------------------------------------------- |
-| Auth           | CSRF, login, register, logout, refresh, `/api/auth/me`, sessions             |
-| Invites        | GET/POST `/api/auth/invite/:token`                                           |
-| Households     | GET/POST/PATCH `/api/households`, switch, invite, delete member/invite/leave |
-| Waterfall      | Summary, cashflow, CRUD income/committed/yearly/discretionary/savings        |
-| Wealth         | Summary, ISA allowance, CRUD accounts, valuation, history                    |
-| Settings       | GET/PATCH `/api/settings`                                                    |
-| Planner        | Purchases, year budget, gift persons/events, upcoming gifts, year records    |
-| Snapshots      | CRUD `/api/snapshots`                                                        |
-| Review session | CRUD `/api/review-session`                                                   |
-| Setup session  | CRUD `/api/setup-session`                                                    |
+- `contract.ts`: `mockRoute(key, body)` and `mockError(key, status, message)`. The body is checked against the route's schema.
+- `fixtures.ts`: wire-shaped fixtures for one household with one member and no data, plus item builders.
+- `handlers.ts`: defaults for every read route. Writes have no default.
+- `server.ts`: the server and `mswProblems`, the unhandled requests and failing handlers that `setup.ts` turns into test failures.
 
-**Exported fixtures** (importable in tests):
-
-```typescript
-import {
-  mockUser,
-  mockHousehold,
-  mockIncomeSource,
-  mockCommittedBill,
-  mockYearlyBill,
-  mockDiscretionaryCategory,
-  mockSavingsAllocation,
-  mockWaterfallSummary,
-  mockWealthAccount,
-  mockWealthSummary,
-  mockIsaAllowance,
-  mockSettings,
-  mockPurchaseItem,
-  mockGiftPerson,
-  mockSnapshot,
-} from "@/test/msw/handlers";
-```
-
-### `apps/frontend/src/test/msw/server.ts`
-
-MSW server instance. For per-test handler overrides:
+Per-test overrides go through `server.use(mockRoute(...))`, and the global setup resets them after each test:
 
 ```typescript
 import { server } from "@/test/msw/server";
-import { http, HttpResponse } from "msw";
+import { mockRoute } from "@/test/msw/contract";
+import { emptyWaterfallFixture } from "@/test/msw/fixtures";
 
-it("handles empty waterfall", () => {
+it("shows the surplus", () => {
   server.use(
-    http.get("/api/waterfall", () =>
-      HttpResponse.json({
-        income: { total: 0, monthly: [], annual: [], oneOff: [] },
-        committed: { monthlyTotal: 0, bills: [], yearlyBills: [] },
-        discretionary: { total: 0, categories: [], savings: { total: 0, allocations: [] } },
-        surplus: { amount: 0, percentOfIncome: 0 },
-      })
-    )
+    mockRoute("GET /api/waterfall", {
+      ...emptyWaterfallFixture,
+      surplus: { amount: 250, percentOfIncome: 10 },
+    })
   );
   // render component...
 });
 ```
 
-Per-test overrides are reset automatically after each test by the global setup.
-
 ### `apps/frontend/src/test/helpers/auth.ts`
 
 ```typescript
 import { setAuthenticated, setUnauthenticated } from "@/test/helpers/auth";
-import { mockUser } from "@/test/msw/handlers";
+import { mockUser } from "@/test/helpers/auth"; // the default GET /api/auth/me user
 
 // Set auth store to authenticated state (required for protected pages)
 setAuthenticated(mockUser, "test-token");
@@ -159,24 +123,10 @@ Wraps `QueryClient` + `MemoryRouter`. `retry: false`, `gcTime: 0` — prevents b
 2. Call `setAuthenticated(mockUser, "test-token")` if the component requires auth
 3. `renderWithProviders(<ComponentName />)`
 4. Mock hooks with `mock.module(...)` to control loading/error/data states
-5. Use `server.use(...)` when you need to test the actual HTTP + parse cycle
+5. Use `server.use(mockRoute(...))` when you need to test the actual HTTP + parse cycle
 
-### Adding new MSW handlers (when a new API route is introduced)
+### Adding MSW handlers for a new API route
 
-1. Add a fixture export near the top of `handlers.ts`: `export const mockMyThing = { id: "thing-1", ... }`
-2. Add a new handler group following the existing pattern:
-
-```typescript
-export const myThingHandlers = [
-  http.get("/api/my-thing", ({ request }) => {
-    const err = requireAuth(request);
-    return err ?? HttpResponse.json({ things: [mockMyThing] });
-  }),
-  http.post("/api/my-thing", ({ request }) => {
-    const err = requireAuth(request);
-    return err ?? HttpResponse.json({ thing: mockMyThing }, { status: 201 });
-  }),
-];
-```
-
-3. Add `...myThingHandlers` to the `handlers` export array at the bottom of the file
+1. Add the route to `apiContract` in the shared package (see [api-contract.md](api-contract.md)).
+2. If it is a read route the app shell or a page loads, add a default with `mockRoute` to `handlers.ts`, with a fixture in `fixtures.ts`.
+3. Otherwise, declare it in the tests that trigger it with `server.use(mockRoute(...))`.

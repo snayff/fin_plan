@@ -1,12 +1,22 @@
 import { prisma } from "../../config/database.js";
-import { toGBP, toMonthlyAmount } from "@finplan/shared";
-import type { WaterfallSummary, IncomeType, IncomeByType, IncomeSourceRow } from "@finplan/shared";
+import {
+  INCOME_TYPE_LABELS,
+  committedTotal,
+  computeSurplus,
+  splitMonthly,
+  sumMonthly,
+} from "@finplan/shared";
+import type { IncomeType } from "@finplan/shared";
 import { computeLifecycleState } from "../period.service.js";
-import { buildSubcategoryTotals, sumRoundedMonthly } from "./shared.js";
+import { buildSubcategoryTotals } from "./shared.js";
 
 // ─── Summary ─────────────────────────────────────────────────────────────────
 
-export async function getWaterfallSummary(householdId: string): Promise<WaterfallSummary> {
+/**
+ * The waterfall summary, with the server's `Date` values: JSON turns them into
+ * the ISO strings of the shared `WaterfallSummary` wire type.
+ */
+export async function getWaterfallSummary(householdId: string) {
   const now = new Date();
 
   const [incomeSources, committedItems, discretionaryItems, allSubcategories] = await Promise.all([
@@ -93,33 +103,27 @@ export async function getWaterfallSummary(householdId: string): Promise<Waterfal
   );
   const oneOffIncome = activeIncome.filter((s) => s.frequency === "one_off");
 
-  const incomeTotal = sumRoundedMonthly(
-    [...monthlyLikeIncome, ...nonMonthlyIncome],
-    (i) => i.frequency
-  );
+  const incomeTotal = sumMonthly([...monthlyLikeIncome, ...nonMonthlyIncome], (i) => i.frequency);
 
   // Group active non-oneOff sources by incomeType for left panel navigation
-  const INCOME_TYPE_LABELS: Record<IncomeType, string> = {
-    salary: "Salary",
-    dividends: "Dividends",
-    freelance: "Freelance",
-    rental: "Rental",
-    benefits: "Benefits",
-    other: "Other",
-  };
-
-  const activeNonOneOff: IncomeSourceRow[] = [...monthlyLikeIncome, ...nonMonthlyIncome];
-  const typeMap = new Map<IncomeType, IncomeSourceRow[]>();
+  const activeNonOneOff = [...monthlyLikeIncome, ...nonMonthlyIncome];
+  const typeMap = new Map<IncomeType, typeof activeNonOneOff>();
   for (const src of activeNonOneOff) {
     const group = typeMap.get(src.incomeType) ?? [];
     group.push(src);
     typeMap.set(src.incomeType, group);
   }
 
-  const byType: IncomeByType[] = Array.from(typeMap.entries()).map(([type, sources]) => ({
+  // The types are parts of the income total, so their totals add up to it.
+  const typeGroups = Array.from(typeMap.entries());
+  const typeTotals = splitMonthly(
+    typeGroups.map(([, sources]) => sources),
+    (src) => src.frequency
+  ).parts;
+  const byType = typeGroups.map(([type, sources], i) => ({
     type,
     label: INCOME_TYPE_LABELS[type],
-    monthlyTotal: sumRoundedMonthly(sources, (src) => src.frequency),
+    monthlyTotal: typeTotals[i]!,
     sources,
   }));
 
@@ -131,8 +135,8 @@ export async function getWaterfallSummary(householdId: string): Promise<Waterfal
   const nonMonthlyCommitted = activeCommitted.filter(
     (i) => i.spendType === "yearly" || i.spendType === "quarterly"
   );
-  const committedMonthlyTotal = sumRoundedMonthly(monthlyLikeCommitted, (b) => b.spendType);
-  const nonMonthlyMonthlyAvg = sumRoundedMonthly(nonMonthlyCommitted, (b) => b.spendType);
+  const committedMonthlyTotal = sumMonthly(monthlyLikeCommitted, (b) => b.spendType);
+  const nonMonthlyMonthlyAvg = sumMonthly(nonMonthlyCommitted, (b) => b.spendType);
 
   // Detect savings subcategory to split discretionary items
   const savingsSubcategory =
@@ -145,16 +149,26 @@ export async function getWaterfallSummary(householdId: string): Promise<Waterfal
     ? activeDiscretionary.filter((i) => i.subcategoryId !== savingsSubcategory.id)
     : activeDiscretionary;
 
-  // Discretionary: all items summed for waterfall total
-  const discretionaryTotal = sumRoundedMonthly(activeDiscretionary, (c) => c.spendType);
-  const savingsTotal = sumRoundedMonthly(savingsItems, (a) => a.spendType);
-
-  // Derive surplus from the ALREADY-ROUNDED tier totals so the displayed parts
-  // always add up to the displayed total — no penny drift between stages (#120).
-  const surplusAmount = toGBP(
-    incomeTotal - committedMonthlyTotal - nonMonthlyMonthlyAvg - discretionaryTotal
+  // Discretionary: all items summed for waterfall total. Each item's monthly
+  // amount is its share of that total, so the items add up to it exactly.
+  const discretionarySplit = splitMonthly(
+    activeDiscretionary.map((item) => [item]),
+    (c) => c.spendType
   );
-  const percentOfIncome = toGBP(incomeTotal > 0 ? (surplusAmount / incomeTotal) * 100 : 0);
+  const discretionaryTotal = discretionarySplit.total;
+  const monthlyShare = new Map(
+    activeDiscretionary.map((item, i) => [item.id, discretionarySplit.parts[i]!])
+  );
+  const savingsTotal = sumMonthly(savingsItems, (a) => a.spendType);
+
+  const surplus = computeSurplus({
+    income: incomeTotal,
+    committed: committedTotal({
+      monthlyTotal: committedMonthlyTotal,
+      monthlyAvg12: nonMonthlyMonthlyAvg,
+    }),
+    discretionary: discretionaryTotal,
+  });
 
   // Build subcategory totals per tier
   const incomeSubs = allSubcategories.filter((s) => s.tier === "income");
@@ -205,19 +219,16 @@ export async function getWaterfallSummary(householdId: string): Promise<Waterfal
       bySubcategory: discretionaryBySubcategory,
       categories: categoryItems.map((c) => ({
         ...c,
-        monthlyBudget: toGBP(toMonthlyAmount(c.amount, c.spendType ?? "monthly")),
+        monthlyBudget: monthlyShare.get(c.id)!,
       })),
       savings: {
         total: savingsTotal,
         allocations: savingsItems.map((a) => ({
           ...a,
-          monthlyAmount: toGBP(toMonthlyAmount(a.amount, a.spendType ?? "monthly")),
+          monthlyAmount: monthlyShare.get(a.id)!,
         })),
       },
     },
-    surplus: {
-      amount: surplusAmount,
-      percentOfIncome,
-    },
+    surplus,
   };
 }

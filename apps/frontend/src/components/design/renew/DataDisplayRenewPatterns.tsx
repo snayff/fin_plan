@@ -41,7 +41,7 @@ function DemoSparkline({
           y1={0}
           x2={pad + (snapshotIndex / (data.length - 1)) * (width - pad * 2)}
           y2={height}
-          stroke="hsl(var(--text-tertiary))"
+          stroke="hsl(var(--text-tertiary) / var(--text-tertiary-alpha))"
           strokeWidth="1"
           strokeDasharray="3,2"
         />

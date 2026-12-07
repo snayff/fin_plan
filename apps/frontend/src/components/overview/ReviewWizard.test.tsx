@@ -1,8 +1,13 @@
 import { describe, it, expect } from "bun:test";
-import { http, HttpResponse } from "msw";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderWithProviders } from "@/test/helpers/render";
 import { server } from "@/test/msw/server";
+import { mockRoute } from "@/test/msw/contract";
+import {
+  committedItemFixture,
+  discretionaryItemFixture,
+  reviewSessionFixture,
+} from "@/test/msw/fixtures";
 import { ReviewWizard } from "./ReviewWizard";
 
 /**
@@ -15,47 +20,43 @@ import { ReviewWizard } from "./ReviewWizard";
  *     subcategory (which also surfaces via /savings).
  */
 function seedWaterfall() {
-  const monthlyBill = {
+  const now = new Date().toISOString();
+  const monthlyBill = committedItemFixture({
     id: "c-monthly",
     name: "Council Tax",
     spendType: "monthly",
     amount: 180,
-    lastReviewedAt: new Date().toISOString(),
-  };
-  const yearlyBill = {
+    lastReviewedAt: now,
+  });
+  const yearlyBill = committedItemFixture({
     id: "c-yearly",
     name: "Car Insurance",
     spendType: "yearly",
     amount: 600,
-    lastReviewedAt: new Date().toISOString(),
-  };
-  const discCategory = {
+    lastReviewedAt: now,
+  });
+  const discCategory = discretionaryItemFixture({
     id: "d-dining",
     name: "Dining Out",
-    spendType: "monthly",
-    monthlyBudget: 200,
-    lastReviewedAt: new Date().toISOString(),
-  };
-  const savingsItem = {
+    amount: 200,
+    lastReviewedAt: now,
+  });
+  const savingsItem = discretionaryItemFixture({
     id: "d-savings",
     name: "ISA Top-up",
-    spendType: "monthly",
-    monthlyBudget: 300,
-    lastReviewedAt: new Date().toISOString(),
-  };
+    subcategoryId: "sub-discretionary-2",
+    amount: 300,
+    lastReviewedAt: now,
+  });
+  const session = reviewSessionFixture();
 
   server.use(
-    http.get("/api/review-session", () =>
-      HttpResponse.json({ currentStep: 0, confirmedItems: {}, updatedItems: {} })
-    ),
-    http.get("/api/waterfall/income", () => HttpResponse.json([])),
-    http.get("/api/waterfall/committed", () => HttpResponse.json([monthlyBill, yearlyBill])),
-    http.get("/api/waterfall/yearly", () => HttpResponse.json([yearlyBill])),
-    http.get("/api/waterfall/discretionary", () => HttpResponse.json([discCategory, savingsItem])),
-    http.get("/api/waterfall/savings", () => HttpResponse.json([savingsItem])),
-    http.get("/api/waterfall/summary", () =>
-      HttpResponse.json({ surplus: { amount: 0, percentOfIncome: 0 } })
-    )
+    mockRoute("GET /api/review-session", session),
+    mockRoute("PATCH /api/review-session", session),
+    mockRoute("GET /api/waterfall/committed", [monthlyBill, yearlyBill]),
+    mockRoute("GET /api/waterfall/yearly", [yearlyBill]),
+    mockRoute("GET /api/waterfall/discretionary", [discCategory, savingsItem]),
+    mockRoute("GET /api/waterfall/savings", [savingsItem])
   );
 }
 

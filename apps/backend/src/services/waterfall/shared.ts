@@ -1,9 +1,9 @@
 import { prisma } from "../../config/database.js";
 import { NotFoundError, ValidationError } from "../../utils/errors.js";
-import { toGBP, toMonthlyAmount } from "@finplan/shared";
-import type { WaterfallTier, SubcategoryTotal, SpendType, IncomeFrequency } from "@finplan/shared";
+import { allocatePence, toMonthlyAmount } from "@finplan/shared";
+import type { WaterfallTier, SpendType, IncomeFrequency } from "@finplan/shared";
 import { computeLifecycleState, periodService } from "../period.service.js";
-import { assertMemberInHousehold } from "../ownership.js";
+import { assertMemberInHousehold, assertOwned } from "../ownership.js";
 import type { PrismaClient, ItemAmountPeriod, WaterfallItemType } from "@prisma/client";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -134,7 +134,7 @@ export function buildSubcategoryTotals(
     lastReviewedAt: Date;
   }>,
   otherSubcategoryId: string | null
-): SubcategoryTotal[] {
+) {
   const map = new Map<string, { total: number; oldest: Date | null; count: number }>();
 
   for (const sub of subcategories) {
@@ -148,12 +148,8 @@ export function buildSubcategoryTotals(
 
     const freq = item.spendType ?? item.frequency;
     const rawMonthly = freq ? toMonthlyAmount(item.amount, freq) : item.amount;
-    // ONE rounding convention everywhere: round-then-sum (#120). Each line item
-    // is displayed at its rounded monthly value, so summing the rounded values
-    // guarantees the subcategory/tier totals equal the sum of the displayed parts.
-    const monthlyAmount = toGBP(rawMonthly);
-
-    entry.total += monthlyAmount;
+    // Sum the unrounded monthly amounts; they are rounded once below.
+    entry.total += rawMonthly;
     entry.count += 1;
 
     const reviewDate = new Date(item.lastReviewedAt);
@@ -162,43 +158,29 @@ export function buildSubcategoryTotals(
     }
   }
 
-  return subcategories.map((sub) => {
+  // The subcategories are parts of one total, so round them together: they
+  // add up exactly to that total rounded once (see the shared allocatePence).
+  const monthlyTotals = allocatePence(subcategories.map((sub) => map.get(sub.id)!.total));
+
+  return subcategories.map((sub, i) => {
     const entry = map.get(sub.id)!;
     return {
       id: sub.id,
       name: sub.name,
       sortOrder: sub.sortOrder,
-      monthlyTotal: toGBP(entry.total),
+      monthlyTotal: monthlyTotals[i]!,
       oldestReviewedAt: entry.oldest,
       itemCount: entry.count,
     };
   });
 }
 
-/**
- * Round-then-sum a set of items' monthly-equivalent amounts (#120).
- *
- * The waterfall rounds at the final-assembly stage only and uses ONE convention
- * everywhere: each item is rounded to GBP precision and the rounded values are
- * summed. Because every displayed line item shows its rounded monthly value,
- * summing those same rounded values keeps tier totals equal to the sum of the
- * visible parts (no penny drift between stages).
- */
-export function sumRoundedMonthly<T extends { amount: number }>(
-  items: T[],
-  freqOf: (item: T) => SpendType | IncomeFrequency
-): number {
-  return toGBP(items.reduce((s, i) => s + toGBP(toMonthlyAmount(i.amount, freqOf(i))), 0));
-}
-
 // ─── Initial-period helper ───────────────────────────────────────────────────
 
 /**
- * The opening amount period for a freshly-created item. Routes used to create
- * the item and then call periodService.createPeriod in a second request, which
- * could leave an item with no period if the second call failed (#130). Threading
- * this through the create mutation lets the item and its first period commit in
- * one transaction.
+ * The opening amount period for a freshly-created item. The item and its first
+ * period commit in one transaction (#130), and the period comes from the create
+ * input itself: its amount, its start (today when absent) and its optional end.
  */
 export interface InitialPeriodInput {
   startDate: Date;
@@ -206,11 +188,14 @@ export interface InitialPeriodInput {
   amount: number;
 }
 
-/**
- * Create a brand-new item's opening period inside the item-create transaction.
- * A fresh item has no neighbours, so createPeriodTx degenerates to a plain
- * insert — but reusing it keeps the stitching/validation logic in one place.
- */
+export function openingPeriod(data: {
+  amount: number;
+  startDate?: Date;
+  endDate?: Date;
+}): InitialPeriodInput {
+  return { startDate: data.startDate ?? new Date(), endDate: data.endDate, amount: data.amount };
+}
+
 export async function createInitialPeriod(
   tx: PrismaClient,
   householdId: string,
@@ -225,4 +210,36 @@ export async function createInitialPeriod(
     endDate: initialPeriod.endDate,
     amount: initialPeriod.amount,
   });
+}
+
+/**
+ * Check that a waterfall item exists in the household and narrow its free-text
+ * type to the enum. An unknown type, a missing item and another household's
+ * item all give the same 404, so the caller learns nothing about other data.
+ * Used by history and by every period operation.
+ */
+export async function assertItemOwned(
+  householdId: string,
+  itemType: string,
+  itemId: string
+): Promise<WaterfallItemType> {
+  switch (itemType) {
+    case "income_source": {
+      const item = await prisma.incomeSource.findUnique({ where: { id: itemId } });
+      assertOwned(item, householdId, "Income source");
+      return "income_source";
+    }
+    case "committed_item": {
+      const item = await prisma.committedItem.findUnique({ where: { id: itemId } });
+      assertOwned(item, householdId, "Committed item");
+      return "committed_item";
+    }
+    case "discretionary_item": {
+      const item = await prisma.discretionaryItem.findUnique({ where: { id: itemId } });
+      assertOwned(item, householdId, "Discretionary item");
+      return "discretionary_item";
+    }
+    default:
+      throw new NotFoundError("Unknown item type");
+  }
 }

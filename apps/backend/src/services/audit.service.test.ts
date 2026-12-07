@@ -305,3 +305,74 @@ describe("audited() — lazy resourceId", () => {
     );
   });
 });
+
+describe("audited() — resource id and delete diff", () => {
+  beforeEach(() => {
+    prismaMock.auditLog.create.mockResolvedValue({} as any);
+  });
+
+  it("throws, writing no audit row, when the resource id is empty", async () => {
+    await expect(
+      audited({
+        db: prismaMock as any,
+        ctx,
+        action: "CREATE_ASSET",
+        resource: "asset",
+        resourceId: "",
+        beforeFetch: async () => null,
+        mutation: async () => ({ id: "asset-1" }),
+      })
+    ).rejects.toThrow(/resourceId is empty/);
+    expect(prismaMock.auditLog.create).not.toHaveBeenCalled();
+  });
+
+  it("throws when a resource id function resolves to an empty value", async () => {
+    await expect(
+      audited({
+        db: prismaMock as any,
+        ctx,
+        action: "CREATE_ASSET",
+        resource: "asset",
+        resourceId: (after: { id: string }) => after.id,
+        beforeFetch: async () => null,
+        mutation: async () => ({ id: "" }),
+      })
+    ).rejects.toThrow(/resourceId is empty/);
+  });
+
+  it("with deletes: true, records the removed fields though the mutation returns the row", async () => {
+    const row = { id: "asset-1", name: "Car", type: "vehicle" };
+    const result = await audited({
+      db: prismaMock as any,
+      ctx,
+      action: "DELETE_ASSET",
+      resource: "asset",
+      resourceId: "asset-1",
+      beforeFetch: async () => row,
+      mutation: async () => row,
+      deletes: true,
+    });
+
+    expect(result).toBe(row);
+    const data = (prismaMock.auditLog.create.mock.calls[0] as any)[0].data;
+    expect(data.changes).toEqual([
+      { field: "name", before: "Car" },
+      { field: "type", before: "vehicle" },
+    ]);
+  });
+
+  it("without deletes, a mutation returning the unchanged row records no changes", async () => {
+    const row = { id: "asset-1", name: "Car" };
+    await audited({
+      db: prismaMock as any,
+      ctx,
+      action: "UPDATE_ASSET",
+      resource: "asset",
+      resourceId: "asset-1",
+      beforeFetch: async () => row,
+      mutation: async () => row,
+    });
+    const data = (prismaMock.auditLog.create.mock.calls[0] as any)[0].data;
+    expect(data.changes).toEqual([]);
+  });
+});

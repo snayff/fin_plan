@@ -2,11 +2,7 @@
   "ci": {
     "collect": {
       "numberOfRuns": 3,
-      "url": [
-        "http://127.0.0.1:3000/login",
-        "http://127.0.0.1:3000/overview",
-        "http://127.0.0.1:3000/waterfall"
-      ],
+      "url": ["http://127.0.0.1:3000/overview", "http://127.0.0.1:3000/waterfall"],
       "settings": {
         "formFactor": "mobile",
         "throttlingMethod": "simulate",

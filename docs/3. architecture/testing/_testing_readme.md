@@ -10,6 +10,7 @@ FinPlan uses a layered testing strategy across backend, frontend, and full-stack
 | Zod schema contract          | B     | [backend-testing.md](backend-testing.md)           |
 | Backend business logic       | C     | [backend-testing.md](backend-testing.md)           |
 | Backend HTTP endpoint        | D     | [backend-testing.md](backend-testing.md)           |
+| Response shape / API contract | B, D, E | [api-contract.md](api-contract.md)               |
 | Frontend component / page    | E     | [frontend-testing.md](frontend-testing.md)         |
 | Full user journey in browser | F     | [user-journey-testing.md](user-journey-testing.md) |
 | E2E run/debug/triage         | —     | [e2e-testing.md](e2e-testing.md)                   |
@@ -17,13 +18,17 @@ FinPlan uses a layered testing strategy across backend, frontend, and full-stack
 ## Run Commands
 
 ```bash
-# Backend (Layers A–D) — custom isolated runner, required
+# Backend (Layers A, C, D) — custom isolated runner, required
 cd apps/backend && bun scripts/run-tests.ts
 cd apps/backend && bun scripts/run-tests.ts auth        # filter by pattern
 cd apps/backend && bun scripts/run-tests.ts --coverage
 
-# Frontend (Layer E)
+# Shared schemas (Layer B)
+cd packages/shared && bun run test
+
+# Frontend (Layer E) — also a per-file isolated runner (scripts/run-tests.ts)
 cd apps/frontend && bun run test
+cd apps/frontend && bun run test auth                   # filter by pattern
 
 # All (via Turbo)
 bun run test

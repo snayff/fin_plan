@@ -24,7 +24,7 @@ export function DataSection() {
   const importMutation = useImportHousehold();
   const deleteMutation = useDeleteHousehold();
   const { data: householdData } = useHouseholdDetails(householdId);
-  const householdName = householdData?.household?.name ?? "this household";
+  const householdName = householdData?.name ?? "this household";
 
   function handleExport() {
     if (!householdId) return;

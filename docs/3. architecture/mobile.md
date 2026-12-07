@@ -13,6 +13,7 @@ Anchor #6 codifies finplan as "desktop-first; mobile is a scoped viewer". This d
 - Overview, Income, Committed, Discretionary, Surplus, Assets
 - Forecast (view + nav controls only; `LinkedAccountsPopover` is the lone edit surface)
 - Profile Settings
+- Household Settings (mobile push-nav: section list, then the chosen section)
 - Auth pages (`LoginPage`, `RegisterPage`, `AcceptInvitePage`, `WelcomePage`)
 
 **Soft-blocked on mobile** (renders `<MobileUnsupportedNotice />`):
@@ -20,9 +21,8 @@ Anchor #6 codifies finplan as "desktop-first; mobile is a scoped viewer". This d
 - FullWaterfall — bulk-entry workbench
 - Goals, Gifts — config-heavy
 - Help — long-form reading
-- Household Settings — assumption tuning, audit log, data import/export, destructive admin
 
-**Hidden within in-scope pages:** subcategory reorder, snapshot timeline, multi-select, keyboard-shortcut hints.
+The search palette still marks Household Settings as desktop-only (`features/search/actions.ts`), although the page renders on mobile. The hamburger nav does not.
 
 ---
 
@@ -94,16 +94,18 @@ The sheet variant already applies `pb-[max(1.5rem,env(safe-area-inset-bottom))]`
 
 ## Touch targets
 
-| Variant   | Mobile        | Desktop          | Class                     | Use                                            |
+| Variant   | Below 640px   | 640px and up     | Class                     | Use                                            |
 | --------- | ------------- | ---------------- | ------------------------- | ---------------------------------------------- |
 | `default` | 44px (`h-11`) | 36px (`sm:h-9`)  | `h-11 sm:h-9`             | Primary CTAs, row actions                      |
 | `icon`    | 44px (`h-11`) | 36px (`sm:h-9`)  | `h-11 w-11 sm:h-9 sm:w-9` | Icon-only buttons                              |
 | `lg`      | 48px (`h-12`) | 40px (`sm:h-10`) | `h-12 sm:h-10`            | Hero CTAs (auth submit)                        |
 | `sm`      | 36px (`h-9`)  | 32px (`sm:h-8`)  | `h-9 sm:h-8`              | Dense secondary (filter chips, inline toggles) |
 
+The size steps down at Tailwind's `sm:` breakpoint (640px), not at the `lg:` layout breakpoint (1024px). So between 640px and 1023px the page uses the mobile layout with the smaller controls.
+
 44px is the iOS HIG / Material Design / WCAG AAA target. WCAG 2.2 AA requires only 24×24 — the 44px target is a UX choice, not an AA requirement. **Convention:** don't use `sm` for primary mobile actions — it deliberately stays smaller for dense contexts.
 
-The shared `Input` component is `h-11 sm:h-9` and `text-base sm:text-sm`. The `text-base` mobile size (16px) prevents iOS Safari from auto-zooming the viewport on input focus.
+The shared `Input` component is `h-11 sm:h-9` and `text-base md:text-sm`. The `text-base` mobile size (16px) prevents iOS Safari from auto-zooming the viewport on input focus.
 
 ---
 
@@ -125,13 +127,13 @@ Tapping a badged item navigates and lands on `<MobileUnsupportedNotice>` — the
 **Defensive items shipped:**
 
 - `100vh → 100dvh` on the layout root and dropdown maxHeights (iOS Safari address-bar collapse)
-- `text-base sm:text-sm` on the shared `Input` (prevents auto-zoom on focus)
+- `text-base md:text-sm` on the shared `Input` (prevents auto-zoom on focus)
 - `env(safe-area-inset-bottom)` in the `ResponsiveDialog` sheet variant
 - `inputMode="decimal"` on numeric amount/percentage fields (numeric keyboard without arrow spinners)
 
 **What this means in practice:**
 
-- Mobile is verified on real Android (Pixel-class) via Tailscale to stage during development.
+- Mobile is verified on a real Android device during development.
 - iOS Safari rendering is _implemented to spec_ but not empirically tested. Bugs specific to iOS may exist and surface only when an iPhone user opens the app.
 - Recommended periodic spot-check via BrowserStack, borrowed iPhone, or community user reports.
 
@@ -143,7 +145,7 @@ This gap is also why Phase 5's manual screen-reader pass uses **TalkBack (Androi
 
 **Tooling:**
 
-- `eslint-plugin-jsx-a11y` is wired into `eslint.config.js` at `warn` level. Rules escalate to `error` as their violations are resolved.
+- `eslint-plugin-jsx-a11y` is wired into `eslint.config.js`. Every rule in its recommended set is set to `warn`, apart from the two turned off below.
 - `axe-core` + the helper at `src/test/a11y.ts` (`expectNoA11yViolations`) backs the smoke pass at `src/test/a11y.smoke.test.tsx`.
 
 **jsx-a11y rule status:**
@@ -151,39 +153,33 @@ This gap is also why Phase 5's manual screen-reader pass uses **TalkBack (Androi
 - **Off (project-wide reason):**
   - `jsx-a11y/label-has-for` — deprecated HTML4-era rule, superseded by `label-has-associated-control`.
   - `jsx-a11y/no-autofocus` — all autoFocus uses in this codebase are inside modals/dialogs/popovers where focus-on-open is the correct WCAG focus-management behaviour.
-- **Warn (backlog — fix incrementally, escalate when done):**
-  - `jsx-a11y/label-has-associated-control` (~44) — labels missing `htmlFor` or not wrapping their control. Forms in HouseholdSettings (soft-blocked), Gifts (soft-blocked), and a handful of in-scope forms (`ItemForm`, `AssetForm`, `AccountForm`, `RecordBalanceInlineForm`).
-  - `jsx-a11y/control-has-associated-label` (~39) — buttons / inputs without an accessible name. Mostly the same files.
-  - Smaller categories: `click-events-have-key-events`, `no-static-element-interactions`, `role-supports-aria-props`, etc. Mostly in legacy interactive surfaces.
+- **Warn, but blocking in practice:** frontend lint runs with `--max-warnings 0`, so any jsx-a11y warning fails lint and CI. There is no warning backlog.
+- **Exceptions:** a few inline `eslint-disable-next-line jsx-a11y/...` comments, each with a reason. Some are marked `TODO(a11y)` for follow-up.
 
 **Smoke pass:** every shipped primitive (Button, Input+Label, PageHeader, TwoPanelLayout, MobileUnsupportedNotice, ResponsiveDialog) passes `expectNoA11yViolations`. Heavy top-level pages are exercised by their existing per-page tests rather than the smoke pass.
 
 **Contrast verified inline:**
 
-```
-.label-section (muted-fg/60 ≈ #9598a6 over --card #0d1120)  →  6.60:1  ✓ AA
-.label-detail  (muted-fg/70 ≈ #abadbc)                       →  8.66:1  ✓ AA
-.label-chart   (text-secondary 0.65)                         →  7.59:1  ✓ AA
-```
+`.label-section`, `.label-detail` and `.label-chart` all use the `text-body-secondary` token, which measures 7.59:1 on `--card` (✓ AA). See the comment above these classes in `src/index.css`.
 
-The previous `.label-chart` rule (`text-text-tertiary`) computed to 3.54:1 and failed AA for small text — fixed in the implementation.
+They previously used opacity modifiers (`text-muted-foreground/60`, `/70`) and, for `.label-chart`, `text-text-tertiary` (3.54:1, failed AA for small text). All three were pinned to the single passing token.
 
 ---
 
 ## Bundle / perf
 
-Vite's route-based code-splitting already produces per-page and per-chart chunks (`AreaChart-…js`, `LineChart-…js`, `OverviewPage-…js`, etc.). The recharts payload is the dominant per-route cost on chart-heavy pages (Forecast, Overview Sankey, NetWorthBar) — gzipped ~107 KB on AreaChart.
+Every page is lazy-loaded, so each page gets its own chunk. Recharts and `d3-shape` ship in one shared `charts` chunk (`manualChunks` in `vite.config.ts`). That chunk is the dominant cost on chart-heavy pages such as Forecast and Overview. Its size budget is in [frontend-perf.md](frontend-perf.md).
 
-Lighthouse mobile budget targets (Phase 6): Accessibility ≥95, Best Practices ≥95, Performance ≥85. If perf falls short, the lever is _not_ "add code-splitting" (already done) but either a recharts alternative or a viewport-aware lazy-mount pattern.
+Lighthouse runs in CI in mobile-simulated mode, with Performance ≥ 0.75 and Accessibility ≥ 0.95 (see [frontend-perf.md](frontend-perf.md)). If perf falls short, the lever is _not_ "add code-splitting" (already done) but either a recharts alternative or a viewport-aware lazy-mount pattern.
 
 ---
 
 ## Known limitations / follow-ups
 
 - iOS Safari unverified (see gap above).
-- Lighthouse mobile not yet run.
-- Manual TalkBack pass on Android pending (in-scope per Phase 5; needs the rollout-deployed stage).
+- Manual TalkBack pass on Android pending (in-scope per Phase 5).
 - `LinkedAccountsPopover` is a custom positioned popover, not yet converted to `ResponsiveDialog`. On mobile it renders as a positioned panel; acceptable but not ideal.
-- ~83 jsx-a11y warnings remain across forms. Tracked as Phase 5 follow-up. None block mobile usability.
 - `WaterfallTierTable` two-line stacked mobile layout deferred — the component lives only in `FullWaterfallPage`, which is soft-blocked on mobile.
-- `SubcategoriesSection` and `SnapshotTimeline` reorder/scrub interactions deferred for the same reason (their host pages are soft-blocked).
+- `SubcategoriesSection` drag-to-reorder has no mobile-specific treatment. It now renders on mobile, because Household Settings is responsive.
+- `SnapshotTimeline` is not mounted on any page at present, so its scrub interaction has no mobile treatment.
+- The search palette still badges Household Settings as desktop-only (see Scope).

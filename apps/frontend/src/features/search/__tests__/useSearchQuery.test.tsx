@@ -1,9 +1,9 @@
 import { describe, it, expect } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
-import { http, HttpResponse } from "msw";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 import { server } from "@/test/msw/server";
+import { mockRoute } from "@/test/msw/contract";
 import { useSearchQuery } from "../useSearchQuery";
 
 function wrapper({ children }: { children: React.ReactNode }) {
@@ -14,11 +14,10 @@ function wrapper({ children }: { children: React.ReactNode }) {
 describe("useSearchQuery", () => {
   it("returns grouped results: data + help + actions", async () => {
     server.use(
-      http.get("http://localhost:3001/api/search", ({ request }) => {
-        const url = new URL(request.url);
-        const q = url.searchParams.get("q") ?? "";
+      mockRoute("GET /api/search", ({ request }) => {
+        const q = new URL(request.url).searchParams.get("q") ?? "";
         if (q.toLowerCase().includes("mortgage")) {
-          return HttpResponse.json({
+          return {
             results: [
               {
                 kind: "committed_item",
@@ -29,9 +28,9 @@ describe("useSearchQuery", () => {
                 focusId: "1",
               },
             ],
-          });
+          };
         }
-        return HttpResponse.json({ results: [] });
+        return { results: [] };
       })
     );
 
@@ -49,9 +48,7 @@ describe("useSearchQuery", () => {
   });
 
   it("filters actions by label substring", async () => {
-    server.use(
-      http.get("http://localhost:3001/api/search", () => HttpResponse.json({ results: [] }))
-    );
+    server.use(mockRoute("GET /api/search", { results: [] }));
 
     const { result } = renderHook(() => useSearchQuery("settings"), { wrapper });
     await waitFor(() => expect(result.current.groups.actions.length).toBeGreaterThan(0));

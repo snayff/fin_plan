@@ -18,12 +18,10 @@ mock.module("@/stores/authStore", () => ({ useAuthStore: useAuthStoreMock }));
 
 mock.module("@/services/household.service", () => ({
   householdService: {
-    getHouseholds: async () => ({
-      households: [
-        { household: { id: "h1", name: "Snaith" } },
-        { household: { id: "h2", name: "Parents" } },
-      ],
-    }),
+    getHouseholds: async () => [
+      { household: { id: "h1", name: "Snaith" } },
+      { household: { id: "h2", name: "Parents" } },
+    ],
     switchHousehold: async () => ({}),
     createHousehold: async () => ({}),
   },

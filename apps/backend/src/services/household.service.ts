@@ -1,14 +1,17 @@
+import type { AssignableRole } from "@finplan/shared";
 import { createHash, randomBytes } from "crypto";
 import type { PrismaClient } from "@prisma/client";
 import { prisma } from "../config/database.js";
-import { hashPassword, MAX_PASSWORD_LENGTH } from "../utils/password.js";
+import { hashPassword } from "../utils/password.js";
 import { subcategoryService } from "./subcategory.service.js";
+import { authService, toPublicUser, REGISTRATION_FAILED } from "./auth.service.js";
+import type { AuthResponse, SessionOptions } from "./auth.service.js";
 import {
-  generateAccessToken,
-  generateRefreshToken,
-  hashToken,
-  generateTokenFamily,
-} from "../utils/jwt.js";
+  assertOwnerOrAdmin,
+  requireMembership,
+  requireOwner,
+  requireOwnerOrAdmin,
+} from "./authorisation.js";
 import {
   NotFoundError,
   AuthorizationError,
@@ -16,13 +19,12 @@ import {
   ValidationError,
   isUniqueConstraintError,
 } from "../utils/errors.js";
-import { audited, auditEventTx } from "./audit.service.js";
+import { audited, auditEventTx, computeDiff } from "./audit.service.js";
 import type { ActorCtx } from "./audit.service.js";
+import type { ActorIdentity } from "../lib/actor-ctx.js";
 import { AuditAction } from "@finplan/shared";
 
 const INVITE_EXPIRY_MS = 24 * 60 * 60 * 1000; // 24 hours
-const IDLE_SESSION_MS = 7 * 24 * 60 * 60 * 1000;
-const ABSOLUTE_SESSION_MS = 30 * 24 * 60 * 60 * 1000;
 
 function normalizeEmail(email?: string | null): string | null {
   if (!email) return null;
@@ -38,45 +40,6 @@ function hashInviteToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
-async function assertOwner(householdId: string, userId: string) {
-  const m = await prisma.member.findFirst({
-    where: { householdId, userId },
-  });
-  if (!m || m.role !== "owner") {
-    throw new AuthorizationError("Only household owners can perform this action");
-  }
-  return m;
-}
-
-async function assertMember(householdId: string, userId: string) {
-  const m = await prisma.member.findFirst({
-    where: { householdId, userId },
-  });
-  if (!m) throw new AuthorizationError("Not a member of this household");
-  return m;
-}
-
-export function assertOwnerOrAdmin(role: string): void {
-  if (role !== "owner" && role !== "admin") {
-    throw new AuthorizationError("Only household owners or admins can perform this action");
-  }
-}
-
-/**
- * Single source of the household capability matrix: an admin may perform every
- * household-level change except deleting the household, which remains owner-only
- * (see `assertOwner`/`householdService.delete`). Loads the caller's membership
- * and asserts owner-or-admin, returning the membership for any follow-up checks.
- */
-export async function assertCallerOwnerOrAdmin(householdId: string, userId: string) {
-  const m = await prisma.member.findFirst({
-    where: { householdId, userId },
-  });
-  if (!m) throw new AuthorizationError("Not a member of this household");
-  assertOwnerOrAdmin(m.role);
-  return m;
-}
-
 type UpdateMemberRoleParams = {
   householdId: string;
   /**
@@ -86,13 +49,13 @@ type UpdateMemberRoleParams = {
    */
   callerRole: string;
   targetUserId: string;
-  newRole: "member" | "admin";
+  newRole: AssignableRole;
 };
 
 export async function updateMemberRole(
-  db: PrismaClient,
   { householdId, callerRole, targetUserId, newRole }: UpdateMemberRoleParams,
-  ctx: ActorCtx
+  ctx: ActorCtx,
+  db: PrismaClient = prisma
 ) {
   // The caller's membership + role are already resolved by the auth middleware;
   // only the target still needs a lookup.
@@ -138,10 +101,35 @@ export async function updateMemberRole(
   });
 }
 
+/**
+ * After a user leaves `householdId`, point their active household at another
+ * membership (or none) if it was the one they left. Runs on the caller's
+ * transaction client so it commits with the membership delete.
+ */
+async function repointActiveHousehold(
+  tx: PrismaClient,
+  userId: string,
+  householdId: string
+): Promise<void> {
+  const user = await tx.user.findUnique({
+    where: { id: userId },
+    select: { activeHouseholdId: true },
+  });
+  if (user?.activeHouseholdId !== householdId) return;
+  const otherMembership = await tx.member.findFirst({
+    where: { userId },
+    orderBy: { joinedAt: "asc" },
+  });
+  await tx.user.update({
+    where: { id: userId },
+    data: { activeHouseholdId: otherMembership?.householdId ?? null },
+  });
+}
+
 export const householdService = {
   // ─── Household CRUD ────────────────────────────────────────────────────────
 
-  async createHousehold(userId: string, name: string) {
+  async createHousehold(userId: string, name: string, actor: ActorIdentity) {
     const user = await prisma.user.findUnique({
       where: { id: userId },
       select: { name: true },
@@ -167,6 +155,17 @@ export const householdService = {
           where: { id: userId },
           data: { activeHouseholdId: household.id },
         });
+        // The caller has no household context yet (user-only auth), so the
+        // audit row is filed under the household just created.
+        // durable: committed atomically with the surrounding $transaction
+        await auditEventTx(tx, {
+          ...actor,
+          householdId: household.id,
+          action: AuditAction.CREATE_HOUSEHOLD,
+          resource: "household",
+          resourceId: household.id,
+          changes: computeDiff(null, household as unknown as Record<string, unknown>, "household"),
+        });
         return household;
       });
     } catch (err: unknown) {
@@ -191,16 +190,23 @@ export const householdService = {
     });
   },
 
-  async switchHousehold(userId: string, householdId: string) {
-    await assertMember(householdId, userId);
-    await prisma.user.update({
-      where: { id: userId },
-      data: { activeHouseholdId: householdId },
+  async switchHousehold(userId: string, householdId: string, ctx: ActorCtx) {
+    await requireMembership(householdId, userId);
+    const select = { activeHouseholdId: true } as const;
+    await audited({
+      db: prisma,
+      ctx,
+      action: AuditAction.SWITCH_HOUSEHOLD,
+      resource: "household",
+      resourceId: householdId,
+      beforeFetch: async (tx) => tx.user.findUnique({ where: { id: userId }, select }),
+      mutation: async (tx) =>
+        tx.user.update({ where: { id: userId }, data: { activeHouseholdId: householdId }, select }),
     });
   },
 
   async getHouseholdDetails(householdId: string, requestingUserId: string) {
-    await assertMember(householdId, requestingUserId);
+    await requireMembership(householdId, requestingUserId);
 
     return prisma.household.findUnique({
       where: { id: householdId },
@@ -214,13 +220,14 @@ export const householdService = {
         invites: {
           where: { usedAt: null, expiresAt: { gt: new Date() } },
           orderBy: { createdAt: "desc" },
+          select: { id: true, email: true, intendedRole: true, expiresAt: true, createdAt: true },
         },
       },
     });
   },
 
   async renameHousehold(householdId: string, callerUserId: string, name: string, ctx: ActorCtx) {
-    await assertCallerOwnerOrAdmin(householdId, callerUserId);
+    await requireOwnerOrAdmin(householdId, callerUserId);
 
     return audited({
       db: prisma,
@@ -240,7 +247,7 @@ export const householdService = {
   // ─── Members ───────────────────────────────────────────────────────────────
 
   async removeMember(householdId: string, callerUserId: string, memberId: string, ctx: ActorCtx) {
-    const caller = await assertCallerOwnerOrAdmin(householdId, callerUserId);
+    const caller = await requireOwnerOrAdmin(householdId, callerUserId);
     const target = await prisma.member.findUnique({ where: { id: memberId } });
     if (!target || target.householdId !== householdId) {
       throw new NotFoundError("Member not found");
@@ -269,33 +276,18 @@ export const householdService = {
           string,
           unknown
         > | null>,
-      mutation: async (tx) => tx.member.delete({ where: { id: memberId } }),
+      mutation: async (tx) => {
+        const deleted = await tx.member.delete({ where: { id: memberId } });
+        // A linked user who had this household active moves to another one.
+        if (target.userId) await repointActiveHousehold(tx, target.userId, householdId);
+        return deleted;
+      },
+      deletes: true,
     });
-
-    // Clear stale activeHouseholdId if the removed member had a linked user
-    if (target.userId) {
-      const user = await prisma.user.findUnique({
-        where: { id: target.userId },
-        select: { activeHouseholdId: true },
-      });
-      if (user?.activeHouseholdId === householdId) {
-        const otherMembership = await prisma.member.findFirst({
-          where: { userId: target.userId },
-          orderBy: { joinedAt: "asc" },
-        });
-        await prisma.user.update({
-          where: { id: target.userId },
-          data: { activeHouseholdId: otherMembership?.householdId ?? null },
-        });
-      }
-    }
   },
 
   async leaveHousehold(householdId: string, userId: string, ctx: ActorCtx) {
-    const member = await prisma.member.findFirst({
-      where: { householdId, userId },
-    });
-    if (!member) throw new NotFoundError("You are not a member of this household");
+    const member = await requireMembership(householdId, userId);
 
     if (member.role === "owner") {
       const ownerCount = await prisma.member.count({
@@ -317,24 +309,13 @@ export const householdService = {
           string,
           unknown
         > | null>,
-      mutation: async (tx) => tx.member.delete({ where: { id: member.id } }),
+      mutation: async (tx) => {
+        const deleted = await tx.member.delete({ where: { id: member.id } });
+        await repointActiveHousehold(tx, userId, householdId);
+        return deleted;
+      },
+      deletes: true,
     });
-
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { activeHouseholdId: true },
-    });
-
-    if (user?.activeHouseholdId === householdId) {
-      const otherMembership = await prisma.member.findFirst({
-        where: { userId },
-        orderBy: { joinedAt: "asc" },
-      });
-      await prisma.user.update({
-        where: { id: userId },
-        data: { activeHouseholdId: otherMembership?.householdId ?? null },
-      });
-    }
   },
 
   // ─── Invites ───────────────────────────────────────────────────────────────
@@ -344,10 +325,10 @@ export const householdService = {
     ownerUserId: string,
     email: string,
     name: string,
-    role: "member" | "admin" = "member",
+    role: AssignableRole = "member",
     ctx: ActorCtx
   ) {
-    await assertCallerOwnerOrAdmin(householdId, ownerUserId);
+    await requireOwnerOrAdmin(householdId, ownerUserId);
 
     const household = await prisma.household.findUnique({ where: { id: householdId } });
     if (!household) throw new NotFoundError("Household not found");
@@ -427,7 +408,7 @@ export const householdService = {
   },
 
   async cancelInvite(householdId: string, callerUserId: string, inviteId: string, ctx: ActorCtx) {
-    await assertCallerOwnerOrAdmin(householdId, callerUserId);
+    await requireOwnerOrAdmin(householdId, callerUserId);
 
     const invite = await prisma.householdInvite.findUnique({ where: { id: inviteId } });
     if (!invite || invite.householdId !== householdId) throw new NotFoundError("Invite not found");
@@ -444,6 +425,7 @@ export const householdService = {
           unknown
         > | null>,
       mutation: async (tx) => tx.householdInvite.delete({ where: { id: inviteId } }),
+      deletes: true,
     });
   },
 
@@ -453,7 +435,7 @@ export const householdService = {
     const tokenHash = hashInviteToken(token);
     const invite = await prisma.householdInvite.findUnique({
       where: { tokenHash },
-      include: { household: { select: { id: true, name: true } } },
+      include: { household: true },
     });
 
     if (!invite) throw new NotFoundError("Invalid invitation link");
@@ -463,37 +445,37 @@ export const householdService = {
     return invite;
   },
 
-  /** New user accepts an invite — creates account + joins household */
+  /**
+   * New user accepts an invite — creates account + joins household, then
+   * starts a session through `authService.issueSession`, the same path as
+   * login and register. The invite flow keeps a persistent (remembered)
+   * session, matching the cookie the route sets.
+   */
   async acceptInvite(
     token: string,
     newUser: { name: string; email: string; password: string },
-    requestCtx?: { ipAddress?: string; userAgent?: string }
-  ) {
+    requestCtx: Omit<SessionOptions, "rememberMe">
+  ): Promise<AuthResponse> {
     const invite = await this.validateInviteToken(token);
     const normalizedEmail = normalizeEmail(newUser.email);
-
-    // Validate password (mirrors authService rules)
-    if (newUser.password.length < 12) {
-      throw new ValidationError("Password must be at least 12 characters long");
-    }
-    if (newUser.password.length > MAX_PASSWORD_LENGTH) {
-      throw new ValidationError(`Password must be at most ${MAX_PASSWORD_LENGTH} characters long`);
-    }
 
     if (normalizedEmail !== invite.email) {
       throw new ValidationError("This invite must be used with the invited email address");
     }
 
+    // Hash before the existence check so both outcomes cost the same, and
+    // fail with the generic registration error so the response never
+    // confirms that an account exists for this email.
+    const passwordHash = await hashPassword(newUser.password);
+
     const existingUser = await prisma.user.findUnique({
       where: { email: normalizedEmail! },
     });
     if (existingUser) {
-      throw new ConflictError(
-        "An account with this email already exists. Please log in and use the join link instead."
+      throw new ValidationError(
+        `${REGISTRATION_FAILED}. If you already have an account, sign in instead.`
       );
     }
-
-    const passwordHash = await hashPassword(newUser.password);
 
     // Create user + personal household in a transaction
     const { user } = await prisma.$transaction(async (tx) => {
@@ -581,8 +563,8 @@ export const householdService = {
         householdId: invite.householdId,
         actorId: created.id,
         actorName: newUser.name,
-        ipAddress: requestCtx?.ipAddress,
-        userAgent: requestCtx?.userAgent,
+        ipAddress: requestCtx.ipAddress,
+        userAgent: requestCtx.userAgent,
         action: AuditAction.ACCEPT_INVITE,
         resource: "household-invite",
         resourceId: invite.id,
@@ -592,29 +574,16 @@ export const householdService = {
       return { user: updated };
     });
 
-    // Generate auth tokens
-    const accessToken = generateAccessToken({ userId: user.id, email: user.email });
-    const refreshToken = generateRefreshToken({ userId: user.id });
-    const now = new Date();
-    const familyId = generateTokenFamily();
-
-    await prisma.refreshToken.create({
-      data: {
-        userId: user.id,
-        tokenHash: hashToken(refreshToken),
-        familyId,
-        expiresAt: new Date(now.getTime() + IDLE_SESSION_MS),
-        sessionExpiresAt: new Date(now.getTime() + ABSOLUTE_SESSION_MS),
-        rememberMe: false,
-      },
-    });
-
-    const { passwordHash: _, ...userWithoutPassword } = user;
-    return { user: userWithoutPassword, accessToken, refreshToken };
+    const tokens = await authService.issueSession(user, { ...requestCtx, rememberMe: true });
+    return { user: toPublicUser(user), ...tokens };
   },
 
-  /** Existing logged-in user joins a household via invite */
-  async joinViaInvite(token: string, existingUserId: string, ctx?: ActorCtx) {
+  /**
+   * Existing logged-in user joins a household via invite. Runs under
+   * user-only auth (the user may have no active household yet), so the audit
+   * context is built here for the invited household.
+   */
+  async joinViaInvite(token: string, existingUserId: string, actor: ActorIdentity) {
     const invite = await this.validateInviteToken(token);
 
     const user = await prisma.user.findUnique({ where: { id: existingUserId } });
@@ -631,70 +600,41 @@ export const householdService = {
     });
     if (existing) throw new ConflictError("You are already a member of this household");
 
-    // Override householdId so the audit lands in the invited household, not the actor's current one
-    const auditCtx = ctx ? { ...ctx, householdId: invite.householdId } : undefined;
-
     try {
-      if (auditCtx) {
-        await audited({
-          db: prisma,
-          ctx: auditCtx,
-          action: AuditAction.JOIN_VIA_INVITE,
-          resource: "household-member",
-          resourceId: existingUserId,
-          beforeFetch: async () => null,
-          // New invites carry a placeholder member — link the joining user to it
-          // rather than creating a duplicate. Legacy invites fall back to create.
-          mutation: async (tx) => {
-            const member = invite.memberId
-              ? await tx.member.update({
-                  where: { id: invite.memberId },
-                  data: { userId: existingUserId },
-                })
-              : await tx.member.create({
-                  data: {
-                    householdId: invite.householdId,
-                    userId: existingUserId,
-                    name: user.name,
-                    role: invite.intendedRole ?? "member",
-                  },
-                });
-            await tx.user.update({
-              where: { id: existingUserId },
-              data: { activeHouseholdId: invite.householdId },
-            });
-            await tx.householdInvite.update({
-              where: { id: invite.id },
-              data: { usedAt: new Date() },
-            });
-            return member;
-          },
-        });
-      } else {
-        await prisma.$transaction([
-          invite.memberId
-            ? prisma.member.update({
+      await audited({
+        db: prisma,
+        ctx: { ...actor, householdId: invite.householdId },
+        action: AuditAction.JOIN_VIA_INVITE,
+        resource: "household-member",
+        resourceId: existingUserId,
+        beforeFetch: async () => null,
+        // New invites carry a placeholder member — link the joining user to it
+        // rather than creating a duplicate. Legacy invites fall back to create.
+        mutation: async (tx) => {
+          const member = invite.memberId
+            ? await tx.member.update({
                 where: { id: invite.memberId },
                 data: { userId: existingUserId },
               })
-            : prisma.member.create({
+            : await tx.member.create({
                 data: {
                   householdId: invite.householdId,
                   userId: existingUserId,
                   name: user.name,
                   role: invite.intendedRole ?? "member",
                 },
-              }),
-          prisma.user.update({
+              });
+          await tx.user.update({
             where: { id: existingUserId },
             data: { activeHouseholdId: invite.householdId },
-          }),
-          prisma.householdInvite.update({
+          });
+          await tx.householdInvite.update({
             where: { id: invite.id },
             data: { usedAt: new Date() },
-          }),
-        ]);
-      }
+          });
+          return member;
+        },
+      });
     } catch (err: unknown) {
       if (isUniqueConstraintError(err)) {
         throw new ConflictError("A member with that name already exists in this household");
@@ -706,7 +646,7 @@ export const householdService = {
   },
 
   async delete(householdId: string, ctx: ActorCtx) {
-    await assertOwner(householdId, ctx.actorId);
+    await requireOwner(householdId, ctx.actorId);
     return prisma.$transaction(async (tx) => {
       const [members, assets, accounts, snapshots, goals] = await Promise.all([
         tx.member.count({ where: { householdId } }),
@@ -783,10 +723,31 @@ export const householdService = {
       await tx.reviewSession.deleteMany({ where: { householdId } });
       await tx.householdSettings.deleteMany({ where: { householdId } });
 
+      // Users whose active household this is move to their earliest other
+      // membership, so nobody (members of other households included) is left
+      // with a null pointer. Users with no other membership go to null.
+      const displaced = await tx.user.findMany({
+        where: { activeHouseholdId: householdId },
+        select: {
+          id: true,
+          memberProfiles: {
+            where: { householdId: { not: householdId } },
+            orderBy: { joinedAt: "asc" },
+            take: 1,
+            select: { householdId: true },
+          },
+        },
+      });
+      for (const user of displaced) {
+        await tx.user.update({
+          where: { id: user.id },
+          data: { activeHouseholdId: user.memberProfiles[0]?.householdId ?? null },
+        });
+      }
+
       // The household row cascades the FK-linked rows: members, invites,
       // assets/accounts (and their balances), and import backups. Audit logs
-      // are retained with householdId set to null, and users' active
-      // household reference is cleared (ON DELETE SET NULL).
+      // are retained with householdId set to null.
       await tx.household.delete({ where: { id: householdId } });
     });
   },

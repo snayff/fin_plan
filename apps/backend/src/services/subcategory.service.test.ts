@@ -6,8 +6,11 @@ mock.module("../config/database.js", () => ({ prisma: prismaMock }));
 
 const { subcategoryService } = await import("./subcategory.service.js");
 
+const CTX = { householdId: "hh-1", actorId: "u-1", actorName: "Alice" };
+
 beforeEach(() => {
   resetPrismaMocks();
+  prismaMock.auditLog.create.mockResolvedValue({} as any);
 });
 
 describe("subcategoryService.seedDefaults", () => {
@@ -194,14 +197,19 @@ describe("subcategoryService.batchSave", () => {
     prismaMock.subcategory.update.mockResolvedValue({} as any);
     prismaMock.subcategory.create.mockResolvedValue({} as any);
 
-    await subcategoryService.batchSave("hh-1", "income", {
-      subcategories: [
-        { id: "sub-1", name: "Employment", sortOrder: 0 },
-        { name: "Freelance", sortOrder: 1 },
-        { id: "sub-2", name: "Other", sortOrder: 2 },
-      ],
-      reassignments: [],
-    });
+    await subcategoryService.batchSave(
+      "hh-1",
+      "income",
+      {
+        subcategories: [
+          { id: "sub-1", name: "Employment", sortOrder: 0 },
+          { name: "Freelance", sortOrder: 1 },
+          { id: "sub-2", name: "Other", sortOrder: 2 },
+        ],
+        reassignments: [],
+      },
+      CTX
+    );
 
     expect(prismaMock.subcategory.update).toHaveBeenCalledWith({
       where: { id: "sub-1" },
@@ -220,6 +228,21 @@ describe("subcategoryService.batchSave", () => {
         isLocked: false,
         isDefault: false,
       },
+    });
+    expect(prismaMock.auditLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        action: "UPDATE_SUBCATEGORIES",
+        resource: "subcategory",
+        resourceId: "income",
+        actorId: "u-1",
+        changes: [
+          {
+            field: "subcategories",
+            before: ["Salary", "Other"],
+            after: ["Employment", "Freelance", "Other"],
+          },
+        ],
+      }),
     });
   });
 
@@ -257,13 +280,18 @@ describe("subcategoryService.batchSave", () => {
     prismaMock.subcategory.delete.mockResolvedValue({} as any);
     prismaMock.subcategory.update.mockResolvedValue({} as any);
 
-    await subcategoryService.batchSave("hh-1", "income", {
-      subcategories: [
-        { id: "sub-1", name: "Salary", sortOrder: 0 },
-        { id: "sub-3", name: "Other", sortOrder: 1 },
-      ],
-      reassignments: [{ fromSubcategoryId: "sub-2", toSubcategoryId: "sub-1" }],
-    });
+    await subcategoryService.batchSave(
+      "hh-1",
+      "income",
+      {
+        subcategories: [
+          { id: "sub-1", name: "Salary", sortOrder: 0 },
+          { id: "sub-3", name: "Other", sortOrder: 1 },
+        ],
+        reassignments: [{ fromSubcategoryId: "sub-2", toSubcategoryId: "sub-1" }],
+      },
+      CTX
+    );
 
     expect(prismaMock.incomeSource.updateMany).toHaveBeenCalledWith({
       where: { subcategoryId: "sub-2", householdId: "hh-1" },
@@ -297,10 +325,15 @@ describe("subcategoryService.batchSave", () => {
     ] as any);
 
     await expect(
-      subcategoryService.batchSave("hh-1", "income", {
-        subcategories: [{ id: "sub-1", name: "Salary", sortOrder: 0 }],
-        reassignments: [],
-      })
+      subcategoryService.batchSave(
+        "hh-1",
+        "income",
+        {
+          subcategories: [{ id: "sub-1", name: "Salary", sortOrder: 0 }],
+          reassignments: [],
+        },
+        CTX
+      )
     ).rejects.toThrow("Other");
   });
 
@@ -327,13 +360,18 @@ describe("subcategoryService.batchSave", () => {
     ] as any);
 
     await expect(
-      subcategoryService.batchSave("hh-1", "discretionary", {
-        subcategories: [
-          { id: "sub-gifts", name: "Presents", sortOrder: 0 },
-          { id: "sub-other", name: "Other", sortOrder: 1 },
-        ],
-        reassignments: [],
-      })
+      subcategoryService.batchSave(
+        "hh-1",
+        "discretionary",
+        {
+          subcategories: [
+            { id: "sub-gifts", name: "Presents", sortOrder: 0 },
+            { id: "sub-other", name: "Other", sortOrder: 1 },
+          ],
+          reassignments: [],
+        },
+        CTX
+      )
     ).rejects.toThrow("locked");
   });
 
@@ -360,10 +398,15 @@ describe("subcategoryService.batchSave", () => {
     ] as any);
 
     await expect(
-      subcategoryService.batchSave("hh-1", "discretionary", {
-        subcategories: [{ id: "sub-other", name: "Other", sortOrder: 0 }],
-        reassignments: [{ fromSubcategoryId: "sub-gifts", toSubcategoryId: "sub-other" }],
-      })
+      subcategoryService.batchSave(
+        "hh-1",
+        "discretionary",
+        {
+          subcategories: [{ id: "sub-other", name: "Other", sortOrder: 0 }],
+          reassignments: [{ fromSubcategoryId: "sub-gifts", toSubcategoryId: "sub-other" }],
+        },
+        CTX
+      )
     ).rejects.toThrow("locked");
   });
 
@@ -390,14 +433,19 @@ describe("subcategoryService.batchSave", () => {
     ] as any);
 
     await expect(
-      subcategoryService.batchSave("hh-1", "income", {
-        subcategories: [
-          { id: "sub-1", name: "salary", sortOrder: 0 },
-          { name: "Salary", sortOrder: 1 },
-          { id: "sub-other", name: "Other", sortOrder: 2 },
-        ],
-        reassignments: [],
-      })
+      subcategoryService.batchSave(
+        "hh-1",
+        "income",
+        {
+          subcategories: [
+            { id: "sub-1", name: "salary", sortOrder: 0 },
+            { name: "Salary", sortOrder: 1 },
+            { id: "sub-other", name: "Other", sortOrder: 2 },
+          ],
+          reassignments: [],
+        },
+        CTX
+      )
     ).rejects.toThrow("unique");
   });
 
@@ -405,13 +453,18 @@ describe("subcategoryService.batchSave", () => {
     prismaMock.subcategory.findMany.mockResolvedValue([] as any);
 
     await expect(
-      subcategoryService.batchSave("hh-1", "income", {
-        subcategories: Array.from({ length: 8 }, (_, i) => ({
-          name: i === 7 ? "Other" : `Cat ${i}`,
-          sortOrder: i,
-        })),
-        reassignments: [],
-      })
+      subcategoryService.batchSave(
+        "hh-1",
+        "income",
+        {
+          subcategories: Array.from({ length: 8 }, (_, i) => ({
+            name: i === 7 ? "Other" : `Cat ${i}`,
+            sortOrder: i,
+          })),
+          reassignments: [],
+        },
+        CTX
+      )
     ).rejects.toThrow("7");
   });
 
@@ -429,13 +482,18 @@ describe("subcategoryService.batchSave", () => {
     ] as any);
 
     await expect(
-      subcategoryService.batchSave("hh-1", "income", {
-        subcategories: [
-          { name: "other", sortOrder: 0 },
-          { id: "sub-other", name: "Other", sortOrder: 1 },
-        ],
-        reassignments: [],
-      })
+      subcategoryService.batchSave(
+        "hh-1",
+        "income",
+        {
+          subcategories: [
+            { name: "other", sortOrder: 0 },
+            { id: "sub-other", name: "Other", sortOrder: 1 },
+          ],
+          reassignments: [],
+        },
+        CTX
+      )
     ).rejects.toThrow("reserved");
   });
 
@@ -462,13 +520,18 @@ describe("subcategoryService.batchSave", () => {
     ] as any);
 
     await expect(
-      subcategoryService.batchSave("hh-1", "income", {
-        subcategories: [
-          { id: "sub-other", name: "Other", sortOrder: 0 },
-          { id: "sub-1", name: "Salary", sortOrder: 1 },
-        ],
-        reassignments: [],
-      })
+      subcategoryService.batchSave(
+        "hh-1",
+        "income",
+        {
+          subcategories: [
+            { id: "sub-other", name: "Other", sortOrder: 0 },
+            { id: "sub-1", name: "Salary", sortOrder: 1 },
+          ],
+          reassignments: [],
+        },
+        CTX
+      )
     ).rejects.toThrow("last");
   });
 
@@ -495,19 +558,24 @@ describe("subcategoryService.batchSave", () => {
     ] as any);
 
     await expect(
-      subcategoryService.batchSave("hh-1", "income", {
-        subcategories: [
-          { id: "sub-1", name: "Salary", sortOrder: 0 },
-          { id: "sub-other", name: "Other", sortOrder: 1 },
-        ],
-        reassignments: [{ fromSubcategoryId: "sub-foreign", toSubcategoryId: "sub-1" }],
-      })
+      subcategoryService.batchSave(
+        "hh-1",
+        "income",
+        {
+          subcategories: [
+            { id: "sub-1", name: "Salary", sortOrder: 0 },
+            { id: "sub-other", name: "Other", sortOrder: 1 },
+          ],
+          reassignments: [{ fromSubcategoryId: "sub-foreign", toSubcategoryId: "sub-1" }],
+        },
+        CTX
+      )
     ).rejects.toThrow();
   });
 });
 
 describe("subcategoryService.resetToDefaults", () => {
-  it("deletes non-default subcategories, reassigns items, and restores defaults", async () => {
+  it("reassigns items, restores defaults in place, then deletes the emptied rows", async () => {
     const existing = [
       {
         id: "sub-custom",
@@ -519,63 +587,44 @@ describe("subcategoryService.resetToDefaults", () => {
         isDefault: false,
       },
       {
-        id: "sub-salary",
+        id: "sub-wages",
         householdId: "hh-1",
         tier: "income",
         name: "Wages",
         sortOrder: 1,
         isLocked: false,
-        isDefault: true,
+        isDefault: false,
       },
       {
         id: "sub-other-i",
         householdId: "hh-1",
         tier: "income",
         name: "Other",
-        sortOrder: 2,
+        sortOrder: 5,
         isLocked: false,
         isDefault: true,
       },
     ];
-    // 3 calls for initial tier fetches + 1 call for post-reseed lookup
-    const newDefaults = [
-      {
-        id: "new-salary",
-        householdId: "hh-1",
-        tier: "income",
-        name: "Salary",
-        sortOrder: 0,
-        isLocked: false,
-        isDefault: true,
-      },
-      {
-        id: "new-div",
-        householdId: "hh-1",
-        tier: "income",
-        name: "Dividends",
-        sortOrder: 1,
-        isLocked: false,
-        isDefault: true,
-      },
-      {
-        id: "new-other-i",
-        householdId: "hh-1",
-        tier: "income",
-        name: "Other",
-        sortOrder: 2,
-        isLocked: false,
-        isDefault: true,
-      },
-    ];
-    prismaMock.subcategory.findMany
-      .mockResolvedValueOnce(existing as any)
-      .mockResolvedValueOnce([] as any)
-      .mockResolvedValueOnce([] as any)
-      .mockResolvedValueOnce(newDefaults as any);
+    prismaMock.subcategory.findMany.mockResolvedValueOnce(existing as any);
 
-    prismaMock.incomeSource.updateMany.mockResolvedValue({ count: 1 } as any);
-    prismaMock.subcategory.deleteMany.mockResolvedValue({ count: 2 } as any);
-    prismaMock.subcategory.createMany.mockResolvedValue({ count: 3 } as any);
+    // Record the order of writes: items must move before any row is deleted.
+    const order: string[] = [];
+    prismaMock.incomeSource.updateMany.mockImplementation((async () => {
+      order.push("reassign");
+      return { count: 1 };
+    }) as any);
+    prismaMock.subcategory.update.mockImplementation((async () => {
+      order.push("restore");
+      return {};
+    }) as any);
+    prismaMock.subcategory.createMany.mockImplementation((async () => {
+      order.push("create");
+      return { count: 2 };
+    }) as any);
+    prismaMock.subcategory.deleteMany.mockImplementation((async () => {
+      order.push("delete");
+      return { count: 2 };
+    }) as any);
     // Pre-check groupBy: the only item-holding subcategory is the reassignment
     // source, which is allowed (it gets emptied before deletion).
     prismaMock.incomeSource.groupBy.mockResolvedValue([
@@ -584,52 +633,97 @@ describe("subcategoryService.resetToDefaults", () => {
     prismaMock.committedItem.groupBy.mockResolvedValue([] as any);
     prismaMock.discretionaryItem.groupBy.mockResolvedValue([] as any);
 
-    await subcategoryService.resetToDefaults("hh-1", {
-      reassignments: [{ fromSubcategoryId: "sub-custom", toSubcategoryId: "sub-other-i" }],
-    });
+    await subcategoryService.resetToDefaults(
+      "hh-1",
+      {
+        reassignments: [{ fromSubcategoryId: "sub-custom", toSubcategoryId: "sub-other-i" }],
+      },
+      CTX
+    );
 
-    // First reassign items from custom to old Other
     expect(prismaMock.incomeSource.updateMany).toHaveBeenCalledWith({
       where: { subcategoryId: "sub-custom", householdId: "hh-1" },
       data: { subcategoryId: "sub-other-i" },
     });
-
-    expect(prismaMock.subcategory.deleteMany).toHaveBeenCalled();
-    expect(prismaMock.subcategory.createMany).toHaveBeenCalled();
-
-    // Then remap items from old Other ID to new Other ID
-    expect(prismaMock.incomeSource.updateMany).toHaveBeenCalledWith({
-      where: { subcategoryId: "sub-other-i", householdId: "hh-1" },
-      data: { subcategoryId: "new-other-i" },
+    // "Other" is a default, so it is kept (with its items) and re-sorted.
+    expect(prismaMock.subcategory.update).toHaveBeenCalledWith({
+      where: { id: "sub-other-i" },
+      data: { sortOrder: 2, isLocked: false, isDefault: true },
     });
+    // Defaults with no matching row are created.
+    const created = (prismaMock.subcategory.createMany.mock.calls[0]![0] as any).data as Array<{
+      tier: string;
+      name: string;
+    }>;
+    expect(created.filter((r) => r.tier === "income").map((r) => r.name)).toEqual([
+      "Salary",
+      "Dividends",
+    ]);
+    // Only the non-default rows are deleted.
+    expect(prismaMock.subcategory.deleteMany).toHaveBeenCalledWith({
+      where: { householdId: "hh-1", id: { in: ["sub-custom", "sub-wages"] } },
+    });
+    expect(order[0]).toBe("reassign");
+    expect(order[order.length - 1]).toBe("delete");
+
+    // One audit row for the whole reset, committed in the same transaction.
+    expect(prismaMock.auditLog.create).toHaveBeenCalledTimes(1);
+    const audit = (prismaMock.auditLog.create.mock.calls[0] as any)[0].data;
+    expect(audit).toMatchObject({
+      action: "RESET_SUBCATEGORIES",
+      resource: "subcategory",
+      resourceId: "hh-1",
+      actorId: "u-1",
+    });
+    expect(audit.changes[0].before).toEqual(["income: Custom", "income: Wages", "income: Other"]);
+    expect(audit.changes[1]).toEqual({ field: "reassignedSubcategories", after: 1 });
+  });
+
+  it("rejects a reassignment target that is not a default of the same tier", async () => {
+    prismaMock.subcategory.findMany.mockResolvedValueOnce([
+      { id: "sub-a", householdId: "hh-1", tier: "committed", name: "Pets", isDefault: false },
+      { id: "sub-b", householdId: "hh-1", tier: "committed", name: "Hobbies", isDefault: false },
+    ] as any);
+
+    await expect(
+      subcategoryService.resetToDefaults(
+        "hh-1",
+        {
+          reassignments: [{ fromSubcategoryId: "sub-a", toSubcategoryId: "sub-b" }],
+        },
+        CTX
+      )
+    ).rejects.toThrow("not a default committed subcategory");
+    expect(prismaMock.$transaction).not.toHaveBeenCalled();
   });
 
   it("validates reassignment source IDs exist in the household", async () => {
-    prismaMock.subcategory.findMany
-      .mockResolvedValueOnce([
-        {
-          id: "sub-1",
-          householdId: "hh-1",
-          tier: "income",
-          name: "Salary",
-          sortOrder: 0,
-          isLocked: false,
-          isDefault: true,
-        },
-      ] as any)
-      .mockResolvedValueOnce([] as any)
-      .mockResolvedValueOnce([] as any);
+    prismaMock.subcategory.findMany.mockResolvedValueOnce([
+      {
+        id: "sub-1",
+        householdId: "hh-1",
+        tier: "income",
+        name: "Salary",
+        sortOrder: 0,
+        isLocked: false,
+        isDefault: true,
+      },
+    ] as any);
 
     await expect(
-      subcategoryService.resetToDefaults("hh-1", {
-        reassignments: [{ fromSubcategoryId: "sub-foreign", toSubcategoryId: "sub-1" }],
-      })
+      subcategoryService.resetToDefaults(
+        "hh-1",
+        {
+          reassignments: [{ fromSubcategoryId: "sub-foreign", toSubcategoryId: "sub-1" }],
+        },
+        CTX
+      )
     ).rejects.toThrow();
   });
 
   // #136: a subcategory that still holds items but is neither a reassignment
-  // source nor target would trigger a P2003 FK RESTRICT on deleteMany. Reject
-  // up front with a 400 instead.
+  // source nor a default that survives the reset would trigger a P2003 FK
+  // RESTRICT on deleteMany. Reject up front with a 400 instead.
   it("rejects when an item-holding subcategory was not reassigned", async () => {
     const existing = [
       {
@@ -642,10 +736,7 @@ describe("subcategoryService.resetToDefaults", () => {
         isDefault: false,
       },
     ];
-    prismaMock.subcategory.findMany
-      .mockResolvedValueOnce([] as any) // income
-      .mockResolvedValueOnce(existing as any) // committed
-      .mockResolvedValueOnce([] as any); // discretionary
+    prismaMock.subcategory.findMany.mockResolvedValueOnce(existing as any);
 
     prismaMock.incomeSource.groupBy.mockResolvedValue([] as any);
     // sub-stuck still holds an item and is not referenced by any reassignment.
@@ -654,9 +745,9 @@ describe("subcategoryService.resetToDefaults", () => {
     ] as any);
     prismaMock.discretionaryItem.groupBy.mockResolvedValue([] as any);
 
-    await expect(subcategoryService.resetToDefaults("hh-1", { reassignments: [] })).rejects.toThrow(
-      "still hold items"
-    );
+    await expect(
+      subcategoryService.resetToDefaults("hh-1", { reassignments: [] }, CTX)
+    ).rejects.toThrow("still hold items");
     // The destructive deleteMany must never run.
     expect(prismaMock.subcategory.deleteMany).not.toHaveBeenCalled();
   });

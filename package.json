@@ -19,6 +19,7 @@
     "privacy:check": "bun scripts/check-privacy.ts",
     "build": "turbo run build",
     "test": "turbo run test",
+    "test:scripts": "bun test ./scripts",
     "lint": "turbo run lint",
     "type-check": "turbo run type-check",
     "clean": "turbo run clean && rm -rf node_modules",
@@ -49,7 +50,9 @@
     "typescript-eslint": "^8.72.1"
   },
   "overrides": {
-    "ws": "^8.21.0",
+    "ws": "^8.23.1",
+    "cross-spawn": "^7.1.2",
+    "effect": "^3.22.6",
     "flatted": "^3.4.4",
     "brace-expansion": "^1.1.21",
     "picomatch": "^2.3.2",

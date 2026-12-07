@@ -7,11 +7,11 @@ import { periodService } from "../period.service.js";
 import { assertOwned } from "../ownership.js";
 import {
   createInitialPeriod,
+  openingPeriod,
   enrichItemsWithPeriods,
   validateMemberOwnership,
   validateSubcategoryOwnership,
 } from "./shared.js";
-import type { InitialPeriodInput } from "./shared.js";
 
 // ─── Committed items ──────────────────────────────────────────────────────────
 
@@ -23,11 +23,18 @@ export async function listCommitted(householdId: string) {
   return enrichItemsWithPeriods(householdId, items, "committed_item");
 }
 
+/** One committed item as the lists return it: with its amount and periods. */
+export async function getCommitted(householdId: string, id: string) {
+  const item = await prisma.committedItem.findUnique({ where: { id } });
+  assertOwned(item, householdId, "Committed item");
+  const [enriched] = await enrichItemsWithPeriods(householdId, [item!], "committed_item");
+  return enriched!;
+}
+
 export async function createCommitted(
   householdId: string,
   data: CreateCommittedItemInput,
-  ctx: ActorCtx,
-  initialPeriod?: InitialPeriodInput
+  ctx: ActorCtx
 ) {
   await validateSubcategoryOwnership(householdId, data.subcategoryId, "committed");
   if (data.memberId) {
@@ -39,7 +46,7 @@ export async function createCommitted(
     ctx,
     action: "CREATE_COMMITTED_ITEM",
     resource: "committed-item",
-    resourceId: "",
+    resourceId: (created: { id: string }) => created.id,
     beforeFetch: async () => null,
     mutation: async (tx) => {
       const item = await tx.committedItem.create({
@@ -50,9 +57,7 @@ export async function createCommitted(
           lastReviewedAt: new Date(),
         },
       });
-      if (initialPeriod) {
-        await createInitialPeriod(tx, householdId, "committed_item", item.id, initialPeriod);
-      }
+      await createInitialPeriod(tx, householdId, "committed_item", item.id, openingPeriod(data));
       return item;
     },
   });
@@ -86,7 +91,7 @@ export async function updateCommitted(
       if (!row) return null;
       const before: Record<string, unknown> = { ...row };
       if (amount !== undefined) {
-        before.amount = await periodService.getCurrentAmount(householdId, "committed_item", id);
+        before.amount = await periodService.getCurrentAmount(tx, householdId, "committed_item", id);
       }
       return before;
     },
@@ -155,6 +160,10 @@ export async function confirmCommitted(householdId: string, id: string, ctx: Act
 }
 
 // ─── Yearly items (CommittedItem with spendType=yearly) ─────────────────────
+//
+// Yearly items are committed items, so update, delete and confirm use the
+// committed implementations directly (see waterfall.service.ts). Only the list
+// and create differ: the list filters on spendType and create pins it.
 
 export async function listYearly(householdId: string) {
   const items = await prisma.committedItem.findMany({
@@ -167,130 +176,7 @@ export async function listYearly(householdId: string) {
 export async function createYearly(
   householdId: string,
   data: CreateCommittedItemInput,
-  ctx: ActorCtx,
-  initialPeriod?: InitialPeriodInput
-) {
-  await validateSubcategoryOwnership(householdId, data.subcategoryId, "committed");
-  if (data.memberId) {
-    await validateMemberOwnership(householdId, data.memberId);
-  }
-  const { amount: _amount, startDate: _startDate, endDate: _endDate, ...itemData } = data;
-  return audited({
-    db: prisma,
-    ctx,
-    action: "CREATE_COMMITTED_ITEM",
-    resource: "committed-item",
-    resourceId: "",
-    beforeFetch: async () => null,
-    mutation: async (tx) => {
-      const item = await tx.committedItem.create({
-        data: {
-          ...itemData,
-          householdId,
-          spendType: "yearly",
-          lastReviewedAt: new Date(),
-        },
-      });
-      if (initialPeriod) {
-        await createInitialPeriod(tx, householdId, "committed_item", item.id, initialPeriod);
-      }
-      return item;
-    },
-  });
-}
-
-export async function updateYearly(
-  householdId: string,
-  id: string,
-  data: UpdateCommittedItemInput,
   ctx: ActorCtx
 ) {
-  const existing = await prisma.committedItem.findUnique({ where: { id } });
-  assertOwned(existing, householdId, "Committed item");
-  if (data.subcategoryId) {
-    await validateSubcategoryOwnership(householdId, data.subcategoryId, "committed");
-  }
-  if (data.memberId) {
-    await validateMemberOwnership(householdId, data.memberId);
-  }
-
-  const { amount, ...itemData } = data;
-
-  return audited({
-    db: prisma,
-    ctx,
-    action: "UPDATE_COMMITTED_ITEM",
-    resource: "committed-item",
-    resourceId: id,
-    beforeFetch: async (tx) => {
-      const row = await tx.committedItem.findUnique({ where: { id } });
-      if (!row) return null;
-      const before: Record<string, unknown> = { ...row };
-      if (amount !== undefined) {
-        before.amount = await periodService.getCurrentAmount(householdId, "committed_item", id);
-      }
-      return before;
-    },
-    mutation: async (tx) => {
-      const updated = await tx.committedItem.update({
-        where: { id },
-        data: { ...itemData, lastReviewedAt: new Date() },
-      });
-      if (itemData.dueDate instanceof Date) {
-        await periodService.syncCurrentDueDate(
-          tx,
-          householdId,
-          "committed_item",
-          id,
-          itemData.dueDate
-        );
-      }
-      if (amount !== undefined) {
-        await periodService.setCurrentAmount(tx, householdId, "committed_item", id, amount);
-        return { ...updated, amount };
-      }
-      return updated;
-    },
-  });
-}
-
-export async function deleteYearly(householdId: string, id: string, ctx: ActorCtx) {
-  const existing = await prisma.committedItem.findUnique({ where: { id } });
-  assertOwned(existing, householdId, "Committed item");
-  await audited({
-    db: prisma,
-    ctx,
-    action: "DELETE_COMMITTED_ITEM",
-    resource: "committed-item",
-    resourceId: id,
-    beforeFetch: async (tx) =>
-      tx.committedItem.findUnique({ where: { id } }) as Promise<Record<string, unknown> | null>,
-    mutation: async (tx) => {
-      // Yearly items are CommittedItem rows, so periods/history use the
-      // committed_item itemType. No FK → delete explicitly to avoid orphans.
-      await tx.itemAmountPeriod.deleteMany({
-        where: { householdId, itemType: "committed_item", itemId: id },
-      });
-      await tx.waterfallHistory.deleteMany({
-        where: { householdId, itemType: "committed_item", itemId: id },
-      });
-      await tx.committedItem.delete({ where: { id } });
-      return null;
-    },
-  });
-}
-
-export async function confirmYearly(householdId: string, id: string, ctx: ActorCtx) {
-  const existing = await prisma.committedItem.findUnique({ where: { id } });
-  assertOwned(existing, householdId, "Committed item");
-  return audited({
-    db: prisma,
-    ctx,
-    action: AuditAction.CONFIRM_WATERFALL_ITEM,
-    resource: "committed-item",
-    resourceId: id,
-    beforeFetch: async () => null,
-    mutation: async (tx) =>
-      tx.committedItem.update({ where: { id }, data: { lastReviewedAt: new Date() } }),
-  });
+  return createCommitted(householdId, { ...data, spendType: "yearly" }, ctx);
 }

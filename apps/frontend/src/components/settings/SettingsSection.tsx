@@ -26,7 +26,7 @@ export const SettingsSection = forwardRef<HTMLElement, SettingsSectionProps>(
           {title}
         </h3>
         {description && (
-          <p className="text-sm text-foreground/45 leading-relaxed mb-4 max-w-xl">{description}</p>
+          <p className="text-sm text-text-tertiary leading-relaxed mb-4 max-w-xl">{description}</p>
         )}
         <div className="space-y-4">{children}</div>
       </section>

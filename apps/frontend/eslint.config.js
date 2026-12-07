@@ -249,6 +249,22 @@ export default tseslint.config(
     },
   },
   {
+    // Root-level CommonJS tooling config (Lighthouse CI). Linted by lint-staged
+    // on commit; Node CommonJS globals and require() are expected here.
+    files: ["*.cjs"],
+    languageOptions: {
+      sourceType: "commonjs",
+      globals: { require: "readonly", module: "writable" },
+    },
+    rules: {
+      "@typescript-eslint/no-require-imports": "off",
+      "@typescript-eslint/no-unused-vars": [
+        "error",
+        { argsIgnorePattern: "^_", varsIgnorePattern: "^_", ignoreRestSiblings: true },
+      ],
+    },
+  },
+  {
     ignores: ["dist/", "node_modules/"],
   }
 );

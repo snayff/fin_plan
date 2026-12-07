@@ -1,7 +1,14 @@
 name: Release
 
+# Creates the GitHub release for the version in package.json, but only once CI
+# has passed on the production push. workflow_run fires when CI completes; the
+# job is skipped unless that run succeeded. (workflow_run reads this file from
+# the default branch, so changes here take effect once merged into stage.)
+
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [production]
 
 permissions:
@@ -11,10 +18,15 @@ jobs:
   release:
     name: Create GitHub Release
     runs-on: ubuntu-latest
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+
+    env:
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0 # needed for git log since last tag
 
       - name: Read version from package.json
@@ -38,7 +50,7 @@ jobs:
           gh release create "v${{ steps.version.outputs.version }}" \
             --title "v${{ steps.version.outputs.version }}" \
             --generate-notes \
-            --target ${{ github.sha }} \
+            --target "$HEAD_SHA" \
             --latest
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

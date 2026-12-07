@@ -17,7 +17,7 @@ useAuthStoreMock.setState = () => {};
 mock.module("@/stores/authStore", () => ({ useAuthStore: useAuthStoreMock }));
 
 mock.module("@/services/household.service", () => ({
-  householdService: { getHouseholds: async () => ({ households: [] }) },
+  householdService: { getHouseholds: async () => [] },
 }));
 
 describe("Layout top nav", () => {

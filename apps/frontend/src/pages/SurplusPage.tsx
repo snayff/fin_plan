@@ -2,21 +2,21 @@ import { TwoPanelLayout } from "@/components/layout/TwoPanelLayout";
 import { PageHeader } from "@/components/common/PageHeader";
 import { useWaterfallSummary } from "@/hooks/useWaterfall";
 import { useSettings } from "@/hooks/useSettings";
-import { toGBP } from "@finplan/shared";
+import { committedTotal, computeSurplus, toGBP, SETTINGS_DEFAULTS } from "@finplan/shared";
 import { formatCurrency } from "@/utils/format";
 import { GlossaryTermMarker } from "@/components/help/GlossaryTermMarker";
 
 export default function SurplusPage() {
   const { data, isLoading } = useWaterfallSummary();
   const { data: settings } = useSettings();
-  const benchmarkPct = settings?.surplusBenchmarkPct ?? 10;
+  const benchmarkPct = settings?.surplusBenchmarkPct ?? SETTINGS_DEFAULTS.surplusBenchmarkPct;
   const showPence = settings?.showPence ?? false;
 
   const income = data?.income.total ?? 0;
-  const committed = (data?.committed.monthlyTotal ?? 0) + (data?.committed.monthlyAvg12 ?? 0);
+  const committed = data ? committedTotal(data.committed) : 0;
   const discretionary = data?.discretionary.total ?? 0;
-  const surplus = data?.surplus.amount ?? income - committed - discretionary;
-  const surplusPct = data?.surplus.percentOfIncome ?? (income > 0 ? (surplus / income) * 100 : 0);
+  const { amount: surplus, percentOfIncome: surplusPct } =
+    data?.surplus ?? computeSurplus({ income, committed, discretionary });
   const showBenchmarkWarning = !isLoading && income > 0 && surplusPct < benchmarkPct;
 
   return (
@@ -143,7 +143,7 @@ export default function SurplusPage() {
                   {formatCurrency(toGBP(surplus), showPence)}
                 </p>
                 <p className="text-sm text-foreground/50">left over.</p>
-                <p className="mt-1 text-xs text-foreground/30">
+                <p className="mt-1 text-xs text-text-tertiary">
                   {surplusPct.toFixed(1)}%{" "}
                   <GlossaryTermMarker entryId="surplus-percentage">surplus rate</GlossaryTermMarker>
                 </p>

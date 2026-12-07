@@ -47,6 +47,8 @@ const giftsServiceMock = {
   dismissRolloverNotification: mock(() => Promise.resolve()),
   runRolloverIfNeeded: mock(() => Promise.resolve(false)),
   seedLockedEventsIfMissing: mock(() => Promise.resolve()),
+  getPlannerSettings: mock(() => Promise.resolve({ mode: "synced", syncedDiscretionaryItemId: null })),
+  openPlannerState: mock(() => Promise.resolve({})),
   getOrCreateSettings: mock(() =>
     Promise.resolve({ mode: "synced", syncedDiscretionaryItemId: null })
   ),
@@ -83,14 +85,14 @@ describe("gifts.routes", () => {
     const res = await app.inject({ method: "GET", url: "/api/gifts/settings" });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ mode: "synced", syncedDiscretionaryItemId: null });
-    expect(giftsServiceMock.getOrCreateSettings).toHaveBeenCalledWith("hh-1");
+    expect(giftsServiceMock.getPlannerSettings).toHaveBeenCalledWith("hh-1");
   });
 
-  it("GET /state delegates to getPlannerState with current year by default", async () => {
+  it("GET /state opens the planner state for the current year by default", async () => {
     const app = await buildApp();
     const res = await app.inject({ method: "GET", url: "/api/gifts/state" });
     expect(res.statusCode).toBe(200);
-    expect(giftsServiceMock.getPlannerState).toHaveBeenCalledWith(
+    expect(giftsServiceMock.openPlannerState).toHaveBeenCalledWith(
       "hh-1",
       new Date().getFullYear(),
       "user-1"
@@ -106,9 +108,12 @@ describe("gifts.routes", () => {
       payload: { annualBudget: 1500 },
     });
     expect(res.statusCode).toBe(200);
-    expect(giftsServiceMock.setAnnualBudget).toHaveBeenCalledWith("hh-1", year, {
-      annualBudget: 1500,
-    });
+    expect(giftsServiceMock.setAnnualBudget).toHaveBeenCalledWith(
+      "hh-1",
+      year,
+      { annualBudget: 1500 },
+      expect.objectContaining({ householdId: "hh-1" })
+    );
   });
 
   it("PUT /allocations/:personId/:eventId/:year upserts allocation", async () => {
@@ -120,9 +125,14 @@ describe("gifts.routes", () => {
       payload: { planned: 50 },
     });
     expect(res.statusCode).toBe(200);
-    expect(giftsServiceMock.upsertAllocation).toHaveBeenCalledWith("hh-1", "p1", "e1", year, {
-      planned: 50,
-    });
+    expect(giftsServiceMock.upsertAllocation).toHaveBeenCalledWith(
+      "hh-1",
+      "p1",
+      "e1",
+      year,
+      { planned: 50 },
+      expect.objectContaining({ householdId: "hh-1" })
+    );
   });
 
   it("POST /allocations/bulk forwards cells", async () => {
@@ -176,6 +186,28 @@ describe("gifts.routes", () => {
     });
     expect(res.statusCode).toBe(400);
     expect(giftsServiceMock.listPeopleForConfig).not.toHaveBeenCalled();
+  });
+
+  // One year parser for every route: digits only, 2000–2100.
+  it.each(["2024abc", "20.5", "1999", "2101", "abc"])(
+    "rejects year %p with 400 before reaching the service",
+    async (year) => {
+      const app = await buildApp();
+      const res = await app.inject({ method: "GET", url: `/api/gifts/upcoming?year=${year}` });
+      expect(res.statusCode).toBe(400);
+      expect(giftsServiceMock.getUpcoming).not.toHaveBeenCalled();
+    }
+  );
+
+  it("rejects a non-numeric year route param with 400", async () => {
+    const app = await buildApp();
+    const res = await app.inject({
+      method: "PUT",
+      url: "/api/gifts/budget/2024abc",
+      payload: { annualBudget: 1 },
+    });
+    expect(res.statusCode).toBe(400);
+    expect(giftsServiceMock.setAnnualBudget).not.toHaveBeenCalled();
   });
 
   it("GET /config/people accepts a valid filter value", async () => {

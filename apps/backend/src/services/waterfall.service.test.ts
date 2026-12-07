@@ -792,11 +792,11 @@ describe("waterfallService.getWaterfallSummary — consolidated models", () => {
   });
 });
 
-describe("waterfallService.getWaterfallSummary — rounding consistency (#120)", () => {
-  it("subcategory total and tier total equal the sum of the rounded displayed parts", async () => {
-    // Three items of £33.333… each. With round-then-sum the displayed parts
-    // (33.33 each) sum to 99.99 and BOTH the subcategory total and the tier
-    // total must equal exactly that — never 100.00 from sum-then-round drift.
+describe("waterfallService.getWaterfallSummary — totals round once, parts add up (#120)", () => {
+  it("totals round the unrounded sum once, and the parts add up to them", async () => {
+    // Three items of £33.333… each. The total is the true sum rounded once
+    // (100.00, not 99.99), and the parts are allocated by largest remainder
+    // so they add up to it: 33.34 + 33.33 + 33.33.
     const third = 100 / 3; // 33.3333…
     prismaMock.incomeSource.findMany.mockResolvedValue([]);
     prismaMock.committedItem.findMany.mockResolvedValue([]);
@@ -841,16 +841,44 @@ describe("waterfallService.getWaterfallSummary — rounding consistency (#120)",
     const summary = await waterfallService.getWaterfallSummary("hh-1");
 
     const parts = summary.discretionary.categories.map((c) => c.monthlyBudget);
-    const partsSum = parts.reduce((s, v) => s + v, 0);
 
-    // Each displayed part is rounded to 33.33; three of them sum to 99.99.
-    expect(parts).toEqual([33.33, 33.33, 33.33]);
-    expect(partsSum).toBe(99.99);
-    // Tier total equals the sum of the displayed parts (no penny drift).
-    expect(summary.discretionary.total).toBe(99.99);
-    // Subcategory total likewise equals the displayed parts' sum.
+    expect(parts).toEqual([33.34, 33.33, 33.33]);
+    expect(summary.discretionary.total).toBe(100);
+    expect(parts.reduce((a, b) => a + b, 0)).toBeCloseTo(summary.discretionary.total, 10);
     const foodSub = summary.discretionary.bySubcategory.find((s) => s.name === "Food")!;
-    expect(foodSub.monthlyTotal).toBe(99.99);
+    expect(foodSub.monthlyTotal).toBe(100);
+  });
+
+  it("three £10 weekly bills total £130.00, not £129.99, and the parts add up to it", async () => {
+    prismaMock.incomeSource.findMany.mockResolvedValue([]);
+    prismaMock.committedItem.findMany.mockResolvedValue(
+      ["c1", "c2", "c3"].map((id, i) => ({
+        id,
+        householdId: "hh-1",
+        name: `Bill ${i}`,
+        spendType: "weekly",
+        subcategoryId: `sub-${i}`,
+        sortOrder: i,
+        lastReviewedAt: new Date(),
+      })) as any
+    );
+    prismaMock.discretionaryItem.findMany.mockResolvedValue([]);
+    prismaMock.subcategory.findMany.mockResolvedValue(
+      [0, 1, 2].map((i) => ({ id: `sub-${i}`, name: `Sub ${i}`, tier: "committed", sortOrder: i }))
+    );
+    prismaMock.itemAmountPeriod.findMany.mockResolvedValue([
+      makePeriod("committed_item", "c1", 10),
+      makePeriod("committed_item", "c2", 10),
+      makePeriod("committed_item", "c3", 10),
+    ]);
+
+    const summary = await waterfallService.getWaterfallSummary("hh-1");
+
+    expect(summary.committed.monthlyTotal).toBe(130);
+    expect(summary.surplus.amount).toBe(-130);
+    const subTotals = summary.committed.bySubcategory.map((s) => s.monthlyTotal);
+    expect(subTotals).toEqual([43.34, 43.33, 43.33]);
+    expect(subTotals.reduce((a, b) => a + b, 0)).toBeCloseTo(130, 10);
   });
 });
 

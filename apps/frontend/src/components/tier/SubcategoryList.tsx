@@ -1,5 +1,4 @@
 import { motion, LayoutGroup } from "framer-motion";
-import { toGBP } from "@finplan/shared";
 import { usePrefersReducedMotion } from "@/utils/motion";
 import { AnimatedCurrency } from "@/components/common/AnimatedCurrency";
 import { SkeletonLoader } from "@/components/common/SkeletonLoader";
@@ -93,13 +92,13 @@ export default function SubcategoryList({
               {isSelected && !reduced && (
                 <motion.div
                   layoutId={`subcategory-indicator-${tier}`}
-                  className={`absolute inset-0 ${config.bgClass}/14 border-l-2 ${config.borderClass} rounded-r-sm`}
+                  className={`absolute inset-0 ${config.selectedBgClass} border-l-2 ${config.borderClass} rounded-r-sm`}
                   transition={{ duration: 0.22, ease: [0.25, 1, 0.5, 1] }}
                 />
               )}
               {isSelected && reduced && (
                 <div
-                  className={`absolute inset-0 ${config.bgClass}/14 border-l-2 ${config.borderClass} rounded-r-sm`}
+                  className={`absolute inset-0 ${config.selectedBgClass} border-l-2 ${config.borderClass} rounded-r-sm`}
                 />
               )}
               <span className="relative z-10 w-2 shrink-0 flex items-center justify-center">
@@ -113,7 +112,7 @@ export default function SubcategoryList({
               </span>
               <span className="relative z-10 flex-1">{sub.name}</span>
               <span className="relative z-10 font-numeric text-xs text-foreground/50">
-                <AnimatedCurrency value={summary ? toGBP(summary.total) : 0} />
+                <AnimatedCurrency value={summary?.total ?? 0} />
               </span>
             </motion.button>
           );

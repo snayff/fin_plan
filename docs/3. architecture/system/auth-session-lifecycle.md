@@ -48,6 +48,10 @@ Behavior:
 1. `rememberMe = false` (default): refresh cookie is a session cookie (clears on browser close).
 2. `rememberMe = true`: refresh cookie is persistent with `maxAge` bounded by the remaining allowed session lifetime.
 
+## Session Issuance
+
+Every flow that signs a user in (register, login, invite accept) starts the session through `authService.issueSession`: a new access token and a refresh token in a new family, with `remember_me`, IP and user agent recorded. The flow service (`auth-flow.service.ts`, or `invite-flow.service.ts` for invite accept) writes the audit event (`REGISTER` or `LOGIN_SUCCESS`); the route then sets the cookie and sends `{ user, accessToken }` through `replyWithSession` (`lib/session-reply.ts`). Expired refresh-token rows are deleted by the daily retention pass (see [data-privacy.md](data-privacy.md)). Register uses a session cookie; invite accept uses a remembered (persistent) session; login follows the `rememberMe` flag. Users leave the API only through `toPublicUser`, which strips credential and 2FA fields.
+
 ## Refresh Token Lifecycle Rules
 
 For each refresh token row:
@@ -82,4 +86,4 @@ Notes:
 
 ## Troubleshooting
 
-See [troubleshooting/auth.md](troubleshooting/auth.md) for symptom/cause/fix reference.
+See [troubleshooting/auth.md](../troubleshooting/auth.md) for symptom/cause/fix reference.

@@ -9,9 +9,13 @@ mock.module("./audit.service.js", () => ({
   // create() now audits inside its own Serializable transaction via these.
   auditEventTx: mock(() => Promise.resolve()),
   computeDiff: mock(() => []),
+  actorFields: (ctx: object) => ctx,
 }));
 
 const { subcategoryService } = await import("./subcategory.service.js");
+const { auditEventTx } = await import("./audit.service.js");
+
+const CTX = { householdId: "hh-1", actorId: "u-1", actorName: "Alice" };
 
 beforeEach(() => resetPrismaMocks());
 
@@ -40,12 +44,12 @@ describe("subcategoryService.getDefaults", () => {
 });
 
 describe("subcategoryService.create", () => {
-  it("creates with the next sortOrder when no ctx is supplied", async () => {
+  it("creates with the next sortOrder", async () => {
     prismaMock.subcategory.count.mockResolvedValue(3);
     prismaMock.subcategory.aggregate.mockResolvedValue({ _max: { sortOrder: 4 } } as any);
     prismaMock.subcategory.create.mockResolvedValue({ id: "new-1" } as any);
 
-    await subcategoryService.create("hh-1", "committed", "  Travel  ");
+    await subcategoryService.create("hh-1", "committed", "  Travel  ", CTX);
 
     expect(prismaMock.subcategory.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ name: "Travel", sortOrder: 5, tier: "committed" }),
@@ -57,27 +61,35 @@ describe("subcategoryService.create", () => {
     prismaMock.subcategory.aggregate.mockResolvedValue({ _max: { sortOrder: null } } as any);
     prismaMock.subcategory.create.mockResolvedValue({ id: "new-1" } as any);
 
-    await subcategoryService.create("hh-1", "income", "Bonus");
+    await subcategoryService.create("hh-1", "income", "Bonus", CTX);
 
     const call = (prismaMock.subcategory.create.mock.calls[0] as any)[0];
     expect(call.data.sortOrder).toBe(0);
   });
 
-  it("writes an audit entry when ctx is supplied", async () => {
+  it("writes a CREATE_SUBCATEGORY audit entry with the new row's id", async () => {
     prismaMock.subcategory.count.mockResolvedValue(1);
     prismaMock.subcategory.aggregate.mockResolvedValue({ _max: { sortOrder: 0 } } as any);
-    prismaMock.subcategory.create.mockResolvedValue({ id: "new-1" } as any);
-    prismaMock.auditLog.create.mockResolvedValue({} as any);
+    prismaMock.subcategory.create.mockResolvedValue({ id: "new-1", name: "Bonus" } as any);
 
-    const ctx = { householdId: "hh-1", actorId: "u-1", actorName: "Alice" };
-    await subcategoryService.create("hh-1", "income", "Bonus", ctx);
+    await subcategoryService.create("hh-1", "income", "Bonus", CTX);
 
-    expect(prismaMock.subcategory.create).toHaveBeenCalled();
+    expect(auditEventTx).toHaveBeenCalledWith(
+      prismaMock,
+      expect.objectContaining({
+        action: "CREATE_SUBCATEGORY",
+        resource: "subcategory",
+        resourceId: "new-1",
+        actorId: "u-1",
+      })
+    );
   });
 
   it("rejects when the tier already has 7 subcategories", async () => {
     prismaMock.subcategory.count.mockResolvedValue(7);
-    await expect(subcategoryService.create("hh-1", "committed", "Eighth")).rejects.toMatchObject({
+    await expect(
+      subcategoryService.create("hh-1", "committed", "Eighth", CTX)
+    ).rejects.toMatchObject({
       name: "ValidationError",
     });
   });
@@ -86,7 +98,7 @@ describe("subcategoryService.create", () => {
     prismaMock.subcategory.count.mockResolvedValue(1);
     prismaMock.subcategory.aggregate.mockResolvedValue({ _max: { sortOrder: 0 } } as any);
     prismaMock.subcategory.create.mockRejectedValue({ code: "P2002" });
-    await expect(subcategoryService.create("hh-1", "income", "Salary")).rejects.toMatchObject({
+    await expect(subcategoryService.create("hh-1", "income", "Salary", CTX)).rejects.toMatchObject({
       name: "ConflictError",
     });
   });
@@ -98,7 +110,7 @@ describe("subcategoryService.create", () => {
     prismaMock.subcategory.aggregate.mockResolvedValue({ _max: { sortOrder: 1 } } as any);
     prismaMock.subcategory.create.mockResolvedValue({ id: "new-1" } as any);
 
-    await subcategoryService.create("hh-1", "income", "Bonus");
+    await subcategoryService.create("hh-1", "income", "Bonus", CTX);
 
     expect(prismaMock.$transaction).toHaveBeenCalled();
     const opts = (prismaMock.$transaction.mock.calls[0] as any)[1];

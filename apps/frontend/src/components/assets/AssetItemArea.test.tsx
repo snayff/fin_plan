@@ -1,9 +1,9 @@
 import { describe, it, expect } from "bun:test";
 import { screen, fireEvent, waitFor } from "@testing-library/react";
-import { http, HttpResponse } from "msw";
 import { AssetItemArea } from "./AssetItemArea";
 import { renderWithProviders } from "@/test/helpers/render";
 import { server } from "@/test/msw/server";
+import { mockError, mockRoute } from "@/test/msw/contract";
 import type { AssetItem } from "../../services/assets.service";
 
 function makeAsset(overrides: Partial<AssetItem> = {}): AssetItem {
@@ -29,9 +29,9 @@ function makeAsset(overrides: Partial<AssetItem> = {}): AssetItem {
 /** Register the active + disposed list endpoints for a Property asset type. */
 function useAssets(active: AssetItem[], disposed: AssetItem[] = active) {
   server.use(
-    http.get("/api/assets/assets/Property", ({ request }) => {
+    mockRoute("GET /api/assets/assets/:type", ({ request }) => {
       const url = new URL(request.url);
-      return HttpResponse.json(url.searchParams.get("disposed") === "true" ? disposed : active);
+      return url.searchParams.get("disposed") === "true" ? disposed : active;
     })
   );
 }
@@ -52,9 +52,7 @@ describe("AssetItemArea", () => {
   });
 
   it("shows an error state with a retry button when the list fails", async () => {
-    server.use(
-      http.get("/api/assets/assets/Property", () => new HttpResponse(null, { status: 500 }))
-    );
+    server.use(mockError("GET /api/assets/assets/:type", 500, "Internal server error"));
     renderWithProviders(<AssetItemArea type="Property" />);
     expect(await screen.findByText(/Failed to load Property items/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
@@ -113,23 +111,31 @@ describe("AssetItemArea", () => {
         balances: [
           {
             id: "b-latest",
+            assetId: "as1",
             value: 250000,
-            date: "2025-06-01",
+            date: "2025-06-01T00:00:00.000Z",
             note: null,
             createdAt: "2025-06-01T00:00:00.000Z",
           },
         ],
       }),
     ]);
-    server.use(
-      http.get("/api/assets/assets/as1/balances", () => HttpResponse.json([])),
-      http.patch("/api/assets/assets/as1", () => HttpResponse.json({ id: "as1" }))
-    );
     let patched: { url: string; body: unknown } | null = null;
     server.use(
-      http.patch("/api/assets/assets/as1/balances/:balanceId", async ({ request }) => {
+      mockRoute("PATCH /api/assets/assets/:id", () => {
+        const { balances: _b, currentBalance: _c, currentBalanceDate: _d, ...asset } = makeAsset();
+        return asset;
+      }),
+      mockRoute("PATCH /api/assets/assets/:id/balances/:balanceId", async ({ request }) => {
         patched = { url: new URL(request.url).pathname, body: await request.json() };
-        return HttpResponse.json({ id: "b-latest" });
+        return {
+          id: "b-latest",
+          assetId: "as1",
+          value: 240000,
+          date: "2025-06-01T00:00:00.000Z",
+          note: null,
+          createdAt: "2025-06-01T00:00:00.000Z",
+        };
       })
     );
 

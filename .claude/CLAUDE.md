@@ -1,8 +1,8 @@
 # finplan — Claude Code Context
 
-Household financial planning SaaS built around a **Waterfall** model: income → committed spend → discretionary spend → surplus. Multi-member household support, goals, forecasting, and asset/liability tracking.
+Household financial planning SaaS built around a **Waterfall** model: income → committed spend → discretionary spend → surplus. Multi-member households, forecasting and cashflow, gifts, and asset/account tracking. Goals is a planned page only; there are no liability models.
 
-Full-stack TypeScript monorepo: Fastify backend + React/Vite frontend + shared Zod schemas. Currently in active rebuild phase (`feature/renew_finplan` branch).
+Full-stack TypeScript monorepo: Fastify REST backend + React/Vite frontend + shared Zod schemas. Work branches off `stage` (see Git Workflow). Current-state architecture: `docs/3. architecture/system/architecture.md`.
 
 ---
 
@@ -59,7 +59,7 @@ bun run lint / type-check / test / build
 
 ```
 apps/
-  backend/    # Fastify + Prisma + tRPC + JWT auth
+  backend/    # Fastify + Prisma + JWT auth
   frontend/   # React 18 + Vite + Tailwind + TanStack Query + Zustand
 packages/
   shared/     # Zod schemas and TypeScript types — imported by both apps
@@ -120,15 +120,18 @@ Structural layout is in **Architecture** above. Domain rules:
 - **Contributions** flow from the Discretionary waterfall — never directly from account forms.
 - **Household members always exist** (at minimum, the current user). Never branch on "empty household".
 - **`formatCurrency` requires the `showPence` setting** — verify the prop is threaded through to every sub-component that calls it.
+- **Money is rounded with `toGBP`** from `@finplan/shared`, once at a calculation's output (as cashflow and snapshots do) — don't add ad-hoc `Math.round`/`toFixed` rounding.
+- **Day-based backend calculations use UTC calendar days** (cashflow `utcDay`, snapshot `utcDateKey`).
 
 ---
 
 ## Security Conventions
 
-- **Auth middleware required:** Every new route must use `authMiddleware` in `preHandler` unless explicitly public
+- **Auth middleware required:** Every new route must use `authMiddleware` (active-household scoped) or `userOnlyAuth` (user scoped, e.g. logout, sessions, switching household) in `preHandler` unless explicitly public. Public routes are listed in `docs/3. architecture/system/authorisation-model.md`.
+- **One authorisation module:** Household membership and role checks go through `services/authorisation.ts` (`assertActiveHousehold`, `requireMembership`, `requireOwner`, `requireOwnerOrAdmin`, `assertOwnerOrAdmin`) — never query `member` and compare roles inline
 - **householdId from middleware only:** Never accept householdId from URL params for data scoping — always use `req.householdId!`
 - **Throw, don't inline errors:** Use error class hierarchy (`NotFoundError`, `AuthenticationError`, etc.), never `reply.status().send()` for errors
-- **Audit all actions:** Wrap mutations in `audited()` with `actorCtx(req)`. For mutationless events (login attempts, logout, refresh) use `auditEvent()` from `audit.service.ts`. Never call `auditLog.create` directly (on `prisma` or a transaction client) — enforced by ESLint.
+- **Audit all actions:** Wrap mutations in `audited()` with `actorCtx(req)`. Inside a transaction a service already manages, use `auditEventTx(tx, …)`. For mutationless events (login attempts, logout, refresh) use `auditEvent()` from `audit.service.ts`. Never call `auditLog.create` directly (on `prisma` or a transaction client) — enforced by ESLint.
 - **No `any` in security paths:** Auth middleware, token handling, and API client must be fully typed
 - **Generic auth messages:** Login/register errors must never reveal whether an account exists
 - **Error masking:** Use `NotFoundError` for both "not found" and "not owned" — never reveal resource existence to unauthorised callers
@@ -169,7 +172,14 @@ Before implementing any feature, read the relevant specs in `docs/`:
 
 ## CI/CD
 
-GitHub Actions (`.github/workflows/ci.yml`) runs on PRs to `stage` and on pushes to `stage`/`production`: lint + type-check, test (real postgres service), compile check, and security audit run in parallel. **Deploy runs only on push to `production`** — the `deploy` job `needs` lint-and-typecheck + test + check-compile + security-audit, then triggers Coolify over SSH (`environment: PROD`). CodeQL (`.github/workflows/codeql.yml`) scans `main` and PRs into `main`/`stage`.
+GitHub Actions (`.github/workflows/ci.yml`) runs on PRs to `stage` and on pushes to `stage`/`production`: lint + type-check, test (real postgres service, plus the root `scripts/*.test.ts`), privacy scan, compile check, bundle size and Lighthouse; E2E runs on PRs only.
+
+- **Security audit** (`.github/workflows/security-audit.yml`) runs daily, on PRs and `stage` pushes that change a `package.json`, `bun.lock` or the audit gate, and from `ci.yml` on push to `production`. It deliberately does not run on every PR, so a new upstream advisory doesn't turn unrelated PRs red.
+- **Deploy is disabled** (`if: false`) until the self-hosted runner in `docs/4. planning/_future/ci-self-hosted-runner/plan.md` exists. When re-enabled it runs on push to `production` and `needs` all seven check jobs: lint-and-typecheck, test, check-compile, security-audit, privacy-scan, frontend-perf-size, frontend-perf-lhci.
+- **Release** (`.github/workflows/release.yml`) runs via `workflow_run` only after CI succeeds on a `production` push.
+- **Actions are pinned by commit SHA** with a `# vX.Y.Z` comment; Renovate keeps the digests current.
+
+CodeQL (`.github/workflows/codeql.yml`) scans pushes to `main`/`stage`/`production` and PRs into them.
 
 Frontend perf budgets (bundle size + Lighthouse): see `docs/3. architecture/frontend-perf.md`. Local: `cd apps/frontend && bun run size` (bundle) or `bun run lhci` (Lighthouse, needs full stack running).
 

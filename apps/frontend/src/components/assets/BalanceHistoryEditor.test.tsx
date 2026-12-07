@@ -1,29 +1,31 @@
 import { describe, it, expect } from "bun:test";
 import { screen, fireEvent, waitFor } from "@testing-library/react";
-import { http, HttpResponse } from "msw";
 import { BalanceHistoryEditor } from "./BalanceHistoryEditor";
 import { renderWithProviders } from "@/test/helpers/render";
 import { server } from "@/test/msw/server";
+import { mockRoute } from "@/test/msw/contract";
 
 const ENTRIES = [
   {
     id: "b2",
+    assetId: "as1",
     value: 260000,
-    date: "2026-03-01",
+    date: "2026-03-01T00:00:00.000Z",
     note: null,
     createdAt: "2026-03-01T00:00:00.000Z",
   },
   {
     id: "b1",
+    assetId: "as1",
     value: 250000,
-    date: "2025-06-01",
+    date: "2025-06-01T00:00:00.000Z",
     note: null,
     createdAt: "2025-06-01T00:00:00.000Z",
   },
 ];
 
 function useHistory(entries = ENTRIES) {
-  server.use(http.get("/api/assets/assets/as1/balances", () => HttpResponse.json(entries)));
+  server.use(mockRoute("GET /api/assets/assets/:id/balances", entries));
 }
 
 describe("BalanceHistoryEditor", () => {
@@ -48,9 +50,9 @@ describe("BalanceHistoryEditor", () => {
     useHistory();
     let deleted: string | null = null;
     server.use(
-      http.delete("/api/assets/assets/as1/balances/:balanceId", ({ params }) => {
+      mockRoute("DELETE /api/assets/assets/:id/balances/:balanceId", ({ params }) => {
         deleted = params.balanceId as string;
-        return HttpResponse.json({ id: deleted });
+        return undefined;
       })
     );
     renderWithProviders(<BalanceHistoryEditor kind="asset" ownerId="as1" showPence={false} />);
@@ -61,13 +63,23 @@ describe("BalanceHistoryEditor", () => {
   });
 
   it("adds a dated valuation for an account", async () => {
-    server.use(http.get("/api/assets/accounts/ac1/balances", () => HttpResponse.json([])));
     let body: unknown = null;
     server.use(
-      http.post("/api/assets/accounts/ac1/balance", async ({ request }) => {
-        body = await request.json();
-        return HttpResponse.json({ id: "b9" }, { status: 201 });
-      })
+      mockRoute(
+        "POST /api/assets/accounts/:id/balance",
+        async ({ request }) => {
+          body = await request.json();
+          return {
+            id: "b9",
+            accountId: "ac1",
+            value: 1500,
+            date: "2026-01-15T00:00:00.000Z",
+            note: null,
+            createdAt: "2026-01-15T00:00:00.000Z",
+          };
+        },
+        { status: 201 }
+      )
     );
     renderWithProviders(<BalanceHistoryEditor kind="account" ownerId="ac1" showPence={false} />);
     fireEvent.click(await screen.findByRole("button", { name: "+ Add valuation" }));

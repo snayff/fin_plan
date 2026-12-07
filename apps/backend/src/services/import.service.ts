@@ -1,12 +1,13 @@
+import type { WaterfallTier } from "@finplan/shared";
 import { prisma } from "../config/database.js";
 import {
-  AuthorizationError,
   ConflictError,
   NotFoundError,
   ValidationError,
   isUniqueConstraintError,
 } from "../utils/errors.js";
 import { exportService } from "./export.service.js";
+import { requireOwner } from "./authorisation.js";
 import { auditEventTx, type ActorCtx } from "./audit.service.js";
 import { AuditAction } from "@finplan/shared";
 import {
@@ -27,11 +28,7 @@ import {
  */
 
 async function assertOwner(householdId: string, userId: string) {
-  const member = await prisma.member.findFirst({ where: { householdId, userId } });
-  if (!member || member.role !== "owner") {
-    throw new AuthorizationError("Only household owners can import data");
-  }
-  return member;
+  await requireOwner(householdId, userId, "Only household owners can import data");
 }
 
 /**
@@ -107,7 +104,7 @@ export const importService = {
     callerUserId: string,
     rawData: unknown,
     mode: ImportOptions["mode"],
-    ctx?: ActorCtx
+    ctx: ActorCtx
   ): Promise<{ success: boolean; householdId: string; backupId?: string }> {
     // Validate first — version check included
     const validation = this.validateImportData(rawData);
@@ -126,7 +123,7 @@ export const importService = {
       await assertOwner(targetHouseholdId, callerUserId);
 
       // Auto-backup current data before overwrite
-      const backupData = await exportService.exportHousehold(targetHouseholdId, callerUserId);
+      const backupData = await exportService.buildExport(targetHouseholdId, callerUserId);
       backup = await prisma.importBackup.create({
         data: {
           householdId: targetHouseholdId,
@@ -278,7 +275,7 @@ export const importService = {
           subIdByTierAndName.set(`${s.tier}:${s.name}`, created.id);
         }
 
-        function lookupSub(tier: "income" | "committed" | "discretionary", name: string): string {
+        function lookupSub(tier: WaterfallTier, name: string): string {
           const id = subIdByTierAndName.get(`${tier}:${name}`);
           if (!id) throw new ValidationError(`Unknown subcategory: ${tier}:${name}`);
           return id;
@@ -627,32 +624,30 @@ export const importService = {
         }
 
         // Write single IMPORT_DATA audit row with counts
-        if (ctx) {
-          // durable: committed atomically with the surrounding $transaction
-          await auditEventTx(tx, {
-            householdId,
-            actorId: ctx.actorId,
-            actorName: ctx.actorName,
-            ipAddress: ctx.ipAddress,
-            userAgent: ctx.userAgent,
-            action: AuditAction.IMPORT_DATA,
-            resource: "household",
-            resourceId: householdId,
-            metadata: {
-              counts: {
-                incomeSources: data.incomeSources.length,
-                committedItems: data.committedItems.length,
-                discretionaryItems: data.discretionaryItems.length,
-                assets: data.assets?.length ?? 0,
-                accounts: data.accounts?.length ?? 0,
-                members: data.members.length,
-                giftPeople: data.gifts?.people.length ?? 0,
-                giftEvents: data.gifts?.events.length ?? 0,
-                giftAllocations: data.gifts?.allocations.length ?? 0,
-              },
+        // durable: committed atomically with the surrounding $transaction
+        await auditEventTx(tx, {
+          householdId,
+          actorId: ctx.actorId,
+          actorName: ctx.actorName,
+          ipAddress: ctx.ipAddress,
+          userAgent: ctx.userAgent,
+          action: AuditAction.IMPORT_DATA,
+          resource: "household",
+          resourceId: householdId,
+          metadata: {
+            counts: {
+              incomeSources: data.incomeSources.length,
+              committedItems: data.committedItems.length,
+              discretionaryItems: data.discretionaryItems.length,
+              assets: data.assets?.length ?? 0,
+              accounts: data.accounts?.length ?? 0,
+              members: data.members.length,
+              giftPeople: data.gifts?.people.length ?? 0,
+              giftEvents: data.gifts?.events.length ?? 0,
+              giftAllocations: data.gifts?.allocations.length ?? 0,
             },
-          });
-        }
+          },
+        });
 
         return householdId;
       },
@@ -670,7 +665,7 @@ export const importService = {
     householdId: string,
     callerUserId: string,
     backupId: string,
-    ctx?: ActorCtx
+    ctx: ActorCtx
   ): Promise<{ success: boolean; householdId: string }> {
     await assertOwner(householdId, callerUserId);
 

@@ -1,12 +1,14 @@
 import { describe, test, expect } from "bun:test";
+import { fileURLToPath } from "node:url";
 
 // Boots config/env.ts in a fresh subprocess with a crafted environment. The
 // module validates process.env at import time, so the only faithful way to
 // assert "production refuses this secret" is to actually import it with that
 // env and observe whether the process exits non-zero.
 
-const ENV_PATH = new URL("./env.ts", import.meta.url).pathname;
-const BACKEND_DIR = new URL("../..", import.meta.url).pathname;
+// fileURLToPath (not URL#pathname) so Windows gets "C:\..." rather than "/C:/...".
+const ENV_PATH = fileURLToPath(new URL("./env.ts", import.meta.url));
+const BACKEND_DIR = fileURLToPath(new URL("../..", import.meta.url));
 
 const strong = (label: string): string =>
   `${label}-strong-random-value-at-least-32-characters-long-xyz`;
@@ -36,12 +38,17 @@ function boot(overrides: Record<string, string | undefined>): {
     else env[key] = value;
   }
 
-  const proc = Bun.spawnSync(["bun", "-e", `await import(${JSON.stringify(ENV_PATH)})`], {
-    env,
-    cwd: BACKEND_DIR,
-    stdout: "pipe",
-    stderr: "pipe",
-  });
+  // process.execPath is the running bun binary. Spawning plain "bun" can resolve
+  // to a .cmd shim on Windows, which refuses arguments containing quotes.
+  const proc = Bun.spawnSync(
+    [process.execPath, "-e", `await import(${JSON.stringify(ENV_PATH)})`],
+    {
+      env,
+      cwd: BACKEND_DIR,
+      stdout: "pipe",
+      stderr: "pipe",
+    }
+  );
   return { code: proc.exitCode, stderr: proc.stderr.toString() };
 }
 
@@ -112,5 +119,23 @@ describe("env boot validation (non-production)", () => {
       COOKIE_SECRET: "test-cookie-secret-at-least-32-characters-long",
     });
     expect(result.code).toBe(0);
+  });
+});
+
+describe("env boot validation (SMTP)", () => {
+  test("boots with a complete SMTP configuration", () => {
+    const result = boot({
+      SMTP_HOST: "smtp.example.com",
+      SMTP_USER: "mailer",
+      SMTP_PASS: "smtp-password",
+    });
+    expect(result.code).toBe(0);
+  });
+
+  test("refuses a partial SMTP configuration and names what is missing", () => {
+    const result = boot({ SMTP_HOST: "smtp.example.com" });
+    expect(result.code).not.toBe(0);
+    expect(result.stderr).toContain("SMTP is partially configured");
+    expect(result.stderr).toContain("SMTP_USER, SMTP_PASS");
   });
 });

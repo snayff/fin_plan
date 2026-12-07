@@ -1,4 +1,4 @@
-import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
+import Fastify, { type FastifyInstance, type FastifyRequest, type RouteOptions } from "fastify";
 import cors from "@fastify/cors";
 import cookie from "@fastify/cookie";
 import csrf from "@fastify/csrf-protection";
@@ -6,7 +6,7 @@ import helmet from "@fastify/helmet";
 import compress from "@fastify/compress";
 import rateLimit from "@fastify/rate-limit";
 import { config } from "./config/env";
-import { verifyAccessToken } from "./utils/jwt";
+import { verifiedAccessTokenPayload } from "./middleware/auth.middleware";
 import { authRoutes } from "./routes/auth.routes";
 import { householdRoutes } from "./routes/households";
 import { inviteRoutes } from "./routes/invite";
@@ -28,10 +28,18 @@ import { startRetentionJob } from "./services/retention.service";
 import { startRevocationCleanup } from "./utils/tokenBlacklist";
 import { resolveRateLimitStore } from "./config/rate-limit-store";
 
-export async function buildApp(opts?: { logger?: boolean | object }): Promise<FastifyInstance> {
+export interface BuildAppOptions {
+  logger?: boolean | object;
+  /** Called for every route as it is registered (the API contract test lists routes with it). */
+  onRoute?: (route: RouteOptions) => void;
+}
+
+export async function buildApp(opts?: BuildAppOptions): Promise<FastifyInstance> {
   const server = Fastify({
     logger: opts?.logger ?? false,
   });
+
+  if (opts?.onRoute) server.addHook("onRoute", opts.onRoute);
 
   // Register global error handler
   server.setErrorHandler(errorHandler);
@@ -93,9 +101,9 @@ export async function buildApp(opts?: { logger?: boolean | object }): Promise<Fa
       // Rate-limit per authenticated user so household members on the same IP don't share a bucket
       keyGenerator: (req: FastifyRequest) => {
         try {
-          const auth = req.headers.authorization;
-          if (auth?.startsWith("Bearer ")) {
-            const payload = verifyAccessToken(auth.slice(7));
+          if (req.headers.authorization?.startsWith("Bearer ")) {
+            // Cached on the request, so authMiddleware does not verify it again.
+            const payload = verifiedAccessTokenPayload(req);
             if (payload.userId) return `user:${payload.userId}`;
           }
         } catch {

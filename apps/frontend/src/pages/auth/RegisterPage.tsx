@@ -1,3 +1,4 @@
+import { NEW_PASSWORD_MIN } from "@finplan/shared";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuthStore } from "../../stores/authStore";
@@ -9,8 +10,12 @@ import { showError } from "../../lib/toast";
 function getPasswordStrength(pwd: string): { level: number; label: string; color: string } {
   if (pwd.length === 0) return { level: 0, label: "", color: "" };
   if (pwd.length < 8) return { level: 1, label: "Too short", color: "bg-destructive" };
-  if (pwd.length < 12)
-    return { level: 2, label: "Weak — needs 12+ characters", color: "bg-attention" };
+  if (pwd.length < NEW_PASSWORD_MIN)
+    return {
+      level: 2,
+      label: `Weak — needs ${NEW_PASSWORD_MIN}+ characters`,
+      color: "bg-attention",
+    };
   if (!/[^a-zA-Z0-9]/.test(pwd))
     return { level: 3, label: "Fair — add a symbol to strengthen", color: "bg-attention" };
   return { level: 4, label: "Strong", color: "bg-success" };
@@ -37,8 +42,8 @@ export default function RegisterPage() {
       return;
     }
 
-    if (password.length < 12) {
-      setError("Password must be at least 12 characters");
+    if (password.length < NEW_PASSWORD_MIN) {
+      setError(`Password must be at least ${NEW_PASSWORD_MIN} characters`);
       showError("Please fix the errors below.");
       return;
     }
@@ -112,7 +117,7 @@ export default function RegisterPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="mt-1"
-              placeholder="Min. 12 characters"
+              placeholder={`Min. ${NEW_PASSWORD_MIN} characters`}
             />
             {strength.level > 0 && (
               <div className="mt-2 space-y-1">
