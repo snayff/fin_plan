@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { EMAIL_MAX, PASSWORD_MAX } from "./common.schemas";
+import { EMAIL_MAX, NAME_MAX, PASSWORD_MAX } from "./common.schemas";
 
 /**
  * Minimum length for any newly-set password. Mirrors the registration bound
@@ -19,6 +19,31 @@ const currentPasswordSchema = z.string().min(1).max(PASSWORD_MAX);
 
 /** Reset token carried in the reset-password link. Bounded to reject oversized payloads. */
 const resetTokenSchema = z.string().min(1).max(512);
+
+/** POST /api/auth/register (unauthenticated). */
+export const registerSchema = z.object({
+  email: z.string().trim().max(EMAIL_MAX).email(),
+  password: newPasswordSchema,
+  name: z.string().trim().min(1).max(NAME_MAX),
+});
+export type RegisterInput = z.infer<typeof registerSchema>;
+
+/**
+ * POST /api/auth/login (unauthenticated). The password is only bounded, never
+ * length-checked, so a login never reveals the password policy.
+ */
+export const loginSchema = z.object({
+  email: z.string().trim().max(EMAIL_MAX).email(),
+  password: currentPasswordSchema,
+  rememberMe: z.boolean().optional().default(false),
+});
+export type LoginInput = z.infer<typeof loginSchema>;
+
+/** PATCH /api/auth/me (authenticated). */
+export const updateProfileSchema = z.object({
+  name: z.string().trim().min(1).max(NAME_MAX),
+});
+export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 
 /**
  * POST /api/auth/change-password (authenticated).

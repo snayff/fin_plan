@@ -256,7 +256,7 @@ export class ApiClient {
           authStore.updateAccessToken(accessToken);
         } else {
           // Cold-start refresh needs a user profile before we can mark auth as complete.
-          const { user } = await authService.getCurrentUser(accessToken);
+          const user = await authService.getCurrentUser(accessToken);
           authStore.setUser(user, accessToken);
         }
 

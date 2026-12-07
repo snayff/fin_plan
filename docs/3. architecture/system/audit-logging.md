@@ -76,4 +76,4 @@ These are the `SYSTEM_FIELDS` and `RESOURCE_FIELD_DENYLIST` sets in the audit se
 
 ## Retention
 
-Audit rows are kept for **180 days** (`RETENTION_DAYS` in `apps/backend/src/services/retention.service.ts`). `startRetentionJob`, started from `buildApp()`, deletes older rows 60 seconds after boot and then once a day. The IP address and user agent go with the row.
+Audit rows are kept for **180 days** (`RETENTION_DAYS` in `apps/backend/src/services/retention.service.ts`). `startRetentionJob`, started from `buildApp()`, deletes older rows 60 seconds after boot and then once a day. The same pass deletes expired refresh tokens; one purge failing is logged and does not stop the other. The IP address and user agent go with the row.

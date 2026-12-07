@@ -15,10 +15,8 @@ const idleMutation = () => ({ mutate: mock(() => {}), isPending: false });
 mock.module("@/hooks/useSettings", () => ({
   useHouseholdDetails: () => ({
     data: {
-      household: {
-        memberProfiles: [{ id: "m1", userId: "me", role: currentRole, name: "Me" }],
-        invites: [],
-      },
+      memberProfiles: [{ id: "m1", userId: "me", role: currentRole, name: "Me" }],
+      invites: [],
     },
   }),
   useInviteMember: idleMutation,

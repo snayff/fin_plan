@@ -307,6 +307,44 @@ describe("waterfallService.updateSavings", () => {
     ).rejects.toThrow("managed by the Gifts planner");
     expect(prismaMock.discretionaryItem.update).not.toHaveBeenCalled();
   });
+
+  // The savings path shares the discretionary implementation, so moving an
+  // allocation out of Savings clears its linked account here too.
+  it("clears linkedAccountId when the item moves out of Savings", async () => {
+    prismaMock.discretionaryItem.findUnique.mockResolvedValue({
+      id: "di-s",
+      householdId: "hh-1",
+      subcategoryId: "sub-savings",
+      linkedAccountId: "acc-1",
+    } as any);
+    prismaMock.subcategory.findFirst.mockImplementation((async (args: any) => {
+      if (args?.where?.name === "Savings") return { id: "sub-savings" };
+      return { id: "sub-food", householdId: "hh-1", tier: "discretionary" };
+    }) as any);
+    prismaMock.discretionaryItem.update.mockResolvedValue({ id: "di-s" } as any);
+
+    await waterfallService.updateSavings("hh-1", "di-s", { subcategoryId: "sub-food" }, ctx);
+
+    expect(prismaMock.discretionaryItem.update).toHaveBeenCalledWith({
+      where: { id: "di-s" },
+      data: expect.objectContaining({ subcategoryId: "sub-food", linkedAccountId: null }),
+    });
+  });
+
+  it("is the same implementation as the discretionary operations", () => {
+    expect(waterfallService.updateSavings).toBe(waterfallService.updateDiscretionary);
+    expect(waterfallService.deleteSavings).toBe(waterfallService.deleteDiscretionary);
+    expect(waterfallService.confirmSavings).toBe(waterfallService.confirmDiscretionary);
+    expect(waterfallService.createSavings).toBe(waterfallService.createDiscretionary);
+  });
+});
+
+describe("waterfallService yearly operations", () => {
+  it("update, delete and confirm are the committed implementations", () => {
+    expect(waterfallService.updateYearly).toBe(waterfallService.updateCommitted);
+    expect(waterfallService.deleteYearly).toBe(waterfallService.deleteCommitted);
+    expect(waterfallService.confirmYearly).toBe(waterfallService.confirmCommitted);
+  });
 });
 
 // ─── createSavings guard (#129) ─────────────────────────────────────────────────
@@ -721,9 +759,14 @@ describe("waterfallService create methods create the opening period atomically",
 
     await waterfallService.createIncome(
       "hh-1",
-      { name: "Salary", amount: 1000, frequency: "monthly", subcategoryId: "sub-income" } as any,
-      ctx,
-      { startDate: new Date("2026-01-01"), amount: 1000 }
+      {
+        name: "Salary",
+        amount: 1000,
+        frequency: "monthly",
+        subcategoryId: "sub-income",
+        startDate: new Date("2026-01-01"),
+      } as any,
+      ctx
     );
 
     expect(prismaMock.incomeSource.create).toHaveBeenCalled();
@@ -750,16 +793,23 @@ describe("waterfallService create methods create the opening period atomically",
     await expect(
       waterfallService.createIncome(
         "hh-1",
-        { name: "Salary", amount: 1000, frequency: "monthly", subcategoryId: "sub-income" } as any,
-        ctx,
-        { startDate: new Date("2026-01-01"), amount: 1000 }
+        {
+          name: "Salary",
+          amount: 1000,
+          frequency: "monthly",
+          subcategoryId: "sub-income",
+          startDate: new Date("2026-01-01"),
+        } as any,
+        ctx
       )
     ).rejects.toThrow("period insert failed");
   });
 
-  it("does not create any period when no initialPeriod is supplied", async () => {
+  it("opens the period from the input, starting today when no start date is given", async () => {
     prismaMock.committedItem.create.mockResolvedValue({ id: "ci-new" } as any);
     prismaMock.subcategory.findFirst.mockResolvedValue({ id: "sub-1" } as any);
+    prismaMock.itemAmountPeriod.create.mockResolvedValue({ id: "p-new" } as any);
+    const before = Date.now();
 
     await waterfallService.createCommitted(
       "hh-1",
@@ -767,6 +817,26 @@ describe("waterfallService create methods create the opening period atomically",
       ctx
     );
 
-    expect(prismaMock.itemAmountPeriod.create).not.toHaveBeenCalled();
+    expect(prismaMock.itemAmountPeriod.create).toHaveBeenCalledTimes(1);
+    const arg = (prismaMock.itemAmountPeriod.create.mock.calls[0] as any[])[0];
+    expect(arg.data).toMatchObject({ itemType: "committed_item", itemId: "ci-new", amount: 500 });
+    expect(arg.data.startDate.getTime()).toBeGreaterThanOrEqual(before);
+    expect(arg.data.endDate).toBeNull();
+  });
+
+  it("pins spendType to yearly for createYearly", async () => {
+    prismaMock.committedItem.create.mockResolvedValue({ id: "ci-y" } as any);
+    prismaMock.subcategory.findFirst.mockResolvedValue({ id: "sub-1" } as any);
+    prismaMock.itemAmountPeriod.create.mockResolvedValue({ id: "p-y" } as any);
+
+    await waterfallService.createYearly(
+      "hh-1",
+      { name: "Insurance", amount: 300, subcategoryId: "sub-1", spendType: "monthly" } as any,
+      ctx
+    );
+
+    expect(prismaMock.committedItem.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ spendType: "yearly" }),
+    });
   });
 });

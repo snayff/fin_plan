@@ -95,8 +95,8 @@ describe("authService.logout", () => {
 describe("authService.getCurrentUser", () => {
   it("returns the current user when authenticated", async () => {
     const result = await authService.getCurrentUser("mock-access-token");
-    expect(result.user.id).toBe(mockUser.id);
-    expect(result.user.email).toBe(mockUser.email);
+    expect(result.id).toBe(mockUser.id);
+    expect(result.email).toBe(mockUser.email);
   });
 
   it("throws on 401 when token is invalid", async () => {
@@ -119,7 +119,7 @@ describe("authService.getCurrentUser", () => {
 describe("authService.updateProfile", () => {
   it("returns updated user on success", async () => {
     const result = await authService.updateProfile("mock-access-token", { name: "Updated Name" });
-    expect(result.user.id).toBe(mockUser.id);
+    expect(result.id).toBe(mockUser.id);
   });
 
   it("throws on 400 validation error", async () => {
@@ -161,17 +161,16 @@ describe("authService.refreshToken", () => {
 // ─── changePassword ───────────────────────────────────────────────────────────
 
 describe("authService.changePassword", () => {
-  it("resolves with the success message on 200", async () => {
+  it("resolves on 204", async () => {
     server.use(
-      http.post("/api/auth/change-password", () =>
-        HttpResponse.json({ message: "Password changed successfully" })
-      )
+      http.post("/api/auth/change-password", () => new HttpResponse(null, { status: 204 }))
     );
-    const result = await authService.changePassword("mock-access-token", {
-      currentPassword: "old-password-1",
-      newPassword: "brand-new-password-1",
-    });
-    expect(result.message).toBe("Password changed successfully");
+    await expect(
+      authService.changePassword("mock-access-token", {
+        currentPassword: "old-password-1",
+        newPassword: "brand-new-password-1",
+      })
+    ).resolves.toBeUndefined();
   });
 
   it("throws on 401 when the current password is wrong", async () => {
@@ -195,16 +194,11 @@ describe("authService.changePassword", () => {
 // ─── forgotPassword ───────────────────────────────────────────────────────────
 
 describe("authService.forgotPassword", () => {
-  it("resolves with the generic message on 200", async () => {
+  it("resolves on 204", async () => {
     server.use(
-      http.post("/api/auth/forgot-password", () =>
-        HttpResponse.json({
-          message: "If an account exists for that email, a reset link has been sent.",
-        })
-      )
+      http.post("/api/auth/forgot-password", () => new HttpResponse(null, { status: 204 }))
     );
-    const result = await authService.forgotPassword("user@example.com");
-    expect(result.message).toContain("reset link");
+    await expect(authService.forgotPassword("user@example.com")).resolves.toBeUndefined();
   });
 
   it("throws on 400 for a malformed email", async () => {
@@ -223,19 +217,13 @@ describe("authService.forgotPassword", () => {
 // ─── resetPassword ────────────────────────────────────────────────────────────
 
 describe("authService.resetPassword", () => {
-  it("resolves with the success message on 200", async () => {
+  it("resolves on 204", async () => {
     server.use(
-      http.post("/api/auth/reset-password", () =>
-        HttpResponse.json({
-          message: "Password reset successfully. Please log in with your new password.",
-        })
-      )
+      http.post("/api/auth/reset-password", () => new HttpResponse(null, { status: 204 }))
     );
-    const result = await authService.resetPassword({
-      token: "valid-token",
-      newPassword: "brand-new-password-1",
-    });
-    expect(result.message).toContain("reset successfully");
+    await expect(
+      authService.resetPassword({ token: "valid-token", newPassword: "brand-new-password-1" })
+    ).resolves.toBeUndefined();
   });
 
   it("throws on 400 for an invalid or expired token", async () => {

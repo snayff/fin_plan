@@ -28,12 +28,10 @@ function mockRole(role: "owner" | "admin" | "member") {
     }),
     useHouseholdDetails: () => ({
       data: {
-        household: {
-          id: "h1",
-          name: "Snaith",
-          memberProfiles: [{ userId: "u1", id: "m1", role, name: "Josh" }],
-          invites: [],
-        },
+        id: "h1",
+        name: "Snaith",
+        memberProfiles: [{ userId: "u1", id: "m1", role, name: "Josh" }],
+        invites: [],
       },
       isLoading: false,
     }),

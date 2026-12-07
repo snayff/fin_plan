@@ -61,24 +61,24 @@ export interface InviteInfo {
 }
 
 export const householdService = {
-  async getHouseholds(): Promise<{ households: Membership[] }> {
-    return apiClient.get<{ households: Membership[] }>("/api/households");
+  async getHouseholds(): Promise<Membership[]> {
+    return apiClient.get<Membership[]>("/api/households");
   },
 
-  async createHousehold(name: string): Promise<{ household: Household }> {
-    return apiClient.post<{ household: Household }>("/api/households", { name });
+  async createHousehold(name: string): Promise<Household> {
+    return apiClient.post<Household>("/api/households", { name });
   },
 
-  async switchHousehold(id: string): Promise<{ success: boolean }> {
-    return apiClient.post<{ success: boolean }>(`/api/households/${id}/switch`);
+  async switchHousehold(id: string): Promise<void> {
+    await apiClient.post<void>(`/api/households/${id}/switch`);
   },
 
-  async getHouseholdDetails(id: string): Promise<{ household: HouseholdDetails }> {
-    return apiClient.get<{ household: HouseholdDetails }>(`/api/households/${id}`);
+  async getHouseholdDetails(id: string): Promise<HouseholdDetails> {
+    return apiClient.get<HouseholdDetails>(`/api/households/${id}`);
   },
 
-  async renameHousehold(id: string, name: string): Promise<{ household: Household }> {
-    return apiClient.patch<{ household: Household }>(`/api/households/${id}`, { name });
+  async renameHousehold(id: string, name: string): Promise<Household> {
+    return apiClient.patch<Household>(`/api/households/${id}`, { name });
   },
 
   async inviteMember(
@@ -104,20 +104,16 @@ export const householdService = {
     return this.inviteMember(householdId, email, name);
   },
 
-  async removeMember(householdId: string, memberId: string): Promise<{ success: boolean }> {
-    return apiClient.delete<{ success: boolean }>(
-      `/api/households/${householdId}/members/${memberId}`
-    );
+  async removeMember(householdId: string, memberId: string): Promise<void> {
+    await apiClient.delete<void>(`/api/households/${householdId}/members/${memberId}`);
   },
 
-  async cancelInvite(householdId: string, inviteId: string): Promise<{ success: boolean }> {
-    return apiClient.delete<{ success: boolean }>(
-      `/api/households/${householdId}/invites/${inviteId}`
-    );
+  async cancelInvite(householdId: string, inviteId: string): Promise<void> {
+    await apiClient.delete<void>(`/api/households/${householdId}/invites/${inviteId}`);
   },
 
-  async leaveHousehold(householdId: string): Promise<{ success: boolean }> {
-    return apiClient.delete<{ success: boolean }>(`/api/households/${householdId}/leave`);
+  async leaveHousehold(householdId: string): Promise<void> {
+    await apiClient.delete<void>(`/api/households/${householdId}/leave`);
   },
 
   async deleteHousehold(householdId: string): Promise<void> {
@@ -135,19 +131,19 @@ export const householdService = {
     );
   },
 
-  async joinViaInvite(token: string): Promise<{ household: Household }> {
-    return apiClient.post<{ household: Household }>(`/api/auth/invite/${token}/join`);
+  async joinViaInvite(token: string): Promise<Household> {
+    return apiClient.post<Household>(`/api/auth/invite/${token}/join`);
   },
 
-  async listMembers(householdId: string): Promise<{ members: Member[] }> {
-    return apiClient.get<{ members: Member[] }>(`/api/households/${householdId}/member-profiles`);
+  async listMembers(householdId: string): Promise<Member[]> {
+    return apiClient.get<Member[]>(`/api/households/${householdId}/member-profiles`);
   },
 
   async createMember(
     householdId: string,
     data: { name: string; dateOfBirth?: string | null; retirementYear?: number | null }
-  ): Promise<{ member: Member }> {
-    return apiClient.post<{ member: Member }>(
+  ): Promise<Member> {
+    return apiClient.post<Member>(
       `/api/households/${householdId}/member-profiles`,
       data
     );
@@ -157,8 +153,8 @@ export const householdService = {
     householdId: string,
     memberId: string,
     data: { name?: string; dateOfBirth?: string | null; retirementYear?: number | null }
-  ): Promise<{ member: Member }> {
-    return apiClient.patch<{ member: Member }>(
+  ): Promise<Member> {
+    return apiClient.patch<Member>(
       `/api/households/${householdId}/member-profiles/${memberId}`,
       data
     );
@@ -168,8 +164,8 @@ export const householdService = {
     householdId: string,
     memberId: string,
     reassignToMemberId?: string
-  ): Promise<{ success: boolean }> {
-    return apiClient.delete<{ success: boolean }>(
+  ): Promise<void> {
+    await apiClient.delete<void>(
       `/api/households/${householdId}/member-profiles/${memberId}`,
       reassignToMemberId ? { reassignToMemberId } : undefined
     );

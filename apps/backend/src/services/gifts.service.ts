@@ -35,6 +35,23 @@ export const giftsService = {
     });
   },
 
+  /** The planner settings the client needs: the mode and the synced item, if any. */
+  async getPlannerSettings(householdId: string) {
+    const settings = await this.getOrCreateSettings(householdId);
+    return { mode: settings.mode, syncedDiscretionaryItemId: settings.syncedDiscretionaryItemId };
+  },
+
+  /**
+   * The planner state for a year, as the planner page opens it: the locked
+   * events are seeded and a pending year rollover runs first, so the state
+   * returned reflects both.
+   */
+  async openPlannerState(householdId: string, year: number, userId: string) {
+    await this.seedLockedEventsIfMissing(householdId);
+    await this.runRolloverIfNeeded(householdId, year);
+    return this.getPlannerState(householdId, year, userId);
+  },
+
   /**
    * In synced mode, create the planner-owned Gifts item if it is missing.
    * Writes four rows, so call it with a transaction client: the caller's

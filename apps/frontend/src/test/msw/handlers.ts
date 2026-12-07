@@ -83,11 +83,11 @@ export const authHandlers = [
   http.post("/api/auth/refresh", () => HttpResponse.json({ accessToken: "new-access-token" })),
   http.get("/api/auth/me", ({ request }) => {
     const err = requireAuth(request);
-    return err ?? HttpResponse.json({ user: mockUser });
+    return err ?? HttpResponse.json(mockUser);
   }),
   http.patch("/api/auth/me", ({ request }) => {
     const err = requireAuth(request);
-    return err ?? HttpResponse.json({ user: mockUser });
+    return err ?? HttpResponse.json(mockUser);
   }),
 ];
 
@@ -421,34 +421,32 @@ export const householdHandlers = [
     const err = requireAuth(request);
     return (
       err ??
-      HttpResponse.json({
-        households: [
-          {
-            householdId: mockHousehold.id,
-            userId: "user-1",
-            role: "owner",
-            joinedAt: "2025-01-01T00:00:00Z",
-            household: { ...mockHousehold, _count: { members: 1 } },
-          },
-        ],
-      })
+      HttpResponse.json([
+        {
+          householdId: mockHousehold.id,
+          userId: "user-1",
+          role: "owner",
+          joinedAt: "2025-01-01T00:00:00Z",
+          household: { ...mockHousehold, _count: { members: 1 } },
+        },
+      ])
     );
   }),
   http.post("/api/households", ({ request }) => {
     const err = requireAuth(request);
-    return err ?? HttpResponse.json({ household: mockHousehold }, { status: 201 });
+    return err ?? HttpResponse.json(mockHousehold, { status: 201 });
   }),
   http.get("/api/households/:id", ({ request }) => {
     const err = requireAuth(request);
-    return err ?? HttpResponse.json({ household: { ...mockHousehold, members: [], invites: [] } });
+    return err ?? HttpResponse.json({ ...mockHousehold, members: [], invites: [] });
   }),
   http.patch("/api/households/:id", ({ request }) => {
     const err = requireAuth(request);
-    return err ?? HttpResponse.json({ household: mockHousehold });
+    return err ?? HttpResponse.json(mockHousehold);
   }),
   http.post("/api/households/:id/switch", ({ request }) => {
     const err = requireAuth(request);
-    return err ?? HttpResponse.json({ success: true });
+    return err ?? new HttpResponse(null, { status: 204 });
   }),
   http.post("/api/households/:id/invite", ({ request }) => {
     const err = requireAuth(request);
@@ -473,15 +471,15 @@ export const householdHandlers = [
   ),
   http.post("/api/auth/invite/:token/join", ({ request }) => {
     const err = requireAuth(request);
-    return err ?? HttpResponse.json({ household: mockHousehold });
+    return err ?? HttpResponse.json(mockHousehold);
   }),
   http.delete("/api/households/:id/members/:memberId", ({ request }) => {
     const err = requireAuth(request);
-    return err ?? HttpResponse.json({ success: true });
+    return err ?? new HttpResponse(null, { status: 204 });
   }),
   http.delete("/api/households/:id/invites/:inviteId", ({ request }) => {
     const err = requireAuth(request);
-    return err ?? HttpResponse.json({ success: true });
+    return err ?? new HttpResponse(null, { status: 204 });
   }),
   http.delete("/api/households/:id", ({ request }) => {
     const err = requireAuth(request);

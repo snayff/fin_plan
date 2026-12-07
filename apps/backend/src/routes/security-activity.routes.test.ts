@@ -98,7 +98,6 @@ describe("GET /api/security-activity", () => {
     });
 
     expect(mockQuerySecurityActivity).toHaveBeenCalledWith(
-      expect.anything(),
       expect.objectContaining({ userId: "user-1" })
     );
   });
@@ -127,7 +126,6 @@ describe("GET /api/security-activity", () => {
     });
 
     expect(mockQuerySecurityActivity).toHaveBeenCalledWith(
-      expect.anything(),
       expect.objectContaining({ limit: 10 })
     );
   });
@@ -142,7 +140,6 @@ describe("GET /api/security-activity", () => {
     });
 
     expect(mockQuerySecurityActivity).toHaveBeenCalledWith(
-      expect.anything(),
       expect.objectContaining({ cursor: "abc123" })
     );
   });

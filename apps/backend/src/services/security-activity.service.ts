@@ -2,6 +2,7 @@ import type { PrismaClient } from "@prisma/client";
 import type { SecurityActivityQuery, SecurityActivityResponse } from "@finplan/shared";
 import { AuditAction } from "@finplan/shared";
 import { ValidationError } from "../utils/errors.js";
+import { prisma } from "../config/database.js";
 
 type QueryParams = SecurityActivityQuery & { userId: string };
 
@@ -20,8 +21,8 @@ function decodeCursor(cursor: string): { createdAt: string; id: string } | null 
 }
 
 export async function querySecurityActivity(
-  db: PrismaClient,
-  params: QueryParams
+  params: QueryParams,
+  db: PrismaClient = prisma
 ): Promise<SecurityActivityResponse> {
   const { userId, cursor, limit } = params;
 

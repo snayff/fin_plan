@@ -549,16 +549,4 @@ export const authService = {
     });
     return result.count > 0;
   },
-
-  /**
-   * Clean up expired refresh tokens (housekeeping)
-   */
-  async cleanupExpiredTokens(): Promise<number> {
-    const result = await prisma.refreshToken.deleteMany({
-      where: {
-        OR: [{ expiresAt: { lt: new Date() } }, { sessionExpiresAt: { lt: new Date() } }],
-      },
-    });
-    return result.count;
-  },
 };

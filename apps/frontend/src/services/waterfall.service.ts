@@ -101,7 +101,7 @@ export const waterfallService = {
   ) => apiClient.put<SubcategoryRow[]>(`/api/waterfall/subcategories/${tier}`, data),
 
   resetSubcategories: (data: ResetSubcategoriesInput) =>
-    apiClient.post<{ success: boolean }>("/api/waterfall/subcategories/reset", data),
+    apiClient.post<void>("/api/waterfall/subcategories/reset", data),
 
   // Planner year budget (waterfall-adjacent)
   getYearBudget: (year: number) => apiClient.get<YearBudgetResponse>(`/api/planner/budget/${year}`),
@@ -117,6 +117,6 @@ export const waterfallService = {
     apiClient.post<PeriodRow>("/api/waterfall/periods", data),
   updatePeriod: (id: string, data: UpdatePeriodInput) =>
     apiClient.patch<PeriodRow>(`/api/waterfall/periods/${id}`, data),
-  deletePeriod: (id: string) =>
-    apiClient.delete<void | { deleted: string; itemId: string }>(`/api/waterfall/periods/${id}`),
+  // Deleting an item's last period deletes the item too; either way 204.
+  deletePeriod: (id: string) => apiClient.delete<void>(`/api/waterfall/periods/${id}`),
 };

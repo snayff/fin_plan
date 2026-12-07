@@ -6,9 +6,30 @@ import {
   notesSchema,
   sortOrderSchema,
   yearSchema,
+  yearQuerySchema,
+  yearStringSchema,
 } from "./common.schemas";
 
 // ─── Enums ────────────────────────────────────────────────────────────────────
+
+// ─── Route params and queries ────────────────────────────────────────────────
+
+/**
+ * `/gifts/config/people` query: one of the three known audiences, plus the
+ * optional year (current year when absent).
+ */
+export const giftConfigPeopleQuerySchema = yearQuerySchema.extend({
+  filter: z.enum(["all", "household", "non-household"]).optional(),
+});
+export type GiftConfigPeopleQuery = z.infer<typeof giftConfigPeopleQuerySchema>;
+
+/** `/gifts/allocations/:personId/:eventId/:year`. */
+export const giftAllocationParamsSchema = z.object({
+  personId: idSchema,
+  eventId: idSchema,
+  year: yearStringSchema,
+});
+export type GiftAllocationParams = z.infer<typeof giftAllocationParamsSchema>;
 
 export const GiftDateTypeEnum = z.enum(["shared", "personal"]);
 export type GiftDateType = z.infer<typeof GiftDateTypeEnum>;

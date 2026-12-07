@@ -31,7 +31,7 @@ export function MemberManagementSection() {
   const householdId = user?.activeHouseholdId ?? "";
   const { data } = useHouseholdDetails(householdId);
 
-  const members: Member[] = data?.household?.memberProfiles ?? [];
+  const members: Member[] = data?.memberProfiles ?? [];
   const currentMember = members.find((m) => m.userId === user?.id);
   // Member management is a household-level change: owners and admins may do it.
   // Fine-grained guards (e.g. an admin cannot remove the owner) live in the API.

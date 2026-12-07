@@ -46,6 +46,29 @@ export const deleteMemberSchema = z.object({
   reassignToMemberId: idSchema.optional(),
 });
 
+// ─── Route params ────────────────────────────────────────────────────────────
+
+/** `/households/:id/members/:memberId` and `/member-profiles/:memberId`. */
+export const memberParamsSchema = z.object({ id: idSchema, memberId: idSchema });
+/** `/households/:id/invites/:inviteId`. */
+export const inviteParamsSchema = z.object({ id: idSchema, inviteId: idSchema });
+/** `/households/:householdId/members/:userId/role`. */
+export const memberRoleParamsSchema = z.object({ householdId: idSchema, userId: idSchema });
+
+/**
+ * Invite-token route param. Tokens are 32-byte hex strings (64 chars); bounding
+ * the param means a malformed token yields a consistent 400 rather than an
+ * unbounded string flowing into the token-hash lookup.
+ */
+export const inviteTokenParamsSchema = z.object({
+  token: z
+    .string()
+    .trim()
+    .min(1)
+    .max(128)
+    .regex(/^[a-zA-Z0-9._-]+$/),
+});
+
 export type CreateHouseholdInput = z.infer<typeof createHouseholdSchema>;
 export type RenameHouseholdInput = z.infer<typeof renameHouseholdSchema>;
 export type CreateHouseholdInviteInput = z.infer<typeof createHouseholdInviteSchema>;

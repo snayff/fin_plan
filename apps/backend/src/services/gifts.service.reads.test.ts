@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, mock } from "bun:test";
+import { describe, it, expect, beforeEach, mock, spyOn } from "bun:test";
 import { prismaMock, resetPrismaMocks } from "../test/mocks/prisma";
 
 mock.module("../config/database.js", () => ({ prisma: prismaMock }));
@@ -235,5 +235,52 @@ describe("giftsService.runRolloverIfNeeded additional branches", () => {
       data: { householdId: "hh-1", year: YEAR, giftBudget: 750 },
     });
     expect(prismaMock.itemAmountPeriod.upsert).toHaveBeenCalled();
+  });
+});
+
+// ─── getPlannerSettings / openPlannerState ─────────────────────────────────────
+
+describe("giftsService.getPlannerSettings", () => {
+  it("returns only the mode and synced item id", async () => {
+    const spy = spyOn(giftsService, "getOrCreateSettings").mockResolvedValue({
+      id: "s1",
+      householdId: "hh-1",
+      mode: "synced",
+      syncedDiscretionaryItemId: "d1",
+    } as any);
+    try {
+      const result = await giftsService.getPlannerSettings("hh-1");
+      expect(result).toEqual({ mode: "synced", syncedDiscretionaryItemId: "d1" });
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
+describe("giftsService.openPlannerState", () => {
+  it("seeds locked events and runs the rollover before reading the state", async () => {
+    const calls: string[] = [];
+    const seed = spyOn(giftsService, "seedLockedEventsIfMissing").mockImplementation((async () => {
+      calls.push("seed");
+    }) as any);
+    const rollover = spyOn(giftsService, "runRolloverIfNeeded").mockImplementation((async () => {
+      calls.push("rollover");
+    }) as any);
+    const state = spyOn(giftsService, "getPlannerState").mockImplementation((async () => {
+      calls.push("state");
+      return { year: YEAR } as any;
+    }) as any);
+    try {
+      const result = await giftsService.openPlannerState("hh-1", YEAR, "u-1");
+      expect(result).toEqual({ year: YEAR } as any);
+      expect(calls).toEqual(["seed", "rollover", "state"]);
+      expect(seed).toHaveBeenCalledWith("hh-1");
+      expect(rollover).toHaveBeenCalledWith("hh-1", YEAR);
+      expect(state).toHaveBeenCalledWith("hh-1", YEAR, "u-1");
+    } finally {
+      seed.mockRestore();
+      rollover.mockRestore();
+      state.mockRestore();
+    }
   });
 });

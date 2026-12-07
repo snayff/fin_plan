@@ -17,10 +17,8 @@ const createMutate = mock((_vars: { householdId: string; data: unknown }) => {})
 mock.module("@/hooks/useSettings", () => ({
   useHouseholdDetails: () => ({
     data: {
-      household: {
-        memberProfiles: [{ id: "m1", userId: "me", role: currentRole, name: "Me" }],
-        invites: [],
-      },
+      memberProfiles: [{ id: "m1", userId: "me", role: currentRole, name: "Me" }],
+      invites: [],
     },
   }),
   useCreateMember: () => ({ mutate: createMutate, isPending: false }),

@@ -82,7 +82,7 @@ describe("Assets Journey", () => {
 
     expect(res.statusCode).toBe(201);
     const body = JSON.parse(res.body);
-    return { householdId: body.household.id as string };
+    return { householdId: body.id as string };
   }
 
   /** Authenticated POST with CSRF handling. */
@@ -179,7 +179,7 @@ describe("Assets Journey", () => {
     const pensionMemberList = JSON.parse(
       (await authedGet(user.accessToken, `/api/households/${user.householdId}`)).body
     );
-    const ownerMemberId = pensionMemberList.household.memberProfiles[0].id as string;
+    const ownerMemberId = pensionMemberList.memberProfiles[0].id as string;
 
     const pensionRes = await authedPost(user.accessToken, "/api/assets/accounts", {
       name: "Workplace Pension",

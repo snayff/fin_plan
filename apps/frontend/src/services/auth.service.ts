@@ -45,12 +45,12 @@ export const authService = {
     await apiClient.post("/api/auth/logout", {}, token);
   },
 
-  async getCurrentUser(token: string): Promise<{ user: User }> {
-    return apiClient.get<{ user: User }>("/api/auth/me", token);
+  async getCurrentUser(token: string): Promise<User> {
+    return apiClient.get<User>("/api/auth/me", token);
   },
 
-  async updateProfile(token: string, data: { name: string }): Promise<{ user: User }> {
-    return apiClient.patch<{ user: User }>("/api/auth/me", data, token);
+  async updateProfile(token: string, data: { name: string }): Promise<User> {
+    return apiClient.patch<User>("/api/auth/me", data, token);
   },
 
   async refreshToken(): Promise<{ accessToken: string }> {
@@ -66,21 +66,21 @@ export const authService = {
   async changePassword(
     token: string,
     data: { currentPassword: string; newPassword: string }
-  ): Promise<{ message: string }> {
-    return apiClient.post<{ message: string }>("/api/auth/change-password", data, token);
+  ): Promise<void> {
+    await apiClient.post<void>("/api/auth/change-password", data, token);
   },
 
   /**
-   * Request a password-reset email (SEC-2). Always resolves with the same
-   * generic message whether or not the account exists — never surface account
-   * existence to the caller.
+   * Request a password-reset email (SEC-2). Always resolves the same way
+   * (204) whether or not the account exists — never surface account existence
+   * to the caller.
    */
-  async forgotPassword(email: string): Promise<{ message: string }> {
-    return apiClient.post<{ message: string }>("/api/auth/forgot-password", { email });
+  async forgotPassword(email: string): Promise<void> {
+    await apiClient.post<void>("/api/auth/forgot-password", { email });
   },
 
   /** Complete a password reset with the token from the reset email (SEC-2). */
-  async resetPassword(data: { token: string; newPassword: string }): Promise<{ message: string }> {
-    return apiClient.post<{ message: string }>("/api/auth/reset-password", data);
+  async resetPassword(data: { token: string; newPassword: string }): Promise<void> {
+    await apiClient.post<void>("/api/auth/reset-password", data);
   },
 };

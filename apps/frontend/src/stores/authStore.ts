@@ -123,7 +123,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     initializationPromise = (async () => {
       try {
         const { accessToken } = await authService.refreshToken();
-        const { user } = await authService.getCurrentUser(accessToken);
+        const user = await authService.getCurrentUser(accessToken);
         get().setUser(user, accessToken);
       } catch (error) {
         const apiError = error as ApiError;

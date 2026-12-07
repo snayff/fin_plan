@@ -215,7 +215,7 @@ describe("POST /api/auth/invite/:token/join", () => {
     });
     expect(res.statusCode).toBe(200);
     const body = JSON.parse(res.body);
-    expect(body.household.id).toBe("household-1");
+    expect(body.id).toBe("household-1");
     // User-scoped auth; the service builds the audit context for the invited household.
     expect(householdService.joinViaInvite).toHaveBeenCalledWith(
       "valid-token",

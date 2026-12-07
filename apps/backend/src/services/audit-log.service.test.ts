@@ -1,5 +1,8 @@
 import { describe, it, expect, beforeEach } from "bun:test";
+import { mock } from "bun:test";
 import { prismaMock } from "../test/mocks/prisma";
+
+mock.module("../config/database", () => ({ prisma: prismaMock }));
 import { queryAuditLog } from "./audit-log.service";
 
 const mockEntry = {
@@ -18,7 +21,7 @@ describe("queryAuditLog", () => {
   });
 
   it("returns entries and null nextCursor when under limit", async () => {
-    const result = await queryAuditLog(prismaMock as any, {
+    const result = await queryAuditLog({
       householdId: "hh_1",
       limit: 50,
     });
@@ -34,7 +37,7 @@ describe("queryAuditLog", () => {
     }));
     prismaMock.auditLog.findMany.mockResolvedValue(entries as any);
 
-    const result = await queryAuditLog(prismaMock as any, {
+    const result = await queryAuditLog({
       householdId: "hh_1",
       limit: 50,
     });
@@ -43,7 +46,7 @@ describe("queryAuditLog", () => {
   });
 
   it("filters by actorId", async () => {
-    await queryAuditLog(prismaMock as any, {
+    await queryAuditLog({
       householdId: "hh_1",
       actorId: "user_1",
       limit: 50,
@@ -56,7 +59,7 @@ describe("queryAuditLog", () => {
   });
 
   it("scopes to householdId always", async () => {
-    await queryAuditLog(prismaMock as any, {
+    await queryAuditLog({
       householdId: "hh_1",
       limit: 50,
     });
@@ -81,7 +84,7 @@ describe("queryAuditLog", () => {
       { id: "acc_123", name: "Tandem Savings" },
     ] as any);
 
-    const result = await queryAuditLog(prismaMock as any, {
+    const result = await queryAuditLog({
       householdId: "hh_1",
       limit: 50,
     });
@@ -105,7 +108,7 @@ describe("queryAuditLog", () => {
     ] as any);
     prismaMock.account.findMany.mockResolvedValue([{ id: "acc_new", name: "New Account" }] as any);
 
-    const result = await queryAuditLog(prismaMock as any, {
+    const result = await queryAuditLog({
       householdId: "hh_1",
       limit: 50,
     });

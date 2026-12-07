@@ -74,7 +74,7 @@ describe("MSW response wrapper validation", () => {
     });
 
     it("me response conforms to authMeResponseSchema", () => {
-      const meResponse = { user: mockUser };
+      const meResponse = mockUser;
       const result = authMeResponseSchema.safeParse(meResponse);
       if (!result.success) {
         console.error("Validation errors:", result.error.format());
@@ -103,8 +103,7 @@ describe("MSW response wrapper validation", () => {
 
   describe("Household response wrappers", () => {
     it("household list response conforms to householdListResponseSchema", () => {
-      const listResponse = {
-        households: [
+      const listResponse = [
           {
             householdId: "household-1",
             userId: "user-1",
@@ -118,8 +117,7 @@ describe("MSW response wrapper validation", () => {
               _count: { members: 1 },
             },
           },
-        ],
-      };
+      ];
       const result = householdListResponseSchema.safeParse(listResponse);
       if (!result.success) {
         console.error("Validation errors:", result.error.format());
@@ -129,12 +127,10 @@ describe("MSW response wrapper validation", () => {
 
     it("household create response conforms to householdResponseSchema", () => {
       const createResponse = {
-        household: {
-          id: "household-1",
-          name: "My Household",
-          createdAt: "2025-01-01T00:00:00Z",
-          updatedAt: "2025-01-01T00:00:00Z",
-        },
+        id: "household-1",
+        name: "My Household",
+        createdAt: "2025-01-01T00:00:00Z",
+        updatedAt: "2025-01-01T00:00:00Z",
       };
       const result = householdResponseSchema.safeParse(createResponse);
       if (!result.success) {
@@ -145,14 +141,12 @@ describe("MSW response wrapper validation", () => {
 
     it("household detail response conforms to householdDetailResponseSchema", () => {
       const detailResponse = {
-        household: {
-          id: "household-1",
-          name: "My Household",
-          createdAt: "2025-01-01T00:00:00Z",
-          updatedAt: "2025-01-01T00:00:00Z",
-          members: [],
-          invites: [],
-        },
+        id: "household-1",
+        name: "My Household",
+        createdAt: "2025-01-01T00:00:00Z",
+        updatedAt: "2025-01-01T00:00:00Z",
+        members: [],
+        invites: [],
       };
       const result = householdDetailResponseSchema.safeParse(detailResponse);
       if (!result.success) {

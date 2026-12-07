@@ -408,6 +408,24 @@ export type ItemLifecycleState = z.infer<typeof ItemLifecycleStateEnum>;
 export const PeriodItemTypeEnum = z.enum(["income_source", "committed_item", "discretionary_item"]);
 export type PeriodItemType = z.infer<typeof PeriodItemTypeEnum>;
 
+// ─── Route params ────────────────────────────────────────────────────────────
+//
+// The item-type segments stay free text (bounded): an unknown type is answered
+// by the service with the same 404 as an item that is not the caller's.
+
+/** `/waterfall/history/:type/:id`. */
+export const waterfallHistoryParamsSchema = z.object({
+  type: z.string().min(1).max(64),
+  id: idSchema,
+});
+/** `/waterfall/periods/:itemType/:itemId`. */
+export const periodItemParamsSchema = z.object({
+  itemType: z.string().min(1).max(64),
+  itemId: idSchema,
+});
+/** `/waterfall/subcategories/:tier`. */
+export const waterfallTierParamSchema = z.object({ tier: WaterfallTierEnum });
+
 export const createPeriodSchema = z
   .object({
     itemType: PeriodItemTypeEnum,

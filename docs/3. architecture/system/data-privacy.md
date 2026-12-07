@@ -47,6 +47,6 @@ The following personally identifiable information is stored:
 
 ## Retention
 
-1. **Refresh tokens:** Revoked, not deleted, on rotation, logout, session revoke and reuse detection (reuse detection revokes the whole family). Rows, with their IP address and user agent, are removed when the owning user is deleted.
+1. **Refresh tokens:** Revoked, not deleted, on rotation, logout, session revoke and reuse detection (reuse detection revokes the whole family). The daily retention pass deletes rows, with their IP address and user agent, once they are past their idle expiry (`expires_at`) or absolute session expiry (`session_expires_at`). All of a user's rows are removed when the user is deleted.
 2. **Audit logs + IP/user-agent:** Deleted after 180 days by `startRetentionJob` in `apps/backend/src/services/retention.service.ts` (first run 60 seconds after boot, then daily). See [audit-logging.md](audit-logging.md).
-3. The retention job covers `AuditLog` rows only.
+3. The retention job covers `AuditLog` and `RefreshToken` rows.
