@@ -3,7 +3,7 @@ import { renderHook, waitFor, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
 
-const mockUpdateLinkedAccount = mock(async () => ({}));
+const mockUpdateLinkedAccount = mock((): Promise<unknown> => Promise.resolve({}));
 const mockShowError = mock((_msg: string) => {});
 
 mock.module("@/services/cashflow.service", () => ({

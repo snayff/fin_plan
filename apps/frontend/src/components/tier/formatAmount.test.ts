@@ -6,16 +6,16 @@ describe("formatTwoLineAmount", () => {
     const result = formatTwoLineAmount(350, "monthly");
     expect(result.monthly.value).toBe("£350/mo");
     expect(result.monthly.bright).toBe(true);
-    expect(result.yearly.value).toBe("£4,200/yr");
-    expect(result.yearly.bright).toBe(false);
+    expect(result.yearly?.value).toBe("£4,200/yr");
+    expect(result.yearly?.bright).toBe(false);
   });
 
   it("yearly item: monthly is bright, yearly is muted", () => {
     const result = formatTwoLineAmount(840, "yearly");
     expect(result.monthly.value).toBe("£70/mo");
     expect(result.monthly.bright).toBe(true);
-    expect(result.yearly.value).toBe("£840/yr");
-    expect(result.yearly.bright).toBe(false);
+    expect(result.yearly?.value).toBe("£840/yr");
+    expect(result.yearly?.bright).toBe(false);
   });
 
   it("one-off item: single amount, no yearly", () => {

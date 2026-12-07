@@ -22,7 +22,7 @@ describe("schema: Account.isCashflowLinked", () => {
     prismaMock.account.findMany.mockResolvedValue([
       { id: "a1", isCashflowLinked: true, type: "Current" } as any,
     ]);
-    const accounts = await prismaMock.account.findMany();
+    const accounts = await prismaMock.account.findMany({});
     expect(accounts[0]).toHaveProperty("isCashflowLinked");
   });
 });

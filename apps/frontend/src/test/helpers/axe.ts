@@ -1,5 +1,4 @@
 import { configureAxe } from "jest-axe";
-import type { AxeResults, Result } from "jest-axe";
 
 const FAILING_IMPACTS = new Set(["serious", "critical"]);
 
@@ -19,6 +18,9 @@ const axe = configureAxe({
     ],
   },
 });
+
+type AxeResults = Awaited<ReturnType<typeof axe>>;
+type Result = AxeResults["violations"][number];
 
 export async function expectNoA11yViolations(
   container: Element,

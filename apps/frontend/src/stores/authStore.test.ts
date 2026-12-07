@@ -1,4 +1,4 @@
-import { describe, it, expect, mock, beforeEach, afterEach } from "bun:test";
+import { describe, it, expect, mock, beforeEach, afterEach, jest } from "bun:test";
 import { useAuthStore } from "./authStore";
 import { setAuthenticated, mockUser } from "../test/helpers/auth";
 import { authService } from "../services/auth.service";
@@ -16,7 +16,15 @@ function tokenExpiringInMs(ms: number): string {
   return `${header}.${body}.signature`;
 }
 
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/**
+ * Fires any due (fake) refresh timer, then lets the refresh promise chain
+ * settle. setImmediate is not faked, so it runs only after every pending
+ * microtask has drained: a deterministic flush, not a timed sleep.
+ */
+async function fireDueTimers(): Promise<void> {
+  jest.advanceTimersByTime(1_000);
+  await new Promise((r) => setImmediate(r));
+}
 
 const loginMock = mock(() => {});
 const registerMock = mock(() => {});
@@ -269,17 +277,22 @@ describe("useAuthStore", () => {
     });
 
     it("clears caches when a scheduled token refresh fails", async () => {
-      setAuthenticated(mockUser, tokenExpiringInMs(60 * 60 * 1000));
-      (authService.refreshToken as any).mockRejectedValue({ message: "expired" });
-      queryClient.setQueryData(["forecast"], { years: [2026] });
-      localStorage.setItem(recentsKey, "[]");
+      jest.useFakeTimers();
+      try {
+        setAuthenticated(mockUser, tokenExpiringInMs(60 * 60 * 1000));
+        (authService.refreshToken as any).mockRejectedValue({ message: "expired" });
+        queryClient.setQueryData(["forecast"], { years: [2026] });
+        localStorage.setItem(recentsKey, "[]");
 
-      useAuthStore.getState().updateAccessToken(tokenExpiringInMs(50));
-      await wait(50);
+        useAuthStore.getState().updateAccessToken(tokenExpiringInMs(50));
+        await fireDueTimers();
 
-      expect(useAuthStore.getState().authStatus).toBe("unauthenticated");
-      expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
-      expect(localStorage.getItem(recentsKey)).toBeNull();
+        expect(useAuthStore.getState().authStatus).toBe("unauthenticated");
+        expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
+        expect(localStorage.getItem(recentsKey)).toBeNull();
+      } finally {
+        jest.useRealTimers();
+      }
     });
 
     it("leaves non-user-data storage keys untouched", () => {
@@ -308,13 +321,16 @@ describe("useAuthStore", () => {
   });
 
   describe("proactive refresh scheduling", () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
     it("triggers refresh almost immediately when setUser receives a near-expiry token", async () => {
       const replacement = tokenExpiringInMs(60 * 60 * 1000);
       (authService.refreshToken as any).mockResolvedValue({ accessToken: replacement });
 
       useAuthStore.getState().setUser(mockUser, tokenExpiringInMs(50));
 
-      await wait(50);
+      await fireDueTimers();
       expect(refreshTokenMock).toHaveBeenCalledTimes(1);
       expect(useAuthStore.getState().accessToken).toBe(replacement);
     });
@@ -322,7 +338,7 @@ describe("useAuthStore", () => {
     it("does not refresh when the token has plenty of life left", async () => {
       useAuthStore.getState().setUser(mockUser, tokenExpiringInMs(60 * 60 * 1000));
 
-      await wait(50);
+      await fireDueTimers();
       expect(refreshTokenMock).not.toHaveBeenCalled();
     });
 
@@ -330,7 +346,7 @@ describe("useAuthStore", () => {
       useAuthStore.getState().setUser(mockUser, tokenExpiringInMs(50));
       useAuthStore.getState().setUnauthenticated();
 
-      await wait(50);
+      await fireDueTimers();
       expect(refreshTokenMock).not.toHaveBeenCalled();
     });
 
@@ -341,7 +357,7 @@ describe("useAuthStore", () => {
       useAuthStore.getState().setUser(mockUser, tokenExpiringInMs(60 * 60 * 1000));
       useAuthStore.getState().updateAccessToken(tokenExpiringInMs(50));
 
-      await wait(50);
+      await fireDueTimers();
       expect(refreshTokenMock).toHaveBeenCalledTimes(1);
     });
 
@@ -351,7 +367,7 @@ describe("useAuthStore", () => {
 
       useAuthStore.getState().updateAccessToken(tokenExpiringInMs(50));
 
-      await wait(50);
+      await fireDueTimers();
       expect(useAuthStore.getState().authStatus).toBe("unauthenticated");
     });
 
@@ -362,7 +378,7 @@ describe("useAuthStore", () => {
 
       useAuthStore.getState().setUser(mockUser, noExpToken);
 
-      await wait(50);
+      await fireDueTimers();
       expect(refreshTokenMock).not.toHaveBeenCalled();
     });
   });

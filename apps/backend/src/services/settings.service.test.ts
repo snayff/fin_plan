@@ -17,7 +17,7 @@ describe("settingsService.getSettings", () => {
 
     const result = await settingsService.getSettings("hh-1");
 
-    expect(result).toBe(existing);
+    expect<unknown>(result).toBe(existing);
     expect(prismaMock.householdSettings.create).not.toHaveBeenCalled();
   });
 

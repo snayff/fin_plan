@@ -18,12 +18,16 @@ const waterfallServiceMock = {
   getCommitted: mock((_householdId: string, _id: string) => Promise.resolve(null as unknown)),
   getDiscretionary: mock((_householdId: string, _id: string) => Promise.resolve(null as unknown)),
   createIncome: mock(() => Promise.resolve(null)),
-  updateIncome: mock(() => Promise.resolve(null)),
+  updateIncome: mock((_householdId: string, _id: string, _data: unknown, _ctx?: unknown) =>
+    Promise.resolve(null)
+  ),
   deleteIncome: mock(() => Promise.resolve()),
   confirmIncome: mock(() => Promise.resolve(null)),
   listCommitted: mock(() => Promise.resolve([])),
   createCommitted: mock(() => Promise.resolve(null)),
-  updateCommitted: mock(() => Promise.resolve(null)),
+  updateCommitted: mock((_householdId: string, _id: string, _data: unknown, _ctx?: unknown) =>
+    Promise.resolve(null)
+  ),
   deleteCommitted: mock(() => Promise.resolve()),
   confirmCommitted: mock(() => Promise.resolve(null)),
   listYearly: mock(() => Promise.resolve([])),
@@ -33,7 +37,9 @@ const waterfallServiceMock = {
   confirmYearly: mock(() => Promise.resolve(null)),
   listDiscretionary: mock(() => Promise.resolve([])),
   createDiscretionary: mock(() => Promise.resolve(null)),
-  updateDiscretionary: mock(() => Promise.resolve(null)),
+  updateDiscretionary: mock((_householdId: string, _id: string, _data: unknown, _ctx?: unknown) =>
+    Promise.resolve(null)
+  ),
   deleteDiscretionary: mock(() => Promise.resolve()),
   confirmDiscretionary: mock(() => Promise.resolve(null)),
   listSavings: mock(() => Promise.resolve([])),
@@ -43,7 +49,7 @@ const waterfallServiceMock = {
   confirmSavings: mock(() => Promise.resolve(null)),
   getHistory: mock(() => Promise.resolve([])),
   confirmBatch: mock(() => Promise.resolve()),
-  deleteAll: mock(() => Promise.resolve()),
+  deleteAll: mock((_householdId: string, _ctx: unknown) => Promise.resolve()),
   listItemPeriods: mock(() => Promise.resolve([])),
   createItemPeriod: mock(() => Promise.resolve({ id: "p1", amount: 0 })),
   updateItemPeriod: mock(() => Promise.resolve({ id: "p1" })),

@@ -179,8 +179,9 @@ export async function getWaterfallSummary(householdId: string) {
   const committedOtherId = committedSubs.find((s) => s.name === "Other")?.id ?? null;
   const discretionaryOtherId = discretionarySubs.find((s) => s.name === "Other")?.id ?? null;
 
-  // Exclude one-off income (consistent with incomeTotal calculation)
-  const incomeForSubcategories = enrichedIncome.filter((s) => s.frequency !== "one_off");
+  // The subcategory rows are parts of their tier total, so they count the same
+  // items: active ones only (no future or expired items), and no one-off income.
+  const incomeForSubcategories = activeIncome.filter((s) => s.frequency !== "one_off");
 
   const incomeBySubcategory = buildSubcategoryTotals(
     incomeSubs,
@@ -189,12 +190,12 @@ export async function getWaterfallSummary(householdId: string) {
   );
   const committedBySubcategory = buildSubcategoryTotals(
     committedSubs,
-    enrichedCommitted,
+    activeCommitted,
     committedOtherId
   );
   const discretionaryBySubcategory = buildSubcategoryTotals(
     discretionarySubs,
-    enrichedDiscretionary,
+    activeDiscretionary,
     discretionaryOtherId
   );
 

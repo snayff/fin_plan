@@ -125,6 +125,15 @@ Wraps `QueryClient` + `MemoryRouter`. `retry: false`, `gcTime: 0` — prevents b
 4. Mock hooks with `mock.module(...)` to control loading/error/data states
 5. Use `server.use(mockRoute(...))` when you need to test the actual HTTP + parse cycle
 
+### Waiting without sleeping
+
+Tests never sleep on real time, and never raise `waitFor` or test timeouts to cover slow renders:
+
+- For something that will appear, use `findBy*`; for something that will go, use `waitForElementToBeRemoved`.
+- For debounces and scheduled work, use `jest.useFakeTimers()` from `bun:test` with `jest.advanceTimersByTime(...)`, and restore real timers in `afterEach`.
+- For promise chains, flush with `act(async () => {})` or `await new Promise((r) => setImmediate(r))`, which `jest.useFakeTimers()` does not fake.
+- Test files are type-checked: `bun run type-check` runs `tsc -p tsconfig.test.json`. Import from `bun:test`, not `vitest`.
+
 ### Adding MSW handlers for a new API route
 
 1. Add the route to `apiContract` in the shared package (see [api-contract.md](api-contract.md)).

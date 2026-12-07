@@ -86,4 +86,4 @@ Every other route **must** include `authMiddleware` (or `userOnlyAuth`) in its `
 
 ## Hardening Consideration
 
-Currently, auth middleware is applied per-route via `preHandler`. A global `onRequest` hook that requires explicit opt-out for public routes (allow-list) would prevent accidental unprotected route registration. This is a future improvement — not yet implemented.
+Auth middleware is applied per-route via `preHandler`. `apps/backend/src/test/route-auth.test.ts` walks the registered route table and fails if any route other than the public endpoints above does not run `authMiddleware` or `userOnlyAuth` first, so a route that forgets its auth cannot pass CI. Its allowlist mirrors the list above: a new public route must be added to both. A global `onRequest` hook with an explicit opt-out would enforce the same rule at runtime; it is not implemented.

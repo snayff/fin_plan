@@ -4,7 +4,7 @@ import { describe, it, expect, beforeEach, mock } from "bun:test";
 // asserts the wrapper targets the right verb + URL (+ payload where it matters),
 // mirroring services/household.service.endpoints.test.ts.
 const api = {
-  get: mock(() => Promise.resolve({} as any)),
+  get: mock((_url: string) => Promise.resolve({} as any)),
   post: mock(() => Promise.resolve({} as any)),
   put: mock(() => Promise.resolve({} as any)),
   patch: mock(() => Promise.resolve({} as any)),
@@ -310,7 +310,7 @@ describe("misc service endpoints", () => {
     fetchAuditLog({});
     expect(api.get).toHaveBeenCalledWith("/api/audit-log");
     fetchAuditLog({ actorId: "u1", resource: "asset", limit: 50, cursor: "c1" });
-    const url = api.get.mock.calls.at(-1)![0] as string;
+    const url = api.get.mock.calls.at(-1)![0];
     expect(url.startsWith("/api/audit-log?")).toBe(true);
     expect(url).toContain("actorId=u1");
     expect(url).toContain("resource=asset");
@@ -325,7 +325,7 @@ describe("misc service endpoints", () => {
     fetchSecurityActivity({});
     expect(api.get).toHaveBeenCalledWith("/api/security-activity");
     fetchSecurityActivity({ cursor: "c1", limit: 25 });
-    const url = api.get.mock.calls.at(-1)![0] as string;
+    const url = api.get.mock.calls.at(-1)![0];
     expect(url).toContain("cursor=c1");
     expect(url).toContain("limit=25");
   });

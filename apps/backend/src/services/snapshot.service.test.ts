@@ -160,7 +160,7 @@ describe("snapshotService.ensureBaselineSnapshot", () => {
 
     // upsert called twice but update: {} means second call changes nothing
     expect(prismaMock.snapshot.upsert).toHaveBeenCalledTimes(2);
-    const call = prismaMock.snapshot.upsert.mock.calls[0][0];
+    const call = prismaMock.snapshot.upsert.mock.calls[0]![0];
     expect(call.update).toEqual({});
   });
 });

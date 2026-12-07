@@ -19,8 +19,6 @@ describe("waterfallService — linkedAccountId", () => {
       householdId,
       actorId: "test-user",
       actorName: "Test User",
-      ipAddress: null,
-      userAgent: null,
     };
     savingsSubId = (
       await prisma.subcategory.create({

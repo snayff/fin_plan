@@ -796,7 +796,7 @@ describe("giftsService.getUpcoming", () => {
 
     const dateless = view.groups.find((g) => g.month === 0);
     expect(dateless).toBeDefined();
-    expect(dateless!.rows[0].eventId).toBe("e3");
+    expect(dateless!.rows[0]?.eventId).toBe("e3");
   });
 
   it("computes the four callout totals", async () => {

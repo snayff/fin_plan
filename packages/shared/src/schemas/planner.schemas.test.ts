@@ -9,14 +9,14 @@ import {
 
 describe("planner enums", () => {
   it("PurchasePriorityEnum allows the four priorities and rejects others", () => {
-    for (const p of ["lowest", "low", "medium", "high"]) {
+    for (const p of ["lowest", "low", "medium", "high"] as const) {
       expect(PurchasePriorityEnum.parse(p)).toBe(p);
     }
     expect(() => PurchasePriorityEnum.parse("urgent")).toThrow();
   });
 
   it("PurchaseStatusEnum allows the three statuses and rejects others", () => {
-    for (const s of ["not_started", "in_progress", "done"]) {
+    for (const s of ["not_started", "in_progress", "done"] as const) {
       expect(PurchaseStatusEnum.parse(s)).toBe(s);
     }
     expect(() => PurchaseStatusEnum.parse("cancelled")).toThrow();
