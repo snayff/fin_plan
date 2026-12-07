@@ -1,3 +1,10 @@
+import type {
+  ChangePasswordInput,
+  LoginInput,
+  RegisterInput,
+  ResetPasswordInput,
+  UpdateProfileInput,
+} from "@finplan/shared";
 import { apiClient } from "../lib/api";
 
 export interface User {
@@ -15,29 +22,17 @@ export interface User {
   };
 }
 
-export interface RegisterData {
-  email: string;
-  password: string;
-  name: string;
-}
-
-export interface LoginData {
-  email: string;
-  password: string;
-  rememberMe?: boolean;
-}
-
 export interface AuthResponse {
   user: User;
   accessToken: string;
 }
 
 export const authService = {
-  async register(data: RegisterData): Promise<AuthResponse> {
+  async register(data: RegisterInput): Promise<AuthResponse> {
     return apiClient.post<AuthResponse>("/api/auth/register", data);
   },
 
-  async login(data: LoginData): Promise<AuthResponse> {
+  async login(data: LoginInput): Promise<AuthResponse> {
     return apiClient.post<AuthResponse>("/api/auth/login", data);
   },
 
@@ -49,7 +44,7 @@ export const authService = {
     return apiClient.get<User>("/api/auth/me", token);
   },
 
-  async updateProfile(token: string, data: { name: string }): Promise<User> {
+  async updateProfile(token: string, data: UpdateProfileInput): Promise<User> {
     return apiClient.patch<User>("/api/auth/me", data, token);
   },
 
@@ -63,10 +58,7 @@ export const authService = {
    * revokes every session, so callers should treat this as a logout and route
    * the user back to /login.
    */
-  async changePassword(
-    token: string,
-    data: { currentPassword: string; newPassword: string }
-  ): Promise<void> {
+  async changePassword(token: string, data: ChangePasswordInput): Promise<void> {
     await apiClient.post<void>("/api/auth/change-password", data, token);
   },
 
@@ -80,7 +72,7 @@ export const authService = {
   },
 
   /** Complete a password reset with the token from the reset email (SEC-2). */
-  async resetPassword(data: { token: string; newPassword: string }): Promise<void> {
+  async resetPassword(data: ResetPasswordInput): Promise<void> {
     await apiClient.post<void>("/api/auth/reset-password", data);
   },
 };

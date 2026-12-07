@@ -1,10 +1,6 @@
 import { describe, it, expect } from "bun:test";
-import {
-  changePasswordSchema,
-  forgotPasswordSchema,
-  resetPasswordSchema,
-  NEW_PASSWORD_MIN,
-} from "./auth.schemas";
+import { changePasswordSchema, forgotPasswordSchema, resetPasswordSchema } from "./auth.schemas";
+import { NEW_PASSWORD_MIN } from "../constants";
 
 describe("changePasswordSchema", () => {
   it("accepts a valid current + new password", () => {

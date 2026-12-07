@@ -2,13 +2,6 @@
 const SALT_ROUNDS = 12;
 
 /**
- * Maximum accepted password length. Bounds bcrypt input (bcrypt only uses the
- * first 72 bytes anyway) and prevents oversized hashing work. Enforced by the
- * request schemas and re-checked in the services.
- */
-export const MAX_PASSWORD_LENGTH = 128;
-
-/**
  * Precomputed bcrypt hash (cost 12) of a throwaway constant. Used to run a
  * comparison of equivalent cost on login paths that have no stored hash, so
  * response timing does not reveal whether an account exists. Verification

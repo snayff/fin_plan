@@ -168,10 +168,11 @@ See [../patterns/form-validation.md](../patterns/form-validation.md). Forms chec
 
 - request schemas per domain in `src/schemas/*.schemas.ts` (auth, household, waterfall, assets, cashflow, forecast, gifts, planner, settings, snapshot, review-session, search, export-import, audit)
 - response schemas in `src/schemas/responses.ts`, which are strict allowlists of the fields a response may carry
-- schema-derived TypeScript types, exported for both apps
-- pure helpers in `src/utils/` (`toGBP`, compound growth, frequency conversion, date stepping)
+- schema-derived TypeScript types, exported for both apps. Update schemas are derived from the create schema's fields (`.omit()`, `.partial()`), never written out a second time
+- enums (`WaterfallTierEnum`, `HouseholdRoleEnum`, `assetTypeSchema` and so on) with their label maps and shared constants (length limits, `NEW_PASSWORD_MIN`, `SETTINGS_DEFAULTS`). Lists of values come from an enum's `.options`, not a literal array
+- pure helpers in `src/utils/` (`toGBP`, compound growth, frequency conversion, date stepping, and the waterfall totals: `sumMonthly`, `committedTotal`, `computeSurplus`). A waterfall total sums the items' unrounded monthly amounts and rounds once, so both apps show the same figure
 
-The backend validates requests with these schemas; the frontend validates forms with the same ones.
+The backend validates requests with these schemas and does not re-check a rule a schema already enforces; the frontend validates forms with the same ones. The package declares `"sideEffects": false`, so a bundle keeps only the exports it uses: nothing in it may run code at import time.
 
 ---
 

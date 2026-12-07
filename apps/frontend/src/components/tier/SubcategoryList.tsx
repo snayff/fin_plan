@@ -1,5 +1,4 @@
 import { motion, LayoutGroup } from "framer-motion";
-import { toGBP } from "@finplan/shared";
 import { usePrefersReducedMotion } from "@/utils/motion";
 import { AnimatedCurrency } from "@/components/common/AnimatedCurrency";
 import { SkeletonLoader } from "@/components/common/SkeletonLoader";
@@ -113,7 +112,7 @@ export default function SubcategoryList({
               </span>
               <span className="relative z-10 flex-1">{sub.name}</span>
               <span className="relative z-10 font-numeric text-xs text-foreground/50">
-                <AnimatedCurrency value={summary ? toGBP(summary.total) : 0} />
+                <AnimatedCurrency value={summary?.total ?? 0} />
               </span>
             </motion.button>
           );

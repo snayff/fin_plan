@@ -21,15 +21,11 @@ export const cashflowMonthDetailQuerySchema = z.object({
   month: z.coerce.number().int().min(1).max(12),
 });
 
-export type CashflowMonthDetailQuery = z.infer<typeof cashflowMonthDetailQuerySchema>;
-
 // ─── Mutation schemas ───────────────────────────────────────────────────────
 
 export const updateLinkedAccountSchema = z.object({
   isCashflowLinked: z.boolean(),
 });
-export type UpdateLinkedAccountInput = z.infer<typeof updateLinkedAccountSchema>;
-
 export const bulkUpdateLinkedAccountsSchema = z.object({
   updates: z
     .array(

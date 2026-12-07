@@ -2,7 +2,7 @@ import { prisma } from "../config/database.js";
 import { audited } from "./audit.service.js";
 import type { ActorCtx } from "./audit.service.js";
 import { NotFoundError, ValidationError } from "../utils/errors.js";
-import { toMonthlyAmount } from "@finplan/shared";
+import { toMonthlyAmount, SETTINGS_DEFAULTS } from "@finplan/shared";
 import { getIsaTaxYearWindow } from "../utils/isa-tax-year.js";
 import { forecastContribution, type ForecastInput } from "../utils/isa-forecast.js";
 import { assertMemberInHousehold as assertMemberInHouseholdShared } from "./ownership.js";
@@ -610,7 +610,7 @@ export const assetsService = {
 
   async getIsaAllowanceSummary(householdId: string, today: Date = new Date()) {
     const settings = await prisma.householdSettings.findUnique({ where: { householdId } });
-    const annualLimit = settings?.isaAnnualLimit ?? 20000;
+    const annualLimit = settings?.isaAnnualLimit ?? SETTINGS_DEFAULTS.isaAnnualLimit;
     const window = getIsaTaxYearWindow(today);
 
     const isaAccounts = await prisma.account.findMany({

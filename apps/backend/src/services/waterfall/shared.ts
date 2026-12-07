@@ -148,12 +148,9 @@ export function buildSubcategoryTotals(
 
     const freq = item.spendType ?? item.frequency;
     const rawMonthly = freq ? toMonthlyAmount(item.amount, freq) : item.amount;
-    // ONE rounding convention everywhere: round-then-sum (#120). Each line item
-    // is displayed at its rounded monthly value, so summing the rounded values
-    // guarantees the subcategory/tier totals equal the sum of the displayed parts.
-    const monthlyAmount = toGBP(rawMonthly);
-
-    entry.total += monthlyAmount;
+    // Sum the unrounded monthly amounts; the total is rounded once below,
+    // the same rule as the shared `sumMonthly` tier totals.
+    entry.total += rawMonthly;
     entry.count += 1;
 
     const reviewDate = new Date(item.lastReviewedAt);
@@ -173,22 +170,6 @@ export function buildSubcategoryTotals(
       itemCount: entry.count,
     };
   });
-}
-
-/**
- * Round-then-sum a set of items' monthly-equivalent amounts (#120).
- *
- * The waterfall rounds at the final-assembly stage only and uses ONE convention
- * everywhere: each item is rounded to GBP precision and the rounded values are
- * summed. Because every displayed line item shows its rounded monthly value,
- * summing those same rounded values keeps tier totals equal to the sum of the
- * visible parts (no penny drift between stages).
- */
-export function sumRoundedMonthly<T extends { amount: number }>(
-  items: T[],
-  freqOf: (item: T) => SpendType | IncomeFrequency
-): number {
-  return toGBP(items.reduce((s, i) => s + toGBP(toMonthlyAmount(i.amount, freqOf(i))), 0));
 }
 
 // ─── Initial-period helper ───────────────────────────────────────────────────

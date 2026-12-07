@@ -1,13 +1,8 @@
+import { accountTypeSchema, assetTypeSchema } from "@finplan/shared";
 import type { AssetType, AccountType } from "@finplan/shared";
 
-export const ASSET_TYPES: AssetType[] = ["Property", "Vehicle", "Other"];
-export const ACCOUNT_TYPES: AccountType[] = [
-  "Current",
-  "Savings",
-  "Pension",
-  "StocksAndShares",
-  "Other",
-];
+export const ASSET_TYPES: readonly AssetType[] = assetTypeSchema.options;
+export const ACCOUNT_TYPES: readonly AccountType[] = accountTypeSchema.options;
 
 /**
  * What the Assets page has selected. "Other" exists in both the asset and the
@@ -28,8 +23,9 @@ export function selectionToKey(s: AssetsSelection): string {
 export function keyToSelection(key: string | null | undefined): AssetsSelection | null {
   if (!key) return null;
   if (key === ACCOUNT_OTHER_KEY) return { kind: "account", type: "Other" };
-  if ((ASSET_TYPES as string[]).includes(key)) return { kind: "asset", type: key as AssetType };
-  if ((ACCOUNT_TYPES as string[]).includes(key))
+  if ((ASSET_TYPES as readonly string[]).includes(key))
+    return { kind: "asset", type: key as AssetType };
+  if ((ACCOUNT_TYPES as readonly string[]).includes(key))
     return { kind: "account", type: key as AccountType };
   return null;
 }

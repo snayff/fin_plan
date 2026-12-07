@@ -21,7 +21,6 @@ import {
 export const giftConfigPeopleQuerySchema = yearQuerySchema.extend({
   filter: z.enum(["all", "household", "non-household"]).optional(),
 });
-export type GiftConfigPeopleQuery = z.infer<typeof giftConfigPeopleQuerySchema>;
 
 /** `/gifts/allocations/:personId/:eventId/:year`. */
 export const giftAllocationParamsSchema = z.object({
@@ -29,13 +28,11 @@ export const giftAllocationParamsSchema = z.object({
   eventId: idSchema,
   year: yearStringSchema,
 });
-export type GiftAllocationParams = z.infer<typeof giftAllocationParamsSchema>;
-
 export const GiftDateTypeEnum = z.enum(["shared", "personal"]);
 export type GiftDateType = z.infer<typeof GiftDateTypeEnum>;
 
 export const GiftAllocationStatusEnum = z.enum(["planned", "bought", "skipped"]);
-export type GiftAllocationStatus = z.infer<typeof GiftAllocationStatusEnum>;
+type GiftAllocationStatus = z.infer<typeof GiftAllocationStatusEnum>;
 
 export const GiftPlannerModeEnum = z.enum(["synced", "independent"]);
 export type GiftPlannerMode = z.infer<typeof GiftPlannerModeEnum>;
@@ -48,48 +45,46 @@ export const createGiftPersonSchema = z.object({
   sortOrder: sortOrderSchema.optional(),
 });
 
-export const updateGiftPersonSchema = z.object({
-  name: nameSchema.optional(),
-  notes: notesSchema.nullable().optional(),
-  sortOrder: sortOrderSchema.optional(),
-});
+export const updateGiftPersonSchema = createGiftPersonSchema.partial();
 
 export type CreateGiftPersonInput = z.infer<typeof createGiftPersonSchema>;
 export type UpdateGiftPersonInput = z.infer<typeof updateGiftPersonSchema>;
 
 // ─── Event ───────────────────────────────────────────────────────────────────
 
-export const createGiftEventSchema = z
-  .object({
-    name: nameSchema,
-    dateType: GiftDateTypeEnum,
-    dateMonth: z.number().int().min(1).max(12).optional(),
-    dateDay: z.number().int().min(1).max(31).optional(),
-    sortOrder: sortOrderSchema.optional(),
-  })
-  .superRefine((val, ctx) => {
-    if (val.dateType === "shared") {
-      if (val.dateMonth === undefined || val.dateDay === undefined) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: "Shared-date events require dateMonth and dateDay",
-        });
-      }
-    } else {
-      if (val.dateMonth !== undefined || val.dateDay !== undefined) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: "Personal-date events must not specify dateMonth/dateDay on the event",
-        });
-      }
-    }
-  });
+const dateMonthSchema = z.number().int().min(1).max(12);
+const dateDaySchema = z.number().int().min(1).max(31);
 
-export const updateGiftEventSchema = z.object({
-  name: nameSchema.optional(),
-  dateMonth: z.number().int().min(1).max(12).nullable().optional(),
-  dateDay: z.number().int().min(1).max(31).nullable().optional(),
+const giftEventFields = z.object({
+  name: nameSchema,
+  dateType: GiftDateTypeEnum,
+  dateMonth: dateMonthSchema.optional(),
+  dateDay: dateDaySchema.optional(),
   sortOrder: sortOrderSchema.optional(),
+});
+
+export const createGiftEventSchema = giftEventFields.superRefine((val, ctx) => {
+  if (val.dateType === "shared") {
+    if (val.dateMonth === undefined || val.dateDay === undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Shared-date events require dateMonth and dateDay",
+      });
+    }
+  } else {
+    if (val.dateMonth !== undefined || val.dateDay !== undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Personal-date events must not specify dateMonth/dateDay on the event",
+      });
+    }
+  }
+});
+
+/** The date type is fixed at creation; an update may clear the event's own date. */
+export const updateGiftEventSchema = giftEventFields.omit({ dateType: true }).partial().extend({
+  dateMonth: dateMonthSchema.nullable().optional(),
+  dateDay: dateDaySchema.nullable().optional(),
 });
 
 export type CreateGiftEventInput = z.infer<typeof createGiftEventSchema>;
@@ -102,8 +97,8 @@ export const upsertGiftAllocationSchema = z.object({
   spent: nonNegativeMoneySchema.nullable().optional(),
   status: GiftAllocationStatusEnum.optional(),
   notes: notesSchema.nullable().optional(),
-  dateMonth: z.number().int().min(1).max(12).nullable().optional(),
-  dateDay: z.number().int().min(1).max(31).nullable().optional(),
+  dateMonth: dateMonthSchema.nullable().optional(),
+  dateDay: dateDaySchema.nullable().optional(),
 });
 
 export type UpsertGiftAllocationInput = z.infer<typeof upsertGiftAllocationSchema>;
@@ -119,7 +114,6 @@ export const bulkUpsertAllocationsSchema = z.object({
   cells: z.array(bulkUpsertCellSchema).max(500),
 });
 
-export type BulkUpsertCell = z.infer<typeof bulkUpsertCellSchema>;
 export type BulkUpsertAllocationsInput = z.infer<typeof bulkUpsertAllocationsSchema>;
 
 // ─── Budget + mode ───────────────────────────────────────────────────────────
@@ -194,14 +188,14 @@ export type GiftPersonDetailResponse = {
   allocations: GiftAllocationRow[];
 };
 
-export type GiftUpcomingCallouts = {
+type GiftUpcomingCallouts = {
   thisMonth: { count: number; total: number };
   nextThreeMonths: { count: number; total: number };
   restOfYear: { count: number; total: number };
   dateless: { count: number; total: number };
 };
 
-export type GiftUpcomingGroup = {
+type GiftUpcomingGroup = {
   month: number; // 1–12 ; 0 represents Dateless
   rows: Array<{
     eventId: string;

@@ -17,6 +17,7 @@ import type {
   IncomeSourceResponse,
   CommittedItemResponse,
   DiscretionaryItemResponse,
+  WaterfallTier,
 } from "@finplan/shared";
 
 /**
@@ -156,7 +157,7 @@ export const TIER_ITEM_KEYS = {
   items: queryKeys.waterfall.tierItems,
 };
 
-export function useSubcategories(tier: "income" | "committed" | "discretionary") {
+export function useSubcategories(tier: WaterfallTier) {
   return useQuery({
     queryKey: WATERFALL_KEYS.subcategories(tier),
     queryFn: () => waterfallService.getSubcategories(tier),
@@ -172,7 +173,7 @@ const spendTypeToFrequency: Record<string, IncomeFrequency> = {
   one_off: "one_off",
 };
 
-export function useCreateItem(tier: "income" | "committed" | "discretionary") {
+export function useCreateItem(tier: WaterfallTier) {
   const qc = useQueryClient();
   return useMutation<WaterfallItemResponse, Error, Record<string, unknown>>({
     mutationFn: (data) => {
@@ -201,10 +202,7 @@ export function useCreateItem(tier: "income" | "committed" | "discretionary") {
   });
 }
 
-export function useConfirmWaterfallItem(
-  tier: "income" | "committed" | "discretionary",
-  id: string
-) {
+export function useConfirmWaterfallItem(tier: WaterfallTier, id: string) {
   const qc = useQueryClient();
   return useMutation<WaterfallItemResponse, Error, void, { snapshot: TierItemRow[] | undefined }>({
     mutationFn: () => {
@@ -241,7 +239,7 @@ export function useConfirmWaterfallItem(
   });
 }
 
-export function useDeleteItem(tier: "income" | "committed" | "discretionary", id: string) {
+export function useDeleteItem(tier: WaterfallTier, id: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () => {
@@ -260,7 +258,7 @@ export function useDeleteItem(tier: "income" | "committed" | "discretionary", id
   });
 }
 
-export function useTierUpdateItem(tier: "income" | "committed" | "discretionary", id: string) {
+export function useTierUpdateItem(tier: WaterfallTier, id: string) {
   const qc = useQueryClient();
   return useMutation<WaterfallItemResponse, Error, Record<string, unknown>>({
     mutationFn: (data) => {
@@ -410,9 +408,7 @@ function mapTierItem(r: TierItemSource, spendType: string): TierItemRow {
   };
 }
 
-async function fetchTierItems(
-  tier: "income" | "committed" | "discretionary"
-): Promise<TierItemRow[]> {
+async function fetchTierItems(tier: WaterfallTier): Promise<TierItemRow[]> {
   if (tier === "income") {
     const rows = (await waterfallService.listIncome()) as TierItemSource[];
     return rows.map((r) => mapTierItem(r, normaliseIncomeFrequency(r.frequency ?? "monthly")));
@@ -426,14 +422,14 @@ async function fetchTierItems(
   return rows.map((r) => mapTierItem(r, r.spendType ?? "monthly"));
 }
 
-export function useTierItems(tier: "income" | "committed" | "discretionary") {
+export function useTierItems(tier: WaterfallTier) {
   return useQuery({
     queryKey: TIER_ITEM_KEYS.items(tier),
     queryFn: () => fetchTierItems(tier),
   });
 }
 
-export function useCreateSubcategory(tier: "income" | "committed" | "discretionary") {
+export function useCreateSubcategory(tier: WaterfallTier) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (name: string) => waterfallService.createSubcategory(tier, name),

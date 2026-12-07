@@ -22,7 +22,7 @@ export const IncomeTypeEnum = z.enum([
 ]);
 export type IncomeType = z.infer<typeof IncomeTypeEnum>;
 
-export const WaterfallItemTypeEnum = z.enum([
+const WaterfallItemTypeEnum = z.enum([
   "income_source",
   "committed_item",
   "discretionary_item",
@@ -82,178 +82,87 @@ export interface SubcategoryTotal {
 
 // ─── Committed items (replaces CommittedBill + YearlyBill) ───────────────────
 
-export const createCommittedItemSchema = z
-  .object({
-    name: nameSchema,
-    amount: positiveMoneySchema,
-    subcategoryId: idSchema,
-    spendType: SpendTypeEnum.default("monthly"),
-    notes: notesSchema.nullable().optional(),
-    memberId: idSchema.nullable().optional(),
-    dueDate: boundedDate,
-    sortOrder: sortOrderSchema.optional(),
-    startDate: boundedDate.optional(),
-    endDate: boundedDate.optional(),
-  })
-  .refine(endAfterStart, endAfterStartMessage);
+// Update schemas are derived from the create fields: every field optional, and
+// without `startDate`/`endDate`, which only open an item's first period. The
+// amount is stored in the ItemAmountPeriod table, not on the item row; the
+// service takes it out of an update and writes it to the current period.
+// `.partial()` makes a field optional without applying its create default.
+const OPENING_PERIOD = { startDate: true, endDate: true } as const;
 
-export const updateCommittedItemSchema = z.object({
-  name: nameSchema.optional(),
-  // Amount is stored in the ItemAmountPeriod table, not on the item row. The
-  // service destructures this out and writes it to the current effective period.
-  amount: positiveMoneySchema.optional(),
-  subcategoryId: idSchema.optional(),
-  spendType: SpendTypeEnum.optional(),
+const committedItemFields = z.object({
+  name: nameSchema,
+  amount: positiveMoneySchema,
+  subcategoryId: idSchema,
+  spendType: SpendTypeEnum.default("monthly"),
   notes: notesSchema.nullable().optional(),
   memberId: idSchema.nullable().optional(),
-  dueDate: boundedDate.optional(),
+  dueDate: boundedDate,
   sortOrder: sortOrderSchema.optional(),
+  startDate: boundedDate.optional(),
+  endDate: boundedDate.optional(),
 });
+
+export const createCommittedItemSchema = committedItemFields.refine(
+  endAfterStart,
+  endAfterStartMessage
+);
+
+export const updateCommittedItemSchema = committedItemFields.omit(OPENING_PERIOD).partial();
 
 export type CreateCommittedItemInput = z.infer<typeof createCommittedItemSchema>;
 export type UpdateCommittedItemInput = z.infer<typeof updateCommittedItemSchema>;
 
 // ─── Discretionary items (replaces DiscretionaryCategory + SavingsAllocation) ─
 
-export const createDiscretionaryItemSchema = z
-  .object({
-    name: nameSchema,
-    amount: positiveMoneySchema,
-    subcategoryId: idSchema,
-    spendType: SpendTypeEnum.default("monthly"),
-    notes: notesSchema.nullable().optional(),
-    memberId: idSchema.nullable().optional(),
-    dueDate: boundedDate.nullable().optional(),
-    sortOrder: sortOrderSchema.optional(),
-    startDate: boundedDate.optional(),
-    endDate: boundedDate.optional(),
-    linkedAccountId: idSchema.nullable().optional(),
-  })
-  .refine(endAfterStart, endAfterStartMessage);
-
-export const updateDiscretionaryItemSchema = z.object({
-  name: nameSchema.optional(),
-  // Amount is stored in the ItemAmountPeriod table, not on the item row. The
-  // service destructures this out and writes it to the current effective period.
-  amount: positiveMoneySchema.optional(),
-  subcategoryId: idSchema.optional(),
-  spendType: SpendTypeEnum.optional(),
+const discretionaryItemFields = z.object({
+  name: nameSchema,
+  amount: positiveMoneySchema,
+  subcategoryId: idSchema,
+  spendType: SpendTypeEnum.default("monthly"),
   notes: notesSchema.nullable().optional(),
   memberId: idSchema.nullable().optional(),
   dueDate: boundedDate.nullable().optional(),
   sortOrder: sortOrderSchema.optional(),
+  startDate: boundedDate.optional(),
+  endDate: boundedDate.optional(),
   linkedAccountId: idSchema.nullable().optional(),
 });
+
+export const createDiscretionaryItemSchema = discretionaryItemFields.refine(
+  endAfterStart,
+  endAfterStartMessage
+);
+
+export const updateDiscretionaryItemSchema = discretionaryItemFields.omit(OPENING_PERIOD).partial();
 
 export type CreateDiscretionaryItemInput = z.infer<typeof createDiscretionaryItemSchema>;
 export type UpdateDiscretionaryItemInput = z.infer<typeof updateDiscretionaryItemSchema>;
 
 // ─── Income ──────────────────────────────────────────────────────────────────
 
-export const createIncomeSourceSchema = z
-  .object({
-    name: nameSchema,
-    amount: positiveMoneySchema,
-    frequency: IncomeFrequencyEnum,
-    incomeType: IncomeTypeEnum.default("other"),
-    dueDate: boundedDate,
-    memberId: idSchema.nullable().optional(),
-    sortOrder: sortOrderSchema.optional(),
-    subcategoryId: idSchema.optional(),
-    notes: notesSchema.nullable().optional(),
-    startDate: boundedDate.optional(),
-    endDate: boundedDate.optional(),
-  })
-  .refine(endAfterStart, endAfterStartMessage);
-
-export const updateIncomeSourceSchema = z.object({
-  name: nameSchema.optional(),
-  // Amount is stored in the ItemAmountPeriod table, not on the item row. The
-  // service destructures this out and writes it to the current effective period.
-  amount: positiveMoneySchema.optional(),
-  frequency: IncomeFrequencyEnum.optional(),
-  incomeType: IncomeTypeEnum.optional(),
-  dueDate: boundedDate.optional(),
+const incomeSourceFields = z.object({
+  name: nameSchema,
+  amount: positiveMoneySchema,
+  frequency: IncomeFrequencyEnum,
+  incomeType: IncomeTypeEnum.default("other"),
+  dueDate: boundedDate,
   memberId: idSchema.nullable().optional(),
   sortOrder: sortOrderSchema.optional(),
   subcategoryId: idSchema.optional(),
   notes: notesSchema.nullable().optional(),
+  startDate: boundedDate.optional(),
+  endDate: boundedDate.optional(),
 });
+
+export const createIncomeSourceSchema = incomeSourceFields.refine(
+  endAfterStart,
+  endAfterStartMessage
+);
+
+export const updateIncomeSourceSchema = incomeSourceFields.omit(OPENING_PERIOD).partial();
 
 export type CreateIncomeSourceInput = z.input<typeof createIncomeSourceSchema>;
 export type UpdateIncomeSourceInput = z.infer<typeof updateIncomeSourceSchema>;
-
-// ─── Committed Bills ──────────────────────────────────────────────────────────
-
-export const createCommittedBillSchema = z.object({
-  name: nameSchema,
-  amount: positiveMoneySchema,
-  memberId: idSchema.nullable().optional(),
-  sortOrder: sortOrderSchema.optional(),
-});
-
-export const updateCommittedBillSchema = z.object({
-  name: nameSchema.optional(),
-  amount: positiveMoneySchema.optional(),
-  memberId: idSchema.nullable().optional(),
-  sortOrder: sortOrderSchema.optional(),
-});
-
-export type CreateCommittedBillInput = z.infer<typeof createCommittedBillSchema>;
-export type UpdateCommittedBillInput = z.infer<typeof updateCommittedBillSchema>;
-
-// ─── Yearly Bills ─────────────────────────────────────────────────────────────
-
-export const createYearlyBillSchema = z.object({
-  name: nameSchema,
-  amount: positiveMoneySchema,
-  dueDate: boundedDate,
-  sortOrder: sortOrderSchema.optional(),
-});
-
-export const updateYearlyBillSchema = z.object({
-  name: nameSchema.optional(),
-  amount: positiveMoneySchema.optional(),
-  dueDate: boundedDate.optional(),
-  sortOrder: sortOrderSchema.optional(),
-});
-
-export type CreateYearlyBillInput = z.infer<typeof createYearlyBillSchema>;
-export type UpdateYearlyBillInput = z.infer<typeof updateYearlyBillSchema>;
-
-// ─── Discretionary ────────────────────────────────────────────────────────────
-
-export const createDiscretionaryCategorySchema = z.object({
-  name: nameSchema,
-  monthlyBudget: positiveMoneySchema,
-  sortOrder: sortOrderSchema.optional(),
-});
-
-export const updateDiscretionaryCategorySchema = z.object({
-  name: nameSchema.optional(),
-  monthlyBudget: positiveMoneySchema.optional(),
-  sortOrder: sortOrderSchema.optional(),
-});
-
-export type CreateDiscretionaryCategoryInput = z.infer<typeof createDiscretionaryCategorySchema>;
-export type UpdateDiscretionaryCategoryInput = z.infer<typeof updateDiscretionaryCategorySchema>;
-
-// ─── Savings ──────────────────────────────────────────────────────────────────
-
-export const createSavingsAllocationSchema = z.object({
-  name: nameSchema,
-  monthlyAmount: positiveMoneySchema,
-  sortOrder: sortOrderSchema.optional(),
-});
-
-export const updateSavingsAllocationSchema = z.object({
-  name: nameSchema.optional(),
-  monthlyAmount: positiveMoneySchema.optional(),
-  sortOrder: sortOrderSchema.optional(),
-});
-
-export type CreateSavingsAllocationInput = z.infer<typeof createSavingsAllocationSchema>;
-export type UpdateSavingsAllocationInput = z.infer<typeof updateSavingsAllocationSchema>;
 
 // ─── Batch confirm ────────────────────────────────────────────────────────────
 
@@ -341,7 +250,7 @@ export interface CommittedBillRow {
   dueDate?: Date | null;
 }
 
-export interface YearlyBillRow {
+interface YearlyBillRow {
   id: string;
   householdId: string;
   name: string;
@@ -357,7 +266,7 @@ export interface YearlyBillRow {
   memberId?: string | null;
 }
 
-export interface DiscretionaryCategoryRow {
+interface DiscretionaryCategoryRow {
   id: string;
   householdId: string;
   name: string;
@@ -372,7 +281,7 @@ export interface DiscretionaryCategoryRow {
   memberId?: string | null;
 }
 
-export interface SavingsAllocationRow {
+interface SavingsAllocationRow {
   id: string;
   householdId: string;
   name: string;
@@ -385,17 +294,6 @@ export interface SavingsAllocationRow {
   subcategoryId?: string;
   notes?: string | null;
   memberId?: string | null;
-}
-
-export interface CashflowMonth {
-  month: number;
-  year: number;
-  contribution: number;
-  bills: { id: string; name: string; amount: number }[];
-  oneOffIncome: { id: string; name: string; amount: number }[];
-  potBefore: number;
-  potAfter: number;
-  shortfall: boolean;
 }
 
 // ─── Item lifecycle ─────────────────────────────────────────────────────────
@@ -468,7 +366,6 @@ export interface PeriodRow {
 export const deleteAllWaterfallSchema = z.object({
   confirm: z.literal(true),
 });
-export type DeleteAllWaterfallInput = z.infer<typeof deleteAllWaterfallSchema>;
 
 // ─── Subcategory mutation schemas ────────────────────────────────────────────
 
@@ -489,9 +386,6 @@ export const batchSaveSubcategoriesSchema = z.object({
 });
 
 export type BatchSaveSubcategoriesInput = z.infer<typeof batchSaveSubcategoriesSchema>;
-export type SubcategoryEntry = z.infer<typeof subcategoryEntrySchema>;
-export type SubcategoryReassignment = z.infer<typeof subcategoryReassignmentSchema>;
-
 export const resetSubcategoriesSchema = z.object({
   reassignments: z.array(subcategoryReassignmentSchema),
 });
@@ -503,5 +397,3 @@ export type ResetSubcategoriesInput = z.infer<typeof resetSubcategoriesSchema>;
 export const createSubcategorySchema = z.object({
   name: subcategoryNameSchema,
 });
-
-export type CreateSubcategoryInput = z.infer<typeof createSubcategorySchema>;

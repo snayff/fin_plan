@@ -31,7 +31,7 @@ export type StalenessThresholds = z.infer<typeof stalenessThresholdsSchema>;
 export type UpdateSettingsInput = z.infer<typeof updateSettingsSchema>;
 
 /** Settings fields only an owner or admin may change: the forecast growth rates. */
-export const GROWTH_RATE_FIELDS = [
+const GROWTH_RATE_FIELDS = [
   "currentRatePct",
   "savingsRatePct",
   "investmentRatePct",

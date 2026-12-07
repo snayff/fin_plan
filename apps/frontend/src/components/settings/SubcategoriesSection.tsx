@@ -30,9 +30,10 @@ import { ResetConfirmationModal } from "./ResetConfirmationModal";
 import { SettingsSection } from "./SettingsSection";
 import { GlossaryTermMarker } from "@/components/help/GlossaryTermMarker";
 import { TIER_CONFIGS, type TierKey } from "@/components/tier/tierConfig";
+import { WaterfallTierEnum } from "@finplan/shared";
 import type { SubcategoryRow as SubcategoryRowType, WaterfallTier } from "@finplan/shared";
 
-const TIERS: TierKey[] = ["income", "committed", "discretionary"];
+const TIERS: readonly TierKey[] = WaterfallTierEnum.options;
 const MAX_PER_TIER = 7;
 
 const DEFAULT_NAMES: Record<TierKey, string[]> = {

@@ -1,3 +1,4 @@
+import { NOTES_MAX } from "@finplan/shared";
 import { useId, useState } from "react";
 import {
   Select,
@@ -409,7 +410,7 @@ export default function ItemForm({
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             rows={2}
-            maxLength={500}
+            maxLength={NOTES_MAX}
             className={`${inputClass} w-full resize-none`}
           />
         </div>

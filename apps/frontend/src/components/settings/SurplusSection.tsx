@@ -1,3 +1,4 @@
+import { SETTINGS_DEFAULTS } from "@finplan/shared";
 import { Input } from "@/components/ui/input";
 import { useSettings, useUpdateSettings } from "@/hooks/useSettings";
 import { SettingsSection } from "./SettingsSection";
@@ -8,7 +9,7 @@ import { useAutoSave } from "@/hooks/useAutoSave";
 export function SurplusSection() {
   const { data: settings } = useSettings();
   const updateSettings = useUpdateSettings();
-  const initial = settings?.surplusBenchmarkPct ?? 10;
+  const initial = settings?.surplusBenchmarkPct ?? SETTINGS_DEFAULTS.surplusBenchmarkPct;
   const { value, setValue, status, errorMessage } = useAutoSave<number>({
     initialValue: initial,
     onSave: async (next) => updateSettings.mutateAsync({ surplusBenchmarkPct: next }),

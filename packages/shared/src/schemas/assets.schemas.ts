@@ -19,8 +19,6 @@ export const listDisposedQuerySchema = z.object({
     .transform((v) => v === "true"),
 });
 
-export type ListDisposedQuery = z.infer<typeof listDisposedQuerySchema>;
-
 export const assetTypeSchema = z.enum(["Property", "Vehicle", "Other"]);
 export const accountTypeSchema = z.enum([
   "Current",
@@ -64,25 +62,25 @@ const disposalRefineMessage: { message: string; path: (string | number)[] } = {
 };
 
 // Asset CRUD
-export const createAssetSchema = z
-  .object({
-    name: nameSchema,
-    type: assetTypeSchema,
-    memberId: idSchema.nullable().optional(),
-    growthRatePct: z.number().min(-100).max(100).nullable().optional(),
-    initialValue: positiveMoneySchema.optional(),
-    initialValueDate: isoDateString.optional(),
-    ...disposalPair,
-  })
-  .refine(disposalRefine, disposalRefineMessage);
+// Update schemas are derived from the create fields: every field optional, and
+// without the type (fixed at creation) or the opening balance (`initialValue*`).
+const CREATE_ONLY = { type: true, initialValue: true, initialValueDate: true } as const;
 
-export const updateAssetSchema = z
-  .object({
-    name: nameSchema.optional(),
-    memberId: idSchema.nullable().optional(),
-    growthRatePct: z.number().min(-100).max(100).nullable().optional(),
-    ...disposalPair,
-  })
+const assetFields = z.object({
+  name: nameSchema,
+  type: assetTypeSchema,
+  memberId: idSchema.nullable().optional(),
+  growthRatePct: z.number().min(-100).max(100).nullable().optional(),
+  initialValue: positiveMoneySchema.optional(),
+  initialValueDate: isoDateString.optional(),
+  ...disposalPair,
+});
+
+export const createAssetSchema = assetFields.refine(disposalRefine, disposalRefineMessage);
+
+export const updateAssetSchema = assetFields
+  .omit(CREATE_ONLY)
+  .partial()
   .refine(disposalRefine, disposalRefineMessage);
 
 export const recordAssetBalanceSchema = z.object({
@@ -95,7 +93,7 @@ export const recordAssetBalanceSchema = z.object({
 type IsaShape = {
   isISA?: boolean;
   memberId?: string | null;
-  type?: "Current" | "Savings" | "Pension" | "StocksAndShares" | "Other";
+  type?: z.infer<typeof accountTypeSchema>;
 };
 
 function isaRefine(data: IsaShape): boolean {
@@ -117,7 +115,7 @@ const isaRefineMessage: { message: string; path: (string | number)[] } = {
 // (create); update payloads omit `type`, so the account form enforces the rule
 // on edit. Existing memberless pensions are untouched (no migration).
 type PensionShape = {
-  type?: "Current" | "Savings" | "Pension" | "StocksAndShares" | "Other";
+  type?: z.infer<typeof accountTypeSchema>;
   memberId?: string | null;
 };
 
@@ -132,35 +130,28 @@ const pensionRefineMessage: { message: string; path: (string | number)[] } = {
 };
 
 // Account CRUD
-export const createAccountSchema = z
-  .object({
-    name: nameSchema,
-    type: accountTypeSchema,
-    memberId: idSchema.nullable().optional(),
-    growthRatePct: z.number().min(0).max(100).nullable().optional(),
-    monthlyContributionLimit: nonNegativeMoneySchema.nullable().optional(),
-    isCashflowLinked: z.boolean().optional(),
-    initialValue: positiveMoneySchema.optional(),
-    initialValueDate: isoDateString.optional(),
-    isISA: z.boolean().optional(),
-    isaYearContribution: nonNegativeMoneySchema.nullable().optional(),
-    ...disposalPair,
-  })
+const accountFields = z.object({
+  name: nameSchema,
+  type: accountTypeSchema,
+  memberId: idSchema.nullable().optional(),
+  growthRatePct: z.number().min(0).max(100).nullable().optional(),
+  monthlyContributionLimit: nonNegativeMoneySchema.nullable().optional(),
+  isCashflowLinked: z.boolean().optional(),
+  initialValue: positiveMoneySchema.optional(),
+  initialValueDate: isoDateString.optional(),
+  isISA: z.boolean().optional(),
+  isaYearContribution: nonNegativeMoneySchema.nullable().optional(),
+  ...disposalPair,
+});
+
+export const createAccountSchema = accountFields
   .refine(disposalRefine, disposalRefineMessage)
   .refine(isaRefine, isaRefineMessage)
   .refine(pensionRefine, pensionRefineMessage);
 
-export const updateAccountSchema = z
-  .object({
-    name: nameSchema.optional(),
-    memberId: idSchema.nullable().optional(),
-    growthRatePct: z.number().min(0).max(100).nullable().optional(),
-    monthlyContributionLimit: nonNegativeMoneySchema.nullable().optional(),
-    isCashflowLinked: z.boolean().optional(),
-    isISA: z.boolean().optional(),
-    isaYearContribution: nonNegativeMoneySchema.nullable().optional(),
-    ...disposalPair,
-  })
+export const updateAccountSchema = accountFields
+  .omit(CREATE_ONLY)
+  .partial()
   .refine(disposalRefine, disposalRefineMessage)
   .refine(isaRefine, isaRefineMessage);
 
@@ -180,7 +171,7 @@ export type UpdateAccountInput = z.infer<typeof updateAccountSchema>;
 export type RecordAccountBalanceInput = z.infer<typeof recordAccountBalanceSchema>;
 
 // ISA allowance summary (response schema)
-export const isaMemberPositionSchema = z.object({
+const isaMemberPositionSchema = z.object({
   memberId: z.string(),
   name: z.string(),
   used: z.number().min(0),

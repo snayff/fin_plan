@@ -1,15 +1,15 @@
 import { z } from "zod";
-import { EMAIL_MAX, NAME_MAX, PASSWORD_MAX } from "./common.schemas";
+import { EMAIL_MAX, NAME_MAX, NEW_PASSWORD_MIN, PASSWORD_MAX } from "../constants";
 
 /**
- * Minimum length for any newly-set password. Mirrors the registration bound
- * in the backend auth routes/service so the reset and change flows apply the
- * same strength floor.
+ * A password being set (register / change / reset / invite accept): 12–128
+ * chars. This schema is the only place the rule is enforced: the backend
+ * services do not re-check it.
  */
-export const NEW_PASSWORD_MIN = 12;
-
-/** A password being set (register / change / reset): 12–128 chars. */
-const newPasswordSchema = z.string().min(NEW_PASSWORD_MIN).max(PASSWORD_MAX);
+export const newPasswordSchema = z
+  .string()
+  .min(NEW_PASSWORD_MIN, `Password must be at least ${NEW_PASSWORD_MIN} characters long`)
+  .max(PASSWORD_MAX, "Password is too long");
 
 /**
  * A password supplied for verification only (the current password on change).
@@ -37,7 +37,9 @@ export const loginSchema = z.object({
   password: currentPasswordSchema,
   rememberMe: z.boolean().optional().default(false),
 });
-export type LoginInput = z.infer<typeof loginSchema>;
+
+/** The request body: `rememberMe` may be omitted (it defaults to false). */
+export type LoginInput = z.input<typeof loginSchema>;
 
 /** PATCH /api/auth/me (authenticated). */
 export const updateProfileSchema = z.object({
@@ -62,7 +64,6 @@ export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 export const forgotPasswordSchema = z.object({
   email: z.string().trim().max(EMAIL_MAX).email(),
 });
-export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 
 /**
  * POST /api/auth/reset-password (unauthenticated).

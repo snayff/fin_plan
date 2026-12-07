@@ -6,6 +6,7 @@ import { TierSummaryCard } from "./TierSummaryCard";
 import { WaterfallSankey } from "./WaterfallSankey";
 import { TierDoughnut } from "./TierDoughnut";
 import { extractDrillItems } from "@/utils/doughnutData";
+import { committedTotal } from "@finplan/shared";
 import type { WaterfallSummary } from "@finplan/shared";
 
 interface FinancialSummaryPanelProps {
@@ -142,10 +143,7 @@ export function FinancialSummaryPanel({
                 <p className="label-detail mb-2 text-tier-committed">Committed</p>
                 <TierDoughnut
                   tier="committed"
-                  tierTotal={
-                    waterfallSummary.committed.monthlyTotal +
-                    waterfallSummary.committed.monthlyAvg12
-                  }
+                  tierTotal={committedTotal(waterfallSummary.committed)}
                   subcategories={waterfallSummary.committed.bySubcategory}
                   items={committedItems}
                   isSnapshot={isSnapshot}

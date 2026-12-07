@@ -1,5 +1,5 @@
 import type { IncomeSourceRow } from "@finplan/shared";
-import { toMonthlyAmount } from "@finplan/shared";
+import { toMonthlyAmount, SETTINGS_DEFAULTS } from "@finplan/shared";
 import { formatCurrency } from "@/utils/format";
 import { cn } from "@/lib/utils";
 import { StalenessIndicator } from "@/components/common/StalenessIndicator";
@@ -33,7 +33,9 @@ export function IncomeTypePanel({
   selectedItemId,
 }: IncomeTypePanelProps) {
   const { data: settings } = useSettings();
-  const threshold = settings?.stalenessThresholds?.income_source ?? 12;
+  const threshold =
+    settings?.stalenessThresholds?.income_source ??
+    SETTINGS_DEFAULTS.stalenessThresholds.income_source;
   const showPence = settings?.showPence ?? false;
 
   return (

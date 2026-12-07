@@ -1,3 +1,4 @@
+import type { WaterfallTier } from "@finplan/shared";
 import { useState, useRef } from "react";
 import { toMonthlyAmount } from "@finplan/shared";
 import { formatCurrency } from "@/utils/format";
@@ -15,7 +16,7 @@ interface TierItemRowWithDraft extends TierItemRow {
 }
 
 interface Props {
-  tier: "income" | "committed" | "discretionary";
+  tier: WaterfallTier;
   item: TierItemRowWithDraft;
   members: Member[];
   showPence: boolean;

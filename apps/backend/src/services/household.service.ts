@@ -1,7 +1,8 @@
+import type { AssignableRole } from "@finplan/shared";
 import { createHash, randomBytes } from "crypto";
 import type { PrismaClient } from "@prisma/client";
 import { prisma } from "../config/database.js";
-import { hashPassword, MAX_PASSWORD_LENGTH } from "../utils/password.js";
+import { hashPassword } from "../utils/password.js";
 import { subcategoryService } from "./subcategory.service.js";
 import { authService, toPublicUser, REGISTRATION_FAILED } from "./auth.service.js";
 import type { AuthResponse, SessionOptions } from "./auth.service.js";
@@ -48,7 +49,7 @@ type UpdateMemberRoleParams = {
    */
   callerRole: string;
   targetUserId: string;
-  newRole: "member" | "admin";
+  newRole: AssignableRole;
 };
 
 export async function updateMemberRole(
@@ -323,7 +324,7 @@ export const householdService = {
     ownerUserId: string,
     email: string,
     name: string,
-    role: "member" | "admin" = "member",
+    role: AssignableRole = "member",
     ctx: ActorCtx
   ) {
     await requireOwnerOrAdmin(householdId, ownerUserId);
@@ -456,14 +457,6 @@ export const householdService = {
   ): Promise<AuthResponse> {
     const invite = await this.validateInviteToken(token);
     const normalizedEmail = normalizeEmail(newUser.email);
-
-    // Validate password (mirrors authService rules)
-    if (newUser.password.length < 12) {
-      throw new ValidationError("Password must be at least 12 characters long");
-    }
-    if (newUser.password.length > MAX_PASSWORD_LENGTH) {
-      throw new ValidationError(`Password must be at most ${MAX_PASSWORD_LENGTH} characters long`);
-    }
 
     if (normalizedEmail !== invite.email) {
       throw new ValidationError("This invite must be used with the invited email address");
