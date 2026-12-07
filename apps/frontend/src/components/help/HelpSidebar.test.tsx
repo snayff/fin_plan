@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import { screen, fireEvent, act } from "@testing-library/react";
+import { screen, fireEvent, waitForElementToBeRemoved } from "@testing-library/react";
 import { renderWithProviders } from "@/test/helpers/render";
 import { HelpSidebar } from "./HelpSidebar";
 
@@ -48,21 +48,16 @@ describe("HelpSidebar", () => {
   it("filters entries by search query", async () => {
     renderSidebar();
     const input = screen.getByPlaceholderText("Search…");
-    await act(async () => {
-      fireEvent.change(input, { target: { value: "ISA" } });
-      await new Promise((r) => setTimeout(r, 200)); // debounce
-    });
-    expect(screen.queryByText("Surplus")).toBeNull();
+    fireEvent.change(input, { target: { value: "ISA" } });
+    // The list filters once the search debounce settles.
+    await waitForElementToBeRemoved(() => screen.queryByText("Surplus"));
     expect(screen.getByText("ISA")).toBeTruthy();
   });
 
   it("shows no results state when search has no matches", async () => {
     renderSidebar();
     const input = screen.getByPlaceholderText("Search…");
-    await act(async () => {
-      fireEvent.change(input, { target: { value: "xyznotfound" } });
-      await new Promise((r) => setTimeout(r, 200));
-    });
-    expect(screen.getByText(/no results/i)).toBeTruthy();
+    fireEvent.change(input, { target: { value: "xyznotfound" } });
+    expect(await screen.findByText(/no results/i)).toBeTruthy();
   });
 });

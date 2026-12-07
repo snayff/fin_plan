@@ -87,7 +87,7 @@ describe("CommittedBillsPanel", () => {
 
   it("shows/hides the stale badge based on the custom committed_item threshold (#112)", () => {
     // Reviewed ~9 months before the test 'now'.
-    const bill = buildBill({ lastReviewedAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 280) });
+    const bill = buildBill({ lastReviewedAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 280).toISOString() });
 
     // Threshold 6 months -> stale -> badge visible.
     _settings = { showPence: false, stalenessThresholds: { committed_item: 6 } };

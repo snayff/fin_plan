@@ -1,5 +1,5 @@
 // apps/frontend/src/hooks/useAutoSave.test.ts
-import { describe, it, expect, mock } from "bun:test";
+import { describe, it, expect, mock, jest, afterEach } from "bun:test";
 import { renderHook, act, waitFor } from "@testing-library/react";
 import { useAutoSave } from "./useAutoSave";
 
@@ -11,7 +11,12 @@ function createSaveMock(result: "success" | "error" = "success") {
 }
 
 describe("useAutoSave", () => {
-  it("debounces text saves by 600ms", async () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it("debounces text saves by 600ms", () => {
+    jest.useFakeTimers();
     const save = createSaveMock();
     const { result } = renderHook(() =>
       useAutoSave({ initialValue: "a", onSave: save, debounceMs: 600 })
@@ -21,29 +26,32 @@ describe("useAutoSave", () => {
     act(() => result.current.setValue("c"));
     expect(save).toHaveBeenCalledTimes(0);
 
-    await new Promise((r) => setTimeout(r, 700));
+    act(() => jest.advanceTimersByTime(599));
+    expect(save).toHaveBeenCalledTimes(0);
+    act(() => jest.advanceTimersByTime(1));
     expect(save).toHaveBeenCalledTimes(1);
-    expect(save.mock.calls[0][0]).toBe("c");
+    expect(save.mock.calls[0]![0]).toBe("c");
   });
 
   it("saves immediately when debounceMs is 0", async () => {
-    const save = createSaveMock();
+    const save = mock(async (value: boolean) => value);
     const { result } = renderHook(() =>
       useAutoSave({ initialValue: false, onSave: save, debounceMs: 0 })
     );
 
     act(() => result.current.setValue(true));
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
-    expect(save.mock.calls[0][0]).toBe(true);
+    expect(save.mock.calls[0]![0]).toBe(true);
   });
 
-  it("does not save when value equals the last-saved value", async () => {
+  it("does not save when value equals the last-saved value", () => {
+    jest.useFakeTimers();
     const save = createSaveMock();
     const { result } = renderHook(() =>
       useAutoSave({ initialValue: "a", onSave: save, debounceMs: 0 })
     );
     act(() => result.current.setValue("a"));
-    await new Promise((r) => setTimeout(r, 50));
+    act(() => jest.runAllTimers());
     expect(save).toHaveBeenCalledTimes(0);
   });
 
@@ -87,7 +95,7 @@ describe("useAutoSave", () => {
     // Unmount before the 600ms debounce fires.
     unmount();
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
-    expect(save.mock.calls[0][0]).toBe("b");
+    expect(save.mock.calls[0]![0]).toBe("b");
   });
 
   it("does not rewind when an error resolves after a newer keystroke (#139)", async () => {

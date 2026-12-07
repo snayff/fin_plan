@@ -7,16 +7,16 @@ const svc = {
   getSummary: mock(async () => ({ grandTotal: 0 })),
   listAssetsByType: mock(async () => [{ id: "a1", lastReviewedAt: "2026-01-01" }]),
   listAccountsByType: mock(async () => [{ id: "ac1", lastReviewedAt: "2026-01-01" }]),
-  createAsset: mock(async () => ({ id: "a1" })),
+  createAsset: mock(async (..._args: unknown[]) => ({ id: "a1" })),
   updateAsset: mock(async () => ({ id: "a1" })),
-  deleteAsset: mock(async () => undefined),
+  deleteAsset: mock(async (..._args: unknown[]) => undefined),
   recordAssetBalance: mock(async () => ({ id: "ab1" })),
-  createAccount: mock(async () => ({ id: "ac1" })),
+  createAccount: mock(async (..._args: unknown[]) => ({ id: "ac1" })),
   updateAccount: mock(async () => ({ id: "ac1" })),
-  deleteAccount: mock(async () => undefined),
+  deleteAccount: mock(async (..._args: unknown[]) => undefined),
   recordAccountBalance: mock(async () => ({ id: "acb1" })),
-  confirmAsset: mock(async () => ({ id: "a1" })),
-  confirmAccount: mock(async () => ({ id: "ac1" })),
+  confirmAsset: mock(async (..._args: unknown[]) => ({ id: "a1" })),
+  confirmAccount: mock(async (..._args: unknown[]) => ({ id: "ac1" })),
 };
 mock.module("../services/assets.service.js", () => ({ assetsApiService: svc }));
 mock.module("@/lib/toast", () => ({ showError: mock(() => {}), showSuccess: mock(() => {}) }));
@@ -152,7 +152,7 @@ describe("useAssets mutation hooks", () => {
     svc.createAsset.mockRejectedValueOnce(new Error("boom"));
     const { result } = renderHook(() => hooks.useCreateAsset(), { wrapper: makeWrapper() });
     await act(async () => {
-      await result.current.mutateAsync({ name: "x" }).catch(() => {});
+      await result.current.mutateAsync({ type: "Property", name: "x" }).catch(() => {});
     });
     await waitFor(() => expect(result.current.isError).toBe(true));
   });

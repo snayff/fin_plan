@@ -195,14 +195,11 @@ function openAt(route: string, params: Record<string, string>) {
 
 /** The row marked for search focus renders and receives the highlight. */
 async function expectFocused(id: string) {
-  await waitFor(
-    () => {
-      const el = document.querySelector(`[data-search-focus="${id}"]`);
-      expect(el).not.toBeNull();
-      expect(el!.classList.contains("search-focus-pulse")).toBe(true);
-    },
-    { timeout: 3000 }
-  );
+  await waitFor(() => {
+    const el = document.querySelector(`[data-search-focus="${id}"]`);
+    expect(el).not.toBeNull();
+    expect(el!.classList.contains("search-focus-pulse")).toBe(true);
+  });
 }
 
 const result = (kind: SearchResultKind, id: string, extra: Partial<SearchResult> = {}) =>

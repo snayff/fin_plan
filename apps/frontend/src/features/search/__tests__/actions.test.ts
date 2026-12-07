@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect } from "bun:test";
 import { NAV_ACTIONS, CREATE_ACTIONS, ALL_ACTIONS, isDesktopOnlyRoute } from "../actions";
 
 describe("action registry", () => {

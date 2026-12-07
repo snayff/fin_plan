@@ -7,7 +7,6 @@
  */
 
 import axe, { type AxeResults, type RunOptions } from "axe-core";
-import { expect } from "bun:test";
 
 /**
  * Run axe against a container element. Throws if any violations are found,
@@ -17,7 +16,7 @@ export async function expectNoA11yViolations(
   container: Element,
   options?: RunOptions
 ): Promise<void> {
-  const results: AxeResults = await axe.run(container, options);
+  const results: AxeResults = await axe.run(container, options ?? {});
 
   if (results.violations.length === 0) return;
 
@@ -32,5 +31,5 @@ export async function expectNoA11yViolations(
     })
     .join("\n\n");
 
-  expect.fail(`Found ${results.violations.length} a11y violation(s):\n\n${summary}\n`);
+  throw new Error(`Found ${results.violations.length} a11y violation(s):\n\n${summary}\n`);
 }

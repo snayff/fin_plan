@@ -31,7 +31,7 @@ describe("WaterfallSankey", () => {
   it("shows tooltip on band hover", () => {
     render(<WaterfallSankey {...defaultProps} />);
     const bands = screen.getAllByRole("img");
-    fireEvent.mouseEnter(bands[0]);
+    fireEvent.mouseEnter(bands[0]!);
     // Tooltip should appear with tier name and amount
     expect(screen.getByRole("tooltip")).toBeTruthy();
   });

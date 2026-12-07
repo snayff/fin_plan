@@ -62,7 +62,7 @@ describe("householdService.inviteMember", () => {
         { status: 201 }
       )
     );
-    const result = await householdService.inviteMember(HOUSEHOLD_ID, "invitee@example.com");
+    const result = await householdService.inviteMember(HOUSEHOLD_ID, "invitee@example.com", "Invitee");
     expect(sent).toMatchObject({ email: "invitee@example.com" });
     expect(result.token).toBe("mock-invite-token");
     expect(result.invitedEmail).toBe("invitee@example.com");

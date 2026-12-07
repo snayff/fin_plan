@@ -23,7 +23,7 @@ describe("useSubcategories", () => {
     const { result } = renderHook(() => useSubcategories("committed"), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toHaveLength(2);
-    expect(result.current.data![0].name).toBe("Housing");
+    expect(result.current.data![0]?.name).toBe("Housing");
   });
 
   it("returns undefined data while loading", () => {

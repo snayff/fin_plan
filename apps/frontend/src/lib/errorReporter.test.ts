@@ -4,6 +4,7 @@ import {
   installGlobalErrorHandlers,
   setErrorSink,
   resetErrorSink,
+  type ErrorSink,
 } from "./errorReporter";
 
 describe("reportError", () => {
@@ -12,26 +13,26 @@ describe("reportError", () => {
   });
 
   it("forwards the error and context to the registered sink", () => {
-    const sink = mock(() => {});
+    const sink = mock<ErrorSink>(() => {});
     setErrorSink(sink);
 
     const err = new Error("boom");
     reportError(err, { source: "unit-test" });
 
     expect(sink).toHaveBeenCalledTimes(1);
-    const [reported, context] = sink.mock.calls[0] as [Error, Record<string, unknown>];
+    const [reported, context] = sink.mock.calls[0]!;
     expect(reported).toBe(err);
     expect(context).toEqual({ source: "unit-test" });
   });
 
   it("normalises a non-Error value into an Error before forwarding", () => {
-    const sink = mock(() => {});
+    const sink = mock<ErrorSink>(() => {});
     setErrorSink(sink);
 
     reportError("just a string");
 
     expect(sink).toHaveBeenCalledTimes(1);
-    const [reported] = sink.mock.calls[0] as [Error];
+    const [reported] = sink.mock.calls[0]!;
     expect(reported).toBeInstanceOf(Error);
     expect(reported.message).toContain("just a string");
   });
@@ -66,7 +67,7 @@ describe("installGlobalErrorHandlers", () => {
   });
 
   it("forwards a global 'error' event to reportError", () => {
-    const sink = mock(() => {});
+    const sink = mock<ErrorSink>(() => {});
     setErrorSink(sink);
     const cleanup = installGlobalErrorHandlers();
 
@@ -74,13 +75,13 @@ describe("installGlobalErrorHandlers", () => {
     window.dispatchEvent(new ErrorEvent("error", { error: err, message: "global boom" }));
 
     expect(sink).toHaveBeenCalled();
-    const [reported] = sink.mock.calls[0] as [Error];
+    const [reported] = sink.mock.calls[0]!;
     expect(reported.message).toContain("global boom");
     cleanup();
   });
 
   it("forwards an unhandledrejection to reportError", () => {
-    const sink = mock(() => {});
+    const sink = mock<ErrorSink>(() => {});
     setErrorSink(sink);
     const cleanup = installGlobalErrorHandlers();
 
@@ -90,7 +91,7 @@ describe("installGlobalErrorHandlers", () => {
     window.dispatchEvent(event);
 
     expect(sink).toHaveBeenCalled();
-    const [reported] = sink.mock.calls[0] as [Error];
+    const [reported] = sink.mock.calls[0]!;
     expect(reported.message).toContain("rejected boom");
     cleanup();
   });
