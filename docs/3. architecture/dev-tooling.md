@@ -70,11 +70,19 @@ bun run coverage:bump                 # raises coverage-baseline.json to current
 for example when the gate starts counting files it used to miss, never to hide a
 real drop):
 
+CI runs on Linux, and Bun counts lines differently on Windows: the backend measures up to
+15 pp higher there than in CI. So a reset uses CI's numbers, not a local run.
+
 ```bash
-# Run all three suites with coverage, then:
-bun run coverage:check                # see the new numbers
-bun scripts/bump-baseline.ts --reset  # set coverage-baseline.json to them, even if lower
+# Push the measurement change, let CI's Test job run, then:
+gh run download <run-id> -n coverage-report -D ci-cov
+bun scripts/bump-baseline.ts --reset --from ci-cov/coverage-current.json
 ```
+
+`bun scripts/bump-baseline.ts --reset` without `--from` resets from local lcov,
+which is fine on Linux but not on Windows. The same applies to a big
+`coverage:bump` made on Windows: if CI then fails the ratchet, bump from CI's
+artefact with `--from` instead.
 
 Commit the lowered `coverage-baseline.json` in the same PR as the measurement
 change and say why in the PR description, so reviewers see it.

@@ -8,6 +8,11 @@
  *   bun scripts/bump-baseline.ts            # raise every measured package
  *   bun scripts/bump-baseline.ts apps/backend   # raise one package only
  *   bun scripts/bump-baseline.ts --reset    # set to current, even if lower
+ *   bun scripts/bump-baseline.ts --reset --from coverage-current.json
+ *
+ * `--from <file>` takes the current numbers from a coverage-current.json (the
+ * CI "coverage-report" artefact) instead of local lcov. CI runs on Linux, and
+ * Bun's line counts differ by platform, so a reset should use CI's numbers.
  *
  * `--reset` is only for when the measurement itself changes (for example the
  * gate starts counting files it used to miss), never to hide a real drop. It
@@ -27,10 +32,19 @@ function round1(n: number): number {
 }
 
 const reset = process.argv.includes("--reset");
-const only = process.argv.slice(2).find((a) => !a.startsWith("--"));
+const args = process.argv.slice(2);
+const fromIndex = args.indexOf("--from");
+const fromPath = fromIndex >= 0 ? args[fromIndex + 1] : undefined;
+if (fromIndex >= 0 && !fromPath) {
+  console.error("--from needs a path to a coverage-current.json");
+  process.exit(1);
+}
+const only = args.find((a, i) => !a.startsWith("--") && (fromIndex < 0 || i !== fromIndex + 1));
 
 const baseline = JSON.parse(readFileSync(BASELINE_PATH, "utf8")) as Record<string, PackageCoverage>;
-const current = collectCurrentCoverage();
+const current: Record<string, PackageCoverage> = fromPath
+  ? (JSON.parse(readFileSync(fromPath, "utf8")) as Record<string, PackageCoverage>)
+  : collectCurrentCoverage();
 
 let changed = false;
 for (const [pkg, cur] of Object.entries(current)) {

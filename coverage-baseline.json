@@ -1,11 +1,11 @@
 {
   "apps/backend": {
     "functions": 90,
-    "lines": 90
+    "lines": 81.2
   },
   "apps/frontend": {
-    "functions": 66.2,
-    "lines": 73.8
+    "functions": 67.1,
+    "lines": 70.7
   },
   "packages/shared": {
     "functions": 90,
