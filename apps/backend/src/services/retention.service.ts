@@ -19,7 +19,8 @@ export async function purgeOldAuditLogs(db: PrismaClient): Promise<number> {
  * row, so without this the table grows without bound. Revoked tokens that have
  * not expired yet stay until they do, so reuse detection still sees them.
  *
- * Both columns are unindexed; a daily scan is fine at household scale.
+ * One batch delete; both expiry columns are indexed, so the OR is served by
+ * the two indexes rather than a scan of every token.
  */
 export async function purgeExpiredRefreshTokens(db: PrismaClient): Promise<number> {
   const now = new Date();

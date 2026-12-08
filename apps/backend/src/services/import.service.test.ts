@@ -273,35 +273,45 @@ describe("importService.importHousehold", () => {
     expect(result.success).toBe(true);
     expect(result.householdId).toBe("new-hh-id");
 
-    // Subcategory create received the right tier and name
-    expect(prismaMock.subcategory.create).toHaveBeenCalledTimes(1);
-    expect(prismaMock.subcategory.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        householdId: "new-hh-id",
-        tier: "committed",
-        name: "Rent",
-      }),
-    });
+    // Each table is one batch write, never a write per row.
+    expect(prismaMock.subcategory.create).not.toHaveBeenCalled();
+    expect(prismaMock.committedItem.create).not.toHaveBeenCalled();
+    expect(prismaMock.itemAmountPeriod.create).not.toHaveBeenCalled();
 
-    // Committed item resolved subcategoryId and mapped ownerName -> Alice's memberId
-    expect(prismaMock.committedItem.create).toHaveBeenCalledTimes(1);
-    expect(prismaMock.committedItem.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
+    // Subcategory batch received the right tier and name
+    expect(prismaMock.subcategory.createMany).toHaveBeenCalledTimes(1);
+    const subRows = prismaMock.subcategory.createMany.mock.calls[0]![0]!.data as Array<{
+      id: string;
+    }>;
+    expect(subRows).toEqual([
+      expect.objectContaining({ householdId: "new-hh-id", tier: "committed", name: "Rent" }),
+    ]);
+
+    // Committed item points at the subcategory's generated id and maps
+    // ownerName -> Alice's memberId
+    expect(prismaMock.committedItem.createMany).toHaveBeenCalledTimes(1);
+    const itemRows = prismaMock.committedItem.createMany.mock.calls[0]![0]!.data as Array<{
+      id: string;
+    }>;
+    expect(itemRows).toEqual([
+      expect.objectContaining({
         householdId: "new-hh-id",
-        subcategoryId: "sub-rent",
+        subcategoryId: subRows[0]!.id,
         name: "Flat rent",
         memberId: "member-alice",
       }),
-    });
+    ]);
 
-    // One period created for the committed item
-    expect(prismaMock.itemAmountPeriod.create).toHaveBeenCalledTimes(1);
-    expect(prismaMock.itemAmountPeriod.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        itemType: "committed_item",
-        itemId: "committed-1",
-        amount: 1200,
-      }),
+    // One period, pointing at the committed item's generated id
+    expect(prismaMock.itemAmountPeriod.createMany).toHaveBeenCalledTimes(1);
+    expect(prismaMock.itemAmountPeriod.createMany).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({
+          itemType: "committed_item",
+          itemId: itemRows[0]!.id,
+          amount: 1200,
+        }),
+      ],
     });
   });
 
@@ -419,13 +429,9 @@ describe("importService.importHousehold", () => {
     });
 
     // Only Alice is created — Bob is skipped because his name matches caller
-    expect(prismaMock.member.create).toHaveBeenCalledTimes(1);
-    expect(prismaMock.member.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        householdId: "household-1",
-        userId: null,
-        name: "Alice",
-      }),
+    expect(prismaMock.member.create).not.toHaveBeenCalled();
+    expect(prismaMock.member.createMany).toHaveBeenCalledWith({
+      data: [expect.objectContaining({ householdId: "household-1", userId: null, name: "Alice" })],
     });
 
     // Historical household-scoped tables are purged
@@ -544,11 +550,17 @@ describe("importService.importHousehold", () => {
       }),
     ]);
 
-    await expect(
-      importService.importHousehold("ignored", "u1", envelope, "create_new", TEST_CTX)
-    ).rejects.toThrow(ValidationError);
+    const err = await importService
+      .importHousehold("ignored", "u1", envelope, "create_new", TEST_CTX)
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ValidationError);
+    // The batch write still names the row at fault.
+    expect((err as Error).message).toBe(
+      "Failed to import income source 'Day job' (index 0): Unknown subcategory: income:Salary"
+    );
 
-    // The income source create should never have fired — the lookup throws first
+    // Nothing is written for the items — the lookup throws while building rows
     expect(prismaMock.incomeSource.create).not.toHaveBeenCalled();
+    expect(prismaMock.incomeSource.createMany).not.toHaveBeenCalled();
   });
 });

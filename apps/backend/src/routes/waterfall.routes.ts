@@ -89,8 +89,8 @@ function registerItemRoutes<C, U>(
 
 export async function waterfallRoutes(fastify: FastifyInstance) {
   // Snapshot side effects are hooks, not handler logic: a mutation first needs
-  // the baseline snapshot (a failure fails the request), and a successful one
-  // refreshes today's auto-snapshot in the background.
+  // the baseline snapshot (a failure fails the request). Daily history is
+  // written by the financial summary (at most once a day), not by mutations.
   const ensureBaseline = async (request: FastifyRequest) => {
     if (MUTATING_METHODS.includes(request.method) && request.householdId) {
       await snapshotService.ensureBaselineSnapshot(request.householdId);
@@ -112,16 +112,6 @@ export async function waterfallRoutes(fastify: FastifyInstance) {
       },
     ],
   };
-
-  fastify.addHook("onResponse", async (request, reply) => {
-    if (
-      MUTATING_METHODS.includes(request.method) &&
-      reply.statusCode < 300 &&
-      request.householdId
-    ) {
-      snapshotService.refreshTodayAutoSnapshotInBackground(request.householdId, request.log);
-    }
-  });
 
   const itemOpts = { read: pre, mutate: preMutation };
 

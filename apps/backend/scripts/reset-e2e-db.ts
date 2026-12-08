@@ -40,7 +40,6 @@ async function main() {
       "audit_logs",
       "household_invites",
       "refresh_tokens",
-      "devices",
       "members",
       "users",
       "households"

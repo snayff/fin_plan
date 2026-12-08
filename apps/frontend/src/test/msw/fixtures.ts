@@ -84,8 +84,6 @@ export const settingsFixture = fixture("GET /api/settings", {
   householdId: HOUSEHOLD_ID,
   surplusBenchmarkPct: 10,
   isaAnnualLimit: 20000,
-  isaYearStartMonth: 4,
-  isaYearStartDay: 6,
   stalenessThresholds: {
     asset_item: 12,
     account_item: 3,
@@ -297,9 +295,7 @@ export function committedItemFixture(o: Overrides<Item<"POST /api/waterfall/comm
   });
 }
 
-export function discretionaryItemFixture(
-  o: Overrides<Item<"POST /api/waterfall/discretionary">>
-) {
+export function discretionaryItemFixture(o: Overrides<Item<"POST /api/waterfall/discretionary">>) {
   return fixture("POST /api/waterfall/discretionary", {
     ...itemDefaults,
     subcategoryId: "sub-discretionary-1",
