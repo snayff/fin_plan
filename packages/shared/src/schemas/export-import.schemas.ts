@@ -213,11 +213,11 @@ const stalenessThresholdsSchema = z.object({
   account_item: z.number().int().nonnegative().max(36500),
 });
 
+// Not strict: unknown keys are stripped, so exports that still carry the
+// retired isaYearStartMonth / isaYearStartDay settings import unchanged.
 const exportSettingsSchema = z.object({
   surplusBenchmarkPct: z.number().finite().min(0).max(100).optional(),
   isaAnnualLimit: importMoney.optional(),
-  isaYearStartMonth: z.number().int().min(1).max(12).optional(),
-  isaYearStartDay: z.number().int().min(1).max(31).optional(),
   stalenessThresholds: stalenessThresholdsSchema.optional(),
   currentRatePct: z.number().finite().min(0).max(100).optional(),
   savingsRatePct: z.number().finite().min(0).max(100).optional(),

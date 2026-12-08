@@ -12,6 +12,20 @@ const TEST_CTX = { householdId: "household-1", actorId: "u1", actorName: "Tester
 
 beforeEach(() => resetPrismaMocks());
 
+type MockFn = { mock: { calls: unknown[][] } };
+
+/** Every row passed to a createMany mock, across all its calls. */
+function rows(fn: MockFn): Array<Record<string, unknown>> {
+  return fn.mock.calls.flatMap((c) => (c[0] as { data: Array<Record<string, unknown>> }).data);
+}
+
+/** The id the import generated for the row with this name. */
+function idOf(fn: MockFn, name: string): unknown {
+  const id = rows(fn).find((r) => r.name === name)?.id;
+  expect(id).toEqual(expect.any(String));
+  return id;
+}
+
 // ---------------------------------------------------------------------------
 // Shared IDs
 // ---------------------------------------------------------------------------
@@ -56,8 +70,6 @@ function setupExportMocks() {
     householdId: HOUSEHOLD_ID,
     surplusBenchmarkPct: 20,
     isaAnnualLimit: 20000,
-    isaYearStartMonth: 4,
-    isaYearStartDay: 6,
     stalenessThresholds: {
       income_source: 90,
       committed_item: 90,
@@ -516,10 +528,10 @@ describe("export → import round-trip", () => {
       data: { name: "Test Household" },
     });
 
-    // Two member creates: owner Alice (auto-created) + non-caller Bob
-    expect(prismaMock.member.create).toHaveBeenCalledTimes(2);
-    // First call: owner member (Alice)
-    expect(prismaMock.member.create).toHaveBeenNthCalledWith(1, {
+    // Owner Alice is created on her own; the non-caller Bob goes in the
+    // members batch, demoted from owner to member.
+    expect(prismaMock.member.create).toHaveBeenCalledTimes(1);
+    expect(prismaMock.member.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         householdId: NEW_HOUSEHOLD_ID,
         userId: CALLER_USER_ID,
@@ -527,15 +539,14 @@ describe("export → import round-trip", () => {
         role: "owner",
       }),
     });
-    // Second call: non-caller member (Bob) — demoted from owner to member
-    expect(prismaMock.member.create).toHaveBeenNthCalledWith(2, {
-      data: expect.objectContaining({
+    expect(rows(prismaMock.member.createMany)).toEqual([
+      expect.objectContaining({
         householdId: NEW_HOUSEHOLD_ID,
         userId: null,
         name: "Bob",
         role: "member",
       }),
-    });
+    ]);
 
     // Settings upserted
     expect(prismaMock.householdSettings.upsert).toHaveBeenCalledWith({
@@ -554,111 +565,111 @@ describe("export → import round-trip", () => {
     });
 
     // Two subcategories created
-    expect(prismaMock.subcategory.create).toHaveBeenCalledTimes(2);
-    expect(prismaMock.subcategory.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
+    expect(rows(prismaMock.subcategory.createMany)).toHaveLength(2);
+    expect(rows(prismaMock.subcategory.createMany)).toContainEqual(
+      expect.objectContaining({
         householdId: NEW_HOUSEHOLD_ID,
         tier: "income",
         name: "Salary",
-      }),
-    });
-    expect(prismaMock.subcategory.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
+      })
+    );
+    expect(rows(prismaMock.subcategory.createMany)).toContainEqual(
+      expect.objectContaining({
         householdId: NEW_HOUSEHOLD_ID,
         tier: "committed",
         name: "Bills",
-      }),
-    });
+      })
+    );
 
     // Income source created with resolved subcategoryId and memberId
-    expect(prismaMock.incomeSource.create).toHaveBeenCalledTimes(1);
-    expect(prismaMock.incomeSource.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
+    expect(rows(prismaMock.incomeSource.createMany)).toHaveLength(1);
+    expect(rows(prismaMock.incomeSource.createMany)).toContainEqual(
+      expect.objectContaining({
         householdId: NEW_HOUSEHOLD_ID,
-        subcategoryId: "new-sub-salary",
+        subcategoryId: idOf(prismaMock.subcategory.createMany, "Salary"),
         name: "Day job",
         frequency: "monthly",
         incomeType: "salary",
         memberId: "new-member-alice",
         notes: "Primary income",
-      }),
-    });
+      })
+    );
 
     // Committed item created with resolved subcategoryId and memberId (Bob)
-    expect(prismaMock.committedItem.create).toHaveBeenCalledTimes(1);
-    expect(prismaMock.committedItem.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
+    expect(rows(prismaMock.committedItem.createMany)).toHaveLength(1);
+    expect(rows(prismaMock.committedItem.createMany)).toContainEqual(
+      expect.objectContaining({
         householdId: NEW_HOUSEHOLD_ID,
-        subcategoryId: "new-sub-bills",
+        subcategoryId: idOf(prismaMock.subcategory.createMany, "Bills"),
         name: "Electric",
         spendType: "monthly",
         memberId: "new-member-bob",
-      }),
-    });
+      })
+    );
 
     // Two item amount periods — one for income source, one for committed item
-    expect(prismaMock.itemAmountPeriod.create).toHaveBeenCalledTimes(2);
-    expect(prismaMock.itemAmountPeriod.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
+    expect(rows(prismaMock.itemAmountPeriod.createMany)).toHaveLength(2);
+    expect(rows(prismaMock.itemAmountPeriod.createMany)).toContainEqual(
+      expect.objectContaining({
         itemType: "income_source",
-        itemId: "new-inc-1",
+        itemId: idOf(prismaMock.incomeSource.createMany, "Day job"),
         amount: 3500,
-      }),
-    });
-    expect(prismaMock.itemAmountPeriod.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
+      })
+    );
+    expect(rows(prismaMock.itemAmountPeriod.createMany)).toContainEqual(
+      expect.objectContaining({
         itemType: "committed_item",
-        itemId: "new-comm-1",
+        itemId: idOf(prismaMock.committedItem.createMany, "Electric"),
         amount: 85,
-      }),
-    });
+      })
+    );
 
     // Asset created with resolved memberId (Alice)
-    expect(prismaMock.asset.create).toHaveBeenCalledTimes(1);
-    expect(prismaMock.asset.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
+    expect(rows(prismaMock.asset.createMany)).toHaveLength(1);
+    expect(rows(prismaMock.asset.createMany)).toContainEqual(
+      expect.objectContaining({
         householdId: NEW_HOUSEHOLD_ID,
         name: "House",
         type: "Property",
         memberId: "new-member-alice",
         growthRatePct: 3.5,
-      }),
-    });
+      })
+    );
 
     // Asset balance created
-    expect(prismaMock.assetBalance.create).toHaveBeenCalledTimes(1);
-    expect(prismaMock.assetBalance.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        assetId: "new-asset-1",
+    expect(rows(prismaMock.assetBalance.createMany)).toHaveLength(1);
+    expect(rows(prismaMock.assetBalance.createMany)).toContainEqual(
+      expect.objectContaining({
+        assetId: idOf(prismaMock.asset.createMany, "House"),
         value: 350000,
         note: "Initial valuation",
-      }),
-    });
+      })
+    );
 
     // Account created with resolved memberId (Bob)
-    expect(prismaMock.account.create).toHaveBeenCalledTimes(1);
-    expect(prismaMock.account.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
+    expect(rows(prismaMock.account.createMany)).toHaveLength(1);
+    expect(rows(prismaMock.account.createMany)).toContainEqual(
+      expect.objectContaining({
         householdId: NEW_HOUSEHOLD_ID,
         name: "ISA",
         type: "Savings",
         memberId: "new-member-bob",
-      }),
-    });
+      })
+    );
 
     // Account balance created
-    expect(prismaMock.accountBalance.create).toHaveBeenCalledTimes(1);
-    expect(prismaMock.accountBalance.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        accountId: "new-acct-1",
+    expect(rows(prismaMock.accountBalance.createMany)).toHaveLength(1);
+    expect(rows(prismaMock.accountBalance.createMany)).toContainEqual(
+      expect.objectContaining({
+        accountId: idOf(prismaMock.account.createMany, "ISA"),
         value: 15000,
-      }),
-    });
+      })
+    );
 
     // Purchase item created (fundingAccountId nulled out — not portable)
-    expect(prismaMock.purchaseItem.create).toHaveBeenCalledTimes(1);
-    expect(prismaMock.purchaseItem.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
+    expect(rows(prismaMock.purchaseItem.createMany)).toHaveLength(1);
+    expect(rows(prismaMock.purchaseItem.createMany)).toContainEqual(
+      expect.objectContaining({
         householdId: NEW_HOUSEHOLD_ID,
         name: "New sofa",
         estimatedCost: 1200,
@@ -668,19 +679,19 @@ describe("export → import round-trip", () => {
         fundingAccountId: null,
         status: "not_started",
         comment: "For the living room",
-      }),
-    });
+      })
+    );
 
     // Planner year budget created
-    expect(prismaMock.plannerYearBudget.create).toHaveBeenCalledTimes(1);
-    expect(prismaMock.plannerYearBudget.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
+    expect(rows(prismaMock.plannerYearBudget.createMany)).toHaveLength(1);
+    expect(rows(prismaMock.plannerYearBudget.createMany)).toContainEqual(
+      expect.objectContaining({
         householdId: NEW_HOUSEHOLD_ID,
         year: 2026,
         purchaseBudget: 5000,
         giftBudget: 1000,
-      }),
-    });
+      })
+    );
 
     // Gift planner settings upserted
     expect(prismaMock.giftPlannerSettings.upsert).toHaveBeenCalledWith({
@@ -697,20 +708,20 @@ describe("export → import round-trip", () => {
     });
 
     // Gift person created
-    expect(prismaMock.giftPerson.create).toHaveBeenCalledTimes(1);
-    expect(prismaMock.giftPerson.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
+    expect(rows(prismaMock.giftPerson.createMany)).toHaveLength(1);
+    expect(rows(prismaMock.giftPerson.createMany)).toContainEqual(
+      expect.objectContaining({
         householdId: NEW_HOUSEHOLD_ID,
         name: "Mum",
         notes: "Likes flowers",
         sortOrder: 0,
-      }),
-    });
+      })
+    );
 
     // Gift event created
-    expect(prismaMock.giftEvent.create).toHaveBeenCalledTimes(1);
-    expect(prismaMock.giftEvent.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
+    expect(rows(prismaMock.giftEvent.createMany)).toHaveLength(1);
+    expect(rows(prismaMock.giftEvent.createMany)).toContainEqual(
+      expect.objectContaining({
         householdId: NEW_HOUSEHOLD_ID,
         name: "Birthday",
         dateType: "personal",
@@ -718,24 +729,24 @@ describe("export → import round-trip", () => {
         dateDay: 20,
         isLocked: false,
         sortOrder: 0,
-      }),
-    });
+      })
+    );
 
     // Gift allocation created
-    expect(prismaMock.giftAllocation.create).toHaveBeenCalledTimes(1);
-    expect(prismaMock.giftAllocation.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
+    expect(rows(prismaMock.giftAllocation.createMany)).toHaveLength(1);
+    expect(rows(prismaMock.giftAllocation.createMany)).toContainEqual(
+      expect.objectContaining({
         householdId: NEW_HOUSEHOLD_ID,
-        giftPersonId: "new-gp-1",
-        giftEventId: "new-ge-1",
+        giftPersonId: idOf(prismaMock.giftPerson.createMany, "Mum"),
+        giftEventId: idOf(prismaMock.giftEvent.createMany, "Birthday"),
         year: 2026,
         planned: 50,
         status: "planned",
         notes: "Bouquet + card",
         dateMonth: 8,
         dateDay: 20,
-      }),
-    });
+      })
+    );
   });
 
   it("round-trips dueDate fields", async () => {
@@ -774,11 +785,10 @@ describe("export → import round-trip", () => {
     expect(envelope.accounts[0]!.isISA).toBe(true);
     expect(envelope.accounts[0]!.isaYearContribution).toBe(8500);
 
-    // Import wires the fields through to account.create
+    // Import wires the fields through to the accounts batch
     resetPrismaMocks();
     setupImportMocks();
 
-    // Override account.create mock to capture the call (setupImportMocks already sets it up)
     await importService.importHousehold(
       "ignored",
       CALLER_USER_ID,
@@ -787,11 +797,27 @@ describe("export → import round-trip", () => {
       TEST_CTX
     );
 
-    expect(prismaMock.account.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        isISA: true,
-        isaYearContribution: 8500,
-      }),
-    });
+    expect(rows(prismaMock.account.createMany)).toContainEqual(
+      expect.objectContaining({ isISA: true, isaYearContribution: 8500 })
+    );
+  });
+
+  it("imports an older export that still carries the retired ISA year-start settings", async () => {
+    setupExportMocks();
+    const envelope = householdExportSchema.parse(
+      await exportService.buildExport(HOUSEHOLD_ID, CALLER_USER_ID)
+    );
+    const legacy = {
+      ...envelope,
+      settings: { ...envelope.settings, isaYearStartMonth: 4, isaYearStartDay: 6 },
+    };
+
+    resetPrismaMocks();
+    setupImportMocks();
+    await importService.importHousehold("ignored", CALLER_USER_ID, legacy, "create_new", TEST_CTX);
+
+    const upsert = prismaMock.householdSettings.upsert.mock.calls[0]![0]!;
+    expect(upsert.create).not.toHaveProperty("isaYearStartMonth");
+    expect(upsert.update).not.toHaveProperty("isaYearStartDay");
   });
 });

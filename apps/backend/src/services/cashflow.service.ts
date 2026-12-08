@@ -10,6 +10,13 @@ import { audited, auditEventTx, computeDiff } from "./audit.service.js";
 import type { ActorCtx } from "./audit.service.js";
 import { findEffectivePeriod } from "./period.service.js";
 import { computeDisposalProceeds } from "./forecast.service.js";
+import {
+  accountEffectiveRate,
+  assetEffectiveRate,
+  latestBalanceInclude,
+  loadMonthlyContributions,
+  resolveGrowthRates,
+} from "./holdings.js";
 import { toMonthlyAmount, clampedUTCDate, toGBP } from "@finplan/shared";
 import type {
   LinkableAccountRow,
@@ -80,29 +87,6 @@ interface DisposalSource {
   annualRate: number;
   /** Monthly contribution accruing into the source before disposal (#128). */
   monthlyContribution: number;
-}
-
-const DEFAULT_RATES = {
-  currentRatePct: 0,
-  savingsRatePct: 4,
-  investmentRatePct: 7,
-  pensionRatePct: 6,
-};
-
-function defaultAccountRate(type: string, override: number | null): number {
-  if (override != null) return override / 100;
-  switch (type) {
-    case "Current":
-      return DEFAULT_RATES.currentRatePct / 100;
-    case "Savings":
-      return DEFAULT_RATES.savingsRatePct / 100;
-    case "StocksAndShares":
-      return DEFAULT_RATES.investmentRatePct / 100;
-    case "Pension":
-      return DEFAULT_RATES.pensionRatePct / 100;
-    default:
-      return 0;
-  }
 }
 
 /**
@@ -360,59 +344,35 @@ function buildEvents(
 
 /**
  * Load disposal sources (assets + accounts with `disposedAt` set) for the
- * household, joined with their latest balance and effective annual rate.
+ * household, joined with their latest balance and effective annual rate. The
+ * rates are the shared ones the forecast uses, so a disposal's proceeds are
+ * the same figure in both views.
  */
-async function loadDisposalSources(householdId: string): Promise<DisposalSource[]> {
+async function loadDisposalSources(householdId: string, now: Date): Promise<DisposalSource[]> {
   const [assets, accounts, settingsRow] = await Promise.all([
     prisma.asset.findMany({
       where: { householdId, disposedAt: { not: null }, disposalAccountId: { not: null } },
-      include: { balances: { orderBy: [{ date: "desc" }, { createdAt: "desc" }], take: 1 } },
+      include: latestBalanceInclude,
     }),
     prisma.account.findMany({
       where: { householdId, disposedAt: { not: null }, disposalAccountId: { not: null } },
       include: {
-        balances: { orderBy: [{ date: "desc" }, { createdAt: "desc" }], take: 1 },
+        ...latestBalanceInclude,
         linkedItems: { select: { id: true, spendType: true } },
       },
     }),
     prisma.householdSettings.findUnique({ where: { householdId } }),
   ]);
 
-  // Derive each disposing account's monthly contribution from its linked
-  // discretionary items' active amount periods (mirrors the forecast service),
-  // so proceeds include contribution accrual up to the disposal date (#128).
-  const now = new Date();
-  const linkedItemIds = accounts.flatMap((a) => (a.linkedItems ?? []).map((i) => i.id));
-  const activePeriods =
-    linkedItemIds.length > 0
-      ? await prisma.itemAmountPeriod.findMany({
-          where: {
-            householdId,
-            itemType: "discretionary_item",
-            itemId: { in: linkedItemIds },
-            startDate: { lte: now },
-            OR: [{ endDate: null }, { endDate: { gt: now } }],
-          },
-        })
-      : [];
-  const amountByItemId = new Map<string, number>();
-  for (const period of activePeriods) amountByItemId.set(period.itemId, period.amount);
-  const contributionByAccountId = new Map<string, number>();
-  for (const acc of accounts) {
-    const total = (acc.linkedItems ?? []).reduce(
-      (sum, item) => sum + toMonthlyAmount(amountByItemId.get(item.id) ?? 0, item.spendType),
-      0
-    );
-    contributionByAccountId.set(acc.id, total);
-  }
-
-  const overrides = {
-    currentRatePct: settingsRow?.currentRatePct ?? DEFAULT_RATES.currentRatePct,
-    savingsRatePct: settingsRow?.savingsRatePct ?? DEFAULT_RATES.savingsRatePct,
-    investmentRatePct: settingsRow?.investmentRatePct ?? DEFAULT_RATES.investmentRatePct,
-    pensionRatePct: settingsRow?.pensionRatePct ?? DEFAULT_RATES.pensionRatePct,
-  };
-  void overrides; // reserved for future per-type override hooks
+  // Disposing accounts accrue their monthly contributions up to the disposal
+  // date (#128), from the same helper the forecast uses.
+  const contributionByAccountId = await loadMonthlyContributions(
+    prisma,
+    householdId,
+    accounts.map((acc) => ({ id: acc.id, linkedItems: acc.linkedItems ?? [] })),
+    now
+  );
+  const rates = resolveGrowthRates(settingsRow);
 
   const sources: DisposalSource[] = [];
 
@@ -427,7 +387,7 @@ async function loadDisposalSources(householdId: string): Promise<DisposalSource[
       disposalAccountId: a.disposalAccountId,
       startBalance: latest?.value ?? 0,
       startBalanceDate: latest?.date ?? null,
-      annualRate: a.growthRatePct != null ? a.growthRatePct / 100 : 0,
+      annualRate: assetEffectiveRate(a),
       monthlyContribution: 0,
     });
   }
@@ -443,7 +403,7 @@ async function loadDisposalSources(householdId: string): Promise<DisposalSource[
       disposalAccountId: acc.disposalAccountId,
       startBalance: latest?.value ?? 0,
       startBalanceDate: latest?.date ?? null,
-      annualRate: defaultAccountRate(acc.type, acc.growthRatePct),
+      annualRate: accountEffectiveRate(acc, rates),
       monthlyContribution: contributionByAccountId.get(acc.id) ?? 0,
     });
   }
@@ -466,13 +426,24 @@ function computeMonthlyDiscretionaryBaseline(
   return total;
 }
 
-async function loadPlanContext(householdId: string) {
-  const [incomeRows, committedRows, discretionaryRows, disposalSources] = await Promise.all([
-    prisma.incomeSource.findMany({ where: { householdId } }),
-    prisma.committedItem.findMany({ where: { householdId } }),
-    prisma.discretionaryItem.findMany({ where: { householdId } }),
-    loadDisposalSources(householdId),
-  ]);
+/**
+ * Everything a cashflow calculation reads, loaded once per request and passed
+ * down: the cashflow-linked accounts with their latest balances, the waterfall
+ * items with their amount periods, and the disposal sources.
+ */
+async function loadCashflowContext(householdId: string) {
+  const [linked, incomeRows, committedRows, discretionaryRows, disposalSources] = await Promise.all(
+    [
+      prisma.account.findMany({
+        where: { householdId, isCashflowLinked: true, type: { in: [...LINKABLE_TYPES] } },
+        include: latestBalanceInclude,
+      }),
+      prisma.incomeSource.findMany({ where: { householdId } }),
+      prisma.committedItem.findMany({ where: { householdId } }),
+      prisma.discretionaryItem.findMany({ where: { householdId } }),
+      loadDisposalSources(householdId, new Date()),
+    ]
+  );
   // Normalise every date the day-walk compares to its UTC day (see utcDay).
   const income = incomeRows.map((i) => ({ ...i, dueDate: utcDay(i.dueDate) }));
   const committed = committedRows.map((c) => ({ ...c, dueDate: utcDay(c.dueDate) }));
@@ -508,27 +479,38 @@ async function loadPlanContext(householdId: string) {
     arr.push(p);
     periodsByKey.set(k, arr);
   }
-  return { income, committed, discretionary, periodsByKey, disposalSources };
+  const latestBalances = linked
+    .map((a) => a.balances[0])
+    .filter((b): b is NonNullable<typeof b> => b != null);
+  return {
+    linkedAccountIds: new Set(linked.map((a) => a.id)),
+    linkedAccountCount: linked.length,
+    latestBalances,
+    income,
+    committed,
+    discretionary,
+    periodsByKey,
+    disposalSources,
+  };
 }
+
+type CashflowContext = Awaited<ReturnType<typeof loadCashflowContext>>;
 
 /**
  * The projection with full-precision money values. Callers round once, at the
  * output (see roundProjection), so intermediate balances never accumulate
  * rounding error.
  */
-async function computeProjection(
-  householdId: string,
-  input: ProjectionInput
-): Promise<CashflowProjection> {
-  const linked = await prisma.account.findMany({
-    where: { householdId, isCashflowLinked: true, type: { in: ["Current", "Savings"] } },
-    include: {
-      balances: { orderBy: [{ date: "desc" }, { createdAt: "desc" }], take: 1 },
-    },
-  });
-  const latestBalances = linked
-    .map((a) => a.balances[0])
-    .filter((b): b is NonNullable<typeof b> => b != null);
+function computeProjection(ctx: CashflowContext, input: ProjectionInput): CashflowProjection {
+  const {
+    latestBalances,
+    linkedAccountIds,
+    income,
+    committed,
+    discretionary,
+    periodsByKey,
+    disposalSources,
+  } = ctx;
   const startingBalance = latestBalances.reduce((s, b) => s + b.value, 0);
 
   const youngest =
@@ -538,10 +520,6 @@ async function computeProjection(
 
   const today = utcDay(new Date());
   const anchor = youngest ? utcDay(youngest.date) : today;
-
-  const { income, committed, discretionary, periodsByKey, disposalSources } =
-    await loadPlanContext(householdId);
-  const linkedAccountIds = new Set(linked.map((a) => a.id));
 
   const startYear = input.startYear ?? today.getUTCFullYear();
   const startMonth = input.startMonth ?? today.getUTCMonth() + 1;
@@ -705,7 +683,7 @@ async function computeProjection(
     avgMonthlySurplus,
     oldestLinkedBalanceDate: oldest ? toIsoDate(oldest.date) : null,
     youngestLinkedBalanceDate: youngest ? toIsoDate(youngest.date) : null,
-    linkedAccountCount: linked.length,
+    linkedAccountCount: ctx.linkedAccountCount,
   };
 }
 
@@ -736,10 +714,8 @@ function roundProjection(p: CashflowProjection): CashflowProjection {
 export const cashflowService = {
   async listLinkableAccounts(householdId: string): Promise<LinkableAccountRow[]> {
     const accounts = await prisma.account.findMany({
-      where: { householdId, type: { in: ["Current", "Savings"] } },
-      include: {
-        balances: { orderBy: [{ date: "desc" }, { createdAt: "desc" }], take: 1 },
-      },
+      where: { householdId, type: { in: [...LINKABLE_TYPES] } },
+      include: latestBalanceInclude,
       orderBy: { name: "asc" },
     });
 
@@ -847,7 +823,7 @@ export const cashflowService = {
   },
 
   async getProjection(householdId: string, input: ProjectionInput): Promise<CashflowProjection> {
-    return roundProjection(await computeProjection(householdId, input));
+    return roundProjection(computeProjection(await loadCashflowContext(householdId), input));
   },
 
   async getMonthDetail(
@@ -864,23 +840,17 @@ export const cashflowService = {
     }
     const monthCount = monthOffset + 1;
 
-    const projection = await computeProjection(householdId, {
-      startYear,
-      startMonth,
-      monthCount,
-    });
+    // One context serves both the projection (for the month's opening
+    // balance) and the month's own events.
+    const ctx = await loadCashflowContext(householdId);
+    const projection = computeProjection(ctx, { startYear, startMonth, monthCount });
     const month = projection.months.find((m) => m.year === targetYear && m.month === targetMonth);
     if (!month) {
       throw new NotFoundError("Month is outside the projection window");
     }
 
-    const { income, committed, discretionary, periodsByKey, disposalSources } =
-      await loadPlanContext(householdId);
-    const linkedAccounts = await prisma.account.findMany({
-      where: { householdId, isCashflowLinked: true, type: { in: ["Current", "Savings"] } },
-      select: { id: true },
-    });
-    const linkedAccountIds = new Set(linkedAccounts.map((a) => a.id));
+    const { income, committed, discretionary, periodsByKey, disposalSources, linkedAccountIds } =
+      ctx;
 
     const monthStart = startOfMonth(targetYear, targetMonth);
     const monthEnd = new Date(Date.UTC(targetYear, targetMonth, 1));
@@ -946,24 +916,21 @@ export const cashflowService = {
   ): Promise<CashflowShortfall> {
     const windowDays = query.windowDays;
 
-    const linked = await prisma.account.findMany({
-      where: { householdId, isCashflowLinked: true, type: { in: ["Current", "Savings"] } },
-      include: {
-        balances: { orderBy: [{ date: "desc" }, { createdAt: "desc" }], take: 1 },
-      },
-    });
-    const latestBalances = linked
-      .map((a) => a.balances[0])
-      .filter((b): b is NonNullable<typeof b> => b != null);
+    const ctx = await loadCashflowContext(householdId);
+    const {
+      latestBalances,
+      linkedAccountIds,
+      income,
+      committed,
+      discretionary,
+      periodsByKey,
+      disposalSources,
+    } = ctx;
     const startingBalance = latestBalances.reduce((s, b) => s + b.value, 0);
 
     const today = utcDay(new Date());
     const windowEnd = new Date(today);
     windowEnd.setUTCDate(windowEnd.getUTCDate() + windowDays);
-
-    const { income, committed, discretionary, periodsByKey, disposalSources } =
-      await loadPlanContext(householdId);
-    const linkedAccountIds = new Set(linked.map((a) => a.id));
 
     // Anchor-replay to compute today's projected balance
     const youngest =
@@ -1082,7 +1049,7 @@ export const cashflowService = {
       items: uncovered,
       balanceToday: toGBP(balanceToday),
       lowest: { value: toGBP(lowestValue), date: toIsoDate(lowestDate) },
-      linkedAccountCount: linked.length,
+      linkedAccountCount: ctx.linkedAccountCount,
     };
   },
 };

@@ -33,8 +33,6 @@ export function buildUser(overrides: ModelFixture<"User"> = {}): FullModelFixtur
       theme: "light",
       defaultInflationRate: 2.5,
     },
-    twoFactorEnabled: false,
-    twoFactorSecret: null,
     activeHouseholdId: null,
     createdAt: CREATED,
     updatedAt: CREATED,

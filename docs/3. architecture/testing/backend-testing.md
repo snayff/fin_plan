@@ -233,7 +233,7 @@ it("computes correct tax year boundary", async () => {
 
 | Function                                                                         | File                          | Boundary tested                |
 | -------------------------------------------------------------------------------- | ----------------------------- | ------------------------------ |
-| `ensureJan1Snapshot`, `ensureTodayAutoSnapshot`                                  | `snapshot.service.ts`         | Auto-snapshot creation         |
+| `ensureJan1Snapshot`, `getFinancialSummary`                                      | `snapshot.service.ts`         | Auto-snapshot creation         |
 | `getIsaAllowanceSummary`                                                         | `assets.service.ts`           | ISA tax year start/end         |
 | `setCurrentAmount`, `syncCurrentDueDate`, `getCurrentAmount`, `getLifecycleState` | `period.service.ts`           | Which amount period is current |
 | `buildEvents`                                                                    | `cashflow.service.ts`         | Projected disposal proceeds    |
@@ -295,6 +295,15 @@ beforeEach(() => resetFixtureCounter()); // reset counter between tests if deter
 1. Create `<name>.schemas.test.ts` beside the schema in `packages/shared`
 2. Use `safeParse` for all assertions
 3. Cover: valid input, invalid/missing required fields, enum bounds, optional fields, transforms
+
+### Data migration test
+
+A migration that changes existing data gets a database test that runs it on rows in the old shape (example: `src/db/backend-performance.migration.db.test.ts`):
+
+1. With a `pg` client, create a scratch Postgres schema and `SET search_path` to it, so the shared test database's own tables are untouched
+2. Apply every earlier migration file, insert old-shape rows, then apply the new migration
+3. Assert the converted values, then apply the migration again and assert nothing changed (it must be safe to re-run)
+4. Drop the scratch schema in `afterAll`
 
 ---
 

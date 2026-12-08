@@ -33,7 +33,6 @@ const ALL_TABLES = [
   "audit_logs",
   "refresh_tokens",
   "revoked_access_tokens",
-  "devices",
   // Planner — gifts
   "GiftAllocation",
   "GiftEvent",

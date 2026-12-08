@@ -58,8 +58,6 @@ const waterfallServiceMock = {
 
 const snapshotServiceMock = {
   ensureJan1Snapshot: mock(() => Promise.resolve()),
-  ensureTodayAutoSnapshot: mock(() => Promise.resolve()),
-  refreshTodayAutoSnapshotInBackground: mock((_householdId: string, _log: unknown) => {}),
   ensureBaselineSnapshot: mock(() => Promise.resolve()),
   getFinancialSummary: mock(() =>
     Promise.resolve({
@@ -263,7 +261,6 @@ beforeEach(() => {
   waterfallServiceMock.deleteAll.mockResolvedValue(undefined);
 
   snapshotServiceMock.ensureJan1Snapshot.mockResolvedValue(undefined as any);
-  snapshotServiceMock.ensureTodayAutoSnapshot.mockResolvedValue(undefined as any);
   snapshotServiceMock.ensureBaselineSnapshot.mockResolvedValue(undefined as any);
   snapshotServiceMock.getFinancialSummary.mockResolvedValue({
     current: { netWorth: null, income: 5000, committed: 1300, discretionary: 800, surplus: 2900 },
@@ -800,29 +797,6 @@ describe("GET /api/waterfall/financial-summary", () => {
     expect(body.current).toBeDefined();
     expect(body.sparklines).toBeDefined();
     expect(snapshotServiceMock.getFinancialSummary.mock.calls.length).toBeGreaterThan(0);
-  });
-});
-
-describe("POST /api/waterfall/income — auto-snapshot hook", () => {
-  it("refreshes today's auto-snapshot, with the request logger, after a successful mutation", async () => {
-    snapshotServiceMock.refreshTodayAutoSnapshotInBackground.mockClear();
-    waterfallServiceMock.createIncome.mockResolvedValue(mockIncomeSource as any);
-    await app.inject({
-      method: "POST",
-      url: "/api/waterfall/income",
-      headers: { authorization: "Bearer valid-token" },
-      payload: {
-        name: "Salary",
-        amount: 5000,
-        frequency: "monthly",
-        subcategoryId: "sub-1",
-        dueDate: "2026-01-01",
-      },
-    });
-    await new Promise((r) => setTimeout(r, 0));
-    const call = snapshotServiceMock.refreshTodayAutoSnapshotInBackground.mock.calls[0];
-    expect(call).toBeDefined();
-    expect(typeof (call![1] as { error?: unknown }).error).toBe("function");
   });
 });
 

@@ -92,6 +92,9 @@ export type PrismaMock = DelegatesMock & {
   $queryRaw: Mock<
     (query: TemplateStringsArray | Prisma.Sql, ...values: unknown[]) => Promise<unknown>
   >;
+  $executeRaw: Mock<
+    (query: TemplateStringsArray | Prisma.Sql, ...values: unknown[]) => Promise<number>
+  >;
   $disconnect: Mock<() => Promise<void>>;
 };
 
@@ -119,7 +122,6 @@ const MODELS = [
   "auditLog",
   "refreshToken",
   "revokedAccessToken",
-  "device",
   "householdSettings",
   "subcategory",
   "incomeSource",
@@ -167,6 +169,7 @@ export const prismaMock: PrismaMock = {
   ...buildDelegates(),
   $transaction: mock(runInTransaction),
   $queryRaw: mock(() => Promise.resolve([] as unknown)),
+  $executeRaw: mock(() => Promise.resolve(0)),
   $disconnect: mock(() => Promise.resolve()),
 };
 
