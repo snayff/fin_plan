@@ -96,15 +96,19 @@ describe("useAuthStore", () => {
   });
 
   describe("initializeAuth", () => {
-    it("hydrates auth state on refresh-token success", async () => {
-      (authService.refreshToken as any).mockResolvedValue({ accessToken: "new-access-token" });
-      (authService.getCurrentUser as any).mockResolvedValue(mockUser);
+    it("hydrates auth state from the refresh response alone", async () => {
+      (authService.refreshToken as any).mockResolvedValue({
+        accessToken: "new-access-token",
+        user: mockUser,
+      });
 
       await useAuthStore.getState().initializeAuth();
 
       const state = useAuthStore.getState();
       expect(state.accessToken).toBe("new-access-token");
       expect(state.user).toEqual(mockUser);
+      // One round-trip on cold start: no separate GET /me after the refresh.
+      expect(getCurrentUserMock).not.toHaveBeenCalled();
       expect(state.isAuthenticated).toBe(true);
       expect(state.authStatus).toBe("authenticated");
     });

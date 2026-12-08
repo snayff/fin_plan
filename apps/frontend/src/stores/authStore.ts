@@ -118,8 +118,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
     initializationPromise = (async () => {
       try {
-        const { accessToken } = await authService.refreshToken();
-        const user = await authService.getCurrentUser(accessToken);
+        // The refresh returns the user too, so start-up is one round-trip
+        // (plus the CSRF token, which index.html preloads).
+        const { accessToken, user } = await authService.refreshToken();
         get().setUser(user, accessToken);
       } catch (error) {
         const apiError = error as ApiError;

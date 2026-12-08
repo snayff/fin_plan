@@ -101,6 +101,7 @@ const mockRefreshResponse = {
   expiresAt: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
   sessionExpiresAt: new Date(Date.now() + 25 * 24 * 60 * 60 * 1000),
   userId: "user-1",
+  user: { id: "user-1", email: "test@test.com", name: "Test User" },
 };
 
 /**
@@ -472,6 +473,9 @@ describe("POST /api/auth/refresh", () => {
 
     expect(response.statusCode).toBe(200);
     expect(response.json().accessToken).toBe("new-token");
+    // The user rides along so a cold start needs no separate GET /me.
+    expect(response.json().user).toEqual(mockRefreshResponse.user);
+    expect(response.json().refreshToken).toBeUndefined();
     expect(authService.refreshAccessToken).toHaveBeenCalledWith(
       "valid-refresh-token",
       expect.any(Object)

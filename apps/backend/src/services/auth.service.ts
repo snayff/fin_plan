@@ -230,6 +230,7 @@ export const authService = {
     expiresAt: Date;
     sessionExpiresAt: Date;
     userId: string;
+    user: PublicUser;
   }> {
     if (!refreshToken) {
       throw new AuthenticationError("Refresh token is required");
@@ -341,6 +342,9 @@ export const authService = {
         expiresAt,
         sessionExpiresAt,
         userId: user.id,
+        // Returned so a cold start gets the user from the refresh alone,
+        // without a separate GET /me.
+        user: toPublicUser(user),
       };
     } catch (error) {
       if (error instanceof AuthenticationError) {

@@ -169,14 +169,14 @@ export async function authRoutes(fastify: FastifyInstance) {
 
     const result = await authFlowService.refresh(refreshToken, requestContext(request));
 
-    // Always set the rotated refresh token as a new cookie; only the access
-    // token goes in the body.
+    // Always set the rotated refresh token as a new cookie; the body carries
+    // the access token and the user, so a cold start needs no GET /me.
     const maxAgeSeconds = Math.max(1, Math.floor((result.expiresAt.getTime() - Date.now()) / 1000));
     setRefreshTokenCookie(reply, result.refreshToken, {
       rememberMe: result.rememberMe,
       maxAgeSeconds,
     });
-    return reply.send({ accessToken: result.accessToken });
+    return reply.send({ accessToken: result.accessToken, user: result.user });
   });
 
   /**

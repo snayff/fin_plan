@@ -265,6 +265,9 @@ describe("authService.refreshAccessToken", () => {
     expect(result.accessToken).toBe("mock-access-token");
     expect(result.rememberMe).toBe(true);
     expect(result.userId).toBe(user.id);
+    // The public user rides along for the refresh response; no password hash.
+    expect(result.user.id).toBe(user.id);
+    expect(result.user).not.toHaveProperty("passwordHash");
     expect(result.expiresAt).toBeInstanceOf(Date);
     expect(result.sessionExpiresAt).toBeInstanceOf(Date);
     expect(prismaMock.refreshToken.create).toHaveBeenCalledWith(
