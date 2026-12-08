@@ -18,7 +18,7 @@ export const handlers = [
   // Auth
   mockRoute("GET /api/auth/csrf-token", { csrfToken: "test-csrf-token" }),
   mockRoute("GET /api/auth/me", f.userFixture),
-  mockRoute("POST /api/auth/refresh", { accessToken: "new-access-token" }),
+  mockRoute("POST /api/auth/refresh", { accessToken: "new-access-token", user: f.userFixture }),
   mockRoute("POST /api/auth/logout", undefined),
   mockRoute("GET /api/auth/invite/:token", f.inviteDetailFixture),
 

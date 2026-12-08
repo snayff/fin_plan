@@ -177,6 +177,8 @@ The app is **non-judgemental**. Financial values are never colour-coded as good 
 
 **Inter is not used anywhere.**
 
+The fonts are self-hosted, subset variable files in `apps/frontend/src/assets/fonts/` (see its README), declared in `src/index.css` with exactly the weight ranges above. A weight outside a font's range renders at the nearest end of it (a `font-semibold` heading renders at 700). To add a weight, widen the range and regenerate the file; don't load a font from a third-party CDN.
+
 The visual distinction between `font-heading`, `font-body`, and `font-numeric` is intentional and load-bearing. Outfit communicates structure and hierarchy. Nunito Sans communicates content and detail. JetBrains Mono communicates "this is a number worth reading."
 
 **Rule: tabular numerals always.** Any context where numbers stack vertically or need to align uses `font-variant-numeric: tabular-nums`, regardless of whether `font-numeric` is in use.

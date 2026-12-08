@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "size": "size-limit",
+    "size": "size-limit && bun scripts/route-size.ts",
     "lhci": "bun run lhci:login && bun run lhci:app",
     "lhci:login": "lhci autorun --config=./lighthouserc.login.cjs",
     "lhci:app": "lhci autorun --config=./lighthouserc.json",
@@ -56,15 +56,40 @@
   "size-limit": [
     {
       "name": "Entry JS (gzip)",
-      "path": "dist/assets/index-*.js",
+      "path": "dist/assets/entry-*.js",
       "gzip": true,
-      "limit": "150 KB"
+      "limit": "66 KB"
+    },
+    {
+      "name": "React vendor chunk — react/react-dom/router (gzip)",
+      "path": "dist/assets/react-*.js",
+      "gzip": true,
+      "limit": "64 KB"
     },
     {
       "name": "Charts vendor chunk — recharts/d3 (gzip)",
       "path": "dist/assets/charts-*.js",
       "gzip": true,
-      "limit": "118 KB"
+      "limit": "90 KB"
+    },
+    {
+      "name": "Shared schemas chunk — zod (gzip)",
+      "path": "dist/assets/common.schemas-*.js",
+      "gzip": true,
+      "limit": "15 KB"
+    },
+    {
+      "name": "CSS (gzip)",
+      "path": "dist/assets/*.css",
+      "gzip": true,
+      "limit": "15 KB"
+    },
+    {
+      "name": "Self-hosted fonts (woff2)",
+      "path": "dist/assets/*.woff2",
+      "gzip": false,
+      "brotli": false,
+      "limit": "90 KB"
     }
   ],
   "devDependencies": {

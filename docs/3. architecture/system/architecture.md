@@ -61,7 +61,7 @@ The project is a Bun + Turborepo monorepo:
 - 15 route plugins are registered in `src/app.ts` (`buildApp()`); `routes/households.ts` also registers the export/import routes
 - every non-public route has `authMiddleware` (active-household scoped) or `userOnlyAuth` (user scoped) as its `preHandler`. See [authorisation-model.md](authorisation-model.md) for the rules and the list of public routes.
 - request validation: every params, query and body schema comes from `packages/shared/src/schemas/` — routes never declare their own Zod schemas
-- response bodies: one envelope everywhere. A route returns the resource, list or result itself, never wrapped in a named object (`GET /api/auth/me` returns the user, `GET /api/households` returns the membership list). Results with more than one part are plain objects (`{ user, accessToken }` for a new session, `{ accessToken }` for refresh). Response schemas are in `packages/shared/src/schemas/responses.ts`. Errors use `{ error: { message, code } }`; see [error-handling.md](error-handling.md).
+- response bodies: one envelope everywhere. A route returns the resource, list or result itself, never wrapped in a named object (`GET /api/auth/me` returns the user, `GET /api/households` returns the membership list). Results with more than one part are plain objects (`{ user, accessToken }` for a new session and for a refresh). Response schemas are in `packages/shared/src/schemas/responses.ts`. Errors use `{ error: { message, code } }`; see [error-handling.md](error-handling.md).
 
 #### Success Status Codes
 

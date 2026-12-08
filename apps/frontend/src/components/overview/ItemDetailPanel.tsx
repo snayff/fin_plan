@@ -1,15 +1,20 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/utils/format";
 import { Button } from "@/components/ui/button";
 import { ButtonPair } from "@/components/common/ButtonPair";
-import { HistoryChart } from "./HistoryChart";
 import { useItemHistory, useConfirmItem, useUpdateItem } from "@/hooks/useWaterfall";
 import { isStale, stalenessLabel } from "@/utils/staleness";
 import { useSettings, getStalenessMonths, type StalenessItemType } from "@/hooks/useSettings";
 import { CreateSnapshotModal } from "./CreateSnapshotModal";
 import { NudgeCard } from "@/components/common/NudgeCard";
+
+// The only recharts user on the Overview page: load the chart library when an
+// item panel opens, not with the page. The placeholder keeps the chart's height.
+const HistoryChart = lazy(() =>
+  import("./HistoryChart").then((m) => ({ default: m.HistoryChart }))
+);
 import { SkeletonLoader } from "@/components/common/SkeletonLoader";
 import { PanelError } from "@/components/common/PanelError";
 import { useSavingsNudge } from "@/hooks/useNudge";
@@ -178,7 +183,9 @@ export function ItemDetailPanel({
           </p>
         </div>
 
-        <HistoryChart data={history} snapshotDate={snapshotDate} />
+        <Suspense fallback={<div className="h-48" aria-hidden="true" />}>
+          <HistoryChart data={history} snapshotDate={snapshotDate} />
+        </Suspense>
 
         {!isReadOnly && (
           <>

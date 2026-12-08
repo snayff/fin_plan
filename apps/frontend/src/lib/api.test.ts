@@ -3,7 +3,7 @@ import { useAuthStore } from "../stores/authStore";
 import { mockUser } from "../test/helpers/auth";
 import { authService } from "../services/auth.service";
 
-const refreshTokenMock = mock(() => Promise.resolve({ accessToken: "new-token" }));
+const refreshTokenMock = mock(() => Promise.resolve({ accessToken: "new-token", user: mockUser }));
 const getCurrentUserMock = mock(() => Promise.resolve(mockUser));
 
 import { apiClient } from "./api";
@@ -15,7 +15,7 @@ describe("ApiClient token refresh", () => {
     (apiClient as any).refreshPromise = null;
     refreshTokenMock.mockReset();
     getCurrentUserMock.mockReset();
-    refreshTokenMock.mockResolvedValue({ accessToken: "new-token" });
+    refreshTokenMock.mockResolvedValue({ accessToken: "new-token", user: mockUser });
     getCurrentUserMock.mockResolvedValue(mockUser);
     (authService as any).refreshToken = refreshTokenMock;
     (authService as any).getCurrentUser = getCurrentUserMock;
@@ -37,7 +37,7 @@ describe("ApiClient token refresh", () => {
     expect(getCurrentUserMock).not.toHaveBeenCalled();
   });
 
-  it("loads user profile when refresh succeeds on cold start", async () => {
+  it("takes the user from the refresh response on cold start", async () => {
     useAuthStore.setState({
       user: null,
       accessToken: null,
@@ -51,7 +51,7 @@ describe("ApiClient token refresh", () => {
     expect(useAuthStore.getState().user).toEqual(mockUser);
     expect(useAuthStore.getState().accessToken).toBe("new-token");
     expect(useAuthStore.getState().isAuthenticated).toBe(true);
-    expect(getCurrentUserMock).toHaveBeenCalledWith("new-token");
+    expect(getCurrentUserMock).not.toHaveBeenCalled();
   });
 });
 
@@ -73,7 +73,7 @@ describe("ApiClient.resolveAccessToken (proactive pre-flight)", () => {
     (apiClient as any).refreshPromise = null;
     refreshTokenMock.mockReset();
     getCurrentUserMock.mockReset();
-    refreshTokenMock.mockResolvedValue({ accessToken: "refreshed-token" });
+    refreshTokenMock.mockResolvedValue({ accessToken: "refreshed-token", user: mockUser });
     getCurrentUserMock.mockResolvedValue(mockUser);
     (authService as any).refreshToken = refreshTokenMock;
     (authService as any).getCurrentUser = getCurrentUserMock;

@@ -88,7 +88,8 @@ export const authSessionResponseSchema = z
   })
   .strict();
 
-export const authRefreshResponseSchema = z.object({ accessToken: z.string() }).strict();
+/** A refreshed session: the new access token and the signed-in user. */
+export const authRefreshResponseSchema = authSessionResponseSchema;
 
 export const csrfTokenResponseSchema = z.object({ csrfToken: z.string() }).strict();
 
