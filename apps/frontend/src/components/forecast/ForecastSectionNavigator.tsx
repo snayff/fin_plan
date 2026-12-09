@@ -1,5 +1,6 @@
 import { motion, LayoutGroup } from "framer-motion";
 import { usePrefersReducedMotion } from "@/utils/motion";
+import { LeftNavButton } from "@/components/common/LeftNavButton";
 
 export type ForecastSection = "cashflow" | "growth";
 
@@ -38,31 +39,15 @@ export function ForecastSectionNavigator({ selected, onSelect }: ForecastSection
         {ENTRIES.map((e) => {
           const active = e.id === selected;
           return (
-            <motion.button
+            <LeftNavButton
               key={e.id}
-              type="button"
+              selected={active}
               onClick={() => onSelect(e.id)}
-              aria-current={active || undefined}
               variants={rowVariants}
-              className={[
-                "relative flex w-full items-center px-4 py-2.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
-                active
-                  ? "font-medium text-page-accent"
-                  : "text-foreground/60 hover:bg-page-accent/5",
-              ].join(" ")}
+              indicatorLayoutId="forecast-section-indicator"
             >
-              {active && !reduced && (
-                <motion.div
-                  layoutId="forecast-section-indicator"
-                  className="absolute inset-0 bg-page-accent/14 border-l-2 border-page-accent rounded-r-sm"
-                  transition={{ duration: 0.22, ease: [0.25, 1, 0.5, 1] }}
-                />
-              )}
-              {active && reduced && (
-                <div className="absolute inset-0 bg-page-accent/14 border-l-2 border-page-accent rounded-r-sm" />
-              )}
-              <span className="relative z-10">{e.label}</span>
-            </motion.button>
+              {e.label}
+            </LeftNavButton>
           );
         })}
       </motion.nav>

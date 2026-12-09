@@ -3,6 +3,7 @@ import { cn } from "@/lib/utils";
 import { StalenessIndicator } from "@/components/common/StalenessIndicator";
 import { useSettings, getStalenessMonths } from "@/hooks/useSettings";
 import { useFormatCurrency } from "@/hooks/useFormatCurrency";
+import { Breadcrumb } from "@/components/common/Breadcrumb";
 
 const ROW_CLASS =
   "flex items-center justify-between py-2 px-3 rounded cursor-pointer hover:bg-accent/50 transition-colors text-[13px] font-body text-text-secondary";
@@ -34,18 +35,7 @@ export function CommittedBillsPanel({
 
   return (
     <div className="flex flex-col h-full">
-      {/* Breadcrumb header */}
-      <div className="flex items-center gap-2 px-4 py-3 border-b border-foreground/5 text-sm text-muted-foreground">
-        <button
-          type="button"
-          onClick={onBack}
-          className="hover:text-foreground transition-colors flex items-center gap-1"
-        >
-          ← Committed
-        </button>
-        <span>/</span>
-        <span className="text-foreground font-medium">Monthly bills</span>
-      </div>
+      <Breadcrumb parent="Committed" current="Monthly bills" onBack={onBack} />
 
       <div className="flex-1 overflow-y-auto p-4">
         {bills.length === 0 ? (

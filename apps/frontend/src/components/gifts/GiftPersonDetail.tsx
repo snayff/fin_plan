@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/select";
 import type { GiftAllocationRow } from "@finplan/shared";
 import { MONTHS, daysForMonth } from "./giftDates";
+import { Breadcrumb } from "@/components/common/Breadcrumb";
 
 const inputClass =
   "w-24 rounded-md border border-foreground/10 bg-foreground/[0.04] px-2 py-1 font-numeric text-sm tabular-nums text-text-secondary focus:outline-none focus:border-page-accent/60 disabled:opacity-50";
@@ -35,18 +36,12 @@ export function GiftPersonDetail({ personId, year, onBack, readOnly }: Props) {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center gap-2 px-4 py-3 border-b border-foreground/5 text-sm text-muted-foreground">
-        <button
-          type="button"
-          data-testid="gifts-breadcrumb-back"
-          onClick={onBack}
-          className="hover:text-foreground transition-colors"
-        >
-          ← People
-        </button>
-        <span>/</span>
-        <span className="text-foreground font-medium">{data.person.name}</span>
-      </div>
+      <Breadcrumb
+        parent="People"
+        current={data.person.name}
+        onBack={onBack}
+        backTestId="gifts-breadcrumb-back"
+      />
       <div className="flex-1 space-y-2 overflow-y-auto p-4">
         {data.allocations.map((a) => (
           <AllocationCard
