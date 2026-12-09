@@ -149,9 +149,9 @@ export function DataDisplayRenewPatterns() {
         avoidWhen={["Tracking at per-account level — the allowance is a person-level limit"]}
       >
         <div className="space-y-4">
-          <PatternExample label="Josh — £8,400 of £20,000 used">
+          <PatternExample label="Jane — £8,400 of £20,000 used">
             <div className="space-y-2">
-              <p className="text-xs text-text-tertiary">Josh</p>
+              <p className="text-xs text-text-tertiary">Jane</p>
               <DemoIsaBar used={8400} total={20000} />
             </div>
           </PatternExample>

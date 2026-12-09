@@ -92,7 +92,7 @@ function DemoStalenessIndicator({ variant }: { variant: "dot" | "detail" }) {
           style={{ width: "5px", height: "5px" }}
           title="Last reviewed: 14 months ago"
         />
-        <span className="font-body font-medium text-text-secondary">Josh Salary</span>
+        <span className="font-body font-medium text-text-secondary">Jane Salary</span>
         <span className="font-body text-attention" style={{ fontSize: "9px" }}>
           14mo ago
         </span>

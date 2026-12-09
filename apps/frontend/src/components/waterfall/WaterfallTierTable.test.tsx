@@ -1,6 +1,7 @@
 import { describe, it, expect } from "bun:test";
 import { render, screen } from "@testing-library/react";
 import { WaterfallTierTable } from "./WaterfallTierTable";
+import type { TierItemRow } from "@/hooks/useWaterfall";
 
 describe("WaterfallTierTable", () => {
   it("renders tier header with total and column headers", () => {
@@ -87,5 +88,41 @@ describe("WaterfallTierTable", () => {
     expect(container.querySelectorAll("[data-testid='ghost-skeleton-row']").length).toBeGreaterThan(
       0
     );
+  });
+
+  it("allocates subcategory totals so they add up to the tier total", () => {
+    // Three £10 weekly items are £43.333… a month each. Rounded on their own
+    // the groups show £43.33 three times (£129.99) under a £130.00 tier total.
+    const weekly = (n: number): TierItemRow => ({
+      id: `c-${n}`,
+      name: `Item ${n}`,
+      amount: 10,
+      spendType: "weekly",
+      subcategoryId: `s-${n}`,
+      notes: null,
+      dueDate: null,
+      memberId: null,
+      lastReviewedAt: new Date(),
+      createdAt: new Date(),
+      sortOrder: 0,
+    });
+    render(
+      <WaterfallTierTable
+        tier="committed"
+        subcategories={[1, 2, 3].map((n) => ({ id: `s-${n}`, name: `Group ${n}`, sortOrder: n }))}
+        items={[weekly(1), weekly(2), weekly(3)]}
+        members={[]}
+        showPence={true}
+        total={130}
+        onCreateSubcategory={() => Promise.resolve()}
+        onSaveName={() => Promise.resolve()}
+        onSaveAmount={() => Promise.resolve()}
+        onDeleteItem={() => Promise.resolve()}
+      />
+    );
+    const groupTotals = [1, 2, 3].map(
+      (n) => screen.getByLabelText(`Group ${n}`).querySelector(".font-numeric")!.textContent
+    );
+    expect(groupTotals).toEqual(["£43.34/mo", "£43.33/mo", "£43.33/mo"]);
   });
 });

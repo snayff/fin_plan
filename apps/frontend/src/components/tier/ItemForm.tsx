@@ -204,6 +204,8 @@ export default function ItemForm({
   // Required-field asterisks sit outside the <label> and are aria-hidden; the
   // fields carry aria-required instead.
   const fieldId = useId();
+  // Names for the new-period inputs, taken from their visible labels.
+  const periodId = useId();
   const ids = {
     name: `${fieldId}-name`,
     amount: `${fieldId}-amount`,
@@ -462,37 +464,49 @@ export default function ItemForm({
               })}
             </div>
             {isAddingPeriod ? (
-              <div className="mt-1 flex flex-wrap items-end gap-2 rounded-md border border-surface-border bg-surface px-3 py-2">
+              // The inputs take their names from their visible labels (WCAG 2.5.3,
+              // label in name); the group name gives them their context.
+              <div
+                role="group"
+                aria-label="New period"
+                className="mt-1 flex flex-wrap items-end gap-2 rounded-md border border-surface-border bg-surface px-3 py-2"
+              >
                 <label className="flex flex-col gap-1">
-                  <span className={labelClass}>From</span>
+                  <span id={`${periodId}-from`} className={labelClass}>
+                    From
+                  </span>
                   <input
+                    aria-labelledby={`${periodId}-from`}
                     type="date"
                     value={newPeriodStart}
                     onChange={(e) => setNewPeriodStart(e.target.value)}
-                    aria-label="New period start date"
                     className={`${inputClass} w-[140px] text-xs`}
                   />
                 </label>
                 <label className="flex flex-col gap-1">
-                  <span className={labelClass}>New amount</span>
+                  <span id={`${periodId}-amount`} className={labelClass}>
+                    New amount
+                  </span>
                   <input
+                    aria-labelledby={`${periodId}-amount`}
                     type="text"
                     inputMode="decimal"
                     placeholder="0.00"
                     value={newPeriodAmount}
                     onChange={(e) => setNewPeriodAmount(e.target.value)}
-                    aria-label="New period amount"
                     className={`${inputClass} w-[100px] font-numeric text-xs`}
                   />
                 </label>
                 {periodCanMoveDueDate && (
                   <label className="flex flex-col gap-1">
-                    <span className={labelClass}>Payment date</span>
+                    <span id={`${periodId}-due`} className={labelClass}>
+                      Payment date
+                    </span>
                     <input
+                      aria-labelledby={`${periodId}-due`}
                       type="date"
                       value={newPeriodDueDate}
                       onChange={(e) => setNewPeriodDueDate(e.target.value)}
-                      aria-label="New period payment date"
                       className={`${inputClass} w-[140px] text-xs`}
                     />
                   </label>
