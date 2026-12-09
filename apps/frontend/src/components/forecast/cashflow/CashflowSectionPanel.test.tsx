@@ -27,7 +27,7 @@ mock.module("@/utils/motion", () => ({
 }));
 import { renderWithProviders } from "@/test/helpers/render";
 import { server } from "@/test/msw/server";
-import { mockRoute } from "@/test/msw/contract";
+import { mockError, mockRoute } from "@/test/msw/contract";
 import { CashflowSectionPanel } from "./CashflowSectionPanel";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 
@@ -96,5 +96,21 @@ describe("CashflowSectionPanel", () => {
     );
     renderWithProviders(<CashflowSectionPanel />);
     await waitFor(() => expect(screen.getByText(/£0 starting balance/i)).toBeTruthy());
+  });
+
+  it("shows an error with Retry when the projection fails to load", async () => {
+    // Used to show the loading skeleton forever: the panel never read isError.
+    server.use(
+      mockError("GET /api/cashflow/projection", 500, "boom"),
+      mockRoute("GET /api/cashflow/linkable-accounts", [])
+    );
+    renderWithProviders(<CashflowSectionPanel />);
+    expect(await screen.findByText("Failed to load")).toBeTruthy();
+    expect(screen.getByText("Couldn't load the cashflow projection.")).toBeTruthy();
+
+    server.use(mockRoute("GET /api/cashflow/projection", projection));
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(screen.getAllByText(/starting balance/i).length).toBeGreaterThan(0));
+    expect(screen.queryByText("Failed to load")).toBeNull();
   });
 });

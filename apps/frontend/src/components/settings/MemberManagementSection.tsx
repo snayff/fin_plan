@@ -17,7 +17,8 @@ import {
 } from "@/hooks/useSettings";
 import type { Member } from "@/services/household.service";
 import type { ApiError } from "@/lib/api";
-import { MemberReassignmentPrompt } from "./MemberReassignmentPrompt";
+import { ReassignmentPrompt } from "./ReassignmentPrompt";
+import { countLabel } from "@/utils/format";
 
 interface MemberFormState {
   name: string;
@@ -330,10 +331,18 @@ export function MemberManagementSection() {
       </ul>
 
       {reassignFor && (
-        <MemberReassignmentPrompt
+        <ReassignmentPrompt
           isOpen={true}
-          memberName={reassignFor.member.name}
-          itemCount={reassignFor.itemCount}
+          message={
+            <>
+              <strong>{reassignFor.member.name}</strong> has{" "}
+              {countLabel(reassignFor.itemCount, "assigned item")}. Choose a member to reassign
+              them to before deleting.
+            </>
+          }
+          pickerLabel="Select a member..."
+          confirmText="Reassign & delete"
+          isLoading={deleteMutation.isPending}
           destinations={members
             .filter((m) => m.id !== reassignFor.member.id)
             .map((m) => ({ id: m.id, name: m.name }))}

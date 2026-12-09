@@ -19,6 +19,7 @@ import { PanelError } from "@/components/common/PanelError";
 import { useSavingsNudge } from "@/hooks/useNudge";
 import { GlossaryTermMarker } from "@/components/help/GlossaryTermMarker";
 import { useFormatCurrency } from "@/hooks/useFormatCurrency";
+import { Breadcrumb } from "@/components/common/Breadcrumb";
 
 interface SelectedItem {
   id: string;
@@ -152,14 +153,7 @@ export function ItemDetailPanel({
 
   return (
     <div className="flex flex-col h-full">
-      {/* Breadcrumb header */}
-      <div className="flex items-center gap-2 px-4 py-3 border-b border-foreground/5 text-sm text-muted-foreground">
-        <button onClick={onBack} type="button" className="hover:text-foreground transition-colors">
-          ← {breadcrumbLabel}
-        </button>
-        <span>/</span>
-        <span className="text-foreground font-medium">{item.name}</span>
-      </div>
+      <Breadcrumb parent={breadcrumbLabel} current={item.name} onBack={onBack} />
 
       <div className="flex-1 overflow-y-auto p-4 space-y-6">
         <div>

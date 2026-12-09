@@ -94,7 +94,7 @@ export function ComponentRenewPatterns() {
           <PatternExample label="Initials fallback — deterministic colour from name">
             <div className="flex items-center gap-6">
               <div className="flex flex-col items-center gap-1">
-                <DemoEntityAvatar name="Josh Salary" size="lg" />
+                <DemoEntityAvatar name="Jane Salary" size="lg" />
                 <span className="text-xs text-text-tertiary">lg (48px)</span>
               </div>
               <div className="flex flex-col items-center gap-1">
@@ -151,7 +151,7 @@ export function ComponentRenewPatterns() {
         <div className="grid grid-cols-2 gap-4">
           <PatternExample label="Default card — surface bg + border">
             <DemoCard>
-              <p className="text-sm font-medium text-foreground">Josh Salary</p>
+              <p className="text-sm font-medium text-foreground">Jane Salary</p>
               <p className="text-2xl font-bold font-mono text-tier-income tabular-nums">
                 £5,148 / mo
               </p>

@@ -1,9 +1,8 @@
 import { useGiftsUpcoming } from "@/hooks/useGifts";
 import { GhostedListEmpty } from "@/components/ui/GhostedListEmpty";
-import { SkeletonLoader } from "@/components/common/SkeletonLoader";
-import { PanelError } from "@/components/common/PanelError";
 import type { GiftUpcomingResponse } from "@finplan/shared";
 import { useFormatCurrency } from "@/hooks/useFormatCurrency";
+import { PanelState } from "@/components/common/PanelState";
 
 const MONTH_NAMES = [
   "Dateless",
@@ -24,17 +23,14 @@ const MONTH_NAMES = [
 type Props = { year: number; onNavigateToGifts?: () => void };
 
 export function UpcomingModePanel({ year, onNavigateToGifts }: Props) {
-  const { data, isLoading, isError, refetch } = useGiftsUpcoming(year);
+  const query = useGiftsUpcoming(year);
+  const { data } = query;
   const formatCurrency = useFormatCurrency();
-  if (isError)
+  if (!data) {
     return (
-      <PanelError
-        variant="detail"
-        onRetry={() => void refetch()}
-        message="Couldn't load upcoming gifts."
-      />
+      <PanelState query={query} variant="detail" errorMessage="Couldn't load upcoming gifts." />
     );
-  if (isLoading || !data) return <SkeletonLoader variant="right-panel" />;
+  }
 
   const hasRows = data.groups.some((g) => g.rows.length > 0);
 

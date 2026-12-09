@@ -15,10 +15,9 @@ import {
 } from "@/components/ui/select";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import GhostAddButton from "@/components/tier/GhostAddButton";
-import { SkeletonLoader } from "@/components/common/SkeletonLoader";
-import { PanelError } from "@/components/common/PanelError";
 import type { GiftDateType, CreateGiftEventInput } from "@finplan/shared";
 import { useFormatCurrency } from "@/hooks/useFormatCurrency";
+import { PanelState } from "@/components/common/PanelState";
 
 const MONTHS = [
   { value: "1", label: "January" },
@@ -250,18 +249,10 @@ export function QuickAddPanel({ year, readOnly, onDirtyChange }: Props) {
   const selectTriggerClass =
     "h-auto rounded-md border-foreground/10 bg-foreground/[0.04] py-1.5 text-sm focus:ring-page-accent/40";
 
-  if (matrix.isError) {
+  if (!matrix.data) {
     return (
-      <PanelError
-        variant="detail"
-        onRetry={() => void matrix.refetch()}
-        message="Couldn't load the gift matrix."
-      />
+      <PanelState query={matrix} variant="detail" errorMessage="Couldn't load the gift matrix." />
     );
-  }
-
-  if (matrix.isLoading || !matrix.data) {
-    return <SkeletonLoader variant="right-panel" />;
   }
 
   return (

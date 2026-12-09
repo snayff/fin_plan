@@ -263,6 +263,33 @@ describe("design system — right-panel add buttons use GhostAddButton", () => {
 });
 
 /**
+ * Left-panel nav buttons use the shared LeftNavButton, so the selected-state
+ * indicator and focus ring live in one place. A hand-rolled copy shows up as
+ * the indicator's `border-l-2 … rounded-r-sm` pair outside that component.
+ */
+describe("design system — left-panel nav buttons use LeftNavButton", () => {
+  const SHARED = "common/LeftNavButton.tsx";
+  const files = Array.from(new Glob("**/*.tsx").scanSync(COMPONENTS_DIR))
+    .map(normalise)
+    .filter((f) => !f.endsWith(".test.tsx") && !f.startsWith("design/"));
+
+  it("the shared component holds the indicator pattern", () => {
+    expect(readComponent(SHARED)).toMatch(/border-l-2 rounded-r-sm/);
+  });
+
+  it("no other component hand-rolls the nav indicator", () => {
+    const offenders = files.filter(
+      (f) =>
+        f !== SHARED &&
+        readComponent(f)
+          .split("\n")
+          .some((l) => /border-l-2.*rounded-r-sm|rounded-r-sm.*border-l-2/.test(l))
+    );
+    expect(offenders).toEqual([]);
+  });
+});
+
+/**
  * Colour tokens and opacity modifiers.
  *
  * A compiled-CSS check can't catch these defects: `hsl(var(--x) / 0.1)` is a syntactically

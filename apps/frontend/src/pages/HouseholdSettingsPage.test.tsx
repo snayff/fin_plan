@@ -6,7 +6,7 @@ import HouseholdSettingsPage from "./HouseholdSettingsPage";
 function mockRole(role: "owner" | "admin" | "member") {
   const useAuthStore = (selector: (state: unknown) => unknown) =>
     selector({
-      user: { id: "u1", name: "Josh", email: "j@x", activeHouseholdId: "h1" },
+      user: { id: "u1", name: "Jane", email: "jane@example.com", activeHouseholdId: "h1" },
       accessToken: "t",
       setUser: () => {},
       setState: () => {},
@@ -29,8 +29,8 @@ function mockRole(role: "owner" | "admin" | "member") {
     useHouseholdDetails: () => ({
       data: {
         id: "h1",
-        name: "Snaith",
-        memberProfiles: [{ userId: "u1", id: "m1", role, name: "Josh" }],
+        name: "Smith household",
+        memberProfiles: [{ userId: "u1", id: "m1", role, name: "Jane" }],
         invites: [],
       },
       isLoading: false,
@@ -71,6 +71,6 @@ describe("HouseholdSettingsPage role-based visibility", () => {
     mockRole("owner");
     renderWithProviders(<HouseholdSettingsPage />);
     const heading = screen.getByRole("heading", { level: 1 });
-    expect(heading.textContent).toContain("Snaith");
+    expect(heading.textContent).toContain("Smith household");
   });
 });

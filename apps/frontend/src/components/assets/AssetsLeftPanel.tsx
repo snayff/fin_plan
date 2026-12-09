@@ -9,6 +9,7 @@ import {
   type AssetsSelection,
 } from "./assetsSelection";
 import { useFormatCurrency } from "@/hooks/useFormatCurrency";
+import { LeftNavButton } from "@/components/common/LeftNavButton";
 
 interface Props {
   summary: AssetsSummary | undefined;
@@ -40,31 +41,17 @@ export function AssetsLeftPanel({ summary, selected, onSelect, staleCountByType 
           const total = summary?.assetTotals[type] ?? 0;
           const staleCount = staleCountByType[type] ?? 0;
           return (
-            <button
+            <LeftNavButton
               key={type}
-              type="button"
+              selected={isSelected}
               onClick={() => onSelect({ kind: "asset", type })}
-              aria-current={isSelected ? "true" : undefined}
-              className={[
-                "relative flex w-full items-center justify-between px-4 py-2.5 text-left text-sm transition-colors",
-                isSelected
-                  ? "font-medium text-page-accent"
-                  : "text-foreground/60 hover:bg-page-accent/5",
-              ].join(" ")}
+              trailing={formatCurrency(total)}
             >
-              {isSelected && (
-                <div className="absolute inset-0 bg-page-accent/14 border-l-2 border-page-accent rounded-r-sm" />
+              <span>{ASSET_TYPE_LABELS[type]}</span>
+              {staleCount > 0 && (
+                <span className="text-[10px] text-attention">● {staleCount} stale</span>
               )}
-              <div className="relative z-10 flex items-center gap-2">
-                <span>{ASSET_TYPE_LABELS[type]}</span>
-                {staleCount > 0 && (
-                  <span className="text-[10px] text-attention">● {staleCount} stale</span>
-                )}
-              </div>
-              <span className="relative z-10 font-numeric text-xs text-foreground/50">
-                {formatCurrency(total)}
-              </span>
-            </button>
+            </LeftNavButton>
           );
         })}
 
@@ -75,31 +62,17 @@ export function AssetsLeftPanel({ summary, selected, onSelect, staleCountByType 
           const total = summary?.accountTotals[type] ?? 0;
           const staleCount = staleCountByType[type] ?? 0;
           return (
-            <button
+            <LeftNavButton
               key={type}
-              type="button"
+              selected={isSelected}
               onClick={() => onSelect({ kind: "account", type })}
-              aria-current={isSelected ? "true" : undefined}
-              className={[
-                "relative flex w-full items-center justify-between px-4 py-2.5 text-left text-sm transition-colors",
-                isSelected
-                  ? "font-medium text-page-accent"
-                  : "text-foreground/60 hover:bg-page-accent/5",
-              ].join(" ")}
+              trailing={formatCurrency(total)}
             >
-              {isSelected && (
-                <div className="absolute inset-0 bg-page-accent/14 border-l-2 border-page-accent rounded-r-sm" />
+              <span>{ACCOUNT_TYPE_LABELS[type]}</span>
+              {staleCount > 0 && (
+                <span className="text-[10px] text-attention">● {staleCount} stale</span>
               )}
-              <div className="relative z-10 flex items-center gap-2">
-                <span>{ACCOUNT_TYPE_LABELS[type]}</span>
-                {staleCount > 0 && (
-                  <span className="text-[10px] text-attention">● {staleCount} stale</span>
-                )}
-              </div>
-              <span className="relative z-10 font-numeric text-xs text-foreground/50">
-                {formatCurrency(total)}
-              </span>
-            </button>
+            </LeftNavButton>
           );
         })}
       </nav>

@@ -63,7 +63,9 @@ describe("useFocusParam", () => {
     await waitFor(() =>
       expect(screen.getByTestId("target").classList.contains("search-focus-pulse")).toBe(true)
     );
-    expect(location()).toBe("/x");
+    // The param is stripped just after the pulse starts; under load that can
+    // be a tick later, so wait for it rather than assert straight away.
+    await waitFor(() => expect(location()).toBe("/x"));
   });
 
   it("keeps waiting on a cold load until the row renders, then focuses it", async () => {

@@ -1,5 +1,5 @@
 import { PageHeader } from "@/components/common/PageHeader";
-import { cn } from "@/lib/utils";
+import { LeftNavButton } from "@/components/common/LeftNavButton";
 
 export interface SettingsNavItem {
   id: string;
@@ -52,20 +52,13 @@ export function SettingsLeftPanel({
             {g.items.map((item) => {
               const isActive = item.id === activeId;
               return (
-                <button
+                <LeftNavButton
                   key={item.id}
-                  type="button"
-                  aria-current={isActive ? "true" : undefined}
+                  selected={isActive}
                   onClick={() => onNavClick(item.id)}
-                  className={cn(
-                    "relative flex w-full items-center px-4 py-2.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-page-accent",
-                    isActive
-                      ? "font-medium text-page-accent bg-page-accent/14 border-l-2 border-page-accent rounded-r-sm"
-                      : "text-foreground/60 hover:bg-page-accent/5 hover:text-foreground/90"
-                  )}
                 >
-                  <span className="relative z-10">{item.label}</span>
-                </button>
+                  {item.label}
+                </LeftNavButton>
               );
             })}
           </div>

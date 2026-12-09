@@ -1,14 +1,5 @@
-import { useState } from "react";
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogCancel,
-  AlertDialogAction,
-} from "@/components/ui/alert-dialog";
+import { useState, type ReactNode } from "react";
+import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import {
   Select,
   SelectTrigger,
@@ -19,63 +10,64 @@ import {
 
 interface ReassignmentPromptProps {
   isOpen: boolean;
-  subcategoryName: string;
-  itemCount: number;
+  /** What is being removed and why its items must move. */
+  message: ReactNode;
   destinations: Array<{ id: string; name: string }>;
+  /** The picker's placeholder and accessible name. */
+  pickerLabel: string;
+  confirmText?: string;
+  isLoading?: boolean;
+  /** The parent closes the prompt (via `isOpen`) once the move succeeds. */
   onConfirm: (destinationId: string) => void;
   onCancel: () => void;
 }
 
+/**
+ * Asks where to move items before their owner (a subcategory or a household
+ * member) is removed. The copy comes from the caller.
+ */
 export function ReassignmentPrompt({
   isOpen,
-  subcategoryName,
-  itemCount,
+  message,
   destinations,
+  pickerLabel,
+  confirmText = "Confirm",
+  isLoading = false,
   onConfirm,
   onCancel,
 }: ReassignmentPromptProps) {
   const [selectedId, setSelectedId] = useState<string>("");
 
   return (
-    <AlertDialog open={isOpen} onOpenChange={(open) => !open && onCancel()}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Reassign items</AlertDialogTitle>
-          <AlertDialogDescription>
-            <strong>{subcategoryName}</strong> has {itemCount} item
-            {itemCount !== 1 ? "s" : ""}. Choose where to move them before removing this
-            subcategory.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-
-        <div className="py-2">
-          <Select value={selectedId} onValueChange={setSelectedId}>
-            <SelectTrigger>
-              <SelectValue placeholder="Select destination..." />
-            </SelectTrigger>
-            <SelectContent>
-              {destinations.map((d) => (
-                <SelectItem key={d.id} value={d.id}>
-                  {d.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <AlertDialogFooter>
-          <AlertDialogCancel onClick={onCancel}>Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            disabled={!selectedId}
-            onClick={() => {
-              onConfirm(selectedId);
-              setSelectedId("");
-            }}
-          >
-            Confirm
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <ConfirmDialog
+      isOpen={isOpen}
+      onClose={() => {
+        setSelectedId("");
+        onCancel();
+      }}
+      onConfirm={() => onConfirm(selectedId)}
+      title="Reassign items"
+      message={message}
+      confirmText={confirmText}
+      confirmDisabled={!selectedId}
+      isLoading={isLoading}
+      variant="info"
+    >
+      <div className="py-2">
+        <Select value={selectedId} onValueChange={setSelectedId}>
+          <SelectTrigger aria-label={pickerLabel}>
+            <SelectValue placeholder={pickerLabel} />
+          </SelectTrigger>
+          <SelectContent>
+            {destinations.map((d) => (
+              <SelectItem key={d.id} value={d.id}>
+                {d.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+    </ConfirmDialog>
   );
 }
+
