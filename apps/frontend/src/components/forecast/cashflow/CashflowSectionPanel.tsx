@@ -9,6 +9,7 @@ import { CashflowStaleBanner } from "./CashflowStaleBanner";
 import { CashflowEmptyCallout } from "./CashflowEmptyCallout";
 import { CashflowYearView } from "./CashflowYearView";
 import { CashflowMonthView } from "./CashflowMonthView";
+import { PanelState } from "@/components/common/PanelState";
 
 type View = { kind: "year" } | { kind: "month"; year: number; month: number };
 
@@ -29,11 +30,12 @@ export function CashflowSectionPanel() {
     month: (windowEndMonthIdx % 12) + 1,
   };
 
-  const { data: projection, isLoading } = useCashflowProjection({
+  const projectionQuery = useCashflowProjection({
     monthCount: 12,
     startYear,
     startMonth,
   });
+  const projection = projectionQuery.data;
 
   const monthQuery = useCashflowMonth(
     view.kind === "month" ? view.year : 0,
@@ -51,13 +53,15 @@ export function CashflowSectionPanel() {
     }),
   };
 
-  if (isLoading || !projection) {
+  if (!projection) {
     return (
       <div className="flex flex-col h-full">
         <CashflowHeader startingBalance={0} linkedCount={0} oldestBalanceDate={null} />
-        <div className="p-4">
-          <div className="h-64 bg-card border border-border rounded-md animate-pulse" />
-        </div>
+        <PanelState
+          query={projectionQuery}
+          variant="right"
+          errorMessage="Couldn't load the cashflow projection."
+        />
       </div>
     );
   }
@@ -115,6 +119,15 @@ export function CashflowSectionPanel() {
                   }
                 }}
                 canShiftBack={windowOffset > 0}
+              />
+            </motion.div>
+          )}
+          {view.kind === "month" && !monthQuery.data && (
+            <motion.div key={`month-state-${view.year}-${view.month}`}>
+              <PanelState
+                query={monthQuery}
+                variant="detail"
+                errorMessage="Couldn't load this month."
               />
             </motion.div>
           )}

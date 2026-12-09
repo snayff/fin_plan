@@ -1,8 +1,6 @@
 import { useState } from "react";
 import { useGiftPerson, useUpsertAllocation } from "@/hooks/useGifts";
 import { GlossaryTermMarker } from "@/components/help/GlossaryTermMarker";
-import { SkeletonLoader } from "@/components/common/SkeletonLoader";
-import { PanelError } from "@/components/common/PanelError";
 import {
   Select,
   SelectContent,
@@ -13,6 +11,7 @@ import {
 import type { GiftAllocationRow } from "@finplan/shared";
 import { MONTHS, daysForMonth } from "./giftDates";
 import { Breadcrumb } from "@/components/common/Breadcrumb";
+import { PanelState } from "@/components/common/PanelState";
 
 const inputClass =
   "w-24 rounded-md border border-foreground/10 bg-foreground/[0.04] px-2 py-1 font-numeric text-sm tabular-nums text-text-secondary focus:outline-none focus:border-page-accent/60 disabled:opacity-50";
@@ -22,17 +21,12 @@ const selectTriggerClass =
 type Props = { personId: string; year: number; onBack: () => void; readOnly: boolean };
 
 export function GiftPersonDetail({ personId, year, onBack, readOnly }: Props) {
-  const { data, isLoading, isError, refetch } = useGiftPerson(personId, year);
+  const query = useGiftPerson(personId, year);
+  const { data } = query;
   const upsert = useUpsertAllocation();
-  if (isError)
-    return (
-      <PanelError
-        variant="detail"
-        onRetry={() => void refetch()}
-        message="Couldn't load this person."
-      />
-    );
-  if (isLoading || !data) return <SkeletonLoader variant="right-panel" />;
+  if (!data) {
+    return <PanelState query={query} variant="detail" errorMessage="Couldn't load this person." />;
+  }
 
   return (
     <div className="flex h-full flex-col">
