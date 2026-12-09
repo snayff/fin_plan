@@ -1,6 +1,7 @@
 import { describe, it, expect, mock } from "bun:test";
+import { createQueryClient } from "@/lib/queryClient";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 
 mock.module("@/hooks/useSettings", () => ({
   useSettings: () => ({ data: undefined }),
@@ -22,7 +23,7 @@ const subcategories = [
 ];
 
 function renderWithClient(ui: React.ReactElement) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const qc = createQueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
 }
 

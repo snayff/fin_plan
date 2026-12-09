@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import type { LoginInput, RegisterInput } from "@finplan/shared";
-import { authService, type User } from "../services/auth.service";
+import { authService, NO_SESSION, type User } from "../services/auth.service";
 import type { ApiError } from "../lib/api";
 import { decodeAccessTokenExpMs } from "../lib/jwt";
 import { resetClientCaches } from "../lib/sessionCleanup";
@@ -124,8 +124,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         get().setUser(user, accessToken);
       } catch (error) {
         const apiError = error as ApiError;
-        // 400 VALIDATION_ERROR (missing refresh token) is expected when no session exists — treat silently
-        if (apiError.statusCode !== 400) {
+        // No session (a signed-out visit) is expected — treat silently. 400 is
+        // what a backend from before the 204 answer sends for the same case.
+        if (apiError.code !== NO_SESSION && apiError.statusCode !== 400) {
           if (import.meta.env.DEV)
             console.warn("[auth] Unexpected error during token refresh:", error);
         }

@@ -10,7 +10,7 @@ import { auditEvent } from "../services/audit.service";
 import { userOnlyAuth } from "../middleware/auth.middleware";
 import { setRefreshTokenCookie, clearRefreshTokenCookie } from "../lib/refresh-cookie";
 import { replyWithSession } from "../lib/session-reply";
-import { NotFoundError, ValidationError } from "../utils/errors";
+import { NotFoundError } from "../utils/errors";
 import {
   changePasswordSchema,
   forgotPasswordSchema,
@@ -160,11 +160,15 @@ export async function authRoutes(fastify: FastifyInstance) {
    * Rate limit: 10 attempts per 15 minutes per IP
    * The refresh token is read from the httpOnly cookie only — it is never
    * accepted from the request body.
+   *
+   * With no refresh cookie there is no session to resume: answer 204 with no
+   * body (nothing is issued). Every signed-out page load makes this call, so
+   * it is an expected outcome, not an error for the browser to log.
    */
   fastify.post("/refresh", refreshOpts, async (request, reply) => {
     const refreshToken = request.cookies.refreshToken;
     if (!refreshToken) {
-      throw new ValidationError("Refresh token required");
+      return reply.status(204).send();
     }
 
     const result = await authFlowService.refresh(refreshToken, requestContext(request));

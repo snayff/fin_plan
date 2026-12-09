@@ -1,57 +1,39 @@
 import { useQueries, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { assetsApiService, type AccountItem } from "../services/assets.service.js";
-import { showError } from "@/lib/toast";
 import { accountTypeSchema } from "@finplan/shared";
 import type { AssetType, AccountType } from "@finplan/shared";
-import { queryKeys, ISA_ALLOWANCE_KEY } from "./queryKeys.js";
-import { invalidateAssetDependents } from "./invalidation.js";
-
-/**
- * Re-exported for existing consumers. Sourced from the central `queryKeys`
- * module; values are unchanged.
- */
-export const ASSETS_QUERY_KEYS = {
-  summary: queryKeys.assets.summary,
-  assetsByType: queryKeys.assets.assetsByType,
-  accountsByType: queryKeys.assets.accountsByType,
-};
+import { queryKeys } from "./queryKeys.js";
+import { assetDependents, accountDependents } from "./invalidation.js";
 
 export function useAssetsSummary() {
   return useQuery({
-    queryKey: ASSETS_QUERY_KEYS.summary,
+    queryKey: queryKeys.assets.summary,
     queryFn: assetsApiService.getSummary,
   });
 }
 
 export function useAssetsByType(type: AssetType, opts: { includeDisposed?: boolean } = {}) {
   return useQuery({
-    queryKey: ASSETS_QUERY_KEYS.assetsByType(type, opts.includeDisposed),
+    queryKey: queryKeys.assets.assetsByType(type, opts.includeDisposed),
     queryFn: () => assetsApiService.listAssetsByType(type, opts),
   });
 }
 
 export function useAccountsByType(type: AccountType, opts: { includeDisposed?: boolean } = {}) {
   return useQuery({
-    queryKey: ASSETS_QUERY_KEYS.accountsByType(type, opts.includeDisposed),
+    queryKey: queryKeys.assets.accountsByType(type, opts.includeDisposed),
     queryFn: () => assetsApiService.listAccountsByType(type, opts),
   });
 }
 
 export function useCreateAsset() {
-  const qc = useQueryClient();
   return useMutation({
     mutationFn: assetsApiService.createAsset,
-    onSuccess: () => {
-      invalidateAssetDependents(qc);
-    },
-    onError: (error: unknown) => {
-      showError(error instanceof Error ? error.message : "Failed to create asset");
-    },
+    meta: { errorMessage: "Failed to create asset", invalidates: assetDependents },
   });
 }
 
 export function useUpdateAsset() {
-  const qc = useQueryClient();
   return useMutation({
     mutationFn: ({
       assetId,
@@ -60,30 +42,18 @@ export function useUpdateAsset() {
       assetId: string;
       data: Parameters<typeof assetsApiService.updateAsset>[1];
     }) => assetsApiService.updateAsset(assetId, data),
-    onSuccess: () => {
-      invalidateAssetDependents(qc);
-    },
-    onError: (error: unknown) => {
-      showError(error instanceof Error ? error.message : "Failed to update asset");
-    },
+    meta: { errorMessage: "Failed to update asset", invalidates: assetDependents },
   });
 }
 
 export function useDeleteAsset() {
-  const qc = useQueryClient();
   return useMutation({
     mutationFn: assetsApiService.deleteAsset,
-    onSuccess: () => {
-      invalidateAssetDependents(qc);
-    },
-    onError: (error: unknown) => {
-      showError(error instanceof Error ? error.message : "Failed to delete asset");
-    },
+    meta: { errorMessage: "Failed to delete asset", invalidates: assetDependents },
   });
 }
 
 export function useRecordAssetBalance() {
-  const qc = useQueryClient();
   return useMutation({
     mutationFn: ({
       assetId,
@@ -92,31 +62,18 @@ export function useRecordAssetBalance() {
       assetId: string;
       data: Parameters<typeof assetsApiService.recordAssetBalance>[1];
     }) => assetsApiService.recordAssetBalance(assetId, data),
-    onSuccess: () => {
-      invalidateAssetDependents(qc);
-    },
-    onError: (error: unknown) => {
-      showError(error instanceof Error ? error.message : "Failed to record balance");
-    },
+    meta: { errorMessage: "Failed to record balance", invalidates: assetDependents },
   });
 }
 
 export function useCreateAccount() {
-  const qc = useQueryClient();
   return useMutation({
     mutationFn: assetsApiService.createAccount,
-    onSuccess: () => {
-      invalidateAssetDependents(qc);
-      void qc.invalidateQueries({ queryKey: ISA_ALLOWANCE_KEY });
-    },
-    onError: (error: unknown) => {
-      showError(error instanceof Error ? error.message : "Failed to create account");
-    },
+    meta: { errorMessage: "Failed to create account", invalidates: accountDependents },
   });
 }
 
 export function useUpdateAccount() {
-  const qc = useQueryClient();
   return useMutation({
     mutationFn: ({
       accountId,
@@ -125,32 +82,18 @@ export function useUpdateAccount() {
       accountId: string;
       data: Parameters<typeof assetsApiService.updateAccount>[1];
     }) => assetsApiService.updateAccount(accountId, data),
-    onSuccess: () => {
-      invalidateAssetDependents(qc);
-      void qc.invalidateQueries({ queryKey: ISA_ALLOWANCE_KEY });
-    },
-    onError: (error: unknown) => {
-      showError(error instanceof Error ? error.message : "Failed to update account");
-    },
+    meta: { errorMessage: "Failed to update account", invalidates: accountDependents },
   });
 }
 
 export function useDeleteAccount() {
-  const qc = useQueryClient();
   return useMutation({
     mutationFn: assetsApiService.deleteAccount,
-    onSuccess: () => {
-      invalidateAssetDependents(qc);
-      void qc.invalidateQueries({ queryKey: ISA_ALLOWANCE_KEY });
-    },
-    onError: (error: unknown) => {
-      showError(error instanceof Error ? error.message : "Failed to delete account");
-    },
+    meta: { errorMessage: "Failed to delete account", invalidates: accountDependents },
   });
 }
 
 export function useRecordAccountBalance() {
-  const qc = useQueryClient();
   return useMutation({
     mutationFn: ({
       accountId,
@@ -159,12 +102,7 @@ export function useRecordAccountBalance() {
       accountId: string;
       data: Parameters<typeof assetsApiService.recordAccountBalance>[1];
     }) => assetsApiService.recordAccountBalance(accountId, data),
-    onSuccess: () => {
-      invalidateAssetDependents(qc);
-    },
-    onError: (error: unknown) => {
-      showError(error instanceof Error ? error.message : "Failed to record balance");
-    },
+    meta: { errorMessage: "Failed to record balance", invalidates: accountDependents },
   });
 }
 
@@ -188,6 +126,11 @@ function bumpLastReviewedAt(
   return snapshots;
 }
 
+/**
+ * Confirming only bumps `lastReviewedAt`: no balance changes, so only the
+ * asset lists (which show review state) are refreshed — not the summary,
+ * forecast or cashflow.
+ */
 export function useConfirmAsset() {
   const qc = useQueryClient();
   return useMutation({
@@ -197,15 +140,12 @@ export function useConfirmAsset() {
       const snapshots = bumpLastReviewedAt(queryKeys.assets.assetsPrefix, qc, id);
       return { snapshots };
     },
-    onError: (error: unknown, _vars, ctx) => {
+    onError: (_error: unknown, _vars, ctx) => {
       if (ctx?.snapshots) {
         for (const { key, data } of ctx.snapshots) qc.setQueryData(key, data);
       }
-      showError(error instanceof Error ? error.message : "Failed to confirm asset");
     },
-    onSettled: () => {
-      invalidateAssetDependents(qc);
-    },
+    meta: { errorMessage: "Failed to confirm asset", invalidates: [queryKeys.assets.assetsPrefix] },
   });
 }
 
@@ -216,7 +156,7 @@ export function useConfirmAsset() {
 export function useAllAccounts(): { data: AccountItem[]; isLoading: boolean } {
   const queries = useQueries({
     queries: accountTypeSchema.options.map((type) => ({
-      queryKey: ASSETS_QUERY_KEYS.accountsByType(type),
+      queryKey: queryKeys.assets.accountsByType(type),
       queryFn: () => assetsApiService.listAccountsByType(type),
     })),
   });
@@ -225,6 +165,7 @@ export function useAllAccounts(): { data: AccountItem[]; isLoading: boolean } {
   return { data, isLoading };
 }
 
+/** Like {@link useConfirmAsset}: refreshes the account lists only. */
 export function useConfirmAccount() {
   const qc = useQueryClient();
   return useMutation({
@@ -234,14 +175,14 @@ export function useConfirmAccount() {
       const snapshots = bumpLastReviewedAt(queryKeys.assets.accountsPrefix, qc, id);
       return { snapshots };
     },
-    onError: (error: unknown, _vars, ctx) => {
+    onError: (_error: unknown, _vars, ctx) => {
       if (ctx?.snapshots) {
         for (const { key, data } of ctx.snapshots) qc.setQueryData(key, data);
       }
-      showError(error instanceof Error ? error.message : "Failed to confirm account");
     },
-    onSettled: () => {
-      invalidateAssetDependents(qc);
+    meta: {
+      errorMessage: "Failed to confirm account",
+      invalidates: [queryKeys.assets.accountsPrefix],
     },
   });
 }

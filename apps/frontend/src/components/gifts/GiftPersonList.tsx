@@ -1,7 +1,6 @@
 import { GhostedListEmpty } from "@/components/ui/GhostedListEmpty";
 import type { GiftPersonRow } from "@finplan/shared";
-import { formatCurrency } from "@/utils/format";
-import { useSettings } from "@/hooks/useSettings";
+import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 
 type Props = {
   people: GiftPersonRow[];
@@ -9,8 +8,7 @@ type Props = {
 };
 
 export function GiftPersonList({ people, onSelect }: Props) {
-  const { data: settings } = useSettings();
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
   const plannedTotal = people.reduce((sum, p) => sum + p.plannedTotal, 0);
 
   if (people.length === 0) {
@@ -37,7 +35,7 @@ export function GiftPersonList({ people, onSelect }: Props) {
             {people.length} {people.length === 1 ? "person" : "people"}
           </span>
           <span className="font-numeric text-sm text-page-accent">
-            {formatCurrency(plannedTotal, showPence)}
+            {formatCurrency(plannedTotal)}
           </span>
         </div>
       </div>
@@ -74,10 +72,10 @@ export function GiftPersonList({ people, onSelect }: Props) {
               </div>
               <div className="text-right">
                 <div className="font-mono text-sm tabular-nums text-foreground">
-                  {formatCurrency(p.plannedTotal, showPence)}
+                  {formatCurrency(p.plannedTotal)}
                 </div>
                 <div className="font-mono text-[11px] tabular-nums text-text-tertiary">
-                  {formatCurrency(p.spentTotal, showPence)} spent
+                  {formatCurrency(p.spentTotal)} spent
                 </div>
               </div>
             </button>

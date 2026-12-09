@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, mock } from "bun:test";
+import { createQueryClient } from "@/lib/queryClient";
 import { renderHook, waitFor, act } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
 
 const settingsService = {
@@ -55,9 +56,10 @@ mock.module("@/stores/authStore", () => ({ useAuthStore }));
 mock.module("@/lib/toast", () => ({ showError: mock(() => {}), showSuccess: mock(() => {}) }));
 
 const hooks = await import("./useSettings");
+const { queryKeys } = await import("./queryKeys");
 
 function makeWrapper() {
-  const qc = new QueryClient({
+  const qc = createQueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return ({ children }: { children: any }) =>
@@ -208,7 +210,7 @@ describe("useSettings mutation hooks", () => {
   });
 
   it("leaving a household purges cached data from other queries", async () => {
-    const qc = new QueryClient({
+    const qc = createQueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
     qc.setQueryData(["waterfall", "summary"], { surplus: 100 });
@@ -223,7 +225,7 @@ describe("useSettings mutation hooks", () => {
   });
 
   it("deleting a household purges cached data from other queries", async () => {
-    const qc = new QueryClient({
+    const qc = createQueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
     qc.setQueryData(["forecast"], { years: [2026] });
@@ -238,7 +240,7 @@ describe("useSettings mutation hooks", () => {
   });
 
   it("still purges caches when the post-delete getCurrentUser fails (#146g)", async () => {
-    const qc = new QueryClient({
+    const qc = createQueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
     qc.setQueryData(["forecast"], { years: [2026] });
@@ -253,10 +255,10 @@ describe("useSettings mutation hooks", () => {
   });
 
   it("useUpdateMemberRole optimistically updates the cached role", async () => {
-    const qc = new QueryClient({
+    const qc = createQueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
-    qc.setQueryData(hooks.SETTINGS_KEYS.household("h1"), {
+    qc.setQueryData(queryKeys.settings.household("h1"), {
       memberProfiles: [{ id: "m1", userId: "u1", name: "Alex", role: "member" }],
     });
     const wrapper = ({ children }: { children: any }) =>

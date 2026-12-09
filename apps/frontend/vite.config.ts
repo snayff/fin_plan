@@ -27,6 +27,14 @@ export default defineConfig({
         // A distinct name for the entry chunk: shared chunks are often named
         // "index" too, and size-limit must measure the entry alone.
         entryFileNames: "assets/entry-[hash].js",
+        // Rollup names a shared chunk after one of its modules, so the chunk
+        // holding zod and the shared schemas changed name whenever a new
+        // module joined it. Name it by what it holds so the size budget in
+        // package.json always finds it; its contents are left to Rollup.
+        chunkFileNames: (chunk) =>
+          chunk.moduleIds.some((id) => id.includes("/node_modules/zod/"))
+            ? "assets/schemas-[hash].js"
+            : "assets/[name]-[hash].js",
         // Two long-lived vendor chunks, matched by package path:
         //  - react: the React runtime and router, needed by every page.
         //  - charts: recharts and the d3 modules it uses, needed only where a

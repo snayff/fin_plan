@@ -1,4 +1,5 @@
 import { describe, it, expect, mock } from "bun:test";
+import { createQueryClient } from "@/lib/queryClient";
 import { renderHook, waitFor, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
@@ -21,7 +22,8 @@ mock.module("@/lib/toast", () => ({
   showSuccess: mock(() => {}),
 }));
 
-const { useUpdateLinkedAccount, CASHFLOW_KEYS } = await import("./useCashflow");
+const { useUpdateLinkedAccount } = await import("./useCashflow");
+const { queryKeys } = await import("./queryKeys");
 
 function makeWrapper(qc: QueryClient) {
   return ({ children }: { children: any }) =>
@@ -30,10 +32,10 @@ function makeWrapper(qc: QueryClient) {
 
 describe("useUpdateLinkedAccount optimistic", () => {
   it("flips isCashflowLinked in cache before the server resolves", async () => {
-    const qc = new QueryClient({
+    const qc = createQueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
-    qc.setQueryData(CASHFLOW_KEYS.linkable, [
+    qc.setQueryData(queryKeys.cashflow.linkable, [
       { id: "a1", name: "Bank", isCashflowLinked: false },
       { id: "a2", name: "Cash", isCashflowLinked: true },
     ]);
@@ -51,7 +53,7 @@ describe("useUpdateLinkedAccount optimistic", () => {
 
     // Cache flipped before mutation resolves
     await waitFor(() => {
-      const data = qc.getQueryData<any[]>(CASHFLOW_KEYS.linkable);
+      const data = qc.getQueryData<any[]>(queryKeys.cashflow.linkable);
       expect(data?.find((a) => a.id === "a1")?.isCashflowLinked).toBe(true);
     });
 
@@ -60,10 +62,10 @@ describe("useUpdateLinkedAccount optimistic", () => {
   });
 
   it("rolls back the cache and shows an error toast when the mutation fails", async () => {
-    const qc = new QueryClient({
+    const qc = createQueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
-    qc.setQueryData(CASHFLOW_KEYS.linkable, [{ id: "a1", name: "Bank", isCashflowLinked: false }]);
+    qc.setQueryData(queryKeys.cashflow.linkable, [{ id: "a1", name: "Bank", isCashflowLinked: false }]);
 
     mockUpdateLinkedAccount.mockRejectedValueOnce(new Error("Server boom"));
     mockShowError.mockClear();
@@ -81,7 +83,7 @@ describe("useUpdateLinkedAccount optimistic", () => {
     });
 
     await waitFor(() => expect(result.current.isError).toBe(true));
-    const data = qc.getQueryData<any[]>(CASHFLOW_KEYS.linkable);
+    const data = qc.getQueryData<any[]>(queryKeys.cashflow.linkable);
     expect(data?.find((a) => a.id === "a1")?.isCashflowLinked).toBe(false);
     expect(mockShowError).toHaveBeenCalledWith("Server boom");
   });

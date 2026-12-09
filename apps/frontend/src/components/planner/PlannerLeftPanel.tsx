@@ -1,7 +1,6 @@
-import { formatCurrency } from "@/utils/format";
-import { useSettings } from "@/hooks/useSettings";
 import { cn } from "@/lib/utils";
 import type { Purchase, PlannerBudget } from "./types";
+import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 
 type ActiveView = "purchases";
 
@@ -22,9 +21,7 @@ export function PlannerLeftPanel({
   const scheduledTotal = purchases
     .filter((p) => p.scheduledThisYear === true && p.status !== "done")
     .reduce((sum: number, p) => sum + (p.estimatedCost ?? 0), 0);
-
-  const { data: settings } = useSettings();
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
   const purchaseBudget = budget?.purchaseBudget ?? 0;
   const purchasesOverBudget = scheduledTotal > purchaseBudget;
 
@@ -34,12 +31,12 @@ export function PlannerLeftPanel({
       <div className="mb-1">
         <div className="flex items-center justify-between px-2 py-1">
           <span className="label-section">Purchases</span>
-          <span className="text-sm font-medium">{formatCurrency(purchaseBudget, showPence)}</span>
+          <span className="text-sm font-medium">{formatCurrency(purchaseBudget)}</span>
         </div>
 
         <div className="flex items-center justify-between px-2 py-0.5 text-sm">
           <span className="text-muted-foreground">Scheduled</span>
-          <span>{formatCurrency(scheduledTotal, showPence)}</span>
+          <span>{formatCurrency(scheduledTotal)}</span>
         </div>
 
         {purchasesOverBudget && (

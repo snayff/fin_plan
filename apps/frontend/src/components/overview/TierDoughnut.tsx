@@ -2,10 +2,9 @@ import { useState, useMemo } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { arc as d3Arc, pie as d3Pie, type PieArcDatum } from "d3-shape";
 import type { SubcategoryTotal } from "@finplan/shared";
-import { formatCurrency } from "@/utils/format";
-import { useSettings } from "@/hooks/useSettings";
 import { generateTierColours } from "@/utils/tierColours";
 import { DoughnutLegend } from "./DoughnutLegend";
+import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 
 interface DrillItem {
   id: string;
@@ -39,8 +38,7 @@ export function TierDoughnut({
   isSnapshot,
 }: TierDoughnutProps) {
   const shouldReduce = useReducedMotion();
-  const { data: settings } = useSettings();
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
   const [view, setView] = useState<ViewState>({ mode: "subcategory" });
 
   const sorted = useMemo(
@@ -133,7 +131,7 @@ export function TierDoughnut({
             fontFamily="'JetBrains Mono', monospace"
             fontWeight={500}
           >
-            {formatCurrency(view.subcategoryTotal, showPence)}
+            {formatCurrency(view.subcategoryTotal)}
           </text>
         </svg>
         <div className="flex flex-col gap-2">
@@ -178,7 +176,7 @@ export function TierDoughnut({
               <motion.path
                 key={sub.id}
                 role="button"
-                aria-label={`${sub.name}: ${formatCurrency(sub.monthlyTotal, showPence)}`}
+                aria-label={`${sub.name}: ${formatCurrency(sub.monthlyTotal)}`}
                 tabIndex={0}
                 d={pathD}
                 fill={colour}
@@ -220,7 +218,7 @@ export function TierDoughnut({
           fontFamily="'JetBrains Mono', monospace"
           fontWeight={500}
         >
-          {formatCurrency(tierTotal, showPence)}
+          {formatCurrency(tierTotal)}
         </text>
       </svg>
       <DoughnutLegend entries={legendEntries} />

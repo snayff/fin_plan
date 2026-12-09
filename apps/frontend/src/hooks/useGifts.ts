@@ -1,36 +1,20 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { giftsApi } from "@/services/gifts.service";
-import { showError } from "@/lib/toast";
 import { queryKeys } from "@/hooks/queryKeys";
-
-/**
- * Re-exported for existing consumers/tests. Sourced from the central
- * `queryKeys` module; values are unchanged.
- */
-export const GIFTS_KEYS = {
-  all: queryKeys.gifts.all,
-  state: queryKeys.gifts.state,
-  person: queryKeys.gifts.person,
-  upcoming: queryKeys.gifts.upcoming,
-  years: queryKeys.gifts.years,
-  configPeople: queryKeys.gifts.configPeople,
-  configEvents: queryKeys.gifts.configEvents,
-  quickAddMatrix: queryKeys.gifts.quickAddMatrix,
-  settings: queryKeys.gifts.settings,
-};
+import { allWaterfallDependents } from "@/hooks/invalidation";
 
 // ─── Queries ──────────────────────────────────────────────────────────────────
 
 export function useGiftsState(year: number) {
   return useQuery({
-    queryKey: GIFTS_KEYS.state(year),
+    queryKey: queryKeys.gifts.state(year),
     queryFn: () => giftsApi.getState(year),
   });
 }
 
 export function useGiftPlannerSettings(options?: { enabled?: boolean }) {
   return useQuery({
-    queryKey: GIFTS_KEYS.settings(),
+    queryKey: queryKeys.gifts.settings,
     queryFn: () => giftsApi.getSettings(),
     enabled: options?.enabled ?? true,
   });
@@ -38,7 +22,7 @@ export function useGiftPlannerSettings(options?: { enabled?: boolean }) {
 
 export function useGiftPerson(id: string, year: number) {
   return useQuery({
-    queryKey: GIFTS_KEYS.person(id, year),
+    queryKey: queryKeys.gifts.person(id, year),
     queryFn: () => giftsApi.getPerson(id, year),
     enabled: !!id,
   });
@@ -46,35 +30,35 @@ export function useGiftPerson(id: string, year: number) {
 
 export function useGiftsUpcoming(year: number) {
   return useQuery({
-    queryKey: GIFTS_KEYS.upcoming(year),
+    queryKey: queryKeys.gifts.upcoming(year),
     queryFn: () => giftsApi.getUpcoming(year),
   });
 }
 
 export function useGiftsYears() {
   return useQuery({
-    queryKey: GIFTS_KEYS.years(),
+    queryKey: queryKeys.gifts.years,
     queryFn: () => giftsApi.listYears(),
   });
 }
 
 export function useConfigPeople(filter: "all" | "household" | "non-household", year: number) {
   return useQuery({
-    queryKey: GIFTS_KEYS.configPeople(filter, year),
+    queryKey: queryKeys.gifts.configPeople(filter, year),
     queryFn: () => giftsApi.listConfigPeople(filter, year),
   });
 }
 
 export function useConfigEvents() {
   return useQuery({
-    queryKey: GIFTS_KEYS.configEvents(),
+    queryKey: queryKeys.gifts.configEvents,
     queryFn: () => giftsApi.listConfigEvents(),
   });
 }
 
 export function useQuickAddMatrix(year: number) {
   return useQuery({
-    queryKey: GIFTS_KEYS.quickAddMatrix(year),
+    queryKey: queryKeys.gifts.quickAddMatrix(year),
     queryFn: () => giftsApi.getQuickAddMatrix(year),
   });
 }
@@ -82,56 +66,50 @@ export function useQuickAddMatrix(year: number) {
 // ─── Person Mutations ─────────────────────────────────────────────────────────
 
 export function useCreateGiftPerson() {
-  const queryClient = useQueryClient();
-
   return useMutation({
     mutationFn: (data: Parameters<typeof giftsApi.createPerson>[0]) => giftsApi.createPerson(data),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.gifts.configPeoplePrefix });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.gifts.statePrefix });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.gifts.quickAddMatrixPrefix });
-      // Adding a person changes the upcoming-gifts view (prefix matches all years).
-      void queryClient.invalidateQueries({ queryKey: queryKeys.gifts.upcomingPrefix });
-    },
-    onError: (error: unknown) => {
-      showError(error instanceof Error ? error.message : "Failed to add person");
+    // Adding a person changes the upcoming-gifts view (prefix matches all years).
+    meta: {
+      errorMessage: "Failed to add person",
+      invalidates: [
+        queryKeys.gifts.configPeoplePrefix,
+        queryKeys.gifts.statePrefix,
+        queryKeys.gifts.quickAddMatrixPrefix,
+        queryKeys.gifts.upcomingPrefix,
+      ],
     },
   });
 }
 
 export function useUpdateGiftPerson() {
-  const queryClient = useQueryClient();
-
   return useMutation({
     mutationFn: ({ id, data }: { id: string; data: Parameters<typeof giftsApi.updatePerson>[1] }) =>
       giftsApi.updatePerson(id, data),
-    onSuccess: (_data, { id }) => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.gifts.configPeoplePrefix });
-      void queryClient.invalidateQueries({ queryKey: [...queryKeys.gifts.personPrefix, id] });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.gifts.statePrefix });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.gifts.quickAddMatrixPrefix });
-      // Renaming a person updates how they appear in the upcoming-gifts view.
-      void queryClient.invalidateQueries({ queryKey: queryKeys.gifts.upcomingPrefix });
-    },
-    onError: (error: unknown) => {
-      showError(error instanceof Error ? error.message : "Failed to update person");
+    // Renaming a person updates how they appear in every gifts view.
+    meta: {
+      errorMessage: "Failed to update person",
+      invalidates: [
+        queryKeys.gifts.configPeoplePrefix,
+        queryKeys.gifts.personPrefix,
+        queryKeys.gifts.statePrefix,
+        queryKeys.gifts.quickAddMatrixPrefix,
+        queryKeys.gifts.upcomingPrefix,
+      ],
     },
   });
 }
 
 export function useDeleteGiftPerson() {
-  const queryClient = useQueryClient();
-
   return useMutation({
     mutationFn: (id: string) => giftsApi.deletePerson(id),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.gifts.configPeoplePrefix });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.gifts.statePrefix });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.gifts.quickAddMatrixPrefix });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.gifts.upcomingPrefix });
-    },
-    onError: (error: unknown) => {
-      showError(error instanceof Error ? error.message : "Failed to delete person");
+    meta: {
+      errorMessage: "Failed to delete person",
+      invalidates: [
+        queryKeys.gifts.configPeoplePrefix,
+        queryKeys.gifts.statePrefix,
+        queryKeys.gifts.quickAddMatrixPrefix,
+        queryKeys.gifts.upcomingPrefix,
+      ],
     },
   });
 }
@@ -139,52 +117,46 @@ export function useDeleteGiftPerson() {
 // ─── Event Mutations ──────────────────────────────────────────────────────────
 
 export function useCreateGiftEvent() {
-  const queryClient = useQueryClient();
-
   return useMutation({
     mutationFn: (data: Parameters<typeof giftsApi.createEvent>[0]) => giftsApi.createEvent(data),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: GIFTS_KEYS.configEvents() });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.gifts.statePrefix });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.gifts.quickAddMatrixPrefix });
-    },
-    onError: (error: unknown) => {
-      showError(error instanceof Error ? error.message : "Failed to add event");
+    meta: {
+      errorMessage: "Failed to add event",
+      invalidates: [
+        queryKeys.gifts.configEvents,
+        queryKeys.gifts.statePrefix,
+        queryKeys.gifts.quickAddMatrixPrefix,
+      ],
     },
   });
 }
 
 export function useUpdateGiftEvent() {
-  const queryClient = useQueryClient();
-
   return useMutation({
     mutationFn: ({ id, data }: { id: string; data: Parameters<typeof giftsApi.updateEvent>[1] }) =>
       giftsApi.updateEvent(id, data),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: GIFTS_KEYS.configEvents() });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.gifts.statePrefix });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.gifts.quickAddMatrixPrefix });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.gifts.upcomingPrefix });
-    },
-    onError: (error: unknown) => {
-      showError(error instanceof Error ? error.message : "Failed to update event");
+    meta: {
+      errorMessage: "Failed to update event",
+      invalidates: [
+        queryKeys.gifts.configEvents,
+        queryKeys.gifts.statePrefix,
+        queryKeys.gifts.quickAddMatrixPrefix,
+        queryKeys.gifts.upcomingPrefix,
+      ],
     },
   });
 }
 
 export function useDeleteGiftEvent() {
-  const queryClient = useQueryClient();
-
   return useMutation({
     mutationFn: (id: string) => giftsApi.deleteEvent(id),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: GIFTS_KEYS.configEvents() });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.gifts.statePrefix });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.gifts.quickAddMatrixPrefix });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.gifts.upcomingPrefix });
-    },
-    onError: (error: unknown) => {
-      showError(error instanceof Error ? error.message : "Failed to delete event");
+    meta: {
+      errorMessage: "Failed to delete event",
+      invalidates: [
+        queryKeys.gifts.configEvents,
+        queryKeys.gifts.statePrefix,
+        queryKeys.gifts.quickAddMatrixPrefix,
+        queryKeys.gifts.upcomingPrefix,
+      ],
     },
   });
 }
@@ -215,7 +187,7 @@ export function useUpsertAllocation() {
       data: Parameters<typeof giftsApi.upsertAllocation>[3];
     }) => giftsApi.upsertAllocation(personId, eventId, year, data),
     onMutate: async ({ personId, eventId, year, data }) => {
-      const matrixKey = GIFTS_KEYS.quickAddMatrix(year);
+      const matrixKey = queryKeys.gifts.quickAddMatrix(year);
       await queryClient.cancelQueries({ queryKey: matrixKey });
       const snapshot = queryClient.getQueryData<QuickAddMatrix>(matrixKey);
       // Only patch the matrix when `planned` is actually changing — a spent-only or
@@ -238,34 +210,32 @@ export function useUpsertAllocation() {
       }
       return { snapshot, year };
     },
-    onError: (error: unknown, _vars, ctx) => {
+    onError: (_error: unknown, _vars, ctx) => {
       if (ctx?.snapshot && ctx.year !== undefined) {
-        queryClient.setQueryData(GIFTS_KEYS.quickAddMatrix(ctx.year), ctx.snapshot);
+        queryClient.setQueryData(queryKeys.gifts.quickAddMatrix(ctx.year), ctx.snapshot);
       }
-      showError(error instanceof Error ? error.message : "Failed to update allocation");
     },
+    meta: { errorMessage: "Failed to update allocation" },
     onSettled: (_data, _err, { personId, year }) => {
-      void queryClient.invalidateQueries({ queryKey: GIFTS_KEYS.state(year) });
-      void queryClient.invalidateQueries({ queryKey: GIFTS_KEYS.quickAddMatrix(year) });
-      void queryClient.invalidateQueries({ queryKey: GIFTS_KEYS.person(personId, year) });
-      void queryClient.invalidateQueries({ queryKey: GIFTS_KEYS.upcoming(year) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.gifts.state(year) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.gifts.quickAddMatrix(year) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.gifts.person(personId, year) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.gifts.upcoming(year) });
     },
   });
 }
 
 export function useBulkUpsertAllocations() {
-  const queryClient = useQueryClient();
-
   return useMutation({
     mutationFn: (data: Parameters<typeof giftsApi.bulkUpsert>[0]) => giftsApi.bulkUpsert(data),
-    onError: (error: unknown) => {
-      showError(error instanceof Error ? error.message : "Failed to update allocations");
-    },
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.gifts.statePrefix });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.gifts.quickAddMatrixPrefix });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.gifts.personPrefix });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.gifts.upcomingPrefix });
+    meta: {
+      errorMessage: "Failed to update allocations",
+      invalidates: [
+        queryKeys.gifts.statePrefix,
+        queryKeys.gifts.quickAddMatrixPrefix,
+        queryKeys.gifts.personPrefix,
+        queryKeys.gifts.upcomingPrefix,
+      ],
     },
   });
 }
@@ -284,17 +254,12 @@ export function useSetGiftBudget() {
       data: Parameters<typeof giftsApi.setBudget>[1];
     }) => giftsApi.setBudget(year, data),
     onSuccess: (_data, { year }) => {
-      void queryClient.invalidateQueries({ queryKey: GIFTS_KEYS.state(year) });
-      void queryClient.invalidateQueries({ queryKey: GIFTS_KEYS.quickAddMatrix(year) });
-      // Gift budget feeds the discretionary waterfall; refresh dependent caches.
-      void queryClient.invalidateQueries({ queryKey: queryKeys.waterfall.summary });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.waterfall.financialSummary });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.forecast.all });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.cashflow.shortfall });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.gifts.state(year) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.gifts.quickAddMatrix(year) });
     },
-    onError: (error: unknown) => {
-      showError(error instanceof Error ? error.message : "Failed to update budget");
-    },
+    // The gift budget feeds a synced discretionary item, so the waterfall and
+    // everything derived from it are stale.
+    meta: { errorMessage: "Failed to update budget", invalidates: allWaterfallDependents },
   });
 }
 
@@ -304,7 +269,7 @@ export function useSetGiftMode() {
   return useMutation({
     mutationFn: (data: Parameters<typeof giftsApi.setMode>[0]) => giftsApi.setMode(data),
     onMutate: async (data) => {
-      const settingsKey = GIFTS_KEYS.settings();
+      const settingsKey = queryKeys.gifts.settings;
       await queryClient.cancelQueries({ queryKey: settingsKey });
       const snapshot = queryClient.getQueryData<{ mode?: string }>(settingsKey);
       if (snapshot) {
@@ -315,21 +280,20 @@ export function useSetGiftMode() {
       }
       return { snapshot };
     },
-    onError: (error: unknown, _vars, ctx) => {
+    onError: (_error: unknown, _vars, ctx) => {
       if (ctx?.snapshot) {
-        queryClient.setQueryData(GIFTS_KEYS.settings(), ctx.snapshot);
+        queryClient.setQueryData(queryKeys.gifts.settings, ctx.snapshot);
       }
-      showError(error instanceof Error ? error.message : "Failed to change mode");
     },
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: GIFTS_KEYS.settings() });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.gifts.statePrefix });
-      void queryClient.invalidateQueries({ queryKey: GIFTS_KEYS.years() });
-      // Mode (synced vs manual) changes how gifts feed discretionary spend.
-      void queryClient.invalidateQueries({ queryKey: queryKeys.waterfall.summary });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.waterfall.financialSummary });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.forecast.all });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.cashflow.shortfall });
+    // Mode (synced vs manual) changes how gifts feed discretionary spend.
+    meta: {
+      errorMessage: "Failed to change mode",
+      invalidates: [
+        queryKeys.gifts.settings,
+        queryKeys.gifts.statePrefix,
+        queryKeys.gifts.years,
+        ...allWaterfallDependents,
+      ],
     },
   });
 }
@@ -342,11 +306,9 @@ export function useDismissRollover() {
   return useMutation({
     mutationFn: (year: number) => giftsApi.dismissRollover(year),
     onSuccess: (_data, year) => {
-      void queryClient.invalidateQueries({ queryKey: GIFTS_KEYS.state(year) });
-      void queryClient.invalidateQueries({ queryKey: GIFTS_KEYS.settings() });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.gifts.state(year) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.gifts.settings });
     },
-    onError: (error: unknown) => {
-      showError(error instanceof Error ? error.message : "Failed to dismiss rollover");
-    },
+    meta: { errorMessage: "Failed to dismiss rollover" },
   });
 }

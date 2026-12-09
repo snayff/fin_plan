@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import ItemRow from "./ItemRow";
 import ItemAccordion from "./ItemAccordion";
 import ItemForm from "./ItemForm";
-import { isStale } from "./formatAmount";
+import { isStale } from "@/utils/dates";
 import { useTierUpdateItem, useConfirmWaterfallItem, type TierItemRow } from "@/hooks/useWaterfall";
 import type { TierConfig, TierKey } from "./tierConfig";
 
@@ -62,7 +62,7 @@ export default function ItemAreaRow({
   const isEditing = !managedBy && editingItemId === item.id;
   const updateItem = useTierUpdateItem(tier, item.id);
   const confirmItem = useConfirmWaterfallItem(tier, item.id);
-  const stale = isStale(item.lastReviewedAt, now, stalenessMonths);
+  const stale = isStale(item.lastReviewedAt, stalenessMonths, now);
 
   return (
     <ItemRow

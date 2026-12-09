@@ -74,7 +74,7 @@
     },
     {
       "name": "Shared schemas chunk — zod (gzip)",
-      "path": "dist/assets/common.schemas-*.js",
+      "path": "dist/assets/schemas-*.js",
       "gzip": true,
       "limit": "15 KB"
     },

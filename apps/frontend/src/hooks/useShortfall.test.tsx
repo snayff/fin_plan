@@ -1,6 +1,7 @@
 import { describe, it, expect } from "bun:test";
+import { createQueryClient } from "@/lib/queryClient";
 import { renderHook, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import type { CashflowShortfall } from "@finplan/shared";
 import { server } from "@/test/msw/server";
@@ -8,7 +9,7 @@ import { mockRoute } from "@/test/msw/contract";
 import { useShortfall, useTierShortfall } from "./useShortfall";
 
 function wrapper() {
-  const client = new QueryClient({
+  const client = createQueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });
   return function W({ children }: { children: ReactNode }) {

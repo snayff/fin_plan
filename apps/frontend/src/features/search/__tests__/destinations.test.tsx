@@ -8,9 +8,10 @@
  * here until it has a check below, so a destination can't ship unwired.
  */
 import { describe, it, expect, afterEach } from "bun:test";
+import { createQueryClient } from "@/lib/queryClient";
 import type { ReactElement } from "react";
 import { render, screen, waitFor, cleanup } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { SearchResultKindEnum, type SearchResult, type SearchResultKind } from "@finplan/shared";
 import { server } from "@/test/msw/server";
@@ -180,7 +181,7 @@ const PAGES: Record<string, () => ReactElement> = {
 function openAt(route: string, params: Record<string, string>) {
   const page = PAGES[route];
   if (!page) throw new Error(`No destination page registered for ${route}`);
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const qc = createQueryClient({ defaultOptions: { queries: { retry: false } } });
   const search = new URLSearchParams(params).toString();
   render(
     <QueryClientProvider client={qc}>

@@ -4,16 +4,16 @@ import { useNavigate } from "react-router-dom";
 import { committedTotal, SETTINGS_DEFAULTS } from "@finplan/shared";
 import type { WaterfallSummary } from "@finplan/shared";
 import { usePrefersReducedMotion } from "@/utils/motion";
-import { formatCurrency } from "@/utils/format";
 import { AnimatedCurrency } from "@/components/common/AnimatedCurrency";
 import { cn } from "@/lib/utils";
-import { isStale } from "@/utils/staleness";
+import { isStale } from "@/utils/dates";
 import { StalenessIndicator } from "@/components/common/StalenessIndicator";
 import { GlossaryTermMarker } from "@/components/help/GlossaryTermMarker";
 import { useSettings, getStalenessMonths } from "@/hooks/useSettings";
 import { WaterfallConnector } from "@/components/overview/WaterfallConnector";
 import { ShortfallBadge } from "@/components/common/ShortfallBadge";
 import { useTierShortfall } from "@/hooks/useShortfall";
+import { useFormatCurrency, useShowPence } from "@/hooks/useFormatCurrency";
 
 interface WaterfallLeftPanelProps {
   summary: WaterfallSummary;
@@ -127,7 +127,8 @@ export function WaterfallLeftPanel({
 
   const committedShortfall = useTierShortfall("committed", { isSnapshot });
   const discretionaryShortfall = useTierShortfall("discretionary", { isSnapshot });
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
+  const showPence = useShowPence();
   const incomeThreshold = getStalenessMonths(settings, "income_source");
   const committedThreshold = getStalenessMonths(settings, "committed_item");
   const discretionaryThreshold = getStalenessMonths(settings, "discretionary_item");
@@ -201,7 +202,7 @@ export function WaterfallLeftPanel({
                     />
                   )}
                 </div>
-                <span className={AMOUNT_CLASS}>{formatCurrency(sub.monthlyTotal, showPence)}</span>
+                <span className={AMOUNT_CLASS}>{formatCurrency(sub.monthlyTotal)}</span>
               </div>
             );
           })}
@@ -258,7 +259,7 @@ export function WaterfallLeftPanel({
                     />
                   )}
                 </div>
-                <span className={AMOUNT_CLASS}>{formatCurrency(sub.monthlyTotal, showPence)}</span>
+                <span className={AMOUNT_CLASS}>{formatCurrency(sub.monthlyTotal)}</span>
               </div>
             );
           })}
@@ -270,7 +271,7 @@ export function WaterfallLeftPanel({
             >
               <GlossaryTermMarker entryId="amortised">incl. yearly ÷12</GlossaryTermMarker>
               <span className={AMOUNT_CLASS}>
-                {formatCurrency(committed.monthlyAvg12, showPence)}
+                {formatCurrency(committed.monthlyAvg12)}
               </span>
             </div>
           )}
@@ -329,7 +330,7 @@ export function WaterfallLeftPanel({
                     />
                   )}
                 </div>
-                <span className={AMOUNT_CLASS}>{formatCurrency(sub.monthlyTotal, showPence)}</span>
+                <span className={AMOUNT_CLASS}>{formatCurrency(sub.monthlyTotal)}</span>
               </div>
             );
           })}

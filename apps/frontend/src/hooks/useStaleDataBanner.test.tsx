@@ -1,4 +1,5 @@
 import { describe, it, expect } from "bun:test";
+import { createQueryClient } from "@/lib/queryClient";
 import { renderHook, act, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
@@ -10,7 +11,7 @@ import { useStaleDataBanner } from "./useStaleDataBanner";
 // real QueryClient so the cache-subscription behaviour is exercised end-to-end.
 
 function makeClient() {
-  return new QueryClient({
+  return createQueryClient({
     defaultOptions: {
       queries: { retry: false, gcTime: 0 },
       mutations: { retry: false },

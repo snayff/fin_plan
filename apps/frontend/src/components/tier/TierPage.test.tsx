@@ -1,6 +1,7 @@
 import { describe, it, expect, mock } from "bun:test";
+import { createQueryClient } from "@/lib/queryClient";
 import { act, render, screen } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import TierPage from "./TierPage";
 import type { TierKey } from "./tierConfig";
 import type { TierShortfallResult } from "@/hooks/useShortfall";
@@ -61,7 +62,7 @@ mock.module("@/hooks/useShortfall", () => ({
 
 function renderTierPage(searchParams = new URLSearchParams(), tier: TierKey = "committed") {
   _searchParams = searchParams;
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const qc = createQueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
       <TierPage tier={tier} />

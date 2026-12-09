@@ -1,12 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { getIsaAllowance } from "@/services/assets.service";
-import { ISA_ALLOWANCE_KEY } from "./queryKeys.js";
-
-export { ISA_ALLOWANCE_KEY };
+import { queryKeys } from "./queryKeys.js";
 
 export function useIsaAllowance() {
   return useQuery({
-    queryKey: ISA_ALLOWANCE_KEY,
+    queryKey: queryKeys.isaAllowance,
     queryFn: getIsaAllowance,
     staleTime: 60 * 1000,
   });

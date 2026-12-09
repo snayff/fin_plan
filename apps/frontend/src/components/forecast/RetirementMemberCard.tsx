@@ -1,7 +1,6 @@
 import { NavLink } from "react-router-dom";
-import { formatCurrency } from "@/utils/format";
-import { useSettings } from "@/hooks/useSettings";
 import type { RetirementMemberProjection } from "@finplan/shared";
+import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 
 interface RetirementMemberCardProps {
   member: RetirementMemberProjection;
@@ -15,8 +14,7 @@ const BREAKDOWN_COLOURS = {
 } as const;
 
 export function RetirementMemberCard({ member, horizonEndYear }: RetirementMemberCardProps) {
-  const { data: settings } = useSettings();
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
 
   const last = member.series[member.series.length - 1];
   const statPoint =
@@ -53,7 +51,7 @@ export function RetirementMemberCard({ member, horizonEndYear }: RetirementMembe
       ) : (
         <>
           <p className="font-numeric text-2xl font-semibold text-text-primary tabular-nums">
-            {formatCurrency(total, showPence)}
+            {formatCurrency(total)}
           </p>
           <div className="flex items-center gap-4 flex-wrap">
             {(
@@ -71,7 +69,7 @@ export function RetirementMemberCard({ member, horizonEndYear }: RetirementMembe
                 <span className="text-xs text-text-tertiary">{label}</span>
                 {statPoint && (
                   <span className="font-numeric text-xs text-text-secondary tabular-nums">
-                    {formatCurrency(statPoint[key], showPence)}
+                    {formatCurrency(statPoint[key])}
                   </span>
                 )}
               </div>

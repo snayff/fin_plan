@@ -17,7 +17,7 @@ Two CI gates run on every PR against `stage`, and on pushes to `stage` and `prod
 | Entry JS             | `dist/assets/entry-*.js`, gzip        | 62.5 KB             | 66 KB  |
 | React vendor chunk   | `dist/assets/react-*.js`, gzip        | 60.3 KB             | 64 KB  |
 | Charts vendor chunk  | `dist/assets/charts-*.js`, gzip       | 84.9 KB             | 90 KB  |
-| Shared schemas (zod) | `dist/assets/common.schemas-*.js`, gzip | 13.7 KB           | 15 KB  |
+| Shared schemas (zod) | `dist/assets/schemas-*.js`, gzip | 14.2 KB           | 15 KB  |
 | CSS                  | `dist/assets/*.css`, gzip             | 13.6 KB             | 15 KB  |
 | Self-hosted fonts    | `dist/assets/*.woff2`, as served      | 84.6 KB             | 90 KB  |
 
@@ -40,7 +40,7 @@ The limits are the measured sizes plus about 5–7% headroom. They are ceilings,
 ### How first load is kept small
 
 - **Every page is lazy.** `src/pageModules.ts` holds a dynamic import per page; `App.tsx` wraps each in `React.lazy`.
-- **Two vendor chunks.** `manualChunks` in `vite.config.ts` puts the React runtime and router in `react`, and recharts with the d3 modules it uses in `charts`. Everything else is left to Rollup, so it ships with the page that uses it. `onlyExplicitManualChunks` stops Rollup from moving the dependencies of a manual chunk into it (it used to pull `clsx` into `charts`, which put the whole chart chunk on every page). zod and the shared schemas stay in their own `common.schemas` chunk.
+- **Two vendor chunks.** `manualChunks` in `vite.config.ts` puts the React runtime and router in `react`, and recharts with the d3 modules it uses in `charts`. Everything else is left to Rollup, so it ships with the page that uses it. `onlyExplicitManualChunks` stops Rollup from moving the dependencies of a manual chunk into it (it used to pull `clsx` into `charts`, which put the whole chart chunk on every page). zod and the shared schemas stay in their own shared chunk, which `chunkFileNames` always names `schemas` (Rollup would otherwise name it after whichever module it picks, so the name drifted as modules joined it).
 - **No chart library for small charts.** The overview and tier sparklines (`SummarySparkline.tsx`) are plain SVG with a hand-written monotone curve. The Overview doughnut uses `d3-shape` only. The Overview item panel lazy-loads `HistoryChart`, the one recharts user on that page.
 - **The search palette loads on first open.** `Layout.tsx` lazy-loads `SearchPalette` (cmdk, the search hooks and the help-content matcher) the first time it is opened.
 - **Self-hosted fonts.** The three typefaces are subset variable woff2 files in `src/assets/fonts/` (see its README), declared in `src/index.css` with `font-display: swap`. `index.html` preloads the three upright faces; the italic face loads only when italic text appears.

@@ -1061,6 +1061,9 @@ describe("giftsService — audit logging for person CRUD", () => {
 
 describe("giftsService.bulkUpsertAllocations — audit summary", () => {
   const ctx = { householdId: "hh-1", actorId: "user-1", actorName: "Alice" };
+  // Prior years are read-only, so write to the current one (a fixed year here
+  // would start failing on 1 January).
+  const year = new Date().getFullYear();
 
   beforeEach(() => {
     prismaMock.auditLog.create.mockResolvedValue({} as any);
@@ -1078,15 +1081,15 @@ describe("giftsService.bulkUpsertAllocations — audit summary", () => {
     // First cell: no existing allocation (new)
     // Second cell: existing allocation (update)
     prismaMock.giftAllocation.findMany.mockResolvedValue([
-      { giftPersonId: "gp-2", giftEventId: "ge-1", year: 2026 }, // gp-2 exists, so it's an update
+      { giftPersonId: "gp-2", giftEventId: "ge-1", year }, // gp-2 exists, so it's an update
     ] as any);
 
     await giftsService.bulkUpsertAllocations(
       "hh-1",
       {
         cells: [
-          { personId: "gp-1", eventId: "ge-1", year: 2026, planned: 20 },
-          { personId: "gp-2", eventId: "ge-1", year: 2026, planned: 15 },
+          { personId: "gp-1", eventId: "ge-1", year, planned: 20 },
+          { personId: "gp-2", eventId: "ge-1", year, planned: 15 },
         ],
       },
       ctx

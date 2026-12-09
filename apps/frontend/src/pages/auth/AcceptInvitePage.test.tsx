@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "bun:test";
+import { createQueryClient } from "@/lib/queryClient";
 import { screen, waitFor } from "@testing-library/react";
 import { Route, Routes } from "react-router-dom";
 import { QueryClient } from "@tanstack/react-query";
@@ -59,7 +60,7 @@ describe("AcceptInvitePage", () => {
 
   it("drops previously cached query data after a logged-in user joins a household", async () => {
     setAuthenticated();
-    const qc = new QueryClient({
+    const qc = createQueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
     qc.setQueryData(["accounts"], [{ id: "ac1", name: "Old household account" }]);

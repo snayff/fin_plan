@@ -1,14 +1,12 @@
 import { OverBudgetSignal } from "./OverBudgetSignal";
 import { GlossaryTermMarker } from "@/components/help/GlossaryTermMarker";
-import { formatCurrency } from "@/utils/format";
-import { useSettings } from "@/hooks/useSettings";
 import type { GiftBudgetSummary } from "@finplan/shared";
+import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 
 type Props = { budget: GiftBudgetSummary; readOnly: boolean };
 
 export function GiftsBudgetSummary({ budget }: Props) {
-  const { data: settings } = useSettings();
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
   return (
     <div className="space-y-3 px-4 py-4">
       <div>
@@ -19,7 +17,7 @@ export function GiftsBudgetSummary({ budget }: Props) {
           data-testid="gifts-budget-annual"
           className="font-mono text-2xl tabular-nums text-foreground"
         >
-          {formatCurrency(budget.annualBudget, showPence)}
+          {formatCurrency(budget.annualBudget)}
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3">
@@ -31,7 +29,7 @@ export function GiftsBudgetSummary({ budget }: Props) {
             data-testid="gifts-budget-planned"
             className="font-mono text-base tabular-nums text-foreground/65"
           >
-            {formatCurrency(budget.planned, showPence)}
+            {formatCurrency(budget.planned)}
           </div>
         </div>
         <div>
@@ -42,7 +40,7 @@ export function GiftsBudgetSummary({ budget }: Props) {
             data-testid="gifts-budget-spent"
             className="font-mono text-base tabular-nums text-foreground/65"
           >
-            {formatCurrency(budget.spent, showPence)}
+            {formatCurrency(budget.spent)}
           </div>
         </div>
       </div>
