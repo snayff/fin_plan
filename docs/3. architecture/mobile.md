@@ -22,8 +22,6 @@ Anchor #6 codifies finplan as "desktop-first; mobile is a scoped viewer". This d
 - Goals, Gifts — config-heavy
 - Help — long-form reading
 
-The search palette still marks Household Settings as desktop-only (`features/search/actions.ts`), although the page renders on mobile. The hamburger nav does not.
-
 ---
 
 ## Layout breakpoint
@@ -69,7 +67,7 @@ Desktop ignores the prop and always renders both panels.
 
 ## Modal pattern: `ResponsiveDialog`
 
-All form modals use the shared wrapper:
+All form modals use the shared wrapper. `components/ui/Modal.tsx` packages it (title, description, focus returned to the opener on close), so prefer `Modal` for a new form modal; confirmations use `ConfirmDialog`:
 
 ```tsx
 import { Dialog, DialogTitle } from "@/components/ui/dialog";
@@ -182,4 +180,3 @@ Lighthouse runs in CI in mobile-simulated mode with Performance and Accessibilit
 - `WaterfallTierTable` two-line stacked mobile layout deferred — the component lives only in `FullWaterfallPage`, which is soft-blocked on mobile.
 - `SubcategoriesSection` drag-to-reorder has no mobile-specific treatment. It now renders on mobile, because Household Settings is responsive.
 - `SnapshotTimeline` is not mounted on any page at present, so its scrub interaction has no mobile treatment.
-- The search palette still badges Household Settings as desktop-only (see Scope).

@@ -26,6 +26,7 @@ import {
 } from "@/hooks/useSubcategorySettings";
 import { SubcategoryRow } from "./SubcategoryRow";
 import { ReassignmentPrompt } from "./ReassignmentPrompt";
+import { countLabel } from "@/utils/format";
 import { ResetConfirmationModal } from "./ResetConfirmationModal";
 import { SettingsSection } from "./SettingsSection";
 import { GlossaryTermMarker } from "@/components/help/GlossaryTermMarker";
@@ -433,8 +434,14 @@ export function SubcategoriesSection() {
       {pendingRemoval && (
         <ReassignmentPrompt
           isOpen={true}
-          subcategoryName={pendingRemoval.sub.name}
-          itemCount={itemCounts[pendingRemoval.sub.id!] ?? 0}
+          message={
+            <>
+              <strong>{pendingRemoval.sub.name}</strong> has{" "}
+              {countLabel(itemCounts[pendingRemoval.sub.id!] ?? 0, "item")}. Choose where to move them
+              before removing this subcategory.
+            </>
+          }
+          pickerLabel="Select destination..."
           destinations={reassignmentDestinations}
           onConfirm={handleReassignmentConfirm}
           onCancel={() => setPendingRemoval(null)}

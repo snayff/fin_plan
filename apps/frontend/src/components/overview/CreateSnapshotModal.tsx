@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
+import Modal from "@/components/ui/Modal";
 import { useCreateSnapshot } from "@/hooks/useSettings";
 
 interface CreateSnapshotModalProps {
@@ -32,50 +33,38 @@ export function CreateSnapshotModal({ onClose, onCreated }: CreateSnapshotModalP
   }
 
   return (
-    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- TODO(a11y): backdrop click-to-close; refactor to use Dialog component
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
-      onClick={onClose}
-    >
-      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- stopPropagation on modal content */}
-      <div
-        className="bg-background rounded-lg border shadow-lg p-6 w-full max-w-sm space-y-4"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <h2 className="text-base font-semibold">Save snapshot</h2>
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <div className="space-y-1">
-            <label className="text-sm font-medium" htmlFor="snapshot-name">
-              Name
-            </label>
-            <input
-              id="snapshot-name"
-              aria-label="Snapshot name"
-              className="w-full rounded border px-3 py-1.5 text-sm bg-background focus:outline-none focus:border-primary"
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value);
-                setDuplicateError(false);
-              }}
-              autoFocus
-              required
-            />
-            {duplicateError && (
-              <p className="text-xs text-destructive">
-                A snapshot with this name already exists — choose a different name.
-              </p>
-            )}
-          </div>
-          <div className="flex gap-2">
-            <Button type="submit" size="sm" disabled={createSnapshot.isPending}>
-              {createSnapshot.isPending ? "Saving…" : "Save"}
-            </Button>
-            <Button type="button" size="sm" variant="ghost" onClick={onClose}>
-              Cancel
-            </Button>
-          </div>
-        </form>
-      </div>
-    </div>
+    <Modal isOpen onClose={onClose} title="Save snapshot" className="max-w-sm">
+      <form onSubmit={handleSubmit} className="space-y-3">
+        <div className="space-y-1">
+          <label id="snapshot-name-label" className="text-sm font-medium" htmlFor="snapshot-name">
+            Name
+          </label>
+          <input
+            id="snapshot-name"
+            aria-labelledby="snapshot-name-label"
+            className="w-full rounded border px-3 py-1.5 text-sm bg-background focus:outline-none focus:border-primary"
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value);
+              setDuplicateError(false);
+            }}
+            required
+          />
+          {duplicateError && (
+            <p className="text-xs text-destructive">
+              A snapshot with this name already exists — choose a different name.
+            </p>
+          )}
+        </div>
+        <div className="flex gap-2">
+          <Button type="submit" size="sm" disabled={createSnapshot.isPending}>
+            {createSnapshot.isPending ? "Saving…" : "Save"}
+          </Button>
+          <Button type="button" size="sm" variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+        </div>
+      </form>
+    </Modal>
   );
 }
