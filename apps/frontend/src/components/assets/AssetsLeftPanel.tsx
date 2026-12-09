@@ -2,14 +2,13 @@ import { ACCOUNT_TYPE_LABELS, ASSET_TYPE_LABELS } from "@finplan/shared";
 import type { AssetType, AccountType } from "@finplan/shared";
 import type { AssetsSummary } from "../../services/assets.service.js";
 import { PageHeader } from "@/components/common/PageHeader";
-import { formatCurrency } from "@/utils/format";
-import { useSettings } from "@/hooks/useSettings";
 import {
   ASSET_TYPES,
   ACCOUNT_TYPES,
   isSameSelection,
   type AssetsSelection,
 } from "./assetsSelection";
+import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 
 interface Props {
   summary: AssetsSummary | undefined;
@@ -19,8 +18,7 @@ interface Props {
 }
 
 export function AssetsLeftPanel({ summary, selected, onSelect, staleCountByType = {} }: Props) {
-  const { data: settings } = useSettings();
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
   // The Assets page total reflects ALL holdings shown in the list (pensions
   // included). `summary.grandTotal` now means net worth EXCLUDING pensions (#164)
   // — used by the Overview/Forecast — so we sum the displayed type rows here to
@@ -64,7 +62,7 @@ export function AssetsLeftPanel({ summary, selected, onSelect, staleCountByType 
                 )}
               </div>
               <span className="relative z-10 font-numeric text-xs text-foreground/50">
-                {formatCurrency(total, showPence)}
+                {formatCurrency(total)}
               </span>
             </button>
           );
@@ -99,7 +97,7 @@ export function AssetsLeftPanel({ summary, selected, onSelect, staleCountByType 
                 )}
               </div>
               <span className="relative z-10 font-numeric text-xs text-foreground/50">
-                {formatCurrency(total, showPence)}
+                {formatCurrency(total)}
               </span>
             </button>
           );
@@ -110,7 +108,7 @@ export function AssetsLeftPanel({ summary, selected, onSelect, staleCountByType 
       <div className="border-t border-foreground/10 px-4 py-3 flex justify-between text-sm">
         <span className="text-foreground/50">Total</span>
         <span className="font-numeric font-semibold text-page-accent">
-          {formatCurrency(grandTotal, showPence)}
+          {formatCurrency(grandTotal)}
         </span>
       </div>
     </div>

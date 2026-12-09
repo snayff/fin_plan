@@ -18,12 +18,16 @@ const waterfallServiceMock = {
   getCommitted: mock((_householdId: string, _id: string) => Promise.resolve(null as unknown)),
   getDiscretionary: mock((_householdId: string, _id: string) => Promise.resolve(null as unknown)),
   createIncome: mock(() => Promise.resolve(null)),
-  updateIncome: mock(() => Promise.resolve(null)),
+  updateIncome: mock((_householdId: string, _id: string, _data: unknown, _ctx?: unknown) =>
+    Promise.resolve(null)
+  ),
   deleteIncome: mock(() => Promise.resolve()),
   confirmIncome: mock(() => Promise.resolve(null)),
   listCommitted: mock(() => Promise.resolve([])),
   createCommitted: mock(() => Promise.resolve(null)),
-  updateCommitted: mock(() => Promise.resolve(null)),
+  updateCommitted: mock((_householdId: string, _id: string, _data: unknown, _ctx?: unknown) =>
+    Promise.resolve(null)
+  ),
   deleteCommitted: mock(() => Promise.resolve()),
   confirmCommitted: mock(() => Promise.resolve(null)),
   listYearly: mock(() => Promise.resolve([])),
@@ -33,7 +37,9 @@ const waterfallServiceMock = {
   confirmYearly: mock(() => Promise.resolve(null)),
   listDiscretionary: mock(() => Promise.resolve([])),
   createDiscretionary: mock(() => Promise.resolve(null)),
-  updateDiscretionary: mock(() => Promise.resolve(null)),
+  updateDiscretionary: mock((_householdId: string, _id: string, _data: unknown, _ctx?: unknown) =>
+    Promise.resolve(null)
+  ),
   deleteDiscretionary: mock(() => Promise.resolve()),
   confirmDiscretionary: mock(() => Promise.resolve(null)),
   listSavings: mock(() => Promise.resolve([])),
@@ -43,7 +49,7 @@ const waterfallServiceMock = {
   confirmSavings: mock(() => Promise.resolve(null)),
   getHistory: mock(() => Promise.resolve([])),
   confirmBatch: mock(() => Promise.resolve()),
-  deleteAll: mock(() => Promise.resolve()),
+  deleteAll: mock((_householdId: string, _ctx: unknown) => Promise.resolve()),
   listItemPeriods: mock(() => Promise.resolve([])),
   createItemPeriod: mock(() => Promise.resolve({ id: "p1", amount: 0 })),
   updateItemPeriod: mock(() => Promise.resolve({ id: "p1" })),
@@ -52,8 +58,6 @@ const waterfallServiceMock = {
 
 const snapshotServiceMock = {
   ensureJan1Snapshot: mock(() => Promise.resolve()),
-  ensureTodayAutoSnapshot: mock(() => Promise.resolve()),
-  refreshTodayAutoSnapshotInBackground: mock((_householdId: string, _log: unknown) => {}),
   ensureBaselineSnapshot: mock(() => Promise.resolve()),
   getFinancialSummary: mock(() =>
     Promise.resolve({
@@ -257,7 +261,6 @@ beforeEach(() => {
   waterfallServiceMock.deleteAll.mockResolvedValue(undefined);
 
   snapshotServiceMock.ensureJan1Snapshot.mockResolvedValue(undefined as any);
-  snapshotServiceMock.ensureTodayAutoSnapshot.mockResolvedValue(undefined as any);
   snapshotServiceMock.ensureBaselineSnapshot.mockResolvedValue(undefined as any);
   snapshotServiceMock.getFinancialSummary.mockResolvedValue({
     current: { netWorth: null, income: 5000, committed: 1300, discretionary: 800, surplus: 2900 },
@@ -794,29 +797,6 @@ describe("GET /api/waterfall/financial-summary", () => {
     expect(body.current).toBeDefined();
     expect(body.sparklines).toBeDefined();
     expect(snapshotServiceMock.getFinancialSummary.mock.calls.length).toBeGreaterThan(0);
-  });
-});
-
-describe("POST /api/waterfall/income — auto-snapshot hook", () => {
-  it("refreshes today's auto-snapshot, with the request logger, after a successful mutation", async () => {
-    snapshotServiceMock.refreshTodayAutoSnapshotInBackground.mockClear();
-    waterfallServiceMock.createIncome.mockResolvedValue(mockIncomeSource as any);
-    await app.inject({
-      method: "POST",
-      url: "/api/waterfall/income",
-      headers: { authorization: "Bearer valid-token" },
-      payload: {
-        name: "Salary",
-        amount: 5000,
-        frequency: "monthly",
-        subcategoryId: "sub-1",
-        dueDate: "2026-01-01",
-      },
-    });
-    await new Promise((r) => setTimeout(r, 0));
-    const call = snapshotServiceMock.refreshTodayAutoSnapshotInBackground.mock.calls[0];
-    expect(call).toBeDefined();
-    expect(typeof (call![1] as { error?: unknown }).error).toBe("function");
   });
 });
 

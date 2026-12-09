@@ -17,9 +17,8 @@ import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import GhostAddButton from "@/components/tier/GhostAddButton";
 import { SkeletonLoader } from "@/components/common/SkeletonLoader";
 import { PanelError } from "@/components/common/PanelError";
-import { formatCurrency } from "@/utils/format";
-import { useSettings } from "@/hooks/useSettings";
 import type { GiftDateType, CreateGiftEventInput } from "@finplan/shared";
+import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 
 const MONTHS = [
   { value: "1", label: "January" },
@@ -53,8 +52,7 @@ type Props = {
 type AddForm = "person" | "event" | null;
 
 export function QuickAddPanel({ year, readOnly, onDirtyChange }: Props) {
-  const { data: settings } = useSettings();
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
   const matrix = useQuickAddMatrix(year);
   const bulk = useBulkUpsertAllocations();
   const setBudgetMutation = useSetGiftBudget();
@@ -507,7 +505,7 @@ export function QuickAddPanel({ year, readOnly, onDirtyChange }: Props) {
                       </td>
                     ))}
                     <td className="border-b border-foreground/5 border-l border-foreground/10 bg-foreground/[0.04] px-2.5 py-3 text-right font-mono text-xs tabular-nums text-foreground">
-                      {rowTotal(p.id) > 0 ? formatCurrency(rowTotal(p.id), showPence) : "—"}
+                      {rowTotal(p.id) > 0 ? formatCurrency(rowTotal(p.id)) : "—"}
                     </td>
                   </tr>
                 ))}
@@ -522,11 +520,11 @@ export function QuickAddPanel({ year, readOnly, onDirtyChange }: Props) {
                       key={e.id}
                       className="bg-foreground/[0.04] px-2.5 py-3 text-right font-mono text-xs tabular-nums text-foreground/65 border-t border-foreground/10"
                     >
-                      {colTotal(e.id) > 0 ? formatCurrency(colTotal(e.id), showPence) : "—"}
+                      {colTotal(e.id) > 0 ? formatCurrency(colTotal(e.id)) : "—"}
                     </td>
                   ))}
                   <td className="bg-foreground/[0.04] px-2.5 py-3 text-right font-mono text-xs font-semibold tabular-nums text-foreground border-t border-foreground/10 border-l border-foreground/10">
-                    {grandTotal > 0 ? formatCurrency(grandTotal, showPence) : "—"}
+                    {grandTotal > 0 ? formatCurrency(grandTotal) : "—"}
                   </td>
                 </tr>
               </tfoot>
@@ -562,13 +560,13 @@ export function QuickAddPanel({ year, readOnly, onDirtyChange }: Props) {
             <div className="flex flex-col gap-0.5">
               <span className="label-chart">Currently allocated</span>
               <span className="font-mono text-[15px] font-semibold tabular-nums text-foreground">
-                {formatCurrency(allocated, showPence)}
+                {formatCurrency(allocated)}
               </span>
             </div>
             <div className="flex flex-col gap-0.5">
               <span className="label-chart">Remaining</span>
               <span className="font-mono text-[15px] font-semibold tabular-nums text-foreground">
-                {formatCurrency(remaining, showPence)}
+                {formatCurrency(remaining)}
               </span>
             </div>
           </div>

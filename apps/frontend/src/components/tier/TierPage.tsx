@@ -21,6 +21,7 @@ import { useUrlSelection } from "@/hooks/useUrlSelection";
 import { TIER_CONFIGS, type TierKey } from "./tierConfig";
 import { useFocusParam } from "@/features/search/useFocusParam";
 import { useAddParam } from "@/features/search/useAddParam";
+import { useShowPence } from "@/hooks/useFormatCurrency";
 
 interface TierPageProps {
   tier: TierKey;
@@ -49,7 +50,7 @@ export default function TierPage({ tier }: TierPageProps) {
   } = useTierItems(tier);
   const { data: members } = useHouseholdMembers();
   const { data: settings } = useSettings();
-  const showPence = settings?.showPence ?? false;
+  const showPence = useShowPence();
   const TIER_STALENESS: Record<TierKey, StalenessItemType> = {
     income: "income_source",
     committed: "committed_item",

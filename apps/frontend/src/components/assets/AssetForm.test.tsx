@@ -61,7 +61,7 @@ describe("AssetForm — save payload", () => {
   });
 
   it("omits initialValue in edit mode and passes null growth when blank", () => {
-    const onSave = mock(() => {});
+    const onSave = mock((_payload: unknown) => {});
     renderForm({ onSave, mode: "edit", initialName: "Old Car" });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     const payload = onSave.mock.calls[0]![0] as Record<string, unknown>;
@@ -83,7 +83,7 @@ describe("AssetForm — equity value", () => {
   });
 
   it("sends currentValue only when the valuation was changed", () => {
-    const onSave = mock(() => {});
+    const onSave = mock((_payload: unknown) => {});
     renderForm({ onSave, mode: "edit", initialName: "Flat", initialCurrentValue: 120000 });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(onSave.mock.calls[0]![0]).not.toHaveProperty("currentValue");

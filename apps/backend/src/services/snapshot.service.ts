@@ -16,8 +16,7 @@ import type { CreateSnapshotInput, RenameSnapshotInput, FinancialSummary } from 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 // Upper bound on auto-snapshots pulled for the financial-summary sparklines.
-// Auto-snapshots accrue ~1/day, so ~2 years of history is a generous window
-// while keeping the (potentially large) JSON `data` blob read bounded.
+// At most one auto-snapshot is written per day, so ~2 years of history.
 const SPARKLINE_SNAPSHOT_LIMIT = 730;
 
 /**
@@ -37,11 +36,6 @@ function committedMonthly(committed: { monthlyTotal?: number; monthlyAvg12?: num
 
 type Point = { date: string; value: number };
 
-/** The slice of a logger the background refresh needs (Fastify's request.log fits). */
-export interface SnapshotErrorLogger {
-  error: (obj: object, msg: string) => void;
-}
-
 /**
  * Append a point, rounded with toGBP (the one rounding rule for every value
  * the financial summary returns). A second point for the same date replaces
@@ -54,25 +48,46 @@ function pushPoint(series: Point[], date: string, value: number): void {
   else series.push(point);
 }
 
-async function buildSnapshotData(householdId: string): Promise<object> {
+type WaterfallSummary = Awaited<ReturnType<typeof waterfallService.getWaterfallSummary>>;
+
+/** The five totals a snapshot stores in its own columns, for the sparklines. */
+export interface SnapshotTotals {
+  income: number;
+  committed: number;
+  discretionary: number;
+  surplus: number;
+  assetsTotal: number;
+}
+
+/**
+ * A snapshot row's content: the full payload (kept for the snapshot view) and
+ * the totals the sparklines read, taken from the same figures so the two
+ * cannot disagree.
+ */
+function snapshotContent(summary: WaterfallSummary, assetsTotal: number) {
+  const totals: SnapshotTotals = {
+    income: summary.income.total,
+    committed: committedMonthly(summary.committed),
+    discretionary: summary.discretionary.total,
+    surplus: summary.surplus.amount,
+    assetsTotal,
+  };
+  return { data: { ...summary, assetsTotal } as object, ...totals };
+}
+
+async function buildSnapshotContent(householdId: string) {
   const [waterfall, assets] = await Promise.all([
     waterfallService.getWaterfallSummary(householdId),
     assetsService.getSummary(householdId),
   ]);
-  return { ...waterfall, assetsTotal: assets.grandTotal };
+  return snapshotContent(waterfall, assets.grandTotal);
 }
 
+/** A stored point's totals; null where an old payload lacked the figure. */
+type StoredTotals = { [K in keyof SnapshotTotals]: number | null } & { createdAt: Date };
+
 // Snapshots must be in chronological order.
-function buildTierSeries(snapshots: Array<{ data: unknown; createdAt: Date }>) {
-  // The persisted snapshot payload is stored as JSON; model the fields this
-  // series reads as an optional nested shape rather than `any`.
-  type SnapshotData = {
-    income?: { total?: number };
-    committed?: { monthlyTotal?: number; monthlyAvg12?: number };
-    discretionary?: { total?: number };
-    surplus?: { amount?: number };
-    assetsTotal?: number;
-  };
+function buildTierSeries(snapshots: StoredTotals[]) {
   const income: Point[] = [];
   const committed: Point[] = [];
   const discretionary: Point[] = [];
@@ -80,13 +95,12 @@ function buildTierSeries(snapshots: Array<{ data: unknown; createdAt: Date }>) {
   const netWorth: Point[] = [];
 
   for (const snap of snapshots) {
-    const d = (snap.data ?? {}) as SnapshotData;
     const date = utcDateKey(snap.createdAt);
-    if (d.income?.total !== undefined) pushPoint(income, date, d.income.total);
-    if (d.committed !== undefined) pushPoint(committed, date, committedMonthly(d.committed));
-    if (d.discretionary?.total !== undefined) pushPoint(discretionary, date, d.discretionary.total);
-    if (d.surplus?.amount !== undefined) pushPoint(surplus, date, d.surplus.amount);
-    if (typeof d.assetsTotal === "number") pushPoint(netWorth, date, d.assetsTotal);
+    if (snap.income !== null) pushPoint(income, date, snap.income);
+    if (snap.committed !== null) pushPoint(committed, date, snap.committed);
+    if (snap.discretionary !== null) pushPoint(discretionary, date, snap.discretionary);
+    if (snap.surplus !== null) pushPoint(surplus, date, snap.surplus);
+    if (snap.assetsTotal !== null) pushPoint(netWorth, date, snap.assetsTotal);
   }
 
   return { income, committed, discretionary, surplus, netWorth };
@@ -122,7 +136,7 @@ export const snapshotService = {
   },
 
   async createSnapshot(householdId: string, input: CreateSnapshotInput, ctx: ActorCtx) {
-    const data = await buildSnapshotData(householdId);
+    const content = await buildSnapshotContent(householdId);
     try {
       return await audited({
         db: prisma,
@@ -133,7 +147,7 @@ export const snapshotService = {
         beforeFetch: async () => null,
         mutation: (tx) =>
           tx.snapshot.create({
-            data: { householdId, name: input.name, isAuto: false, data: data as object },
+            data: { householdId, name: input.name, isAuto: false, ...content },
           }),
       });
     } catch (err: unknown) {
@@ -201,13 +215,12 @@ export const snapshotService = {
       where: { householdId_name: { householdId, name: autoName } },
     });
     if (!exists) {
-      const data = await buildSnapshotData(householdId);
-      // upsert, not create: two first loads of the year can race here, and the
-      // loser must not fail its request on the unique name.
-      await prisma.snapshot.upsert({
-        where: { householdId_name: { householdId, name: autoName } },
-        create: { householdId, name: autoName, isAuto: true, data: data as object },
-        update: {},
+      const content = await buildSnapshotContent(householdId);
+      // Two first loads of the year can race here; skipDuplicates makes the
+      // loser's insert a no-op instead of a unique-name failure.
+      await prisma.snapshot.createMany({
+        data: [{ householdId, name: autoName, isAuto: true, ...content }],
+        skipDuplicates: true,
       });
     }
   },
@@ -215,55 +228,67 @@ export const snapshotService = {
   async ensureBaselineSnapshot(householdId: string) {
     const count = await prisma.snapshot.count({ where: { householdId, isAuto: true } });
     if (count > 0) return;
-    const data = await buildSnapshotData(householdId);
-    await prisma.snapshot.upsert({
-      where: { householdId_name: { householdId, name: "auto:init" } },
-      create: { householdId, name: "auto:init", isAuto: true, data: data as object },
-      update: {},
-    });
-  },
-
-  async ensureTodayAutoSnapshot(householdId: string, now: Date = new Date()) {
-    const name = `auto:${utcDateKey(now)}`;
-    const data = await buildSnapshotData(householdId);
-    await prisma.snapshot.upsert({
-      where: { householdId_name: { householdId, name } },
-      create: { householdId, name, isAuto: true, data: data as object },
-      update: { data: data as object },
+    const content = await buildSnapshotContent(householdId);
+    await prisma.snapshot.createMany({
+      data: [{ householdId, name: "auto:init", isAuto: true, ...content }],
+      skipDuplicates: true,
     });
   },
 
   /**
-   * Refresh today's auto-snapshot without holding up the caller, for use
-   * after a response has been sent. A failure cannot reach the client by
-   * then, so it is logged rather than dropped.
+   * The Overview's headline figures and sparklines. Each sparkline is the
+   * stored daily history plus a point for today from the live figures, so
+   * every change shows at once, whichever part of the plan it touched.
+   *
+   * History is written here, at most once per household per day: the first
+   * load of a day stores the live figures as that day's auto-snapshot. Nothing
+   * else writes a daily snapshot, so mutations never rebuild one.
    */
-  refreshTodayAutoSnapshotInBackground(householdId: string, log: SnapshotErrorLogger): void {
-    this.ensureTodayAutoSnapshot(householdId).catch((err: unknown) => {
-      log.error({ err, householdId }, "Failed to refresh today's auto-snapshot");
-    });
-  },
-
-  async getFinancialSummary(householdId: string): Promise<FinancialSummary> {
+  async getFinancialSummary(
+    householdId: string,
+    now: Date = new Date()
+  ): Promise<FinancialSummary> {
     const [summary, assets, autoSnapshotsDesc] = await Promise.all([
       waterfallService.getWaterfallSummary(householdId),
       assetsService.getSummary(householdId),
-      // Sparklines only need a bounded, recent window of auto-snapshots. Auto-
-      // snapshots accrue roughly one per day, so cap at ~2 years to keep the
-      // blob read bounded regardless of household age. Fetch most-recent-first
-      // so the cap keeps the newest points, then reverse for chronological order.
+      // A bounded window of the newest auto-snapshots, reading only the
+      // totals columns (never the payload). Newest first so the cap keeps the
+      // latest points; reversed below for chronological order.
       prisma.snapshot.findMany({
         where: { householdId, isAuto: true },
         orderBy: { createdAt: "desc" },
         take: SPARKLINE_SNAPSHOT_LIMIT,
-        select: { data: true, createdAt: true },
+        select: {
+          createdAt: true,
+          income: true,
+          committed: true,
+          discretionary: true,
+          surplus: true,
+          assetsTotal: true,
+        },
       }),
     ]);
 
+    const today = utcDateKey(now);
+    const newest = autoSnapshotsDesc[0];
+    if (!newest || utcDateKey(newest.createdAt) !== today) {
+      // skipDuplicates: two first loads of the day can race on the name.
+      await prisma.snapshot.createMany({
+        data: [
+          {
+            householdId,
+            name: `auto:${today}`,
+            isAuto: true,
+            createdAt: now,
+            ...snapshotContent(summary, assets.grandTotal),
+          },
+        ],
+        skipDuplicates: true,
+      });
+    }
+
     const netWorth: number | null = assets.grandTotal > 0 ? toGBP(assets.grandTotal) : null;
-    const autoSnapshots = [...autoSnapshotsDesc].reverse();
-    const tierSeries = buildTierSeries(autoSnapshots);
-    const today = utcDateKey(new Date());
+    const tierSeries = buildTierSeries([...autoSnapshotsDesc].reverse());
 
     const current = {
       netWorth,

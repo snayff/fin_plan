@@ -1,9 +1,8 @@
 import type { ReactNode } from "react";
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
-import { formatCurrency } from "@/utils/format";
-import { useSettings } from "@/hooks/useSettings";
 import { usePrefersReducedMotion } from "@/utils/motion";
 import type { AccountBalancePoint } from "@finplan/shared";
+import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 
 interface AccountAccumulationChartProps {
   label: string;
@@ -21,8 +20,7 @@ export function AccountAccumulationChart({
   emptyMessage,
 }: AccountAccumulationChartProps) {
   const prefersReducedMotion = usePrefersReducedMotion();
-  const { data: settings } = useSettings();
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
   const allZero = data.every((d) => d.balance === 0);
   const noContribs = !monthlyContributions || monthlyContributions === 0;
   const isEmpty = data.length < 2 || (allZero && noContribs);
@@ -63,7 +61,7 @@ export function AccountAccumulationChart({
                 width={48}
               />
               <Tooltip
-                formatter={(value: number) => [formatCurrency(value, showPence), "Balance"]}
+                formatter={(value: number) => [formatCurrency(value), "Balance"]}
                 contentStyle={{
                   background: "#141b2e",
                   border: "1px solid #222c45",
@@ -90,19 +88,19 @@ export function AccountAccumulationChart({
           <div>
             <span className="text-xs text-text-tertiary">Today</span>
             <p className="font-numeric text-sm text-text-primary tabular-nums">
-              {formatCurrency(first.balance, showPence)}
+              {formatCurrency(first.balance)}
             </p>
           </div>
           <div>
             <span className="text-xs text-text-tertiary">Projected ({last.year})</span>
             <p className="font-numeric text-sm text-text-primary tabular-nums">
-              {formatCurrency(last.balance, showPence)}
+              {formatCurrency(last.balance)}
             </p>
           </div>
           {monthlyContributions != null && monthlyContributions > 0 && (
             <div className="ml-auto">
               <span className="font-numeric text-xs text-page-accent/70 tabular-nums">
-                +{formatCurrency(monthlyContributions, showPence)}/mo
+                +{formatCurrency(monthlyContributions)}/mo
               </span>
             </div>
           )}

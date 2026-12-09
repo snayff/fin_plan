@@ -3,8 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { formatCurrency } from "@/utils/format";
-import { isStale } from "@/utils/staleness";
+import { isStale } from "@/utils/dates";
 import { useSettings, getStalenessMonths, type StalenessItemType } from "@/hooks/useSettings";
 import { useCreateSnapshot } from "@/hooks/useSettings";
 import { waterfallService } from "@/services/waterfall.service";
@@ -26,6 +25,9 @@ import {
 } from "@/hooks/useReviewSession";
 import { useWaterfallSummary } from "@/hooks/useWaterfall";
 import { useQueryClient } from "@tanstack/react-query";
+import { queryKeys } from "@/hooks/queryKeys";
+import { waterfallDependents } from "@/hooks/invalidation";
+import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 
 const STEPS = ["Income", "Monthly Bills", "Yearly Bills", "Discretionary", "Summary"];
 
@@ -61,8 +63,7 @@ function ItemCard({
   onConfirm,
   onUpdate,
 }: ItemCardProps) {
-  const { data: settings } = useSettings();
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
   const [editing, setEditing] = useState(false);
   const [editValue, setEditValue] = useState(String(amount));
   const stale = isStale(lastReviewedAt, thresholdMonths);
@@ -87,8 +88,8 @@ function ItemCard({
           <p className="text-sm font-medium">{name}</p>
           <p className="text-xs text-muted-foreground">
             {_type === "yearly"
-              ? `${formatCurrency(amount, showPence)}/yr · ${formatCurrency(amount / 12, showPence)}/mo`
-              : formatCurrency(amount, showPence)}
+              ? `${formatCurrency(amount)}/yr · ${formatCurrency(amount / 12)}/mo`
+              : formatCurrency(amount)}
           </p>
           {stale && <p className="text-xs text-attention">Stale</p>}
         </div>
@@ -178,7 +179,7 @@ export function ReviewWizard({ onClose }: ReviewWizardProps) {
   const deleteSession = useDeleteReviewSession();
   const createSnapshot = useCreateSnapshot();
   const { data: settings } = useSettings();
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
   const { data: summary } = useWaterfallSummary();
   const queryClient = useQueryClient();
 
@@ -321,7 +322,7 @@ export function ReviewWizard({ onClose }: ReviewWizardProps) {
       };
       setUpdatedItems(newUpdated);
       updateSession.mutate({ updatedItems: newUpdated });
-      void queryClient.invalidateQueries({ queryKey: ["waterfall", "summary"] });
+      for (const queryKey of waterfallDependents) void queryClient.invalidateQueries({ queryKey });
     } catch {
       toast.error("Couldn't save change — try again");
     }
@@ -371,8 +372,8 @@ export function ReviewWizard({ onClose }: ReviewWizardProps) {
     try {
       await createSnapshot.mutateAsync(snapshotName);
       deleteSession.mutate();
-      void queryClient.invalidateQueries({ queryKey: ["waterfall", "summary"] });
-      void queryClient.invalidateQueries({ queryKey: ["snapshots"] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.waterfall.summary });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.settings.snapshots });
       toast.success("Review complete — you've saved a snapshot");
       onClose();
     } catch (err: unknown) {
@@ -525,7 +526,7 @@ export function ReviewWizard({ onClose }: ReviewWizardProps) {
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">Current surplus</span>
                       <span className="font-medium">
-                        {formatCurrency(summary.surplus.amount, showPence)}
+                        {formatCurrency(summary.surplus.amount)}
                       </span>
                     </div>
                   )}
@@ -542,8 +543,8 @@ export function ReviewWizard({ onClose }: ReviewWizardProps) {
                       <div key={id} className="flex justify-between text-sm text-muted-foreground">
                         <span>{change.name}</span>
                         <span>
-                          {formatCurrency(change.from, showPence)} →{" "}
-                          {formatCurrency(change.to, showPence)}
+                          {formatCurrency(change.from)} →{" "}
+                          {formatCurrency(change.to)}
                         </span>
                       </div>
                     ))}

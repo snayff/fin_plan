@@ -1,6 +1,7 @@
 import { describe, it, expect, mock } from "bun:test";
-import { render, screen } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createQueryClient } from "@/lib/queryClient";
+import { act, render, screen } from "@testing-library/react";
+import { QueryClientProvider } from "@tanstack/react-query";
 import TierPage from "./TierPage";
 import type { TierKey } from "./tierConfig";
 import type { TierShortfallResult } from "@/hooks/useShortfall";
@@ -61,7 +62,7 @@ mock.module("@/hooks/useShortfall", () => ({
 
 function renderTierPage(searchParams = new URLSearchParams(), tier: TierKey = "committed") {
   _searchParams = searchParams;
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const qc = createQueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
       <TierPage tier={tier} />
@@ -99,8 +100,8 @@ describe("TierPage", () => {
     _subcategoriesData = undefined; // query pending
     try {
       renderTierPage(new URLSearchParams("subcategory=sub-utilities"));
-      // Allow the validate-effect a chance to run.
-      await new Promise((r) => setTimeout(r, 50));
+      // Flush any pending effects so the validate-effect has had its chance to run.
+      await act(async () => {});
       // The invalid-value clear effect must NOT fire while data is pending,
       // so setSearchParams is never called to strip the param.
       expect(setSpy).not.toHaveBeenCalled();

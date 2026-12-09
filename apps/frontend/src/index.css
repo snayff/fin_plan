@@ -1,5 +1,39 @@
-/* Three-font system: Outfit (headings), Nunito Sans (body), JetBrains Mono (numbers) */
-@import url("https://fonts.googleapis.com/css2?family=Outfit:wght@700;800&family=Nunito+Sans:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500;600&display=swap");
+/* Three-font system: Outfit (headings), Nunito Sans (body), JetBrains Mono (numbers).
+   Self-hosted, subset variable fonts (src/assets/fonts/README.md). The weight
+   ranges match the weights the app has always loaded; the browser clamps any
+   other weight into the range. index.html preloads the three normal faces. */
+@font-face {
+  font-family: "Outfit";
+  font-style: normal;
+  font-weight: 700 800;
+  font-display: swap;
+  src: url("./assets/fonts/outfit-latin-wght.woff2") format("woff2");
+  unicode-range: U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+2122, U+2190-2193, U+2212, U+2215, U+FFFD;
+}
+@font-face {
+  font-family: "Nunito Sans";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("./assets/fonts/nunito-sans-latin-wght.woff2") format("woff2");
+  unicode-range: U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+2122, U+2190-2193, U+2212, U+2215, U+FFFD;
+}
+@font-face {
+  font-family: "Nunito Sans";
+  font-style: italic;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("./assets/fonts/nunito-sans-latin-wght-italic.woff2") format("woff2");
+  unicode-range: U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+2122, U+2190-2193, U+2212, U+2215, U+FFFD;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("./assets/fonts/jetbrains-mono-latin-wght.woff2") format("woff2");
+  unicode-range: U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+2122, U+2190-2193, U+2212, U+2215, U+FFFD;
+}
 
 @tailwind base;
 @tailwind components;

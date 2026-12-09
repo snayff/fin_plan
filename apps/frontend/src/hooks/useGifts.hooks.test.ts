@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, mock } from "bun:test";
+import { createQueryClient } from "@/lib/queryClient";
 import { renderHook, waitFor, act } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
 
 const api = {
@@ -33,9 +34,10 @@ mock.module("@/services/gifts.service", () => ({ giftsApi: api }));
 mock.module("@/lib/toast", () => ({ showError: mock(() => {}), showSuccess: mock(() => {}) }));
 
 const hooks = await import("./useGifts");
+const { queryKeys } = await import("./queryKeys");
 
 function makeWrapper() {
-  const qc = new QueryClient({
+  const qc = createQueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return ({ children }: { children: any }) =>
@@ -124,10 +126,10 @@ describe("useGifts person/event mutations", () => {
 
 describe("useGifts allocation/budget/mode/rollover mutations", () => {
   it("useUpsertAllocation optimistically updates the matrix then calls the API", async () => {
-    const qc = new QueryClient({
+    const qc = createQueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
-    qc.setQueryData(hooks.GIFTS_KEYS.quickAddMatrix(2026), {
+    qc.setQueryData(queryKeys.gifts.quickAddMatrix(2026), {
       people: [],
       events: [],
       allocations: [{ personId: "p1", eventId: "e1", planned: 10 }],
@@ -138,7 +140,7 @@ describe("useGifts allocation/budget/mode/rollover mutations", () => {
     const { result } = renderHook(() => hooks.useUpsertAllocation(), { wrapper });
     await run(result, { personId: "p1", eventId: "e1", year: 2026, data: { planned: 25 } });
     expect(api.upsertAllocation).toHaveBeenCalledWith("p1", "e1", 2026, { planned: 25 });
-    const matrix = qc.getQueryData<any>(hooks.GIFTS_KEYS.quickAddMatrix(2026));
+    const matrix = qc.getQueryData<any>(queryKeys.gifts.quickAddMatrix(2026));
     expect(matrix.budget.currentPlanned).toBe(25);
   });
 
@@ -157,7 +159,7 @@ describe("useGifts allocation/budget/mode/rollover mutations", () => {
   });
 
   it("useSetGiftBudget invalidates waterfall/forecast/cashflow caches (#142)", async () => {
-    const qc = new QueryClient({
+    const qc = createQueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
     const spy = mock(qc.invalidateQueries.bind(qc));
@@ -174,10 +176,10 @@ describe("useGifts allocation/budget/mode/rollover mutations", () => {
   });
 
   it("useSetGiftMode invalidates waterfall/forecast/cashflow caches (#142)", async () => {
-    const qc = new QueryClient({
+    const qc = createQueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
-    qc.setQueryData(hooks.GIFTS_KEYS.settings(), { mode: "synced" });
+    qc.setQueryData(queryKeys.gifts.settings, { mode: "synced" });
     const spy = mock(qc.invalidateQueries.bind(qc));
     qc.invalidateQueries = spy as typeof qc.invalidateQueries;
     const wrapper = ({ children }: { children: any }) =>
@@ -192,7 +194,7 @@ describe("useGifts allocation/budget/mode/rollover mutations", () => {
   });
 
   it("useCreateGiftPerson and useUpdateGiftPerson invalidate the upcoming view (#146c)", async () => {
-    const qc = new QueryClient({
+    const qc = createQueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
     const spy = mock(qc.invalidateQueries.bind(qc));
@@ -210,10 +212,10 @@ describe("useGifts allocation/budget/mode/rollover mutations", () => {
   });
 
   it("useSetGiftMode optimistically updates settings then calls the API", async () => {
-    const qc = new QueryClient({
+    const qc = createQueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
-    qc.setQueryData(hooks.GIFTS_KEYS.settings(), { mode: "synced" });
+    qc.setQueryData(queryKeys.gifts.settings, { mode: "synced" });
     const wrapper = ({ children }: { children: any }) =>
       createElement(QueryClientProvider, { client: qc }, children);
     const { result } = renderHook(() => hooks.useSetGiftMode(), { wrapper });
@@ -228,7 +230,7 @@ describe("useGifts allocation/budget/mode/rollover mutations", () => {
   });
 
   it("rolls back the matrix and toasts when an allocation upsert fails", async () => {
-    const qc = new QueryClient({
+    const qc = createQueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
     const original = {
@@ -237,7 +239,7 @@ describe("useGifts allocation/budget/mode/rollover mutations", () => {
       allocations: [{ personId: "p1", eventId: "e1", planned: 10 }],
       budget: { annual: 100, currentPlanned: 10 },
     };
-    qc.setQueryData(hooks.GIFTS_KEYS.quickAddMatrix(2026), original);
+    qc.setQueryData(queryKeys.gifts.quickAddMatrix(2026), original);
     const wrapper = ({ children }: { children: any }) =>
       createElement(QueryClientProvider, { client: qc }, children);
     api.upsertAllocation.mockRejectedValueOnce(new Error("nope"));
@@ -247,7 +249,7 @@ describe("useGifts allocation/budget/mode/rollover mutations", () => {
         .mutateAsync({ personId: "p1", eventId: "e1", year: 2026, data: { planned: 99 } })
         .catch(() => {});
     });
-    const matrix = qc.getQueryData<any>(hooks.GIFTS_KEYS.quickAddMatrix(2026));
+    const matrix = qc.getQueryData<any>(queryKeys.gifts.quickAddMatrix(2026));
     expect(matrix.budget.currentPlanned).toBe(10); // rolled back
   });
 });

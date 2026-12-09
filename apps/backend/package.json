@@ -11,7 +11,7 @@
     "test:coverage": "bun scripts/run-tests.ts --coverage",
     "test:file": "bun test --preload ./src/test/setup.ts",
     "lint": "eslint src/ --max-warnings 0",
-    "type-check": "tsc --noEmit",
+    "type-check": "tsc -p tsconfig.test.json",
     "db:migrate": "prisma migrate dev",
     "db:seed": "bun src/db/seed.ts",
     "db:studio": "prisma studio",
@@ -45,7 +45,6 @@
     "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "bun-types": "^1.4.4",
-    "chokidar": "^5.0.0",
     "nodemon": "^3.1.14",
     "prisma": "^7.10.1",
     "typescript": "^5.9.3"

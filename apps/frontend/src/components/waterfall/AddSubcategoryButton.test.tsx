@@ -27,7 +27,6 @@ describe("AddSubcategoryButton", () => {
     const input = screen.getByPlaceholderText(/new subcategory/i) as HTMLInputElement;
     fireEvent.change(input, { target: { value: "Housing" } });
     fireEvent.keyDown(input, { key: "Enter" });
-    await new Promise((r) => setTimeout(r, 50));
-    expect(screen.getByText(/already exists/i)).toBeInTheDocument();
+    expect(await screen.findByText(/already exists/i)).toBeInTheDocument();
   });
 });

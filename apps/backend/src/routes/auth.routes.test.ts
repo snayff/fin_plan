@@ -101,6 +101,7 @@ const mockRefreshResponse = {
   expiresAt: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
   sessionExpiresAt: new Date(Date.now() + 25 * 24 * 60 * 60 * 1000),
   userId: "user-1",
+  user: { id: "user-1", email: "test@test.com", name: "Test User" },
 };
 
 /**
@@ -472,6 +473,9 @@ describe("POST /api/auth/refresh", () => {
 
     expect(response.statusCode).toBe(200);
     expect(response.json().accessToken).toBe("new-token");
+    // The user rides along so a cold start needs no separate GET /me.
+    expect(response.json().user).toEqual(mockRefreshResponse.user);
+    expect(response.json().refreshToken).toBeUndefined();
     expect(authService.refreshAccessToken).toHaveBeenCalledWith(
       "valid-refresh-token",
       expect.any(Object)
@@ -578,8 +582,9 @@ describe("POST /api/auth/refresh", () => {
       payload: { refreshToken: "body-supplied-token" },
     });
 
-    expect(response.statusCode).toBe(400);
-    expect(response.json().error.code).toBe("VALIDATION_ERROR");
+    // Without a cookie there is no session, whatever the body says.
+    expect(response.statusCode).toBe(204);
+    expect(response.body).toBe("");
     expect(authService.refreshAccessToken).not.toHaveBeenCalled();
   });
 
@@ -620,7 +625,7 @@ describe("POST /api/auth/refresh", () => {
     expect(refreshCookie!.maxAge).toBeDefined();
   });
 
-  it("returns 400 when no refresh token provided", async () => {
+  it("returns 204 with no body and issues nothing when there is no refresh cookie", async () => {
     const csrf = await getCsrf();
 
     const response = await app.inject({
@@ -630,8 +635,27 @@ describe("POST /api/auth/refresh", () => {
       payload: {},
     });
 
-    expect(response.statusCode).toBe(400);
-    expect(response.json().error.code).toBe("VALIDATION_ERROR");
+    // A signed-out visit: nothing to resume, and not an error for the browser to log.
+    expect(response.statusCode).toBe(204);
+    expect(response.body).toBe("");
+    expect(response.cookies.find((c: any) => c.name === "refreshToken")).toBeUndefined();
+    expect(authService.refreshAccessToken).not.toHaveBeenCalled();
+  });
+
+  it("still rejects an invalid refresh cookie with 401", async () => {
+    (authService.refreshAccessToken as any).mockRejectedValueOnce(
+      new AuthenticationError("Invalid refresh token")
+    );
+    const csrf = await getCsrf("refreshToken=bogus");
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/auth/refresh",
+      headers: { "x-csrf-token": csrf.token, cookie: csrf.cookie },
+      payload: {},
+    });
+
+    expect(response.statusCode).toBe(401);
   });
 
   it("returns 401 for invalid refresh token", async () => {

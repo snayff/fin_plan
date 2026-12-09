@@ -1,5 +1,4 @@
 import { describe, it, expect, beforeEach, mock } from "bun:test";
-import Fastify from "fastify";
 import { buildTestApp } from "../test/helpers/fastify.js";
 import { AuthenticationError, ValidationError } from "../utils/errors.js";
 import { errorHandler } from "../middleware/errorHandler.js";

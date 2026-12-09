@@ -1,6 +1,7 @@
 import { describe, it, expect, mock } from "bun:test";
+import { createQueryClient } from "@/lib/queryClient";
 import { renderHook, waitFor, act } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
 
 const mockCreatePurchase = mock(async () => ({ id: "p1" }));
@@ -30,7 +31,7 @@ mock.module("@/lib/toast", () => ({
 const { useCreatePurchase } = await import("./usePlanner");
 
 function wrapper({ children }: { children: any }) {
-  const qc = new QueryClient({
+  const qc = createQueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return createElement(QueryClientProvider, { client: qc }, children);

@@ -1,4 +1,4 @@
-import { type ReactNode, useState, useCallback } from "react";
+import { type ReactNode, useState, useCallback, lazy, Suspense } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { Menu, Search } from "lucide-react";
 import { Toaster } from "@/components/common/Toast";
@@ -12,9 +12,14 @@ import { StaleDataBanner } from "@/components/common/StaleDataBanner";
 import { cn } from "@/lib/utils";
 import { GlossaryPopoverProvider } from "@/components/help/GlossaryPopoverContext";
 import { SearchTriggerIcon } from "@/features/search/SearchTriggerIcon";
-import { SearchPalette } from "@/features/search/SearchPalette";
 import { useSearchHotkey } from "@/features/search/useSearchHotkey";
 import { useIsMobile } from "@/hooks/useIsMobile";
+
+// The palette (cmdk, the search query hooks and the help-content matcher) is
+// fetched the first time it is opened, not with every page.
+const SearchPalette = lazy(() =>
+  import("@/features/search/SearchPalette").then((m) => ({ default: m.SearchPalette }))
+);
 
 /**
  * Nav item config. `desktopOnly: true` marks routes that soft-block on mobile
@@ -94,7 +99,14 @@ export default function Layout({ children }: { children: ReactNode }) {
   const userId = useAuthStore((s) => s.user?.id ?? null);
   const navigate = useNavigate();
   const [navOpen, setNavOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchOpen, setSearchOpenState] = useState(false);
+  // Stays true after the first open, so the palette keeps its state and can
+  // animate closed instead of unmounting.
+  const [searchLoaded, setSearchLoaded] = useState(false);
+  const setSearchOpen = useCallback((open: boolean) => {
+    if (open) setSearchLoaded(true);
+    setSearchOpenState(open);
+  }, []);
   useSearchHotkey(() => setSearchOpen(true));
   const isMobile = useIsMobile();
 
@@ -245,7 +257,11 @@ export default function Layout({ children }: { children: ReactNode }) {
       </main>
 
       <Toaster />
-      {userId && <SearchPalette open={searchOpen} onOpenChange={setSearchOpen} userId={userId} />}
+      {userId && searchLoaded && (
+        <Suspense fallback={null}>
+          <SearchPalette open={searchOpen} onOpenChange={setSearchOpen} userId={userId} />
+        </Suspense>
+      )}
     </div>
   );
 }

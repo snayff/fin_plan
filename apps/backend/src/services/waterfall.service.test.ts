@@ -451,6 +451,8 @@ describe("waterfallService.createCommitted (CommittedItem)", () => {
     const result = await waterfallService.createCommitted(
       "hh-1",
       {
+        spendType: "monthly",
+        dueDate: new Date("2026-01-01"),
         name: "Rent",
         amount: 1200,
         subcategoryId: "sub-1",
@@ -483,6 +485,7 @@ describe("waterfallService.createYearly (CommittedItem with spendType=yearly)", 
     const result = await waterfallService.createYearly(
       "hh-1",
       {
+        spendType: "monthly" as const,
         name: "Insurance",
         amount: 600,
         subcategoryId: "sub-1",
@@ -533,11 +536,7 @@ describe("waterfallService.createDiscretionary (DiscretionaryItem)", () => {
 
     const result = await waterfallService.createDiscretionary(
       "hh-1",
-      {
-        name: "Groceries",
-        amount: 500,
-        subcategoryId: "sub-food",
-      },
+      { spendType: "monthly" as const, name: "Groceries", amount: 500, subcategoryId: "sub-food" },
       ctx
     );
 
@@ -563,6 +562,7 @@ describe("waterfallService.createSavings (DiscretionaryItem)", () => {
     const result = await waterfallService.createSavings(
       "hh-1",
       {
+        spendType: "monthly" as const,
         name: "Emergency Fund",
         amount: 200,
         subcategoryId: "sub-savings",
@@ -882,6 +882,56 @@ describe("waterfallService.getWaterfallSummary — totals round once, parts add 
   });
 });
 
+describe("waterfallService.getWaterfallSummary — subcategory totals count active items only", () => {
+  it("leaves future and expired items out, so the subcategory parts add up to the tier total", async () => {
+    const item = (id: string, subcategoryId: string, sortOrder: number) => ({
+      id,
+      householdId: "hh-1",
+      name: id,
+      spendType: "monthly" as const,
+      subcategoryId,
+      sortOrder,
+      lastReviewedAt: new Date("2026-01-01"),
+    });
+    prismaMock.incomeSource.findMany.mockResolvedValue([]);
+    prismaMock.committedItem.findMany.mockResolvedValue([
+      item("now-a", "sub-a", 0),
+      item("now-b", "sub-b", 1),
+      item("future", "sub-a", 2),
+      item("expired", "sub-b", 3),
+    ]);
+    prismaMock.discretionaryItem.findMany.mockResolvedValue([]);
+    prismaMock.subcategory.findMany.mockResolvedValue([
+      { id: "sub-a", name: "A", tier: "committed", sortOrder: 0 },
+      { id: "sub-b", name: "B", tier: "committed", sortOrder: 1 },
+    ]);
+    prismaMock.itemAmountPeriod.findMany.mockResolvedValue([
+      makePeriod("committed_item", "now-a", 100 / 3),
+      makePeriod("committed_item", "now-b", 100 / 3),
+      {
+        ...makePeriod("committed_item", "future", 500),
+        startDate: new Date("2999-01-01"),
+      },
+      {
+        ...makePeriod("committed_item", "expired", 700),
+        startDate: new Date("2000-01-01"),
+        endDate: new Date("2001-01-01"),
+      },
+    ]);
+
+    const summary = await waterfallService.getWaterfallSummary("hh-1");
+
+    expect(summary.committed.monthlyTotal).toBe(66.67);
+    const subs = summary.committed.bySubcategory;
+    expect(subs.map((s) => s.monthlyTotal)).toEqual([33.34, 33.33]);
+    expect(subs.map((s) => s.itemCount)).toEqual([1, 1]);
+    expect(subs.reduce((sum, s) => sum + s.monthlyTotal, 0)).toBeCloseTo(
+      summary.committed.monthlyTotal,
+      10
+    );
+  });
+});
+
 describe("waterfallService.deleteAll — with subcategories", () => {
   it("deletes all items, periods, and subcategories", async () => {
     prismaMock.incomeSource.findMany.mockResolvedValue([]);
@@ -963,7 +1013,13 @@ describe("waterfallService.createCommitted with audited()", () => {
 
     await waterfallService.createCommitted(
       "hh_1",
-      { name: "Rent", amount: 1200, subcategoryId: "sub-1" },
+      {
+        spendType: "monthly",
+        dueDate: new Date("2026-01-01"),
+        name: "Rent",
+        amount: 1200,
+        subcategoryId: "sub-1",
+      },
       actor
     );
 
@@ -989,7 +1045,13 @@ describe("waterfallService.createCommitted with audited()", () => {
 
     await waterfallService.createCommitted(
       "hh_1",
-      { name: "Rent", amount: 1200, subcategoryId: "sub-1" },
+      {
+        spendType: "monthly",
+        dueDate: new Date("2026-01-01"),
+        name: "Rent",
+        amount: 1200,
+        subcategoryId: "sub-1",
+      },
       actor
     );
 
@@ -1015,7 +1077,7 @@ describe("waterfallService.createDiscretionary with audited()", () => {
 
     await waterfallService.createDiscretionary(
       "hh_1",
-      { name: "Groceries", amount: 500, subcategoryId: "sub-food" },
+      { spendType: "monthly", name: "Groceries", amount: 500, subcategoryId: "sub-food" },
       actor
     );
 
@@ -1041,7 +1103,7 @@ describe("waterfallService.createDiscretionary with audited()", () => {
 
     await waterfallService.createDiscretionary(
       "hh_1",
-      { name: "Groceries", amount: 500, subcategoryId: "sub-food" },
+      { spendType: "monthly", name: "Groceries", amount: 500, subcategoryId: "sub-food" },
       actor
     );
 
@@ -1112,7 +1174,13 @@ describe("waterfallService.createIncome with audited()", () => {
 
     await waterfallService.createIncome(
       "hh_1",
-      { name: "Salary", amount: 1000, subcategoryId: "sub-1" },
+      {
+        dueDate: new Date("2026-01-01"),
+        frequency: "monthly",
+        name: "Salary",
+        amount: 1000,
+        subcategoryId: "sub-1",
+      },
       actor
     );
 
@@ -1138,7 +1206,13 @@ describe("waterfallService.createIncome with audited()", () => {
 
     await waterfallService.createIncome(
       "hh_1",
-      { name: "Salary", amount: 1000, subcategoryId: "sub-1" },
+      {
+        dueDate: new Date("2026-01-01"),
+        frequency: "monthly",
+        name: "Salary",
+        amount: 1000,
+        subcategoryId: "sub-1",
+      },
       actor
     );
 

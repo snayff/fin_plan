@@ -8,9 +8,8 @@ import {
   Tooltip,
 } from "recharts";
 import { format } from "date-fns";
-import { formatCurrency } from "@/utils/format";
-import { useSettings } from "@/hooks/useSettings";
 import { usePrefersReducedMotion } from "@/utils/motion";
+import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 
 interface HistoryChartProps {
   data: { recordedAt: string; value: number }[];
@@ -19,8 +18,7 @@ interface HistoryChartProps {
 
 export function HistoryChart({ data, snapshotDate }: HistoryChartProps) {
   const prefersReducedMotion = usePrefersReducedMotion();
-  const { data: settings } = useSettings();
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
 
   if (data.length < 2) {
     return (
@@ -43,14 +41,14 @@ export function HistoryChart({ data, snapshotDate }: HistoryChartProps) {
         <LineChart data={chartData} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
           <XAxis dataKey="label" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
           <YAxis
-            tickFormatter={(v: number) => formatCurrency(v, showPence)}
+            tickFormatter={(v: number) => formatCurrency(v)}
             tick={{ fontSize: 11 }}
             tickLine={false}
             axisLine={false}
             width={72}
           />
           <Tooltip
-            formatter={(value: number) => [formatCurrency(value, showPence), "Value"]}
+            formatter={(value: number) => [formatCurrency(value), "Value"]}
             labelFormatter={(label: string) => label}
           />
           {snapshotX && (

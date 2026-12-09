@@ -3,7 +3,7 @@ import { server } from "../test/msw/server";
 import { mockError, mockRoute } from "../test/msw/contract";
 import { setAuthenticated } from "../test/helpers/auth";
 import { authSessionFixture, userFixture as mockUser } from "../test/msw/fixtures";
-import { authService } from "./auth.service";
+import { authService, NO_SESSION } from "./auth.service";
 
 // Ensures authStore.user is non-null so handleTokenRefresh takes the
 // updateAccessToken path rather than the cold-start getCurrentUser path,
@@ -119,6 +119,11 @@ describe("authService.refreshToken", () => {
   it("returns a new accessToken on success", async () => {
     const result = await authService.refreshToken();
     expect(result.accessToken).toBe("new-access-token");
+  });
+
+  it("rejects with NO_SESSION when there is no session to resume (204)", async () => {
+    server.use(mockRoute("POST /api/auth/refresh", undefined));
+    await expect(authService.refreshToken()).rejects.toMatchObject({ code: NO_SESSION });
   });
 
   it("throws on 401 when refresh token is expired", async () => {

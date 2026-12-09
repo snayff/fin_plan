@@ -1,6 +1,7 @@
 import { describe, it, expect, mock } from "bun:test";
+import { createQueryClient } from "@/lib/queryClient";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 
 mock.module("@/hooks/useSettings", () => ({
   useSettings: () => ({ data: undefined }),
@@ -22,7 +23,7 @@ const subcategories = [
 ];
 
 function renderWithClient(ui: React.ReactElement) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const qc = createQueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
 }
 
@@ -166,6 +167,8 @@ describe("ItemForm — edit mode (stale item)", () => {
     subcategoryId: "sub-housing",
     notes: "Fixed rate",
     lastReviewedAt: new Date("2024-01-01"),
+    dueDate: new Date("2024-01-01"),
+    memberId: null,
   };
 
   it("renders button order: Cancel, Delete, Still correct, Save", () => {
@@ -203,6 +206,8 @@ describe("ItemForm — edit mode (fresh item)", () => {
     subcategoryId: "sub-housing",
     notes: null,
     lastReviewedAt: new Date("2026-01-01"),
+    dueDate: new Date("2026-01-01"),
+    memberId: null,
   };
 
   it("does not show Still correct for non-stale items", () => {
@@ -249,7 +254,7 @@ describe("ItemForm — amount validation & formatting", () => {
   });
 
   it("strips currency formatting from the amount before saving", () => {
-    const onSave = mock(() => {});
+    const onSave = mock((_data: { amount: number }) => {});
     renderWithClient(
       <ItemForm
         mode="add"
@@ -268,7 +273,7 @@ describe("ItemForm — amount validation & formatting", () => {
     // On blur the field re-renders a formatted display value
     fireEvent.blur(amount);
     fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
-    expect((onSave.mock.calls[0]![0] as { amount: number }).amount).toBe(1200);
+    expect(onSave.mock.calls[0]![0].amount).toBe(1200);
   });
 });
 
@@ -282,6 +287,7 @@ describe("ItemForm — value-history period editor", () => {
     notes: null,
     lastReviewedAt: new Date("2024-01-01"),
     dueDate: new Date("2024-01-01"),
+    memberId: null,
     periods: [
       { id: "per-1", startDate: new Date("2024-01-01"), endDate: null, amount: 4000 },
       { id: "per-2", startDate: new Date("2099-01-01"), endDate: null, amount: 4500 },

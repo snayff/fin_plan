@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, mock } from "bun:test";
+import { createQueryClient } from "@/lib/queryClient";
 import { renderHook, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
 
 const giftsApiMock = {
@@ -15,10 +16,11 @@ const giftsApiMock = {
 };
 mock.module("@/services/gifts.service", () => ({ giftsApi: giftsApiMock }));
 
-const { useGiftsState, useGiftPerson, useGiftsUpcoming, GIFTS_KEYS } = await import("./useGifts");
+const { useGiftsState, useGiftPerson, useGiftsUpcoming } = await import("./useGifts");
+const { queryKeys } = await import("./queryKeys");
 
 function wrapper({ children }: { children: any }) {
-  const qc = new QueryClient({
+  const qc = createQueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return createElement(QueryClientProvider, { client: qc }, children);
@@ -35,17 +37,17 @@ beforeEach(() => {
   giftsApiMock.deletePerson.mockClear();
 });
 
-describe("GIFTS_KEYS", () => {
+describe("queryKeys.gifts", () => {
   it("namespace is 'gifts'", () => {
-    expect(GIFTS_KEYS.state(2026)[0]).toBe("gifts");
+    expect(queryKeys.gifts.state(2026)[0]).toBe("gifts");
   });
 
   it("state key includes year", () => {
-    expect(GIFTS_KEYS.state(2026)).toEqual(["gifts", "state", 2026]);
+    expect(queryKeys.gifts.state(2026)).toEqual(["gifts", "state", 2026]);
   });
 
   it("person key includes id and year", () => {
-    expect(GIFTS_KEYS.person("p1", 2026)).toEqual(["gifts", "person", "p1", 2026]);
+    expect(queryKeys.gifts.person("p1", 2026)).toEqual(["gifts", "person", "p1", 2026]);
   });
 });
 

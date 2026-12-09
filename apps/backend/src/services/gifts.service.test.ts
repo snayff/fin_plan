@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from "bun:test";
 import { mock } from "bun:test";
 import { prismaMock, resetPrismaMocks } from "../test/mocks/prisma";
+import type { Prisma } from "@prisma/client";
 
 mock.module("../config/database.js", () => ({ prisma: prismaMock }));
 
@@ -347,7 +348,6 @@ describe("giftsService.bulkUpsertAllocations", () => {
     ] as any);
     prismaMock.giftEvent.findMany.mockResolvedValue([{ id: "e1", householdId: "hh-1" }] as any);
     prismaMock.giftAllocation.findMany.mockResolvedValue([] as any);
-    prismaMock.giftAllocation.upsert.mockResolvedValue({ id: "a1" } as any);
 
     await giftsService.bulkUpsertAllocations(
       "hh-1",
@@ -361,7 +361,34 @@ describe("giftsService.bulkUpsertAllocations", () => {
     );
 
     expect(prismaMock.$transaction).toHaveBeenCalled();
-    expect(prismaMock.giftAllocation.upsert).toHaveBeenCalledTimes(2);
+    // One statement for every cell, not one upsert each.
+    expect(prismaMock.giftAllocation.upsert).not.toHaveBeenCalled();
+    expect(prismaMock.$executeRaw).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the last value when a cell is given twice", async () => {
+    const year = new Date().getFullYear();
+    prismaMock.giftPerson.findMany.mockResolvedValue([{ id: "p1", householdId: "hh-1" }] as any);
+    prismaMock.giftEvent.findMany.mockResolvedValue([{ id: "e1", householdId: "hh-1" }] as any);
+    prismaMock.giftAllocation.findMany.mockResolvedValue([] as any);
+
+    const result = await giftsService.bulkUpsertAllocations(
+      "hh-1",
+      {
+        cells: [
+          { personId: "p1", eventId: "e1", year, planned: 25 },
+          { personId: "p1", eventId: "e1", year, planned: 40 },
+        ],
+      },
+      ctx
+    );
+
+    // Postgres rejects an INSERT ... ON CONFLICT that touches one row twice.
+    expect(result).toEqual({ count: 1 });
+    // Tagged-template call: (strings, VALUES list, householdId).
+    const valuesList = prismaMock.$executeRaw.mock.calls[0]![1] as Prisma.Sql;
+    expect(valuesList.values).toContain(40);
+    expect(valuesList.values).not.toContain(25);
   });
 
   it("rejects cells with mismatched household ids", async () => {
@@ -796,7 +823,7 @@ describe("giftsService.getUpcoming", () => {
 
     const dateless = view.groups.find((g) => g.month === 0);
     expect(dateless).toBeDefined();
-    expect(dateless!.rows[0].eventId).toBe("e3");
+    expect(dateless!.rows[0]?.eventId).toBe("e3");
   });
 
   it("computes the four callout totals", async () => {
@@ -1034,6 +1061,9 @@ describe("giftsService — audit logging for person CRUD", () => {
 
 describe("giftsService.bulkUpsertAllocations — audit summary", () => {
   const ctx = { householdId: "hh-1", actorId: "user-1", actorName: "Alice" };
+  // Prior years are read-only, so write to the current one (a fixed year here
+  // would start failing on 1 January).
+  const year = new Date().getFullYear();
 
   beforeEach(() => {
     prismaMock.auditLog.create.mockResolvedValue({} as any);
@@ -1051,16 +1081,15 @@ describe("giftsService.bulkUpsertAllocations — audit summary", () => {
     // First cell: no existing allocation (new)
     // Second cell: existing allocation (update)
     prismaMock.giftAllocation.findMany.mockResolvedValue([
-      { giftPersonId: "gp-2", giftEventId: "ge-1" }, // gp-2 exists, so it's an update
+      { giftPersonId: "gp-2", giftEventId: "ge-1", year }, // gp-2 exists, so it's an update
     ] as any);
-    prismaMock.giftAllocation.upsert.mockResolvedValue({ id: "a1" } as any);
 
     await giftsService.bulkUpsertAllocations(
       "hh-1",
       {
         cells: [
-          { personId: "gp-1", eventId: "ge-1", year: 2026, planned: 20 },
-          { personId: "gp-2", eventId: "ge-1", year: 2026, planned: 15 },
+          { personId: "gp-1", eventId: "ge-1", year, planned: 20 },
+          { personId: "gp-2", eventId: "ge-1", year, planned: 15 },
         ],
       },
       ctx

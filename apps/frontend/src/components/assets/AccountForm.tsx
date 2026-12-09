@@ -2,16 +2,8 @@ import { useState, type ReactNode } from "react";
 import type { AccountType } from "@finplan/shared";
 import { useHouseholdMembers, useSettings } from "../../hooks/useSettings.js";
 import { useAllAccounts } from "../../hooks/useAssets.js";
-import { formatCurrency } from "@/utils/format";
-
-function isoDateOnly(value: string | null | undefined): string {
-  if (!value) return "";
-  return value.length >= 10 ? value.slice(0, 10) : value;
-}
-
-function todayISO(): string {
-  return new Date().toISOString().split("T")[0]!;
-}
+import { isoDateOnly, todayISO } from "@/utils/dates";
+import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 
 const GROWTH_RATE_SETTING_KEY: Partial<
   Record<AccountType, "currentRatePct" | "savingsRatePct" | "investmentRatePct" | "pensionRatePct">
@@ -131,14 +123,14 @@ export function AccountForm({
   const { data: members } = useHouseholdMembers();
   const { data: settings } = useSettings();
   const { data: allAccounts } = useAllAccounts();
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
   const targetAccounts = allAccounts.filter((a) => a.id !== accountId);
 
   const displayValue =
     !valueFocused && initialValue
       ? (() => {
           const n = parseFloat(initialValue.replace(/[£,\s]/g, ""));
-          return isNaN(n) ? initialValue : formatCurrency(n, showPence);
+          return isNaN(n) ? initialValue : formatCurrency(n);
         })()
       : initialValue;
 

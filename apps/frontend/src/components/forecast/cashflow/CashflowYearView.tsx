@@ -2,10 +2,9 @@ import type { ReactNode } from "react";
 import { format } from "date-fns";
 import type { CashflowProjection, CashflowProjectionMonth } from "@finplan/shared";
 import { CashflowYearBar } from "./CashflowYearBar";
-import { formatCurrency } from "@/utils/format";
-import { useSettings } from "@/hooks/useSettings";
 import { GlossaryTermMarker } from "@/components/help/GlossaryTermMarker";
 import { cn } from "@/lib/utils";
+import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 
 interface CashflowYearViewProps {
   projection: CashflowProjection;
@@ -44,8 +43,7 @@ export function CashflowYearView({
   onShiftWindow,
   canShiftBack,
 }: CashflowYearViewProps) {
-  const { data: settings } = useSettings();
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
   const { months, latestKnownBalance, projectedEndBalance, tightestDip, avgMonthlySurplus } =
     projection;
   const maxAbsNet = Math.max(1, ...months.map((m) => Math.abs(m.netChange)));
@@ -63,22 +61,22 @@ export function CashflowYearView({
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <HeadlineCard
           label="Starting balance"
-          value={formatCurrency(latestKnownBalance, showPence)}
+          value={formatCurrency(latestKnownBalance)}
           sub={`as of ${todayLabel}`}
         />
         <HeadlineCard
           label="Projected end"
-          value={formatCurrency(projectedEndBalance, showPence)}
+          value={formatCurrency(projectedEndBalance)}
         />
         <HeadlineCard
           label={<GlossaryTermMarker entryId="tightest-dip">Tightest dip</GlossaryTermMarker>}
-          value={formatCurrency(tightestDip.value, showPence)}
+          value={formatCurrency(tightestDip.value)}
           amber={tightestDip.value < 0}
           sub={format(new Date(tightestDip.date), "d MMM yyyy")}
         />
         <HeadlineCard
           label="Average monthly surplus"
-          value={formatCurrency(avgMonthlySurplus, showPence)}
+          value={formatCurrency(avgMonthlySurplus)}
         />
       </div>
 

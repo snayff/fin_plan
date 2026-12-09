@@ -1,5 +1,15 @@
 import { describe, test, expect } from "bun:test";
-import { parseLcovInto, summarize, type FileCoverage } from "./coverage-lcov";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  addUnloadedSources,
+  estimateExecutable,
+  isTestOrTooling,
+  parseLcovInto,
+  summarize,
+  type FileCoverage,
+} from "./coverage-lcov";
 
 function merge(...reports: string[]): Map<string, FileCoverage> {
   const acc = new Map<string, FileCoverage>();
@@ -64,5 +74,79 @@ describe("parseLcovInto / summarize", () => {
     const cov = summarize(new Map());
     expect(cov.lines).toBe(100);
     expect(cov.functions).toBe(100);
+  });
+});
+
+describe("Windows paths", () => {
+  test("merges the Windows and POSIX paths of one file", () => {
+    const win = [String.raw`SF:src\a.ts`, "DA:1,1", "DA:2,0", "end_of_record"].join("\n");
+    const posix = ["SF:src/a.ts", "DA:1,0", "DA:2,1", "end_of_record"].join("\n");
+    const acc = merge(win, posix);
+    expect([...acc.keys()]).toEqual(["src/a.ts"]);
+    expect(summarize(acc).lines).toBe(100);
+  });
+});
+
+describe("isTestOrTooling", () => {
+  test("treats tests, test helpers and declarations as not source", () => {
+    expect(isTestOrTooling("src/a.test.ts")).toBe(true);
+    expect(isTestOrTooling("src/components/A.test.tsx")).toBe(true);
+    expect(isTestOrTooling("src/test/setup.ts")).toBe(true);
+    expect(isTestOrTooling("src/utils/__tests__/helper.ts")).toBe(true);
+    expect(isTestOrTooling("src/vite-env.d.ts")).toBe(true);
+    expect(isTestOrTooling("src/services/testing-utils.ts")).toBe(false);
+    expect(isTestOrTooling("src/app.ts")).toBe(false);
+  });
+});
+
+describe("estimateExecutable", () => {
+  test("counts code lines and functions, not types or comments", () => {
+    const code = [
+      "import type { Foo } from './foo';",
+      "// a comment",
+      "export interface Bar {",
+      "  a: string;",
+      "}",
+      "export type Baz = string;",
+      "export function add(a: number, b: number): number {",
+      "  return a + b;",
+      "}",
+      "export const double = (n: number) => n * 2;",
+    ].join("\n");
+    const est = estimateExecutable("src/math.ts", code);
+    expect(est.functions).toBe(2);
+    // the function (3 lines) and the arrow: types, the type import and the comment drop out
+    expect(est.lines).toBe(4);
+  });
+
+  test("a types-only file has nothing to cover", () => {
+    expect(estimateExecutable("src/types.ts", "export interface A { a: string }").lines).toBe(0);
+  });
+});
+
+describe("addUnloadedSources", () => {
+  test("drops test files and adds unloaded source files at 0%", () => {
+    const dir = mkdtempSync(join(tmpdir(), "cov-"));
+    mkdirSync(join(dir, "src", "test"), { recursive: true });
+    writeFileSync(join(dir, "src", "a.ts"), "export const a = 1;\n");
+    writeFileSync(join(dir, "src", "never.ts"), "export function f() {\n  return 1;\n}\n");
+    writeFileSync(join(dir, "src", "types.ts"), "export interface T { t: string }\n");
+    writeFileSync(join(dir, "src", "a.test.ts"), "test('x', () => {});\n");
+    writeFileSync(join(dir, "src", "test", "setup.ts"), "export const s = 1;\n");
+
+    const acc = merge(
+      ["SF:src/a.ts", "DA:1,1", "FNF:0", "FNH:0", "end_of_record"].join("\n"),
+      ["SF:src/test/setup.ts", "DA:1,1", "end_of_record"].join("\n")
+    );
+    addUnloadedSources(acc, dir, "src/**/*.ts");
+    rmSync(dir, { recursive: true, force: true });
+
+    expect([...acc.keys()].sort()).toEqual(["src/a.ts", "src/never.ts"]);
+    expect(acc.get("src/never.ts")?.unloaded).toBe(true);
+    const cov = summarize(acc);
+    expect(cov.linesHit).toBe(1);
+    expect(cov.linesFound).toBe(4);
+    expect(cov.functionsFound).toBe(1);
+    expect(cov.functionsHit).toBe(0);
   });
 });

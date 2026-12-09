@@ -1,4 +1,6 @@
-import type { Prisma, PrismaClient } from "@prisma/client";
+import { randomUUID } from "crypto";
+import { Prisma } from "@prisma/client";
+import type { PrismaClient } from "@prisma/client";
 import { prisma } from "../config/database.js";
 import {
   NotFoundError,
@@ -451,11 +453,14 @@ export const giftsService = {
         }
       }
 
-      // Resolve all person IDs (replace member: prefixes with real GiftPerson ids)
-      const resolvedCells = input.cells.map((c) => ({
-        ...c,
-        personId: idMap.get(c.personId) ?? c.personId,
-      }));
+      // Resolve all person IDs (replace member: prefixes with real GiftPerson
+      // ids). A key given twice keeps its last value, as one upsert per cell did.
+      const cellsByKey = new Map<string, (typeof input.cells)[number]>();
+      for (const c of input.cells) {
+        const personId = idMap.get(c.personId) ?? c.personId;
+        cellsByKey.set(`${personId}:${c.eventId}:${c.year}`, { ...c, personId });
+      }
+      const resolvedCells = [...cellsByKey.values()];
 
       const personIds = Array.from(new Set(resolvedCells.map((c) => c.personId)));
       const eventIds = Array.from(new Set(resolvedCells.map((c) => c.eventId)));
@@ -471,45 +476,43 @@ export const giftsService = {
       for (const e of events)
         if (e.householdId !== householdId) throw new NotFoundError("Gift event not found");
 
-      // Pre-count existing to classify creates vs updates
+      // Pre-count existing to classify creates vs updates (by the full key,
+      // year included, as the upsert below matches).
       const existingAllocations = await tx.giftAllocation.findMany({
         where: {
           householdId,
-          OR: resolvedCells.map((c) => ({ giftPersonId: c.personId, giftEventId: c.eventId })),
+          OR: resolvedCells.map((c) => ({
+            giftPersonId: c.personId,
+            giftEventId: c.eventId,
+            year: c.year,
+          })),
         },
-        select: { giftPersonId: true, giftEventId: true },
+        select: { giftPersonId: true, giftEventId: true, year: true },
       });
       const existingKeys = new Set(
-        existingAllocations.map((e) => `${e.giftPersonId}:${e.giftEventId}`)
+        existingAllocations.map((e) => `${e.giftPersonId}:${e.giftEventId}:${e.year}`)
       );
       let created = 0;
       let updated = 0;
       for (const cell of resolvedCells) {
-        if (existingKeys.has(`${cell.personId}:${cell.eventId}`)) updated++;
+        if (existingKeys.has(`${cell.personId}:${cell.eventId}:${cell.year}`)) updated++;
         else created++;
       }
 
-      for (const cell of resolvedCells) {
-        await tx.giftAllocation.upsert({
-          where: {
-            giftPersonId_giftEventId_year: {
-              giftPersonId: cell.personId,
-              giftEventId: cell.eventId,
-              year: cell.year,
-            },
-            // Defence-in-depth: never update a row belonging to another household.
-            householdId,
-          },
-          create: {
-            householdId,
-            giftPersonId: cell.personId,
-            giftEventId: cell.eventId,
-            year: cell.year,
-            planned: cell.planned,
-          },
-          update: { planned: cell.planned },
-        });
-      }
+      // Every cell in one statement: insert new allocations and update the
+      // planned amount of existing ones. The WHERE is defence in depth: a row
+      // belonging to another household is never updated.
+      const values = resolvedCells.map(
+        (c) =>
+          Prisma.sql`(${randomUUID()}, ${householdId}, ${c.personId}, ${c.eventId}, ${c.year}, ${c.planned}, NOW())`
+      );
+      await tx.$executeRaw`
+        INSERT INTO "GiftAllocation"
+          ("id", "householdId", "giftPersonId", "giftEventId", "year", "planned", "updatedAt")
+        VALUES ${Prisma.join(values)}
+        ON CONFLICT ("giftPersonId", "giftEventId", "year") DO UPDATE
+          SET "planned" = EXCLUDED."planned", "updatedAt" = NOW()
+          WHERE "GiftAllocation"."householdId" = ${householdId}`;
       const changes = [
         ...(created > 0 ? [{ field: "created", after: created }] : []),
         ...(updated > 0 ? [{ field: "updated", after: updated }] : []),

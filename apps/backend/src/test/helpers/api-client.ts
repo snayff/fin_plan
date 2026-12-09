@@ -99,6 +99,8 @@ function fillPath(pattern: string, params: Record<string, string | number>): str
 
 function queryString(query?: Record<string, string | number | boolean>): string {
   if (!query) return "";
-  const qs = new URLSearchParams(Object.entries(query).map(([k, v]) => [k, String(v)]));
+  const qs = new URLSearchParams(
+    Object.entries(query).map(([k, v]): [string, string] => [k, String(v)])
+  );
   return `?${qs.toString()}`;
 }

@@ -38,7 +38,7 @@ The project is a Bun + Turborepo monorepo:
    - HTTP concerns only: auth preHandler, parse params, query and body with schemas from `@finplan/shared`, call one service, shape the reply and status code, and set or clear cookies
    - no Prisma calls and no business rules; the only checks left in routes are role gates (`assertOwnerOrAdmin`) that apply before any work starts
    - build the audit context with `actorCtx(req)` and pass it to the service
-   - side effects that wrap every request of a plugin stay as route hooks (the waterfall snapshot baseline and refresh), because `snapshot.service` depends on the waterfall service
+   - side effects that wrap every request of a plugin stay as route hooks (the waterfall snapshot baseline), because `snapshot.service` depends on the waterfall service
 2. **Service layer** (`src/services`, `src/services/waterfall/`)
    - business logic, household scoping and ownership checks
    - transaction boundaries (`prisma.$transaction`, or `audited()` for audited mutations)
@@ -61,7 +61,7 @@ The project is a Bun + Turborepo monorepo:
 - 15 route plugins are registered in `src/app.ts` (`buildApp()`); `routes/households.ts` also registers the export/import routes
 - every non-public route has `authMiddleware` (active-household scoped) or `userOnlyAuth` (user scoped) as its `preHandler`. See [authorisation-model.md](authorisation-model.md) for the rules and the list of public routes.
 - request validation: every params, query and body schema comes from `packages/shared/src/schemas/` — routes never declare their own Zod schemas
-- response bodies: one envelope everywhere. A route returns the resource, list or result itself, never wrapped in a named object (`GET /api/auth/me` returns the user, `GET /api/households` returns the membership list). Results with more than one part are plain objects (`{ user, accessToken }` for a new session, `{ accessToken }` for refresh). Response schemas are in `packages/shared/src/schemas/responses.ts`. Errors use `{ error: { message, code } }`; see [error-handling.md](error-handling.md).
+- response bodies: one envelope everywhere. A route returns the resource, list or result itself, never wrapped in a named object (`GET /api/auth/me` returns the user, `GET /api/households` returns the membership list). Results with more than one part are plain objects (`{ user, accessToken }` for a new session and for a refresh). Response schemas are in `packages/shared/src/schemas/responses.ts`. Errors use `{ error: { message, code } }`; see [error-handling.md](error-handling.md).
 
 #### Success Status Codes
 
@@ -100,18 +100,23 @@ It also starts two background jobs: the retention pass (`startRetentionJob` in `
 
 - Money is a JavaScript `number` in pounds. Computed values are rounded once, at the output, with `toGBP` from `@finplan/shared` (2 decimal places). A move to integer pence is planned in `docs/4. planning/_future/pence-integer-arithmetic/`.
 - Day-based calculations work in UTC calendar days. The cashflow projection cuts every input date to its UTC day (`utcDay` in `cashflow.service.ts`); snapshots key on the UTC date (`utcDateKey` in `snapshot.service.ts`).
+- Assets, cashflow and forecast share one module for holdings (`services/holdings.ts`): the latest-balance query (newest date, then newest entry on that date), the household's growth rates with their defaults, an account's or asset's effective rate, and the monthly contribution from linked discretionary items. Neither view keeps its own copy, so they cannot disagree on a balance, a rate or a disposal's proceeds.
+
+### Snapshots and sparklines
+
+The Overview's sparklines are the stored daily history plus a point for today computed from the live figures, so any change shows at once whichever part of the plan it touched. History is written by the financial summary (`snapshotService.getFinancialSummary`), at most once per household per UTC day: the first load of a day stores the live figures as that day's auto-snapshot. Mutations never rebuild a snapshot. The sparkline read selects only the totals columns, never the payload. The first waterfall mutation also writes a baseline (`auto:init`), and the first waterfall-summary load on 1 January writes a named yearly snapshot.
 
 ### Data Model
 
 The Prisma schema (`apps/backend/prisma/schema.prisma`) holds these domains:
 
-- **Users and auth:** `User`, `RefreshToken`, `RevokedAccessToken`, `Device`, `AuditLog`
+- **Users and auth:** `User`, `RefreshToken`, `RevokedAccessToken`, `AuditLog`
 - **Households:** `Household`, `Member` (role `owner`, `admin` or `member`), `HouseholdInvite`, `HouseholdSettings`
 - **Waterfall:** `IncomeSource`, `CommittedItem`, `DiscretionaryItem`, `Subcategory`, and `ItemAmountPeriod` (dated amount periods for those items). `WaterfallHistory` holds per-item history rows, written only by import.
 - **Assets and accounts:** `Asset` + `AssetBalance`, `Account` + `AccountBalance`
 - **Planner:** `PurchaseItem`, `PlannerYearBudget`
 - **Gifts:** `GiftPlannerSettings`, `GiftPerson`, `GiftEvent`, `GiftAllocation`, `GiftRolloverDismissal`
-- **History and backups:** `Snapshot`, `ImportBackup`, `ReviewSession`
+- **History and backups:** `Snapshot` (the full payload, plus the five summary totals in their own columns for the Overview sparklines), `ImportBackup`, `ReviewSession`
 
 There are no transaction, category, budget, liability or goal models.
 

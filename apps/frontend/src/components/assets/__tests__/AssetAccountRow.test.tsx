@@ -44,6 +44,7 @@ function makeAccount(overrides: Partial<AccountItem> = {}): AccountItem {
     monthlyContribution: 0,
     monthlyContributionLimit: null,
     isISA: false,
+    isCashflowLinked: false,
     isaYearContribution: null,
     spareMonthly: null,
     isOverCap: false,
@@ -156,8 +157,8 @@ describe("AssetAccountRow — expanded accordion", () => {
   it("lists recorded balances", () => {
     const item = makeAsset({
       balances: [
-        { id: "b1", value: 1000, date: "2025-01-01T00:00:00.000Z", note: null, createdAt: "x" },
-        { id: "b2", value: 2000, date: "2025-02-01T00:00:00.000Z", note: null, createdAt: "x" },
+        { id: "b1", assetId: "as1", value: 1000, date: "2025-01-01T00:00:00.000Z", note: null, createdAt: "x" },
+        { id: "b2", assetId: "as1", value: 2000, date: "2025-02-01T00:00:00.000Z", note: null, createdAt: "x" },
       ],
     });
     renderWithProviders(<AssetAccountRow {...baseProps(item, "asset")} isExpanded />);

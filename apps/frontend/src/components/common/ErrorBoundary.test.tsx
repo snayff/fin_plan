@@ -2,7 +2,7 @@ import { describe, it, expect, mock, beforeEach } from "bun:test";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-const reportError = mock(() => {});
+const reportError = mock((_error: Error, _context?: Record<string, unknown>) => {});
 mock.module("@/lib/errorReporter", () => ({ reportError }));
 
 import { ErrorBoundary } from "./ErrorBoundary";
@@ -32,7 +32,7 @@ describe("ErrorBoundary", () => {
       </ErrorBoundary>
     );
     expect(reportError).toHaveBeenCalled();
-    const [err, context] = reportError.mock.calls[0] as [Error, Record<string, unknown>];
+    const [err, context] = reportError.mock.calls[0]!;
     expect(err).toBeInstanceOf(Error);
     expect(err.message).toBe("kaboom");
     expect(context).toMatchObject({ label: "test-region" });

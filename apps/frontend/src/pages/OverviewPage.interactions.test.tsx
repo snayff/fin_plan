@@ -15,7 +15,7 @@ import { expectNoA11yViolations } from "@/test/helpers/axe";
 import type { WaterfallSummary } from "@finplan/shared";
 import OverviewPage from "./OverviewPage";
 
-const REVIEWED = new Date("2025-01-01T00:00:00Z");
+const REVIEWED = "2025-01-01T00:00:00.000Z";
 
 // Minimal-but-complete summary: one resolvable income source (income-1) so the
 // ?view=item:income-1 deep-link resolves into the ItemDetailPanel.
@@ -42,7 +42,7 @@ const summaryFixture: WaterfallSummary = {
             lastReviewedAt: REVIEWED,
             createdAt: REVIEWED,
             updatedAt: REVIEWED,
-            subcategoryId: null,
+            subcategoryId: "sub-salary",
             notes: null,
           },
         ],

@@ -1,10 +1,11 @@
 import { describe, it, expect, mock } from "bun:test";
+import { createQueryClient } from "@/lib/queryClient";
 import { render, screen, fireEvent } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { AccountForm } from "../AccountForm";
 
 function renderForm(props: React.ComponentProps<typeof AccountForm>) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const qc = createQueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
       <AccountForm {...props} />
@@ -112,7 +113,7 @@ describe("AccountForm — ISA fields", () => {
 
 describe("AccountForm — current value in edit mode", () => {
   it("pre-fills and sends currentValue only when changed", () => {
-    const onSave = mock(() => {});
+    const onSave = mock((_payload: unknown) => {});
     renderForm({
       mode: "edit",
       type: "Savings",

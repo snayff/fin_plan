@@ -29,7 +29,7 @@ export interface LoginInput {
   rememberMe?: boolean;
 }
 
-export type PublicUser = Omit<User, "passwordHash" | "twoFactorSecret" | "twoFactorEnabled">;
+export type PublicUser = Omit<User, "passwordHash">;
 
 export interface AuthResponse {
   user: PublicUser;
@@ -46,14 +46,9 @@ export interface SessionOptions {
 /** Generic failure for every registration path, so it never confirms an account exists. */
 export const REGISTRATION_FAILED = "Registration failed";
 
-/** Strip credential and 2FA fields: the only user shape that leaves the API. */
+/** Strip the credential field: the only user shape that leaves the API. */
 export function toPublicUser(user: User): PublicUser {
-  const {
-    passwordHash: _passwordHash,
-    twoFactorSecret: _twoFactorSecret,
-    twoFactorEnabled: _twoFactorEnabled,
-    ...publicUser
-  } = user;
+  const { passwordHash: _passwordHash, ...publicUser } = user;
   return publicUser;
 }
 
@@ -230,6 +225,7 @@ export const authService = {
     expiresAt: Date;
     sessionExpiresAt: Date;
     userId: string;
+    user: PublicUser;
   }> {
     if (!refreshToken) {
       throw new AuthenticationError("Refresh token is required");
@@ -341,6 +337,9 @@ export const authService = {
         expiresAt,
         sessionExpiresAt,
         userId: user.id,
+        // Returned so a cold start gets the user from the refresh alone,
+        // without a separate GET /me.
+        user: toPublicUser(user),
       };
     } catch (error) {
       if (error instanceof AuthenticationError) {

@@ -146,7 +146,7 @@ describe("householdService.getUserHouseholds", () => {
       })
     );
     expect(result).toHaveLength(1);
-    expect(result[0].householdId).toBe(household.id);
+    expect(result[0]?.householdId).toBe(household.id);
   });
 
   it("returns empty array when user has no memberships", async () => {
@@ -1261,12 +1261,10 @@ describe("updateMemberRole", () => {
     );
 
     await expect(
-      updateMemberRole({
-        householdId: "hh_1",
-        callerRole: "admin",
-        targetUserId: "user_2",
-        newRole: "member",
-      })
+      updateMemberRole(
+        { householdId: "hh_1", callerRole: "admin", targetUserId: "user_2", newRole: "member" },
+        { householdId: "hh_1", actorId: "user_1", actorName: "Caller" }
+      )
     ).rejects.toThrow(AuthorizationError);
   });
 
@@ -1276,12 +1274,10 @@ describe("updateMemberRole", () => {
     );
 
     await expect(
-      updateMemberRole({
-        householdId: "hh_1",
-        callerRole: "owner",
-        targetUserId: "user_2",
-        newRole: "member",
-      })
+      updateMemberRole(
+        { householdId: "hh_1", callerRole: "owner", targetUserId: "user_2", newRole: "member" },
+        { householdId: "hh_1", actorId: "user_1", actorName: "Caller" }
+      )
     ).rejects.toThrow(AuthorizationError);
   });
 });

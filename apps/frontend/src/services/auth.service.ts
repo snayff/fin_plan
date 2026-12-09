@@ -10,6 +10,9 @@ import type {
 } from "@finplan/shared";
 import { apiClient } from "../lib/api";
 
+/** `ApiError.code` when a refresh finds no session to resume (a signed-out visit). */
+export const NO_SESSION = "NO_SESSION";
+
 /** The signed-in user, as the API sends it. */
 export type User = UserResponse;
 
@@ -37,9 +40,21 @@ export const authService = {
     return apiClient.patch<User>("/api/auth/me", data, token);
   },
 
+  /**
+   * Resume the session from the httpOnly refresh cookie (never the body).
+   * Rejects with {@link NO_SESSION} when there is no session to resume: the
+   * backend answers 204 to a signed-out visit, so the browser logs no error.
+   */
   async refreshToken(): Promise<AuthRefreshResponse> {
-    // The refresh token travels in its httpOnly cookie, not the body.
-    return apiClient.post<AuthRefreshResponse>("/api/auth/refresh", {});
+    const session = await apiClient.post<AuthRefreshResponse | undefined>(
+      "/api/auth/refresh",
+      {}
+    );
+    if (!session) {
+      // Same shape as ApiError (code + statusCode), so callers handle it alike.
+      throw Object.assign(new Error("No session"), { code: NO_SESSION, statusCode: 204 });
+    }
+    return session;
   },
 
   /**

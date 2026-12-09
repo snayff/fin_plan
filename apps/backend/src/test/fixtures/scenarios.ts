@@ -11,8 +11,6 @@ export const emptyHousehold = {
     createdAt: now,
     updatedAt: now,
     preferences: {},
-    twoFactorEnabled: false,
-    twoFactorSecret: null,
     activeHouseholdId: "hh-empty",
   },
   household: {
@@ -44,8 +42,6 @@ export const dualIncomeHousehold = {
       createdAt: now,
       updatedAt: now,
       preferences: {},
-      twoFactorEnabled: false,
-      twoFactorSecret: null,
       activeHouseholdId: "hh-dual",
     },
     {
@@ -56,8 +52,6 @@ export const dualIncomeHousehold = {
       createdAt: now,
       updatedAt: now,
       preferences: {},
-      twoFactorEnabled: false,
-      twoFactorSecret: null,
       activeHouseholdId: "hh-dual",
     },
   ],
@@ -76,8 +70,6 @@ export const dualIncomeHousehold = {
     householdId: "hh-dual",
     surplusBenchmarkPct: 10,
     isaAnnualLimit: 20000,
-    isaYearStartMonth: 4,
-    isaYearStartDay: 6,
     stalenessThresholds: {
       income_source: 12,
       committed_item: 6,
@@ -225,8 +217,6 @@ export const complexHousehold = {
       createdAt: now,
       updatedAt: now,
       preferences: {},
-      twoFactorEnabled: false,
-      twoFactorSecret: null,
       activeHouseholdId: "hh-complex",
     },
     {
@@ -237,8 +227,6 @@ export const complexHousehold = {
       createdAt: now,
       updatedAt: now,
       preferences: {},
-      twoFactorEnabled: false,
-      twoFactorSecret: null,
       activeHouseholdId: "hh-complex",
     },
   ],
@@ -257,8 +245,6 @@ export const complexHousehold = {
     householdId: "hh-complex",
     surplusBenchmarkPct: 15,
     isaAnnualLimit: 20000,
-    isaYearStartMonth: 4,
-    isaYearStartDay: 6,
     stalenessThresholds: {
       income_source: 12,
       committed_item: 6,

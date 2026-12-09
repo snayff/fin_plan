@@ -18,18 +18,10 @@ import { IsaAllowanceIndicator } from "./IsaAllowanceIndicator.js";
 import GhostAddButton from "@/components/tier/GhostAddButton";
 import { GhostedListEmpty } from "@/components/ui/GhostedListEmpty";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
-import { formatCurrency } from "@/utils/format";
 import { useSettings, getStalenessMonths } from "@/hooks/useSettings";
 import { useIsaAllowance } from "@/hooks/useIsaAllowance";
-
-function formatDisposedDate(dateStr: string | null): string {
-  if (!dateStr) return "";
-  return new Date(dateStr).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
+import { formatShortDate, isDisposed } from "@/utils/dates";
+import { useFormatCurrency, useShowPence } from "@/hooks/useFormatCurrency";
 
 interface Props {
   type: AccountType;
@@ -37,10 +29,18 @@ interface Props {
 }
 
 export function AccountItemArea({ type, initialIsAdding }: Props) {
-  const { data: items, isLoading, isError, refetch } = useAccountsByType(type);
-  const { data: allItems } = useAccountsByType(type, { includeDisposed: true });
+  // One fetch of every account of this type; active and disposed are split
+  // here by the same rule the server's active filter uses.
+  const {
+    data: allItems,
+    isLoading,
+    isError,
+    refetch,
+  } = useAccountsByType(type, { includeDisposed: true });
+  const items = allItems?.filter((i) => !isDisposed(i.disposedAt));
   const { data: settings } = useSettings();
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
+  const showPence = useShowPence();
   const accountStaleness = getStalenessMonths(settings, "account_item");
   const { data: isaSummary } = useIsaAllowance();
   const isaOverForecastMemberIds = new Set(
@@ -67,10 +67,7 @@ export function AccountItemArea({ type, initialIsAdding }: Props) {
   const setCurrentValue = useSetCurrentValue("account");
   const confirmAccount = useConfirmAccount();
 
-  const now = new Date();
-  const disposedItems = (allItems ?? []).filter(
-    (i) => i.disposedAt != null && new Date(i.disposedAt) <= now
-  );
+  const disposedItems = (allItems ?? []).filter((i) => isDisposed(i.disposedAt));
   const typeTotal = (items ?? []).reduce((sum, i) => sum + i.currentBalance, 0);
   const label = ACCOUNT_TYPE_LABELS[type];
   const deletingItem =
@@ -112,7 +109,7 @@ export function AccountItemArea({ type, initialIsAdding }: Props) {
             {items?.length ?? 0} {(items?.length ?? 0) === 1 ? "item" : "items"}
           </span>
           <span className="font-numeric text-sm text-page-accent">
-            {formatCurrency(typeTotal, showPence)}
+            {formatCurrency(typeTotal)}
           </span>
         </div>
         <GhostAddButton
@@ -344,7 +341,7 @@ export function AccountItemArea({ type, initialIsAdding }: Props) {
                       <span className="flex flex-col gap-px">
                         <span className="text-xs text-text-secondary">{item.name}</span>
                         <span className="text-[11px] text-text-muted">
-                          Disposed {formatDisposedDate(item.disposedAt)}
+                          Disposed {item.disposedAt ? formatShortDate(item.disposedAt) : ""}
                         </span>
                       </span>
                       <button

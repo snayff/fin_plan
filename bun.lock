@@ -7,6 +7,7 @@
       "devDependencies": {
         "@eslint/js": "^10.0.1",
         "bun-types": "^1.4.4",
+        "chokidar": "^5.0.0",
         "eslint": "^9.39.5",
         "husky": "^9.1.7",
         "lint-staged": "^17.6.0",
@@ -43,7 +44,6 @@
         "@types/nodemailer": "^8.0.2",
         "@types/pg": "^8.23.1",
         "bun-types": "^1.4.4",
-        "chokidar": "^5.0.0",
         "nodemon": "^3.1.14",
         "prisma": "^7.10.1",
         "typescript": "^5.9.3",

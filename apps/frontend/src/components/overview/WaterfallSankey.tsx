@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { formatCurrency } from "@/utils/format";
-import { useSettings } from "@/hooks/useSettings";
+import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 
 interface WaterfallSankeyProps {
   income: number;
@@ -123,8 +122,7 @@ export function WaterfallSankey({
   discretionary,
   surplus,
 }: WaterfallSankeyProps) {
-  const { data: settings } = useSettings();
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
   const [hoveredBand, setHoveredBand] = useState<BandKey | null>(null);
 
   const amounts: Record<BandKey, number> = { committed, discretionary, surplus };
@@ -187,7 +185,7 @@ export function WaterfallSankey({
             <path
               key={band.key}
               role="img"
-              aria-label={`${TIER_LABELS[band.key]}: ${formatCurrency(amounts[band.key], showPence)}`}
+              aria-label={`${TIER_LABELS[band.key]}: ${formatCurrency(amounts[band.key])}`}
               d={bandPath(
                 COL_LEFT + 8,
                 COL_MID - 8,
@@ -228,7 +226,7 @@ export function WaterfallSankey({
               <path
                 key={band.key}
                 role="img"
-                aria-label={`${TIER_LABELS[band.key]}: ${formatCurrency(amounts[band.key], showPence)}`}
+                aria-label={`${TIER_LABELS[band.key]}: ${formatCurrency(amounts[band.key])}`}
                 d={bandPath(
                   COL_MID + 8,
                   COL_RIGHT - 8,
@@ -280,7 +278,7 @@ export function WaterfallSankey({
             {TIER_LABELS[hoveredBand]}
           </span>
           <span className="text-xs ml-2 tabular-nums font-numeric text-foreground/85">
-            {formatCurrency(amounts[hoveredBand], showPence)}/mo
+            {formatCurrency(amounts[hoveredBand])}/mo
           </span>
         </div>
       )}

@@ -1,9 +1,8 @@
 import { Link } from "react-router-dom";
 import type { SparklinePoint } from "@finplan/shared";
-import { formatCurrency } from "@/utils/format";
-import { useSettings } from "@/hooks/useSettings";
 import { GlossaryTermMarker } from "@/components/help/GlossaryTermMarker";
 import { SummarySparkline } from "./SummarySparkline";
+import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 
 interface NetWorthCardProps {
   netWorth: number | null;
@@ -23,8 +22,7 @@ const LABEL_CLASS =
   "text-center font-heading text-[13px] font-semibold uppercase tracking-tier text-text-secondary";
 
 export function NetWorthCard({ netWorth, sparklineData }: NetWorthCardProps) {
-  const { data: settings } = useSettings();
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
 
   if (netWorth === null) {
     return (
@@ -53,7 +51,7 @@ export function NetWorthCard({ netWorth, sparklineData }: NetWorthCardProps) {
     <div className="rounded-xl pt-5 pb-4 overflow-hidden" style={SHELL_STYLE}>
       <p className={`${LABEL_CLASS} mb-2`}>NET WORTH (EXCL. PENSIONS)</p>
       <p className="text-center font-numeric text-[36px] font-medium leading-[1.1] tabular-nums text-foreground">
-        {formatCurrency(netWorth, showPence)}
+        {formatCurrency(netWorth)}
       </p>
       <div className="mt-3">
         <SummarySparkline

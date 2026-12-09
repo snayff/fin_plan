@@ -22,7 +22,7 @@ describe("schema: Account.isCashflowLinked", () => {
     prismaMock.account.findMany.mockResolvedValue([
       { id: "a1", isCashflowLinked: true, type: "Current" } as any,
     ]);
-    const accounts = await prismaMock.account.findMany();
+    const accounts = await prismaMock.account.findMany({});
     expect(accounts[0]).toHaveProperty("isCashflowLinked");
   });
 });
@@ -779,6 +779,59 @@ describe("cashflowService.getProjection — disposal liquidation events", () => 
     expect(aug.netChange).toBeGreaterThan(10200);
     expect(aug.netChange).toBeLessThan(10600);
   });
+
+  it("account disposal without its own rate grows at the household's configured rate", async () => {
+    // Forecast uses the household's rate for an account with no rate of its
+    // own; cashflow must too, or the two views disagree on the proceeds.
+    setSystemTime(new Date("2026-07-01T00:00:00Z"));
+    prismaMock.account.findMany.mockResolvedValue([
+      {
+        id: "target-cur",
+        type: "Current",
+        isCashflowLinked: true,
+        disposedAt: null,
+        disposalAccountId: null,
+        linkedItems: [],
+        balances: [{ value: 0, date: new Date("2026-05-01"), createdAt: new Date("2026-05-01") }],
+      },
+      {
+        id: "src-sav",
+        type: "Savings",
+        isCashflowLinked: false,
+        growthRatePct: null,
+        disposedAt: new Date("2027-07-01"),
+        disposalAccountId: "target-cur",
+        linkedItems: [],
+        balances: [
+          { value: 10000, date: new Date("2026-07-01"), createdAt: new Date("2026-07-01") },
+        ],
+      },
+    ] as any);
+    prismaMock.asset.findMany.mockResolvedValue([]);
+    prismaMock.incomeSource.findMany.mockResolvedValue([]);
+    prismaMock.committedItem.findMany.mockResolvedValue([]);
+    prismaMock.discretionaryItem.findMany.mockResolvedValue([]);
+    prismaMock.itemAmountPeriod.findMany.mockResolvedValue([]);
+
+    const julyNetChange = async () => {
+      const result = await cashflowService.getProjection("hh-1", {
+        startYear: 2027,
+        startMonth: 7,
+        monthCount: 1,
+      });
+      return result.months[0]!.netChange;
+    };
+
+    // A household savings rate of 0% leaves the balance unchanged.
+    prismaMock.householdSettings.findUnique.mockResolvedValue({ savingsRatePct: 0 } as any);
+    expect(await julyNetChange()).toBe(10000);
+
+    // About a year at 12% (~£11,268), well clear of the 4% default (~£10,407).
+    prismaMock.householdSettings.findUnique.mockResolvedValue({ savingsRatePct: 12 } as any);
+    const grown = await julyNetChange();
+    expect(grown).toBeGreaterThan(11200);
+    expect(grown).toBeLessThan(11300);
+  });
 });
 
 describe("cashflowService.getProjection — avg monthly surplus excludes partial current month (#117)", () => {
@@ -892,6 +945,16 @@ describe("cashflowService.getMonthDetail", () => {
     // loadDisposalSources now queries asset.findMany — default to empty (no disposals)
     prismaMock.asset.findMany.mockResolvedValue([]);
     prismaMock.householdSettings.findUnique.mockResolvedValue(null);
+  });
+
+  it("loads its inputs once, not once for the projection and again for the month", async () => {
+    await cashflowService.getMonthDetail("hh-1", thisYear, thisMonth);
+    expect(prismaMock.incomeSource.findMany).toHaveBeenCalledTimes(1);
+    expect(prismaMock.committedItem.findMany).toHaveBeenCalledTimes(1);
+    expect(prismaMock.discretionaryItem.findMany).toHaveBeenCalledTimes(1);
+    expect(prismaMock.householdSettings.findUnique).toHaveBeenCalledTimes(1);
+    // Linked accounts, plus the disposing accounts.
+    expect(prismaMock.account.findMany).toHaveBeenCalledTimes(2);
   });
 
   it("returns events for the target month with running balance after each", async () => {

@@ -1,8 +1,8 @@
 import type { CommittedBillRow } from "@finplan/shared";
-import { formatCurrency } from "@/utils/format";
 import { cn } from "@/lib/utils";
 import { StalenessIndicator } from "@/components/common/StalenessIndicator";
 import { useSettings, getStalenessMonths } from "@/hooks/useSettings";
+import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 
 const ROW_CLASS =
   "flex items-center justify-between py-2 px-3 rounded cursor-pointer hover:bg-accent/50 transition-colors text-[13px] font-body text-text-secondary";
@@ -30,7 +30,7 @@ export function CommittedBillsPanel({
 }: CommittedBillsPanelProps) {
   const { data: settings } = useSettings();
   const threshold = getStalenessMonths(settings, "committed_item");
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
 
   return (
     <div className="flex flex-col h-full">
@@ -76,7 +76,7 @@ export function CommittedBillsPanel({
                     thresholdMonths={threshold}
                   />
                   <span className="font-numeric text-foreground/60">
-                    {formatCurrency(bill.amount, showPence)}
+                    {formatCurrency(bill.amount)}
                   </span>
                 </div>
               </div>

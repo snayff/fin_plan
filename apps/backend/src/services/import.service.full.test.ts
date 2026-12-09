@@ -154,50 +154,22 @@ function wireCreateMocks() {
     name: "Imported Household",
   } as any);
   prismaMock.household.update.mockResolvedValue({ id: "hh-existing" } as any);
-  prismaMock.member.create.mockImplementation((args: any) =>
-    Promise.resolve({ id: `mem-${args.data.name}`, ...args.data })
-  );
   prismaMock.member.findMany.mockResolvedValue([
     { id: "mem-Owner", name: "Owner" },
     { id: "mem-Alice", name: "Alice" },
   ] as any);
   prismaMock.householdSettings.upsert.mockResolvedValue({} as any);
-  prismaMock.subcategory.create.mockImplementation((args: any) =>
-    Promise.resolve({ id: `sub-${args.data.name}` })
-  );
-  prismaMock.incomeSource.create.mockImplementation((args: any) =>
-    Promise.resolve({ id: `inc-${args.data.name}` })
-  );
-  prismaMock.committedItem.create.mockImplementation((args: any) =>
-    Promise.resolve({ id: `com-${args.data.name}` })
-  );
-  prismaMock.discretionaryItem.create.mockImplementation((args: any) =>
-    Promise.resolve({ id: `dis-${args.data.name}` })
-  );
-  prismaMock.itemAmountPeriod.create.mockResolvedValue({} as any);
-  prismaMock.waterfallHistory.create.mockResolvedValue({} as any);
-  prismaMock.asset.create.mockImplementation((args: any) =>
-    Promise.resolve({ id: `ast-${args.data.name}` })
-  );
-  prismaMock.assetBalance.create.mockResolvedValue({} as any);
-  prismaMock.account.create.mockImplementation((args: any) =>
-    Promise.resolve({ id: `acc-${args.data.name}` })
-  );
-  prismaMock.accountBalance.create.mockResolvedValue({} as any);
-  prismaMock.purchaseItem.create.mockResolvedValue({} as any);
-  prismaMock.plannerYearBudget.create.mockResolvedValue({} as any);
   prismaMock.giftPlannerSettings.upsert.mockResolvedValue({} as any);
-  prismaMock.giftPerson.create.mockImplementation((args: any) =>
-    Promise.resolve({ id: `gp-${args.data.name}` })
-  );
-  prismaMock.giftEvent.create.mockImplementation((args: any) =>
-    Promise.resolve({ id: `ge-${args.data.name}` })
-  );
-  prismaMock.giftAllocation.create.mockResolvedValue({} as any);
   prismaMock.auditLog.create.mockResolvedValue({} as any);
 }
 
 beforeEach(() => resetPrismaMocks());
+
+/** The rows of the single batch write a createMany mock received. */
+function batch(fn: { mock: { calls: unknown[][] } }): Array<Record<string, unknown>> {
+  expect(fn.mock.calls).toHaveLength(1);
+  return (fn.mock.calls[0]![0] as { data: Array<Record<string, unknown>> }).data;
+}
 
 describe("importService.importHousehold — full create_new restore", () => {
   it("restores every section and writes an audit row when ctx is supplied", async () => {
@@ -216,24 +188,43 @@ describe("importService.importHousehold — full create_new restore", () => {
     expect(result.backupId).toBeUndefined();
 
     // Member with owner name is skipped; Alice imported with DOB + retirement year.
-    expect(prismaMock.member.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ name: "Alice", retirementYear: 2050 }),
-      })
-    );
+    expect(prismaMock.member.createMany).toHaveBeenCalledWith({
+      data: [expect.objectContaining({ name: "Alice", retirementYear: 2050 })],
+    });
     // Owner reference resolved to a memberId on the income source.
-    expect(prismaMock.incomeSource.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ memberId: "mem-Alice" }) })
-    );
-    // Balances written for both asset and account.
-    expect(prismaMock.assetBalance.create).toHaveBeenCalledTimes(1);
-    expect(prismaMock.accountBalance.create).toHaveBeenCalledTimes(1);
-    // Gift graph imported.
-    expect(prismaMock.giftAllocation.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ giftPersonId: "gp-Mum", giftEventId: "ge-Christmas" }),
-      })
-    );
+    expect(batch(prismaMock.incomeSource.createMany)).toEqual([
+      expect.objectContaining({ memberId: "mem-Alice" }),
+    ]);
+    // Balances written for both asset and account, each pointing at its parent.
+    const [asset] = batch(prismaMock.asset.createMany);
+    const [account] = batch(prismaMock.account.createMany);
+    expect(batch(prismaMock.assetBalance.createMany)).toEqual([
+      expect.objectContaining({ assetId: asset!.id }),
+    ]);
+    expect(batch(prismaMock.accountBalance.createMany)).toEqual([
+      expect.objectContaining({ accountId: account!.id }),
+    ]);
+    // Gift graph imported, the allocation pointing at the new person and event.
+    const [person] = batch(prismaMock.giftPerson.createMany);
+    const [event] = batch(prismaMock.giftEvent.createMany);
+    expect(batch(prismaMock.giftAllocation.createMany)).toEqual([
+      expect.objectContaining({ giftPersonId: person!.id, giftEventId: event!.id }),
+    ]);
+    // Every table is one batch write.
+    for (const model of [
+      prismaMock.subcategory,
+      prismaMock.incomeSource,
+      prismaMock.committedItem,
+      prismaMock.discretionaryItem,
+      prismaMock.itemAmountPeriod,
+      prismaMock.asset,
+      prismaMock.account,
+      prismaMock.giftPerson,
+      prismaMock.giftEvent,
+      prismaMock.giftAllocation,
+    ]) {
+      expect(model.create).not.toHaveBeenCalled();
+    }
     // Audit row written with counts.
     expect(prismaMock.auditLog.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -292,6 +283,16 @@ describe("importService.importHousehold — full create_new restore", () => {
     await expect(
       importService.importHousehold("ignored", "u1", envelope, "create_new", TEST_CTX)
     ).rejects.toThrow(/unknown person/);
+  });
+
+  it("names a repeated gift person before any batch write could fail on the unique name", async () => {
+    wireCreateMocks();
+    const envelope = fullExport();
+    envelope.gifts.people = [...envelope.gifts.people, ...envelope.gifts.people];
+    await expect(
+      importService.importHousehold("ignored", "u1", envelope, "create_new", TEST_CTX)
+    ).rejects.toThrow("Failed to import gift person 'Mum' (index 1): duplicate");
+    expect(prismaMock.giftPerson.createMany).not.toHaveBeenCalled();
   });
 });
 

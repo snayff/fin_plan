@@ -1,19 +1,38 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { coverageFromGlob } from "./coverage-lcov";
+import { addUnloadedSources, mergeGlob, summarize, type FileCoverage } from "./coverage-lcov";
 
 export type Metric = "functions" | "lines";
+
+export interface PackageSpec {
+  /** lcov reports to merge, from the repo root. */
+  lcov: string;
+  /** Every source file that counts, relative to the package. */
+  sources: string;
+}
 
 /**
  * Each package's isolated test runner emits one lcov report per test file under
  * `<package>/coverage/`. The gate merges them all into true whole-codebase
  * coverage (see scripts/coverage-lcov.ts) rather than averaging per-file
  * percentages — the only metric that can actually trend toward the 90/90 target.
+ * Source files no test loads count at 0%, so the denominator is every file
+ * matching `sources`, not only the ones a test happened to import.
  */
-export const PACKAGE_LCOV_GLOBS: Record<string, string> = {
-  "apps/backend": "apps/backend/coverage/**/lcov.info",
-  "apps/frontend": "apps/frontend/coverage/**/lcov.info",
-  "packages/shared": "packages/shared/coverage/**/lcov.info",
+export const PACKAGES: Record<string, PackageSpec> = {
+  "apps/backend": { lcov: "apps/backend/coverage/**/lcov.info", sources: "src/**/*.ts" },
+  "apps/frontend": { lcov: "apps/frontend/coverage/**/lcov.info", sources: "src/**/*.{ts,tsx}" },
+  "packages/shared": { lcov: "packages/shared/coverage/**/lcov.info", sources: "src/**/*.ts" },
 };
+
+/**
+ * One package's merged coverage, with unloaded source files at 0%. Empty when
+ * the package emitted no lcov (its suite did not run with --coverage).
+ */
+export function packageFileCoverage(pkg: string, spec: PackageSpec): Map<string, FileCoverage> {
+  const acc = mergeGlob(spec.lcov);
+  if (acc.size === 0) return acc;
+  return addUnloadedSources(acc, pkg, spec.sources);
+}
 
 /** The end goal every package ratchets toward. */
 export const TARGET: Floor = { functions: 90, lines: 90 };
@@ -98,8 +117,8 @@ interface RunOptions {
   baselinePath: string;
   floor: Floor;
   ratchetTolerancePp: number;
-  /** package -> lcov glob; defaults to PACKAGE_LCOV_GLOBS. */
-  globs?: Record<string, string>;
+  /** package -> where its coverage comes from; defaults to PACKAGES. */
+  packages?: Record<string, PackageSpec>;
   /** optional path to dump the computed current coverage (CI artefact). */
   writePath?: string;
   /**
@@ -118,11 +137,11 @@ interface RunOptions {
  * `requiredPackages` to {@link runCli} — see {@link findMissingCoverage}.
  */
 export function collectCurrentCoverage(
-  globs: Record<string, string> = PACKAGE_LCOV_GLOBS
+  packages: Record<string, PackageSpec> = PACKAGES
 ): Record<string, PackageCoverage> {
   const current: Record<string, PackageCoverage> = {};
-  for (const [pkg, glob] of Object.entries(globs)) {
-    const summary = coverageFromGlob(glob);
+  for (const [pkg, spec] of Object.entries(packages)) {
+    const summary = summarize(packageFileCoverage(pkg, spec));
     if (summary.linesFound === 0) continue;
     current[pkg] = { functions: summary.functions, lines: summary.lines };
   }
@@ -173,7 +192,7 @@ export function runCli(opts: RunOptions): number {
     string,
     PackageCoverage
   >;
-  const current = collectCurrentCoverage(opts.globs);
+  const current = collectCurrentCoverage(opts.packages);
 
   if (Object.keys(current).length === 0) {
     console.error(
@@ -187,7 +206,7 @@ export function runCli(opts: RunOptions): number {
     console.error(
       `\n❌ coverage check failed: no lcov emitted for required package(s): ${missingRequired.join(", ")}.\n` +
         `A required package with no coverage usually means its test suite failed to run or write lcov.\n` +
-        `Re-run the suites with coverage, or update PACKAGE_LCOV_GLOBS if the package was removed.`
+        `Re-run the suites with coverage, or update PACKAGES if the package was removed.`
     );
     return 1;
   }
@@ -244,7 +263,7 @@ if (import.meta.main) {
     // In CI every package runs, so a missing lcov is a broken suite, not a
     // partial local run — require all packages so it fails loudly. Locally the
     // gate stays lenient to allow single-suite runs.
-    requiredPackages: process.env.CI ? Object.keys(PACKAGE_LCOV_GLOBS) : undefined,
+    requiredPackages: process.env.CI ? Object.keys(PACKAGES) : undefined,
   });
   process.exit(exitCode);
 }

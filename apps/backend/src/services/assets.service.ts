@@ -6,6 +6,7 @@ import { toMonthlyAmount, SETTINGS_DEFAULTS } from "@finplan/shared";
 import { getIsaTaxYearWindow } from "../utils/isa-tax-year.js";
 import { forecastContribution, type ForecastInput } from "../utils/isa-forecast.js";
 import { assertMemberInHousehold as assertMemberInHouseholdShared } from "./ownership.js";
+import { latestBalanceInclude, loadActiveItemAmounts } from "./holdings.js";
 import type {
   AssetType,
   AccountType,
@@ -169,11 +170,11 @@ export const assetsService = {
     const [assets, accounts] = await Promise.all([
       prisma.asset.findMany({
         where: { householdId, ...activeWhere() },
-        include: { balances: { orderBy: [{ date: "desc" }, { createdAt: "desc" }], take: 1 } },
+        include: latestBalanceInclude,
       }),
       prisma.account.findMany({
         where: { householdId, ...activeWhere() },
-        include: { balances: { orderBy: [{ date: "desc" }, { createdAt: "desc" }], take: 1 } },
+        include: latestBalanceInclude,
       }),
     ]);
 
@@ -214,9 +215,7 @@ export const assetsService = {
   ) {
     const assets = await prisma.asset.findMany({
       where: { householdId, type, ...(opts.includeDisposed ? {} : activeWhere()) },
-      include: {
-        balances: { orderBy: [{ date: "desc" }, { createdAt: "desc" }], take: 1 },
-      },
+      include: latestBalanceInclude,
       orderBy: { createdAt: "asc" },
     });
 
@@ -425,31 +424,18 @@ export const assetsService = {
     const accounts = await prisma.account.findMany({
       where: { householdId, type, ...(opts.includeDisposed ? {} : activeWhere()) },
       include: {
-        balances: { orderBy: [{ date: "desc" }, { createdAt: "desc" }], take: 1 },
+        ...latestBalanceInclude,
         linkedItems: { select: { id: true, name: true, spendType: true } },
       },
       orderBy: { createdAt: "asc" },
     });
 
-    const allLinkedItemIds = accounts.flatMap((a) => a.linkedItems.map((i) => i.id));
-    const now = new Date();
-    const activePeriods =
-      allLinkedItemIds.length > 0
-        ? await prisma.itemAmountPeriod.findMany({
-            where: {
-              householdId,
-              itemType: "discretionary_item",
-              itemId: { in: allLinkedItemIds },
-              startDate: { lte: now },
-              OR: [{ endDate: null }, { endDate: { gt: now } }],
-            },
-          })
-        : [];
-
-    const amountByItemId = new Map<string, number>();
-    for (const period of activePeriods) {
-      amountByItemId.set(period.itemId, period.amount);
-    }
+    const amountByItemId = await loadActiveItemAmounts(
+      prisma,
+      householdId,
+      accounts.flatMap((a) => a.linkedItems.map((i) => i.id)),
+      new Date()
+    );
 
     let savingsDefaultRate: number | null = null;
     if (type === "Savings") {

@@ -1,22 +1,23 @@
 import { describe, it, expect, beforeEach, mock } from "bun:test";
+import { createQueryClient } from "@/lib/queryClient";
 import { renderHook, waitFor, act } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
 
 const svc = {
   getSummary: mock(async () => ({ grandTotal: 0 })),
   listAssetsByType: mock(async () => [{ id: "a1", lastReviewedAt: "2026-01-01" }]),
   listAccountsByType: mock(async () => [{ id: "ac1", lastReviewedAt: "2026-01-01" }]),
-  createAsset: mock(async () => ({ id: "a1" })),
+  createAsset: mock(async (..._args: unknown[]) => ({ id: "a1" })),
   updateAsset: mock(async () => ({ id: "a1" })),
-  deleteAsset: mock(async () => undefined),
+  deleteAsset: mock(async (..._args: unknown[]) => undefined),
   recordAssetBalance: mock(async () => ({ id: "ab1" })),
-  createAccount: mock(async () => ({ id: "ac1" })),
+  createAccount: mock(async (..._args: unknown[]) => ({ id: "ac1" })),
   updateAccount: mock(async () => ({ id: "ac1" })),
-  deleteAccount: mock(async () => undefined),
+  deleteAccount: mock(async (..._args: unknown[]) => undefined),
   recordAccountBalance: mock(async () => ({ id: "acb1" })),
-  confirmAsset: mock(async () => ({ id: "a1" })),
-  confirmAccount: mock(async () => ({ id: "ac1" })),
+  confirmAsset: mock(async (..._args: unknown[]) => ({ id: "a1" })),
+  confirmAccount: mock(async (..._args: unknown[]) => ({ id: "ac1" })),
 };
 const balances = {
   list: mock(async () => [{ id: "b1" }]),
@@ -31,9 +32,10 @@ mock.module("../services/assets.service.js", () => ({
 mock.module("@/lib/toast", () => ({ showError: mock(() => {}), showSuccess: mock(() => {}) }));
 
 const hooks = await import("./useAssets");
+const { queryKeys } = await import("./queryKeys");
 
 function makeWrapper() {
-  const qc = new QueryClient({
+  const qc = createQueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return ({ children }: { children: any }) =>
@@ -124,10 +126,10 @@ describe("useAssets mutation hooks", () => {
   });
 
   it("useConfirmAsset optimistically bumps the row then confirms", async () => {
-    const qc = new QueryClient({
+    const qc = createQueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
-    qc.setQueryData(hooks.ASSETS_QUERY_KEYS.assetsByType("Property"), [
+    qc.setQueryData(queryKeys.assets.assetsByType("Property"), [
       { id: "a1", lastReviewedAt: new Date("2020-01-01") },
     ]);
     const wrapper = ({ children }: { children: any }) =>
@@ -143,8 +145,8 @@ describe("useAssets mutation hooks", () => {
     expect(svc.confirmAccount.mock.calls[0]?.[0]).toBe("ac1");
   });
 
-  it("invalidates cashflow projection and month on an asset mutation (#146d)", async () => {
-    const qc = new QueryClient({
+  it("refreshes everything derived from assets on an asset mutation", async () => {
+    const qc = createQueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
     const spy = mock(qc.invalidateQueries.bind(qc));
@@ -154,15 +156,18 @@ describe("useAssets mutation hooks", () => {
     const { result } = renderHook(() => hooks.useCreateAsset(), { wrapper });
     await run(result, { name: "x" });
     const keys = spy.mock.calls.map((c: any) => JSON.stringify(c[0]?.queryKey));
-    expect(keys).toContain(JSON.stringify(["cashflow", "projection"]));
-    expect(keys).toContain(JSON.stringify(["cashflow", "month"]));
+    // The cashflow root covers projection, month and shortfall (#146d); the
+    // financial summary carries the Overview net worth.
+    for (const key of [["assets"], ["cashflow"], ["forecast"], ["waterfall", "financial-summary"]]) {
+      expect(keys).toContain(JSON.stringify(key));
+    }
   });
 
   it("surfaces a toast when an asset mutation fails", async () => {
     svc.createAsset.mockRejectedValueOnce(new Error("boom"));
     const { result } = renderHook(() => hooks.useCreateAsset(), { wrapper: makeWrapper() });
     await act(async () => {
-      await result.current.mutateAsync({ name: "x" }).catch(() => {});
+      await result.current.mutateAsync({ type: "Property", name: "x" }).catch(() => {});
     });
     await waitFor(() => expect(result.current.isError).toBe(true));
   });

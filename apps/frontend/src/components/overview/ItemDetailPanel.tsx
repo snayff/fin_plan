@@ -1,19 +1,24 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { formatCurrency } from "@/utils/format";
 import { Button } from "@/components/ui/button";
 import { ButtonPair } from "@/components/common/ButtonPair";
-import { HistoryChart } from "./HistoryChart";
 import { useItemHistory, useConfirmItem, useUpdateItem } from "@/hooks/useWaterfall";
-import { isStale, stalenessLabel } from "@/utils/staleness";
+import { isStale, stalenessLabel } from "@/utils/dates";
 import { useSettings, getStalenessMonths, type StalenessItemType } from "@/hooks/useSettings";
 import { CreateSnapshotModal } from "./CreateSnapshotModal";
 import { NudgeCard } from "@/components/common/NudgeCard";
+
+// The only recharts user on the Overview page: load the chart library when an
+// item panel opens, not with the page. The placeholder keeps the chart's height.
+const HistoryChart = lazy(() =>
+  import("./HistoryChart").then((m) => ({ default: m.HistoryChart }))
+);
 import { SkeletonLoader } from "@/components/common/SkeletonLoader";
 import { PanelError } from "@/components/common/PanelError";
 import { useSavingsNudge } from "@/hooks/useNudge";
 import { GlossaryTermMarker } from "@/components/help/GlossaryTermMarker";
+import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 
 interface SelectedItem {
   id: string;
@@ -53,7 +58,7 @@ export function ItemDetailPanel({
   const confirmItem = useConfirmItem();
   const updateItem = useUpdateItem();
   const { data: settings } = useSettings();
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
   const isReadOnly = !!isReadOnlyProp || snapshotDate != null;
   const savingsNudge = useSavingsNudge(item.id, item.type, isReadOnly);
 
@@ -165,12 +170,12 @@ export function ItemDetailPanel({
             </p>
           )}
           <p className="text-hero font-numeric font-extrabold text-primary">
-            {formatCurrency(item.amount, showPence)}
+            {formatCurrency(item.amount)}
           </p>
           {item.type === "yearly_bill" && (
             <p className="text-sm text-muted-foreground mt-0.5">
               <GlossaryTermMarker entryId="amortised">Amortised (÷12)</GlossaryTermMarker>{" "}
-              {formatCurrency(item.amount / 12, showPence)}/mo
+              {formatCurrency(item.amount / 12)}/mo
             </p>
           )}
           <p className={cn("text-sm mt-0.5", itemIsStale && "text-attention")}>
@@ -178,7 +183,9 @@ export function ItemDetailPanel({
           </p>
         </div>
 
-        <HistoryChart data={history} snapshotDate={snapshotDate} />
+        <Suspense fallback={<div className="h-48" aria-hidden="true" />}>
+          <HistoryChart data={history} snapshotDate={snapshotDate} />
+        </Suspense>
 
         {!isReadOnly && (
           <>

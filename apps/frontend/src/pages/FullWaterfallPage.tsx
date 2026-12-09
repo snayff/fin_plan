@@ -1,17 +1,13 @@
 import { useEffect, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import {
-  useFullWaterfall,
-  useCreateSubcategory,
-  WATERFALL_KEYS,
-  TIER_ITEM_KEYS,
-} from "@/hooks/useWaterfall";
+import { useFullWaterfall, useCreateSubcategory } from "@/hooks/useWaterfall";
+import { queryKeys } from "@/hooks/queryKeys";
+import { tierItemDependents } from "@/hooks/invalidation";
 import { MobileUnsupportedNotice } from "@/components/common/MobileUnsupportedNotice";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { useSettings, useDismissWaterfallTip, useHouseholdMembers } from "@/hooks/useSettings";
 import { waterfallService } from "@/services/waterfall.service";
-import { formatCurrency } from "@/utils/format";
 import { WaterfallTierTable } from "@/components/waterfall/WaterfallTierTable";
 import { SurplusStrip } from "@/components/waterfall/SurplusStrip";
 import { TipBanner } from "@/components/waterfall/TipBanner";
@@ -19,6 +15,7 @@ import { NetworkStatusBanner } from "@/components/waterfall/NetworkStatusBanner"
 import { WaterfallConnector } from "@/components/overview/WaterfallConnector";
 import { committedTotal } from "@finplan/shared";
 import type { PeriodItemType, WaterfallTier } from "@finplan/shared";
+import { useFormatCurrency, useShowPence } from "@/hooks/useFormatCurrency";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -41,7 +38,8 @@ function FullWaterfallPageBody() {
   const queryClient = useQueryClient();
   const waterfall = useFullWaterfall();
   const settings = useSettings();
-  const showPence = settings.data?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
+  const showPence = useShowPence();
   const dismissTip = useDismissWaterfallTip();
   const members = useHouseholdMembers();
 
@@ -57,9 +55,7 @@ function FullWaterfallPageBody() {
       void waterfall.summary.refetch();
       // Tier-item lists are read from a separate cache; refresh them too so the
       // tables don't show stale amounts after returning to the tab.
-      void queryClient.invalidateQueries({ queryKey: TIER_ITEM_KEYS.items("income") });
-      void queryClient.invalidateQueries({ queryKey: TIER_ITEM_KEYS.items("committed") });
-      void queryClient.invalidateQueries({ queryKey: TIER_ITEM_KEYS.items("discretionary") });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.waterfall.tierItemsAll });
     };
     window.addEventListener("focus", handleFocus);
     return () => window.removeEventListener("focus", handleFocus);
@@ -112,11 +108,9 @@ function FullWaterfallPageBody() {
         });
         // Service-layer writes bypass the mutation hooks, so invalidate the
         // caches those hooks normally refresh to keep totals/forecasts current.
-        void queryClient.invalidateQueries({ queryKey: WATERFALL_KEYS.summary });
-        void queryClient.invalidateQueries({ queryKey: WATERFALL_KEYS.financialSummary });
-        void queryClient.invalidateQueries({ queryKey: ["forecast"] });
-        void queryClient.invalidateQueries({ queryKey: ["cashflow", "shortfall"] });
-        void queryClient.invalidateQueries({ queryKey: TIER_ITEM_KEYS.items(tier) });
+        for (const queryKey of tierItemDependents(tier)) {
+          void queryClient.invalidateQueries({ queryKey });
+        }
         return result;
       } catch (err) {
         setHasSaveFailures(true);
@@ -197,7 +191,7 @@ function FullWaterfallPageBody() {
           />
 
           <WaterfallConnector
-            text={`−  ${formatCurrency(committedTierTotal, showPence)}  committed`}
+            text={`−  ${formatCurrency(committedTierTotal)}  committed`}
           />
 
           {/* Committed tier */}
@@ -215,7 +209,7 @@ function FullWaterfallPageBody() {
           />
 
           <WaterfallConnector
-            text={`−  ${formatCurrency(discretionaryTotal, showPence)}  discretionary`}
+            text={`−  ${formatCurrency(discretionaryTotal)}  discretionary`}
           />
 
           {/* Discretionary tier */}

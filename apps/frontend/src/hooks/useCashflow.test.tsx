@@ -1,13 +1,14 @@
 import { describe, it, expect } from "bun:test";
+import { createQueryClient } from "@/lib/queryClient";
 import { renderHook, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { server } from "@/test/msw/server";
 import { mockRoute } from "@/test/msw/contract";
 import { useCashflowProjection, useCashflowMonth, useLinkableAccounts } from "./useCashflow";
 
 function createWrapper() {
-  const client = new QueryClient({
+  const client = createQueryClient({
     defaultOptions: {
       queries: { retry: false, gcTime: 0 },
       mutations: { retry: false },

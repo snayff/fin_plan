@@ -1,15 +1,13 @@
 import { format } from "date-fns";
 import type { CashflowEvent } from "@finplan/shared";
-import { formatCurrency } from "@/utils/format";
-import { useSettings } from "@/hooks/useSettings";
+import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 
 interface CashflowEventListProps {
   events: CashflowEvent[];
 }
 
 export function CashflowEventList({ events }: CashflowEventListProps) {
-  const { data: settings } = useSettings();
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
   if (events.length === 0)
     return <p className="text-xs text-text-tertiary px-2 py-3">No dated events this month.</p>;
   return (
@@ -45,10 +43,10 @@ export function CashflowEventList({ events }: CashflowEventListProps) {
                 ].join(" ")}
               >
                 {sign}
-                {formatCurrency(Math.abs(e.amount), showPence)}
+                {formatCurrency(Math.abs(e.amount))}
               </span>
               <span className="font-numeric text-text-tertiary">
-                {formatCurrency(e.runningBalanceAfter, showPence)}
+                {formatCurrency(e.runningBalanceAfter)}
               </span>
             </span>
           </li>

@@ -1,10 +1,12 @@
 import { describe, it, expect } from "bun:test";
-import { screen } from "@testing-library/react";
+import { createQueryClient } from "@/lib/queryClient";
+import { screen, waitFor } from "@testing-library/react";
 import { IsaAllowanceIndicator } from "../IsaAllowanceIndicator";
 import { renderWithProviders } from "@/test/helpers/render";
 import { server } from "@/test/msw/server";
 import { mockRoute } from "@/test/msw/contract";
 import { isaAllowanceFixture } from "@/test/msw/fixtures";
+import { queryKeys } from "@/hooks/queryKeys";
 
 const empty = {
   ...isaAllowanceFixture,
@@ -18,9 +20,12 @@ const empty = {
 describe("IsaAllowanceIndicator", () => {
   it("renders nothing when byMember is empty", async () => {
     server.use(mockRoute("GET /api/assets/accounts/isa-allowance", empty));
-    const { container } = renderWithProviders(<IsaAllowanceIndicator />);
-    // Wait for query to settle, then check
-    await new Promise((r) => setTimeout(r, 100));
+    const queryClient = createQueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { container } = renderWithProviders(<IsaAllowanceIndicator />, { queryClient });
+    // Wait for the allowance query to settle, then check
+    await waitFor(() =>
+      expect(queryClient.getQueryState(queryKeys.isaAllowance)?.status).toBe("success")
+    );
     expect(container.querySelector("[data-testid='isa-allowance-indicator']")).toBeNull();
   });
 

@@ -1,14 +1,15 @@
 /**
  * Centralized TanStack Query keys.
  *
- * Every query key and cross-domain invalidation prefix used by the app's hooks
- * lives here, namespaced by domain. Hooks import from this module rather than
- * defining ad-hoc `*_KEYS` objects or scattering magic-string arrays.
+ * Every query key and invalidation prefix used by the app lives here,
+ * namespaced by domain. Hooks and components import from this module; they
+ * never write a key array of their own (ESLint blocks array literals as
+ * `queryKey` outside this file and tests).
  *
- * The values here are byte-identical to the keys the hooks used previously —
- * this is a pure indirection refactor, so cache/invalidation behaviour is
- * unchanged. When adding a new key, keep the array shape stable so prefix
- * invalidation continues to match.
+ * Keys are hierarchical so prefix invalidation works: `queryKeys.gifts.all`
+ * matches every gifts key, `queryKeys.cashflow.projectionAll` every projection
+ * whatever its query. When adding a key, extend an existing prefix rather than
+ * starting a new root, unless the data really is independent.
  */
 
 import type {
@@ -19,6 +20,9 @@ import type {
   ForecastHorizon,
 } from "@finplan/shared";
 
+/** The per-type list routes the review wizard reads. */
+export type ReviewListType = "income" | "committed" | "yearly" | "discretionary" | "savings";
+
 export const queryKeys = {
   waterfall: {
     /** Root prefix for all waterfall keys. */
@@ -28,6 +32,10 @@ export const queryKeys = {
     history: (type: string, id: string) => ["waterfall", "history", type, id] as const,
     subcategories: (tier: string) => ["waterfall", "subcategories", tier] as const,
     tierItems: (tier: string) => ["waterfall", "tier-items", tier] as const,
+    /** Prefix for every tier's item list. */
+    tierItemsAll: ["waterfall", "tier-items"] as const,
+    /** Raw per-type lists read by the review wizard. */
+    reviewList: (type: ReviewListType) => ["waterfall", type] as const,
   },
 
   periods: {
@@ -78,16 +86,32 @@ export const queryKeys = {
     statePrefix: ["gifts", "state"] as const,
     person: (id: string, year: number) => ["gifts", "person", id, year] as const,
     personPrefix: ["gifts", "person"] as const,
+    /** Every year's detail for one person. */
+    personAllYears: (id: string) => ["gifts", "person", id] as const,
     upcoming: (year: number) => ["gifts", "upcoming", year] as const,
     upcomingPrefix: ["gifts", "upcoming"] as const,
-    years: () => ["gifts", "years"] as const,
+    years: ["gifts", "years"] as const,
     configPeople: (filter: string, year: number) =>
       ["gifts", "configPeople", filter, year] as const,
     configPeoplePrefix: ["gifts", "configPeople"] as const,
-    configEvents: () => ["gifts", "configEvents"] as const,
+    configEvents: ["gifts", "configEvents"] as const,
     quickAddMatrix: (year: number) => ["gifts", "quickAddMatrix", year] as const,
     quickAddMatrixPrefix: ["gifts", "quickAddMatrix"] as const,
-    settings: () => ["gifts", "settings"] as const,
+    settings: ["gifts", "settings"] as const,
+  },
+
+  planner: {
+    all: ["planner"] as const,
+    purchases: (year: number) => ["planner", "purchases", year] as const,
+    purchasesPrefix: ["planner", "purchases"] as const,
+    budget: (year: number) => ["planner", "budget", year] as const,
+  },
+
+  reviewSession: ["review-session"] as const,
+
+  search: {
+    all: ["search"] as const,
+    results: (query: string) => ["search", query] as const,
   },
 
   settings: {
@@ -96,18 +120,12 @@ export const queryKeys = {
     snapshot: (id: string) => ["snapshots", id] as const,
     household: (id: string) => ["household", id] as const,
     householdsList: ["households"] as const,
-    members: (id: string) => ["household", id, "members"] as const,
     auditLog: (filters: unknown) => ["audit-log", filters] as const,
     securityActivity: ["security-activity"] as const,
   },
 
   subcategorySettings: {
     counts: (tier: string) => ["subcategory-counts", tier] as const,
+    countsAll: ["subcategory-counts"] as const,
   },
 } as const;
-
-/**
- * Shared ISA-allowance key.
- * @deprecated Prefer `queryKeys.isaAllowance`. Kept for existing imports.
- */
-export const ISA_ALLOWANCE_KEY = queryKeys.isaAllowance;

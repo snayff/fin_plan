@@ -7,7 +7,7 @@ interface ShortfallTooltipProps {
   items: ShortfallItem[];
   balanceToday: number;
   lowest: { value: number; date: string };
-  showPence?: boolean;
+  showPence: boolean;
 }
 
 const VISIBLE_LIMIT = 3;
@@ -16,7 +16,7 @@ export function ShortfallTooltip({
   items,
   balanceToday,
   lowest,
-  showPence = false,
+  showPence,
 }: ShortfallTooltipProps) {
   const visible = items.slice(0, VISIBLE_LIMIT);
   const overflow = Math.max(0, items.length - VISIBLE_LIMIT);

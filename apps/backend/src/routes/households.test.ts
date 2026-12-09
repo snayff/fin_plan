@@ -52,7 +52,7 @@ mock.module("../services/household.service", () => ({
 mock.module("../config/database", () => ({
   prisma: {
     member: {
-      findFirst: mock(async ({ where, select }: any) => {
+      findFirst: mock(async ({ select }: any) => {
         // caller lookup uses `select: { role: true }`; target lookup uses `select: { id: true }`
         if (select?.role) return mockCallerMember;
         if (select?.id) return mockTargetMember;
@@ -338,7 +338,7 @@ describe("GET /api/households/:id", () => {
     const body = response.json();
     expect(body).toBeDefined();
     expect(body.id).toBe("household-1");
-      });
+  });
 
   it("calls service with the active householdId and userId", async () => {
     await app.inject({
@@ -746,7 +746,7 @@ describe("GET /api/households/:id/member-profiles", () => {
 
     expect(response.statusCode).toBe(200);
     const body = response.json();
-        expect(Array.isArray(body)).toBe(true);
+    expect(Array.isArray(body)).toBe(true);
     expect(body).toHaveLength(1);
     expect(memberService.listMembers).toHaveBeenCalledWith("household-1");
   });

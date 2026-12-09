@@ -1,4 +1,4 @@
-import { isStale, stalenessLabel, monthsElapsed } from "@/utils/staleness";
+import { isStale, stalenessLabel, monthsElapsed } from "@/utils/dates";
 import { GlossaryTermMarker } from "@/components/help/GlossaryTermMarker";
 
 interface StalenessIndicatorProps {

@@ -54,7 +54,7 @@ export const healthResponseSchema = z
   .strict();
 
 // ─── User and session ───────────────────────────────────────────────────────
-// Excludes passwordHash, twoFactorSecret, twoFactorEnabled and every relation.
+// Excludes passwordHash and every relation.
 
 export const userPreferencesResponseSchema = z
   .object({
@@ -88,7 +88,8 @@ export const authSessionResponseSchema = z
   })
   .strict();
 
-export const authRefreshResponseSchema = z.object({ accessToken: z.string() }).strict();
+/** A refreshed session: the new access token and the signed-in user. */
+export const authRefreshResponseSchema = authSessionResponseSchema;
 
 export const csrfTokenResponseSchema = z.object({ csrfToken: z.string() }).strict();
 
@@ -623,8 +624,6 @@ export const householdSettingsResponseSchema = z
     householdId: z.string(),
     surplusBenchmarkPct: z.number(),
     isaAnnualLimit: z.number(),
-    isaYearStartMonth: z.number().int(),
-    isaYearStartDay: z.number().int(),
     stalenessThresholds: stalenessThresholdsSchema.strict(),
     currentRatePct: z.number(),
     savingsRatePct: z.number(),
@@ -659,6 +658,13 @@ export const snapshotDetailResponseSchema = z
     name: z.string(),
     isAuto: z.boolean(),
     data: z.record(z.unknown()),
+    // The summary totals, kept beside the payload for the sparklines. Null
+    // where a snapshot taken before they were stored lacked the figure.
+    income: z.number().nullable(),
+    committed: z.number().nullable(),
+    discretionary: z.number().nullable(),
+    surplus: z.number().nullable(),
+    assetsTotal: z.number().nullable(),
     createdAt: isoDatetime,
   })
   .strict();

@@ -168,9 +168,9 @@ They previously used opacity modifiers (`text-muted-foreground/60`, `/70`) and, 
 
 ## Bundle / perf
 
-Every page is lazy-loaded, so each page gets its own chunk. Recharts and `d3-shape` ship in one shared `charts` chunk (`manualChunks` in `vite.config.ts`). That chunk is the dominant cost on chart-heavy pages such as Forecast and Overview. Its size budget is in [frontend-perf.md](frontend-perf.md).
+Every page is lazy-loaded, so each page gets its own chunk. Recharts and the d3 modules it uses ship in one `charts` chunk (`manualChunks` in `vite.config.ts`), loaded only where a recharts chart is drawn: the Forecast page and the Overview item panel. The sparklines are plain SVG and the Overview doughnut uses `d3-shape` alone, so the login, Overview and tier pages load no chart library. Budgets, including a per-route first-load total, are in [frontend-perf.md](frontend-perf.md).
 
-Lighthouse runs in CI in mobile-simulated mode, with Performance ≥ 0.75 and Accessibility ≥ 0.95 (see [frontend-perf.md](frontend-perf.md)). If perf falls short, the lever is _not_ "add code-splitting" (already done) but either a recharts alternative or a viewport-aware lazy-mount pattern.
+Lighthouse runs in CI in mobile-simulated mode with Performance and Accessibility floors (see [frontend-perf.md](frontend-perf.md)). If perf falls short, the lever is _not_ "add code-splitting" (already done) but either a recharts alternative for Forecast or a viewport-aware lazy-mount pattern.
 
 ---
 

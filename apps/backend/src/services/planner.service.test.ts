@@ -136,7 +136,7 @@ describe("plannerService.getYearBudget", () => {
 
     const result = await plannerService.getYearBudget("hh-1", 2025);
 
-    expect(result).toBe(existing);
+    expect<unknown>(result).toBe(existing);
     expect(prismaMock.plannerYearBudget.create).not.toHaveBeenCalled();
   });
 

@@ -205,8 +205,6 @@ export const exportService = {
             ? {
                 surplusBenchmarkPct: settings.surplusBenchmarkPct,
                 isaAnnualLimit: settings.isaAnnualLimit,
-                isaYearStartMonth: settings.isaYearStartMonth,
-                isaYearStartDay: settings.isaYearStartDay,
                 stalenessThresholds: settings.stalenessThresholds as {
                   income_source: number;
                   committed_item: number;

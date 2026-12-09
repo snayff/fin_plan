@@ -7,8 +7,7 @@ import { Input } from "@/components/ui/input";
 import { GlossaryTermMarker } from "@/components/help/GlossaryTermMarker";
 import { useAuthStore } from "@/stores/authStore";
 import { householdService } from "@/services/household.service";
-import { authService } from "@/services/auth.service";
-import { purgeStaleQueries } from "@/lib/queryClient";
+import { refreshHouseholdContext } from "@/lib/householdContext";
 import { usePrefersReducedMotion } from "@/utils/motion";
 
 type Phase = "welcome" | "name" | "celebrate";
@@ -30,8 +29,6 @@ export default function WelcomePage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const user = useAuthStore((s) => s.user);
-  const setUser = useAuthStore((s) => s.setUser);
-  const accessToken = useAuthStore((s) => s.accessToken);
 
   const [phase, setPhase] = useState<Phase>("welcome");
   const [name, setName] = useState("");
@@ -51,12 +48,8 @@ export default function WelcomePage() {
     try {
       const household = await householdService.createHousehold(name.trim());
       await householdService.switchHousehold(household.id);
-      // Refresh user to get updated activeHouseholdId
-      if (accessToken) {
-        const refreshed = await authService.getCurrentUser(accessToken);
-        setUser(refreshed, accessToken);
-      }
-      purgeStaleQueries(qc);
+      // Re-read the user (new activeHouseholdId) and drop cached data.
+      await refreshHouseholdContext(qc);
       setPhase("celebrate");
       setShowConfetti(true);
     } catch {
@@ -64,7 +57,7 @@ export default function WelcomePage() {
     } finally {
       setSaving(false);
     }
-  }, [name, accessToken, setUser, qc]);
+  }, [name, qc]);
 
   function handleContinue() {
     navigate("/overview", { replace: true });

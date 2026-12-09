@@ -24,10 +24,12 @@ On app load:
 
 1. Frontend enters `authStatus = initializing`.
 2. App calls `initializeAuth()` once.
-3. `initializeAuth()` calls `/api/auth/refresh` (cookie-based).
-4. If refresh succeeds, frontend calls `/api/auth/me` with the new access token.
+3. `initializeAuth()` calls `/api/auth/refresh` (cookie-based). The refresh is a POST, so it needs a CSRF token; `index.html` preloads `GET /api/auth/csrf-token` alongside the JS, and `ApiClient` picks up that response.
+4. If refresh succeeds, its response carries both the new access token and the user (`{ accessToken, user }`), so start-up needs no `GET /api/auth/me`.
 5. Store transitions to `authenticated`.
-6. If refresh fails, store transitions to `unauthenticated`.
+6. If there is no refresh cookie (a signed-out visit), the refresh answers `204 No Content` and issues nothing, so the browser logs no failed request; the store transitions to `unauthenticated` quietly. If refresh fails (an invalid or expired cookie answers `401`), the store also transitions to `unauthenticated`.
+
+In parallel, `main.tsx` starts downloading the current URL's page chunk (`preloadRoute` in `src/pageModules.ts`), so the page code is not waiting on auth to resolve.
 
 While `authStatus = initializing`, the router shows a neutral loading screen and does not redirect to `/login`.
 

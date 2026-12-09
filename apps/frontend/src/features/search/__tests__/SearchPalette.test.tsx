@@ -1,15 +1,16 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach } from "bun:test";
+import { createQueryClient } from "@/lib/queryClient";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import type { SearchResult } from "@finplan/shared";
 import { server } from "@/test/msw/server";
 import { mockError, mockRoute } from "@/test/msw/contract";
 import { SearchPalette } from "../SearchPalette";
 
 function renderPalette(open = true, onOpenChange = () => {}) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const qc = createQueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={["/overview"]}>
@@ -25,7 +26,7 @@ function LocationProbe() {
 }
 
 function renderRoutedPalette() {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const qc = createQueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={["/overview"]}>

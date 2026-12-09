@@ -1,6 +1,6 @@
 import { describe, it, expect, mock } from "bun:test";
+import { createQueryClient } from "@/lib/queryClient";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { QueryClient } from "@tanstack/react-query";
 import { renderWithProviders } from "@/test/helpers/render";
 import { HouseholdSwitcher } from "./HouseholdSwitcher";
 
@@ -13,6 +13,8 @@ function useAuthStoreMock(selector: (state: unknown) => unknown) {
 }
 // Stub setState so the global afterEach teardown in setup.ts doesn't throw
 useAuthStoreMock.setState = () => {};
+// The household-context refresh reads the token and setter imperatively.
+useAuthStoreMock.getState = () => ({ accessToken: "token", setUser: () => {} });
 
 mock.module("@/stores/authStore", () => ({ useAuthStore: useAuthStoreMock }));
 
@@ -52,7 +54,7 @@ describe("HouseholdSwitcher dropdown", () => {
   });
 
   it("drops cached query data from the previous household when switching", async () => {
-    const qc = new QueryClient({
+    const qc = createQueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
     qc.setQueryData(["accounts"], [{ id: "ac1", name: "Old account" }]);

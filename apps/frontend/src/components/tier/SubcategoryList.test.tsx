@@ -4,6 +4,7 @@ import { screen, fireEvent } from "@testing-library/react";
 import { renderWithProviders } from "@/test/helpers/render";
 import SubcategoryList from "./SubcategoryList";
 import { TIER_CONFIGS } from "./tierConfig";
+import type { TierItemRow } from "@/hooks/useWaterfall";
 
 mock.module("@/hooks/useAnimatedValue", () => ({
   useAnimatedValue: (target: number) => target,
@@ -99,13 +100,17 @@ describe("SubcategoryList", () => {
   });
 
   it("shows amber stale dot when any item in the subcategory is stale", () => {
-    const staleItem = {
+    const staleItem: TierItemRow = {
       id: "item-stale",
+      name: "Rent",
       lastReviewedAt: new Date("2024-01-01"),
+      createdAt: new Date("2024-01-01"),
+      dueDate: new Date("2024-01-01"),
       amount: 100,
-      spendType: "monthly" as const,
+      spendType: "monthly",
       subcategoryId: "sub-housing",
       notes: null,
+      memberId: null,
       sortOrder: 0,
     };
     const totalsWithStaleItem = {

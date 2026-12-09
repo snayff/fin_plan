@@ -1,6 +1,7 @@
 import { describe, it, expect, mock } from "bun:test";
+import { createQueryClient } from "@/lib/queryClient";
 import { renderHook, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
 import { useSubcategories } from "./useWaterfall";
 
@@ -14,7 +15,7 @@ mock.module("@/services/waterfall.service", () => ({
 }));
 
 function wrapper({ children }: { children: any }) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const qc = createQueryClient({ defaultOptions: { queries: { retry: false } } });
   return createElement(QueryClientProvider, { client: qc }, children);
 }
 
@@ -23,7 +24,7 @@ describe("useSubcategories", () => {
     const { result } = renderHook(() => useSubcategories("committed"), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toHaveLength(2);
-    expect(result.current.data![0].name).toBe("Housing");
+    expect(result.current.data![0]?.name).toBe("Housing");
   });
 
   it("returns undefined data while loading", () => {

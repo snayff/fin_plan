@@ -1,4 +1,5 @@
 import { describe, it, expect, mock, beforeEach } from "bun:test";
+import type { Prisma } from "@prisma/client";
 import { prismaMock, resetPrismaMocks } from "../test/mocks/prisma";
 
 mock.module("../config/database.js", () => ({ prisma: prismaMock }));
@@ -6,7 +7,7 @@ mock.module("./audit.service.js", () => ({
   audited: mock(({ mutation }: { mutation: (tx: typeof prismaMock) => unknown }) =>
     mutation(prismaMock)
   ),
-  auditEventTx: mock(async (tx: typeof prismaMock, entry: Record<string, unknown>) => {
+  auditEventTx: mock(async (tx: typeof prismaMock, entry: Prisma.AuditLogUncheckedCreateInput) => {
     await tx.auditLog.create({ data: entry });
   }),
   actorFields: (ctx: object) => ctx,

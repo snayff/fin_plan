@@ -8,9 +8,10 @@
  * here until it has a check below, so a destination can't ship unwired.
  */
 import { describe, it, expect, afterEach } from "bun:test";
+import { createQueryClient } from "@/lib/queryClient";
 import type { ReactElement } from "react";
 import { render, screen, waitFor, cleanup } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { SearchResultKindEnum, type SearchResult, type SearchResultKind } from "@finplan/shared";
 import { server } from "@/test/msw/server";
@@ -180,7 +181,7 @@ const PAGES: Record<string, () => ReactElement> = {
 function openAt(route: string, params: Record<string, string>) {
   const page = PAGES[route];
   if (!page) throw new Error(`No destination page registered for ${route}`);
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const qc = createQueryClient({ defaultOptions: { queries: { retry: false } } });
   const search = new URLSearchParams(params).toString();
   render(
     <QueryClientProvider client={qc}>
@@ -195,14 +196,11 @@ function openAt(route: string, params: Record<string, string>) {
 
 /** The row marked for search focus renders and receives the highlight. */
 async function expectFocused(id: string) {
-  await waitFor(
-    () => {
-      const el = document.querySelector(`[data-search-focus="${id}"]`);
-      expect(el).not.toBeNull();
-      expect(el!.classList.contains("search-focus-pulse")).toBe(true);
-    },
-    { timeout: 3000 }
-  );
+  await waitFor(() => {
+    const el = document.querySelector(`[data-search-focus="${id}"]`);
+    expect(el).not.toBeNull();
+    expect(el!.classList.contains("search-focus-pulse")).toBe(true);
+  });
 }
 
 const result = (kind: SearchResultKind, id: string, extra: Partial<SearchResult> = {}) =>

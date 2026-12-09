@@ -159,8 +159,6 @@ describe("householdService.delete — full data removal", () => {
       householdId,
       actorId: userId,
       actorName: "Cascade Owner",
-      ipAddress: null,
-      userAgent: null,
     };
   });
 

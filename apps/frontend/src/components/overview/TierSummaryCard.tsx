@@ -1,7 +1,6 @@
 import type { SparklinePoint } from "@finplan/shared";
-import { formatCurrency } from "@/utils/format";
-import { useSettings } from "@/hooks/useSettings";
 import { SummarySparkline } from "./SummarySparkline";
+import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 
 // Keep in sync with the --tier-* design tokens (index.css). `committed` was
 // a stale #6366f1 (67% L) that failed WCAG AA as a label (4.2:1); aligned to
@@ -27,8 +26,7 @@ interface TierSummaryCardProps {
 }
 
 export function TierSummaryCard({ tier, amount, sparklineData }: TierSummaryCardProps) {
-  const { data: settings } = useSettings();
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
   const color = TIER_COLORS[tier];
 
   return (
@@ -55,7 +53,7 @@ export function TierSummaryCard({ tier, amount, sparklineData }: TierSummaryCard
           fontWeight: 500,
         }}
       >
-        {formatCurrency(amount, showPence)}
+        {formatCurrency(amount)}
       </p>
       <SummarySparkline data={sparklineData} color={color} currentValue={amount} paddingX={14} />
     </div>

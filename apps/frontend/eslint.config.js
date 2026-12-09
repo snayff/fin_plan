@@ -183,6 +183,30 @@ const COLOUR_ATTR_EXEMPT_FILES = [
   "src/components/design/renew/ComponentRenewPatterns.tsx",
 ];
 
+/**
+ * Query keys come from the factory in src/hooks/queryKeys.ts, so prefix
+ * invalidation stays reliable. An array literal as a `queryKey` (or as the key
+ * given to get/setQueryData) outside the factory is an error. Tests are exempt:
+ * they seed caches with literal keys on purpose.
+ */
+const QUERY_KEY_MSG =
+  "Use a key from queryKeys (src/hooks/queryKeys.ts) instead of an array literal; add the key there if it is missing.";
+const finplanPlugin = {
+  rules: {
+    "query-keys-from-factory": {
+      meta: { type: "problem", messages: { literal: QUERY_KEY_MSG }, schema: [] },
+      create(context) {
+        const report = (node) => context.report({ node, messageId: "literal" });
+        return {
+          "Property[key.name='queryKey'] > ArrayExpression": report,
+          "CallExpression[callee.property.name=/^(get|set)QueryData$/] > ArrayExpression:first-child":
+            report,
+        };
+      },
+    },
+  },
+};
+
 export default tseslint.config(
   eslint.configs.recommended,
   ...tseslint.configs.recommended,
@@ -192,9 +216,11 @@ export default tseslint.config(
       "react-hooks": reactHooks,
       "react-refresh": reactRefresh,
       "jsx-a11y": jsxA11y,
+      finplan: finplanPlugin,
     },
     rules: {
       ...reactHooks.configs.recommended.rules,
+      "finplan/query-keys-from-factory": "error",
       ...jsxA11yWarnRules,
       "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
       "@typescript-eslint/no-explicit-any": "error",
@@ -246,6 +272,7 @@ export default tseslint.config(
     files: ["src/**/*.test.ts", "src/**/*.test.tsx", "src/test/**/*.ts", "src/test/**/*.tsx"],
     rules: {
       "@typescript-eslint/no-explicit-any": "off",
+      "finplan/query-keys-from-factory": "off",
     },
   },
   {
