@@ -25,6 +25,12 @@ interface Props {
   items: TierItemRowWithExtra[];
   members: Member[];
   showPence: boolean;
+  /**
+   * This group's share of the tier total, allocated by the tier table so the
+   * group totals add up to the tier total exactly. Omitted, the group rounds
+   * its own total.
+   */
+  total?: number;
   onAddDraft: (subcategoryId: string) => void;
   onDeleteItem: (id: string) => Promise<unknown>;
   onSaveName: (id: string, name: string) => Promise<unknown>;
@@ -37,6 +43,7 @@ export function SubcategoryGroup({
   items,
   members,
   showPence,
+  total: allocatedTotal,
   onAddDraft,
   onDeleteItem,
   onSaveName,
@@ -45,7 +52,8 @@ export function SubcategoryGroup({
   // The rows' monthly amounts add up exactly to the group total.
   const { total, parts } = splitMonthly(
     items.map((i) => [i]),
-    (i) => i.spendType
+    (i) => i.spendType,
+    allocatedTotal
   );
   const colSpan = columnCount(tier);
 

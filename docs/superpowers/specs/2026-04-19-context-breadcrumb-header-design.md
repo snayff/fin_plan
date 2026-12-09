@@ -7,7 +7,7 @@
 
 ## Problem
 
-The settings left panel shows a sub-label below the `PageHeader` to identify the active instance (e.g. household name "Snaith" under "HOUSEHOLD"). The current treatment (`text-foreground/65 font-semibold`) reads as interactive — it looks like a heading that could be clicked or a nav target.
+The settings left panel shows a sub-label below the `PageHeader` to identify the active instance (e.g. household name "Smith" under "HOUSEHOLD"). The current treatment (`text-foreground/65 font-semibold`) reads as interactive — it looks like a heading that could be clicked or a nav target.
 
 ## Goal
 
@@ -19,14 +19,14 @@ Make the active instance name feel like static context — a label that tells yo
 
 ### When to use
 
-Use when a page or panel header represents a **category** (e.g. "Household", "Profile") and there is an **active instance** of that category whose name is meaningful context (e.g. "Snaith"). The instance name is informational only — never interactive.
+Use when a page or panel header represents a **category** (e.g. "Household", "Profile") and there is an **active instance** of that category whose name is meaningful context (e.g. "Smith"). The instance name is informational only — never interactive.
 
 Do **not** use this pattern for navigational breadcrumbs (use the existing `← Category / Item` pattern in right-panel headers instead).
 
 ### Visual anatomy
 
 ```
-HOUSEHOLD / Snaith
+HOUSEHOLD / Smith
 ```
 
 - Category label: existing `PageHeader` title style — `font-heading text-lg font-bold uppercase tracking-tier text-page-accent`
@@ -110,7 +110,7 @@ Add a new § 3.X "Context Breadcrumb Header" section to `design-system.md § 3` 
 
 ## Verification
 
-1. Open `/settings/household` — header reads "HOUSEHOLD / Snaith" (or active name) on one line
+1. Open `/settings/household` — header reads "HOUSEHOLD / Smith" (or active name) on one line
 2. Hover over the name — no highlight, no cursor change
 3. Click the name — nothing happens
 4. Open `/settings/profile` — "Profile" heading still renders without a context name (unaffected)

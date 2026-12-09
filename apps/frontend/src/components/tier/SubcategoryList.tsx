@@ -5,6 +5,7 @@ import { SkeletonLoader } from "@/components/common/SkeletonLoader";
 import { isStale } from "@/utils/dates";
 import type { TierConfig, TierKey } from "./tierConfig";
 import type { TierItemRow } from "@/hooks/useWaterfall";
+import { LeftNavButton } from "@/components/common/LeftNavButton";
 
 interface SubcategoryRow {
   id: string;
@@ -75,33 +76,17 @@ export default function SubcategoryList({
             isStale(item.lastReviewedAt, stalenessMonths, now)
           );
           return (
-            <motion.button
-              type="button"
+            <LeftNavButton
               key={sub.id}
               data-testid={`subcategory-row-${sub.id}`}
-              aria-current={isSelected || undefined}
+              selected={isSelected}
               onClick={() => onSelect(sub.id)}
               variants={rowVariants}
-              className={[
-                "relative flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
-                isSelected
-                  ? `font-medium ${config.textClass}`
-                  : `text-foreground/60 ${config.hoverBgClass}`,
-              ].join(" ")}
+              accent={config}
+              indicatorLayoutId={`subcategory-indicator-${tier}`}
+              trailing={<AnimatedCurrency value={summary?.total ?? 0} />}
             >
-              {isSelected && !reduced && (
-                <motion.div
-                  layoutId={`subcategory-indicator-${tier}`}
-                  className={`absolute inset-0 ${config.selectedBgClass} border-l-2 ${config.borderClass} rounded-r-sm`}
-                  transition={{ duration: 0.22, ease: [0.25, 1, 0.5, 1] }}
-                />
-              )}
-              {isSelected && reduced && (
-                <div
-                  className={`absolute inset-0 ${config.selectedBgClass} border-l-2 ${config.borderClass} rounded-r-sm`}
-                />
-              )}
-              <span className="relative z-10 w-2 shrink-0 flex items-center justify-center">
+              <span className="w-2 shrink-0 flex items-center justify-center">
                 {isSubStale && (
                   <span
                     data-testid={`stale-dot-${sub.id}`}
@@ -110,11 +95,8 @@ export default function SubcategoryList({
                   />
                 )}
               </span>
-              <span className="relative z-10 flex-1">{sub.name}</span>
-              <span className="relative z-10 font-numeric text-xs text-foreground/50">
-                <AnimatedCurrency value={summary?.total ?? 0} />
-              </span>
-            </motion.button>
+              <span className="flex-1">{sub.name}</span>
+            </LeftNavButton>
           );
         })}
       </motion.nav>

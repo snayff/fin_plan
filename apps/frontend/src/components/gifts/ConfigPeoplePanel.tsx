@@ -1,8 +1,7 @@
 import { useState, useMemo } from "react";
 import { useConfigPeople, useCreateGiftPerson, useDeleteGiftPerson } from "@/hooks/useGifts";
 import GhostAddButton from "@/components/tier/GhostAddButton";
-import { SkeletonLoader } from "@/components/common/SkeletonLoader";
-import { PanelError } from "@/components/common/PanelError";
+import { PanelState } from "@/components/common/PanelState";
 
 type Filter = "all" | "household" | "non-household";
 
@@ -162,14 +161,12 @@ export function ConfigPeoplePanel({ readOnly, year, initialAdding = false }: Pro
         </div>
 
         {/* Person list */}
-        {isError ? (
-          <PanelError
+        {rawData === undefined ? (
+          <PanelState
+            query={{ data: rawData, isLoading, isError, refetch }}
             variant="detail"
-            onRetry={() => void refetch()}
-            message="Couldn't load people."
+            errorMessage="Couldn't load people."
           />
-        ) : isLoading ? (
-          <SkeletonLoader variant="right-panel" />
         ) : filtered.length === 0 ? (
           <div className="py-8 text-center text-sm text-text-tertiary">
             {filter === "all"

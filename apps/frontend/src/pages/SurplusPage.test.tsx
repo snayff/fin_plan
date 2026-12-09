@@ -1,6 +1,6 @@
 import { describe, it, expect, mock } from "bun:test";
 import { renderWithProviders } from "@/test/helpers/render";
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { expectNoA11yViolations } from "@/test/helpers/axe";
 import SurplusPage from "./SurplusPage";
 
@@ -101,5 +101,32 @@ describe("SurplusPage — benchmark warning", () => {
     }));
     renderWithProviders(<SurplusPage />, { initialEntries: ["/surplus"] });
     expect(screen.queryByTestId("surplus-benchmark-warning")).toBeNull();
+  });
+});
+
+describe("SurplusPage — loading and error states", () => {
+  it("shows loading skeletons, not a blank page, while the summary loads", () => {
+    mock.module("@/hooks/useWaterfall", () => ({
+      useWaterfallSummary: () => ({
+        isLoading: true,
+        isError: false,
+        data: undefined,
+        refetch: () => {},
+      }),
+    }));
+    renderWithProviders(<SurplusPage />, { initialEntries: ["/surplus"] });
+    expect(screen.getAllByRole("status", { name: "Loading…" }).length).toBe(2);
+    expect(screen.getByRole("heading", { name: "Monthly surplus" })).toBeTruthy();
+  });
+
+  it("shows an error with Retry when the summary fails", () => {
+    const refetch = mock(() => {});
+    mock.module("@/hooks/useWaterfall", () => ({
+      useWaterfallSummary: () => ({ isLoading: false, isError: true, data: undefined, refetch }),
+    }));
+    renderWithProviders(<SurplusPage />, { initialEntries: ["/surplus"] });
+    expect(screen.getAllByText("Couldn't load your surplus.").length).toBe(2);
+    fireEvent.click(screen.getAllByRole("button", { name: "Retry" })[0]!);
+    expect(refetch).toHaveBeenCalledTimes(1);
   });
 });

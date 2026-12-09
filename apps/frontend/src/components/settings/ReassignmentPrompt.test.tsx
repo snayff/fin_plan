@@ -1,38 +1,58 @@
 import { describe, it, expect, mock } from "bun:test";
 import { render, screen, fireEvent } from "@testing-library/react";
-import { createElement } from "react";
+import { ReassignmentPrompt } from "./ReassignmentPrompt";
+import { countLabel } from "@/utils/format";
 
-const { ReassignmentPrompt } = await import("./ReassignmentPrompt");
+const baseProps = {
+  isOpen: true,
+  message: (
+    <>
+      <strong>Utilities</strong> has {countLabel(3, "item")}. Choose where to move them.
+    </>
+  ),
+  pickerLabel: "Select destination...",
+  destinations: [
+    { id: "sub-1", name: "Housing" },
+    { id: "sub-other", name: "Other" },
+  ],
+  onConfirm: () => {},
+  onCancel: () => {},
+};
 
 describe("ReassignmentPrompt", () => {
-  const defaultProps = {
-    isOpen: true,
-    subcategoryName: "Utilities",
-    itemCount: 3,
-    destinations: [
-      { id: "sub-1", name: "Housing" },
-      { id: "sub-other", name: "Other" },
-    ],
-    onConfirm: mock(() => {}),
-    onCancel: mock(() => {}),
-  };
-
-  it("shows the item count and subcategory name", () => {
-    render(createElement(ReassignmentPrompt, defaultProps));
-    expect(screen.getByText(/3 items/i)).toBeDefined();
-    expect(screen.getByText(/Utilities/)).toBeDefined();
+  it("shows the caller's message", () => {
+    render(<ReassignmentPrompt {...baseProps} />);
+    expect(screen.getByText("Utilities")).toBeTruthy();
+    expect(screen.getByText(/3 items/)).toBeTruthy();
   });
 
-  it("disables confirm button until a destination is selected", () => {
-    render(createElement(ReassignmentPrompt, defaultProps));
-    const confirmBtn = screen.getByRole("button", { name: /confirm/i });
-    expect((confirmBtn as HTMLButtonElement).disabled).toBe(true);
+  it("names the destination picker", () => {
+    render(<ReassignmentPrompt {...baseProps} />);
+    expect(screen.getByRole("combobox", { name: "Select destination..." })).toBeTruthy();
   });
 
-  it("calls onCancel when cancel is clicked", () => {
+  it("disables the confirm action until a destination is chosen", () => {
+    render(<ReassignmentPrompt {...baseProps} confirmText="Reassign & delete" />);
+    const confirm = screen.getByRole("button", { name: /Reassign & delete/i }) as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
+  });
+
+  it("calls onCancel from the cancel button", () => {
     const onCancel = mock(() => {});
-    render(createElement(ReassignmentPrompt, { ...defaultProps, onCancel }));
-    fireEvent.click(screen.getByRole("button", { name: /cancel/i }));
-    expect(onCancel).toHaveBeenCalled();
+    render(<ReassignmentPrompt {...baseProps} onCancel={onCancel} />);
+    fireEvent.click(screen.getByRole("button", { name: /Cancel/i }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders nothing when closed", () => {
+    render(<ReassignmentPrompt {...baseProps} isOpen={false} />);
+    expect(screen.queryByText("Reassign items")).toBeNull();
+  });
+});
+
+describe("countLabel", () => {
+  it("pluralises", () => {
+    expect(countLabel(1, "item")).toBe("1 item");
+    expect(countLabel(3, "assigned item")).toBe("3 assigned items");
   });
 });

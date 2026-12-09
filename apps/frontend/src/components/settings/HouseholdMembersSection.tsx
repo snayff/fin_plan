@@ -67,6 +67,7 @@ export function HouseholdMembersSection() {
     leaveHousehold.mutate(householdId, {
       onSuccess: () => {
         toast.success("You have left the household");
+        setShowLeaveConfirm(false);
         navigate("/overview");
       },
     });
@@ -100,6 +101,7 @@ export function HouseholdMembersSection() {
             message="You will lose access to this household's data. This cannot be undone."
             confirmText="Leave"
             onConfirm={handleLeave}
+            isLoading={leaveHousehold.isPending}
             variant="danger"
           />
         </>

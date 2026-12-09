@@ -1,4 +1,5 @@
 import { useQueries, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import type { QueryKey } from "@tanstack/react-query";
 import {
   assetsApiService,
   balanceEntriesApiService,
@@ -6,7 +7,17 @@ import {
   type BalanceOwnerKind,
 } from "../services/assets.service.js";
 import { accountTypeSchema } from "@finplan/shared";
-import type { AssetType, AccountType } from "@finplan/shared";
+import type {
+  AssetType,
+  AccountType,
+  AssetItem,
+  CreateAssetInput,
+  UpdateAssetInput,
+  RecordAssetBalanceInput,
+  CreateAccountInput,
+  UpdateAccountInput,
+  RecordAccountBalanceInput,
+} from "@finplan/shared";
 import { queryKeys } from "./queryKeys.js";
 import { assetDependents, accountDependents } from "./invalidation.js";
 import { todayISO } from "@/utils/dates";
@@ -18,142 +29,153 @@ export function useAssetsSummary() {
   });
 }
 
-export function useAssetsByType(type: AssetType, opts: { includeDisposed?: boolean } = {}) {
-  return useQuery({
-    queryKey: queryKeys.assets.assetsByType(type, opts.includeDisposed),
-    queryFn: () => assetsApiService.listAssetsByType(type, opts),
-  });
+/** A holding is an asset or an account: the two share one set of hooks. */
+export type HoldingKind = "asset" | "account";
+
+/** The types each kind of holding uses on the wire. */
+export interface HoldingTypes {
+  asset: {
+    type: AssetType;
+    item: AssetItem;
+    create: CreateAssetInput;
+    update: UpdateAssetInput;
+    record: RecordAssetBalanceInput;
+  };
+  account: {
+    type: AccountType;
+    item: AccountItem;
+    create: CreateAccountInput;
+    update: UpdateAccountInput;
+    record: RecordAccountBalanceInput;
+  };
 }
 
-export function useAccountsByType(type: AccountType, opts: { includeDisposed?: boolean } = {}) {
-  return useQuery({
-    queryKey: queryKeys.assets.accountsByType(type, opts.includeDisposed),
-    queryFn: () => assetsApiService.listAccountsByType(type, opts),
-  });
+interface HoldingApi<K extends HoldingKind> {
+  noun: string;
+  list: (
+    type: HoldingTypes[K]["type"],
+    opts: { includeDisposed?: boolean }
+  ) => Promise<HoldingTypes[K]["item"][]>;
+  create: (data: HoldingTypes[K]["create"]) => Promise<unknown>;
+  update: (id: string, data: HoldingTypes[K]["update"]) => Promise<unknown>;
+  remove: (id: string) => Promise<unknown>;
+  record: (id: string, data: HoldingTypes[K]["record"]) => Promise<unknown>;
+  confirm: (id: string) => Promise<unknown>;
+  listKey: (type: HoldingTypes[K]["type"], includeDisposed?: boolean) => QueryKey;
+  /** Every list of this kind, whatever the type or filter. */
+  listPrefix: QueryKey;
+  /** What a change to this kind's balances can move. */
+  dependents: readonly QueryKey[];
 }
 
-export function useCreateAsset() {
-  return useMutation({
-    mutationFn: assetsApiService.createAsset,
-    meta: { errorMessage: "Failed to create asset", invalidates: assetDependents },
-  });
-}
+// The service is called through arrows (not captured) so a test's module mock
+// of it is picked up.
+const HOLDING_API: { [K in HoldingKind]: HoldingApi<K> } = {
+  asset: {
+    noun: "asset",
+    list: (type, opts) => assetsApiService.listAssetsByType(type, opts),
+    create: (data) => assetsApiService.createAsset(data),
+    update: (id, data) => assetsApiService.updateAsset(id, data),
+    remove: (id) => assetsApiService.deleteAsset(id),
+    record: (id, data) => assetsApiService.recordAssetBalance(id, data),
+    confirm: (id) => assetsApiService.confirmAsset(id),
+    listKey: queryKeys.assets.assetsByType,
+    listPrefix: queryKeys.assets.assetsPrefix,
+    dependents: assetDependents,
+  },
+  account: {
+    noun: "account",
+    list: (type, opts) => assetsApiService.listAccountsByType(type, opts),
+    create: (data) => assetsApiService.createAccount(data),
+    update: (id, data) => assetsApiService.updateAccount(id, data),
+    remove: (id) => assetsApiService.deleteAccount(id),
+    record: (id, data) => assetsApiService.recordAccountBalance(id, data),
+    confirm: (id) => assetsApiService.confirmAccount(id),
+    listKey: queryKeys.assets.accountsByType,
+    listPrefix: queryKeys.assets.accountsPrefix,
+    dependents: accountDependents,
+  },
+};
 
-export function useUpdateAsset() {
-  return useMutation({
-    mutationFn: ({
-      assetId,
-      data,
-    }: {
-      assetId: string;
-      data: Parameters<typeof assetsApiService.updateAsset>[1];
-    }) => assetsApiService.updateAsset(assetId, data),
-    meta: { errorMessage: "Failed to update asset", invalidates: assetDependents },
-  });
-}
+type ReviewedRow = { id: string; lastReviewedAt: Date | string };
 
-export function useDeleteAsset() {
-  return useMutation({
-    mutationFn: assetsApiService.deleteAsset,
-    meta: { errorMessage: "Failed to delete asset", invalidates: assetDependents },
-  });
-}
+function makeHoldingHooks<K extends HoldingKind>(kind: K) {
+  const api = HOLDING_API[kind] as HoldingApi<K>;
+  type T = HoldingTypes[K];
 
-export function useRecordAssetBalance() {
-  return useMutation({
-    mutationFn: ({
-      assetId,
-      data,
-    }: {
-      assetId: string;
-      data: Parameters<typeof assetsApiService.recordAssetBalance>[1];
-    }) => assetsApiService.recordAssetBalance(assetId, data),
-    meta: { errorMessage: "Failed to record balance", invalidates: assetDependents },
-  });
-}
-
-export function useCreateAccount() {
-  return useMutation({
-    mutationFn: assetsApiService.createAccount,
-    meta: { errorMessage: "Failed to create account", invalidates: accountDependents },
-  });
-}
-
-export function useUpdateAccount() {
-  return useMutation({
-    mutationFn: ({
-      accountId,
-      data,
-    }: {
-      accountId: string;
-      data: Parameters<typeof assetsApiService.updateAccount>[1];
-    }) => assetsApiService.updateAccount(accountId, data),
-    meta: { errorMessage: "Failed to update account", invalidates: accountDependents },
-  });
-}
-
-export function useDeleteAccount() {
-  return useMutation({
-    mutationFn: assetsApiService.deleteAccount,
-    meta: { errorMessage: "Failed to delete account", invalidates: accountDependents },
-  });
-}
-
-export function useRecordAccountBalance() {
-  return useMutation({
-    mutationFn: ({
-      accountId,
-      data,
-    }: {
-      accountId: string;
-      data: Parameters<typeof assetsApiService.recordAccountBalance>[1];
-    }) => assetsApiService.recordAccountBalance(accountId, data),
-    meta: { errorMessage: "Failed to record balance", invalidates: accountDependents },
-  });
-}
-
-type AssetRow = { id: string; lastReviewedAt: Date | string; [key: string]: unknown };
-
-function bumpLastReviewedAt(
-  prefix: typeof queryKeys.assets.assetsPrefix | typeof queryKeys.assets.accountsPrefix,
-  qc: ReturnType<typeof useQueryClient>,
-  id: string
-) {
-  const now = new Date();
-  const all = qc.getQueriesData<AssetRow[]>({ queryKey: prefix });
-  const snapshots = all.map(([key, data]) => ({ key, data }));
-  for (const { key, data } of snapshots) {
-    if (!Array.isArray(data)) continue;
-    qc.setQueryData<AssetRow[]>(
-      key,
-      data.map((r) => (r.id === id ? { ...r, lastReviewedAt: now } : r))
-    );
-  }
-  return snapshots;
-}
-
-/**
- * Confirming only bumps `lastReviewedAt`: no balance changes, so only the
- * asset lists (which show review state) are refreshed — not the summary,
- * forecast or cashflow.
- */
-export function useConfirmAsset() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: assetsApiService.confirmAsset,
-    onMutate: async (id: string) => {
-      await qc.cancelQueries({ queryKey: queryKeys.assets.assetsPrefix });
-      const snapshots = bumpLastReviewedAt(queryKeys.assets.assetsPrefix, qc, id);
-      return { snapshots };
+  return {
+    /** Every holding of one type. */
+    useByType(type: T["type"], opts: { includeDisposed?: boolean } = {}) {
+      return useQuery({
+        queryKey: api.listKey(type, opts.includeDisposed),
+        queryFn: () => api.list(type, opts),
+      });
     },
-    onError: (_error: unknown, _vars, ctx) => {
-      if (ctx?.snapshots) {
-        for (const { key, data } of ctx.snapshots) qc.setQueryData(key, data);
-      }
+
+    useCreate() {
+      return useMutation({
+        mutationFn: (data: T["create"]) => api.create(data),
+        meta: { errorMessage: `Failed to create ${api.noun}`, invalidates: api.dependents },
+      });
     },
-    meta: { errorMessage: "Failed to confirm asset", invalidates: [queryKeys.assets.assetsPrefix] },
-  });
+
+    useUpdate() {
+      return useMutation({
+        mutationFn: ({ id, data }: { id: string; data: T["update"] }) => api.update(id, data),
+        meta: { errorMessage: `Failed to update ${api.noun}`, invalidates: api.dependents },
+      });
+    },
+
+    useDelete() {
+      return useMutation({
+        mutationFn: (id: string) => api.remove(id),
+        meta: { errorMessage: `Failed to delete ${api.noun}`, invalidates: api.dependents },
+      });
+    },
+
+    useRecordBalance() {
+      return useMutation({
+        mutationFn: ({ id, data }: { id: string; data: T["record"] }) => api.record(id, data),
+        meta: { errorMessage: "Failed to record balance", invalidates: api.dependents },
+      });
+    },
+
+    /**
+     * Confirming only bumps `lastReviewedAt`: no balance changes, so only this
+     * kind's lists (which show review state) are refreshed — not the summary,
+     * forecast or cashflow. The bump is applied optimistically.
+     */
+    useConfirm() {
+      const qc = useQueryClient();
+      return useMutation({
+        mutationFn: (id: string) => api.confirm(id),
+        onMutate: async (id: string) => {
+          await qc.cancelQueries({ queryKey: api.listPrefix });
+          const now = new Date();
+          const snapshots = qc.getQueriesData<ReviewedRow[]>({ queryKey: api.listPrefix });
+          for (const [key, data] of snapshots) {
+            if (!Array.isArray(data)) continue;
+            qc.setQueryData<ReviewedRow[]>(
+              key,
+              data.map((r) => (r.id === id ? { ...r, lastReviewedAt: now } : r))
+            );
+          }
+          return { snapshots };
+        },
+        onError: (_error: unknown, _id, ctx) => {
+          for (const [key, data] of ctx?.snapshots ?? []) qc.setQueryData(key, data);
+        },
+        meta: { errorMessage: `Failed to confirm ${api.noun}`, invalidates: [api.listPrefix] },
+      });
+    },
+  };
 }
+
+/** The hooks for each kind of holding: `holdingHooks[kind].useCreate()` and so on. */
+export const holdingHooks = {
+  asset: makeHoldingHooks("asset"),
+  account: makeHoldingHooks("account"),
+};
 
 /**
  * Fetch every active account across all types, flattened. Used by disposal-target
@@ -171,26 +193,16 @@ export function useAllAccounts(): { data: AccountItem[]; isLoading: boolean } {
   return { data, isLoading };
 }
 
-/** Like {@link useConfirmAsset}: refreshes the account lists only. */
-export function useConfirmAccount() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: assetsApiService.confirmAccount,
-    onMutate: async (id: string) => {
-      await qc.cancelQueries({ queryKey: queryKeys.assets.accountsPrefix });
-      const snapshots = bumpLastReviewedAt(queryKeys.assets.accountsPrefix, qc, id);
-      return { snapshots };
-    },
-    onError: (_error: unknown, _vars, ctx) => {
-      if (ctx?.snapshots) {
-        for (const { key, data } of ctx.snapshots) qc.setQueryData(key, data);
-      }
-    },
-    meta: {
-      errorMessage: "Failed to confirm account",
-      invalidates: [queryKeys.assets.accountsPrefix],
-    },
-  });
+/** One kind's hooks, or (with `HoldingKind`) hooks that take either kind's inputs. */
+export type HoldingHooks<K extends HoldingKind> = ReturnType<typeof makeHoldingHooks<K>>;
+
+/**
+ * The hooks for a kind chosen at run time. Inputs are typed as either kind's;
+ * the caller builds the input that matches `kind`. Both kinds call the same
+ * React hooks in the same order, so the choice is safe across renders.
+ */
+export function holdingHooksFor(kind: HoldingKind): HoldingHooks<HoldingKind> {
+  return holdingHooks[kind] as unknown as HoldingHooks<HoldingKind>;
 }
 
 // ── Balance entries (valuation history) ─────────────────────────────────────

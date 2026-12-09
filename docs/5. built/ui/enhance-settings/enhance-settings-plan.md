@@ -1195,7 +1195,7 @@ import { HouseholdSwitcher } from "./HouseholdSwitcher";
 mock.module("@/stores/authStore", () => ({
   useAuthStore: (selector: (state: unknown) => unknown) =>
     selector({
-      user: { id: "u1", activeHouseholdId: "h1", name: "Josh", email: "jane@example.com" },
+      user: { id: "u1", activeHouseholdId: "h1", name: "Jane", email: "jane@example.com" },
       accessToken: "token",
       setUser: () => {},
     }),
@@ -1205,7 +1205,7 @@ mock.module("@/services/household.service", () => ({
   householdService: {
     getHouseholds: async () => ({
       households: [
-        { household: { id: "h1", name: "Snaith" } },
+        { household: { id: "h1", name: "Smith" } },
         { household: { id: "h2", name: "Parents" } },
       ],
     }),
@@ -1217,10 +1217,10 @@ mock.module("@/services/household.service", () => ({
 describe("HouseholdSwitcher dropdown", () => {
   it("shows two groups with correct entries when open", async () => {
     renderWithProviders(<HouseholdSwitcher />);
-    fireEvent.click(screen.getByRole("button", { name: /snaith/i }));
+    fireEvent.click(screen.getByRole("button", { name: /smith/i }));
     // Group 1 header
     expect(await screen.findByText(/switch household/i)).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: /^snaith/i })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: /^smith/i })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: /^parents/i })).toBeTruthy();
     // Group 2 actions
     expect(screen.getByRole("menuitem", { name: /household settings/i })).toBeTruthy();
@@ -1229,7 +1229,7 @@ describe("HouseholdSwitcher dropdown", () => {
 
   it("menu is anchored right-0 to prevent viewport overflow", async () => {
     renderWithProviders(<HouseholdSwitcher />);
-    fireEvent.click(screen.getByRole("button", { name: /snaith/i }));
+    fireEvent.click(screen.getByRole("button", { name: /smith/i }));
     const menu = await screen.findByRole("menu");
     expect(menu.className).toContain("right-0");
   });
@@ -2097,7 +2097,7 @@ function mockRole(role: "owner" | "admin" | "member") {
   mock.module("@/stores/authStore", () => ({
     useAuthStore: (selector: (state: unknown) => unknown) =>
       selector({
-        user: { id: "u1", name: "Josh", email: "j@x", activeHouseholdId: "h1" },
+        user: { id: "u1", name: "Jane", email: "j@x", activeHouseholdId: "h1" },
         accessToken: "t",
         setUser: () => {},
       }),
@@ -2118,8 +2118,8 @@ function mockRole(role: "owner" | "admin" | "member") {
       data: {
         household: {
           id: "h1",
-          name: "Snaith",
-          memberProfiles: [{ userId: "u1", id: "m1", role, name: "Josh" }],
+          name: "Smith",
+          memberProfiles: [{ userId: "u1", id: "m1", role, name: "Jane" }],
           invites: [],
         },
       },

@@ -2,8 +2,6 @@ import { useState } from "react";
 import { useConfigEvents, useCreateGiftEvent, useDeleteGiftEvent } from "@/hooks/useGifts";
 import GhostAddButton from "@/components/tier/GhostAddButton";
 import { useFocusParam } from "@/features/search/useFocusParam";
-import { SkeletonLoader } from "@/components/common/SkeletonLoader";
-import { PanelError } from "@/components/common/PanelError";
 import {
   Select,
   SelectContent,
@@ -14,6 +12,7 @@ import {
 import { GlossaryTermMarker } from "@/components/help/GlossaryTermMarker";
 import type { GiftDateType, CreateGiftEventInput } from "@finplan/shared";
 import { MONTHS, daysForMonth } from "./giftDates";
+import { PanelState } from "@/components/common/PanelState";
 
 type Props = {
   readOnly: boolean;
@@ -69,11 +68,15 @@ export function ConfigEventsPanel({ readOnly, initialAdding = false }: Props) {
     setShowForm(false);
   };
 
-  if (isError)
+  if (!data) {
     return (
-      <PanelError variant="detail" onRetry={() => void refetch()} message="Couldn't load events." />
+      <PanelState
+        query={{ data, isLoading, isError, refetch }}
+        variant="detail"
+        errorMessage="Couldn't load events."
+      />
     );
-  if (isLoading || !data) return <SkeletonLoader variant="right-panel" />;
+  }
   const locked = (data as ConfigEvent[]).filter((e) => e.isLocked);
   const custom = (data as ConfigEvent[]).filter((e) => !e.isLocked);
 

@@ -330,11 +330,11 @@ describe("ItemForm — value-history period editor", () => {
       />
     );
     fireEvent.click(screen.getByRole("button", { name: "+ Add period" }));
-    expect(screen.getByLabelText("New period amount")).toBeTruthy();
-    expect(screen.getByLabelText("New period start date")).toBeTruthy();
+    expect(screen.getByLabelText("New amount")).toBeTruthy();
+    expect(screen.getByLabelText("From")).toBeTruthy();
     // Entering a valid amount enables the inline Add control
-    fireEvent.change(screen.getByLabelText("New period amount"), { target: { value: "5000" } });
-    expect((screen.getByLabelText("New period amount") as HTMLInputElement).value).toBe("5000");
+    fireEvent.change(screen.getByLabelText("New amount"), { target: { value: "5000" } });
+    expect((screen.getByLabelText("New amount") as HTMLInputElement).value).toBe("5000");
   });
 
   it("removes a period via its Remove control", () => {
@@ -374,16 +374,16 @@ describe("ItemForm — value-history period editor", () => {
       />
     );
     fireEvent.click(screen.getByRole("button", { name: "+ Add period" }));
-    fireEvent.change(screen.getByLabelText("New period start date"), {
+    fireEvent.change(screen.getByLabelText("From"), {
       target: { value: "2027-04-01" },
     });
-    fireEvent.change(screen.getByLabelText("New period amount"), { target: { value: "5000" } });
+    fireEvent.change(screen.getByLabelText("New amount"), { target: { value: "5000" } });
   }
 
   it("lets a new period move the payment date", async () => {
     createPeriodMutate.mockClear();
     openAddPeriod();
-    fireEvent.change(screen.getByLabelText("New period payment date"), {
+    fireEvent.change(screen.getByLabelText("Payment date"), {
       target: { value: "2027-04-15" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Add" }));

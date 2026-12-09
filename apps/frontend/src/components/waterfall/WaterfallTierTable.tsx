@@ -1,4 +1,5 @@
 import type { WaterfallTier } from "@finplan/shared";
+import { splitMonthly } from "@finplan/shared";
 import { useState } from "react";
 import { formatCurrency } from "@/utils/format";
 import { InfoTip } from "@/components/ui/InfoTip";
@@ -86,6 +87,10 @@ export function WaterfallTierTable({
     subcategory: { id: s.id, name: s.name, sortOrder: s.sortOrder },
     items: [...items.filter((i) => i.subcategoryId === s.id), ...makeDraftItems(s.id)],
   }));
+  const groupTotals = allocateGroupTotals(
+    [...groupedKnown.map((g) => g.items), ...(orphanItems.length > 0 ? [orphanItems] : [])],
+    total
+  );
 
   return (
     <section
@@ -143,7 +148,7 @@ export function WaterfallTierTable({
             </tr>
           </thead>
           <tbody>
-            {groupedKnown.map(({ subcategory, items: groupItems }) => (
+            {groupedKnown.map(({ subcategory, items: groupItems }, i) => (
               <SubcategoryGroup
                 key={subcategory.id}
                 tier={tier}
@@ -151,6 +156,7 @@ export function WaterfallTierTable({
                 items={groupItems}
                 members={members}
                 showPence={showPence}
+                total={groupTotals[i]}
                 onAddDraft={handleAddDraft}
                 onDeleteItem={onDeleteItem}
                 onSaveName={onSaveName}
@@ -168,6 +174,7 @@ export function WaterfallTierTable({
                 items={orphanItems}
                 members={members}
                 showPence={showPence}
+                total={groupTotals[groupedKnown.length]}
                 onAddDraft={handleAddDraft}
                 onDeleteItem={onDeleteItem}
                 onSaveName={onSaveName}
@@ -183,4 +190,23 @@ export function WaterfallTierTable({
       </div>
     </section>
   );
+}
+
+/**
+ * Each subcategory's monthly total, allocated by largest remainder so the
+ * group totals add up exactly to the tier total in the header.
+ *
+ * The tier total comes from the summary, rounded once; the groups' unrounded
+ * sums normally round to the same figure (at most a penny or two apart, where
+ * the summary rounds its parts first). If they are further apart the two
+ * queries are momentarily out of step (for example mid-refetch after an edit),
+ * so each group rounds against its own sum rather than smearing the gap.
+ */
+function allocateGroupTotals(
+  groups: readonly (readonly TierItemRow[])[],
+  tierTotal: number
+): number[] {
+  const own = splitMonthly(groups, (i) => i.spendType);
+  if (Math.abs(own.total - tierTotal) > 0.01 * Math.max(1, groups.length)) return own.parts;
+  return splitMonthly(groups, (i) => i.spendType, tierTotal).parts;
 }

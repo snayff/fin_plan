@@ -1,7 +1,7 @@
 import { describe, it, expect } from "bun:test";
 import { screen, waitFor } from "@testing-library/react";
 import type { AccountItem, IsaMemberPosition } from "@finplan/shared";
-import { AccountItemArea } from "../AccountItemArea";
+import { HoldingItemArea } from "./HoldingItemArea";
 import { renderWithProviders } from "@/test/helpers/render";
 import { server } from "@/test/msw/server";
 import { mockRoute } from "@/test/msw/contract";
@@ -59,13 +59,13 @@ const alice: IsaMemberPosition = {
   estimatedFlag: false,
 };
 
-describe("AccountItemArea — Savings ISA indicator", () => {
+describe("HoldingItemArea (accounts) — Savings ISA indicator", () => {
   it("mounts the IsaAllowanceIndicator below the account list for Savings", async () => {
     server.use(
       mockRoute("GET /api/assets/accounts/isa-allowance", isaAllowance([alice])),
       mockRoute("GET /api/assets/accounts/:type", [])
     );
-    renderWithProviders(<AccountItemArea type="Savings" />);
+    renderWithProviders(<HoldingItemArea kind="account" type="Savings" />);
     expect(await screen.findByTestId("isa-allowance-indicator")).toBeInTheDocument();
   });
 
@@ -74,7 +74,7 @@ describe("AccountItemArea — Savings ISA indicator", () => {
       mockRoute("GET /api/assets/accounts/isa-allowance", isaAllowance([alice])),
       mockRoute("GET /api/assets/accounts/:type", [])
     );
-    renderWithProviders(<AccountItemArea type="Current" />);
+    renderWithProviders(<HoldingItemArea kind="account" type="Current" />);
     await waitFor(() => expect(screen.queryByTestId("isa-allowance-indicator")).toBeNull());
   });
 
@@ -105,7 +105,7 @@ describe("AccountItemArea — Savings ISA indicator", () => {
       ),
       mockRoute("GET /api/assets/accounts/:type", accounts)
     );
-    renderWithProviders(<AccountItemArea type="Savings" />);
+    renderWithProviders(<HoldingItemArea kind="account" type="Savings" />);
     expect(await screen.findByTestId("account-row-dot-a1")).toBeInTheDocument();
   });
 
@@ -126,7 +126,7 @@ describe("AccountItemArea — Savings ISA indicator", () => {
       ),
       mockRoute("GET /api/assets/accounts/:type", accounts)
     );
-    renderWithProviders(<AccountItemArea type="Savings" />);
+    renderWithProviders(<HoldingItemArea kind="account" type="Savings" />);
     // Row renders (account list loads) but no amber dot
     await screen.findByText("Alice ISA");
     await waitFor(() => expect(screen.queryByTestId("account-row-dot-a2")).toBeNull());

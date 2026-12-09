@@ -1,6 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import { screen, fireEvent, waitFor } from "@testing-library/react";
-import { AssetItemArea } from "./AssetItemArea";
+import { HoldingItemArea } from "./HoldingItemArea";
 import { renderWithProviders } from "@/test/helpers/render";
 import { server } from "@/test/msw/server";
 import { mockError, mockRoute } from "@/test/msw/contract";
@@ -36,10 +36,10 @@ function useAssets(active: AssetItem[], disposed: AssetItem[] = active) {
   );
 }
 
-describe("AssetItemArea", () => {
+describe("HoldingItemArea (assets)", () => {
   it("renders the type header, count and total once loaded", async () => {
     useAssets([makeAsset()]);
-    renderWithProviders(<AssetItemArea type="Property" />);
+    renderWithProviders(<HoldingItemArea kind="asset" type="Property" />);
     expect(await screen.findByText("Family Home")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Property" })).toBeInTheDocument();
     expect(screen.getByText("1 item")).toBeInTheDocument();
@@ -47,20 +47,21 @@ describe("AssetItemArea", () => {
 
   it("shows the empty state when there are no items", async () => {
     useAssets([]);
-    renderWithProviders(<AssetItemArea type="Property" />);
+    renderWithProviders(<HoldingItemArea kind="asset" type="Property" />);
     expect(await screen.findByText(/Add your first Property/)).toBeInTheDocument();
   });
 
   it("shows an error state with a retry button when the list fails", async () => {
     server.use(mockError("GET /api/assets/assets/:type", 500, "Internal server error"));
-    renderWithProviders(<AssetItemArea type="Property" />);
-    expect(await screen.findByText(/Failed to load Property items/)).toBeInTheDocument();
+    renderWithProviders(<HoldingItemArea kind="asset" type="Property" />);
+    expect(await screen.findByText("Couldn't load Property items.")).toBeInTheDocument();
+    expect(screen.getByText("Failed to load")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
   });
 
   it("opens the add form when the ghost add button is clicked", async () => {
     useAssets([]);
-    renderWithProviders(<AssetItemArea type="Property" />);
+    renderWithProviders(<HoldingItemArea kind="asset" type="Property" />);
     await screen.findByText(/Add your first Property/);
     // GhostAddButton has an accessible label; fall back to the first button in the header
     const addButtons = screen.getAllByRole("button");
@@ -73,7 +74,7 @@ describe("AssetItemArea", () => {
 
   it("starts with the add form open when initialIsAdding is set", async () => {
     useAssets([]);
-    renderWithProviders(<AssetItemArea type="Property" initialIsAdding />);
+    renderWithProviders(<HoldingItemArea kind="asset" type="Property" initialIsAdding />);
     expect(await screen.findByLabelText("Name")).toBeInTheDocument();
   });
 
@@ -84,7 +85,7 @@ describe("AssetItemArea", () => {
       disposedAt: "2020-01-01T00:00:00.000Z",
     });
     useAssets([], [disposed]);
-    renderWithProviders(<AssetItemArea type="Property" />);
+    renderWithProviders(<HoldingItemArea kind="asset" type="Property" />);
     const toggle = await screen.findByRole("button", { name: /Disposed \(1\)/ });
     fireEvent.click(toggle);
     expect(await screen.findByText("Old Flat")).toBeInTheDocument();
@@ -97,7 +98,7 @@ describe("AssetItemArea", () => {
       disposedAt: "2020-01-01T00:00:00.000Z",
     });
     useAssets([], [disposed]);
-    renderWithProviders(<AssetItemArea type="Property" />);
+    renderWithProviders(<HoldingItemArea kind="asset" type="Property" />);
     fireEvent.click(await screen.findByRole("button", { name: /Disposed \(1\)/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
     await waitFor(() =>
@@ -139,7 +140,56 @@ describe("AssetItemArea", () => {
       })
     );
 
-    renderWithProviders(<AssetItemArea type="Property" />);
+    renderWithProviders(<HoldingItemArea kind="asset" type="Property" />);
+    fireEvent.click(await screen.findByText("Family Home"));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    const field = await screen.findByLabelText("Equity value");
+    fireEvent.change(field, { target: { value: "240000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      expect(patched).toEqual({
+        url: "/api/assets/assets/as1/balances/b-latest",
+        body: { value: 240000 },
+      })
+    );
+  });
+
+  it("corrects the latest valuation when the equity value is edited", async () => {
+    useAssets([
+      makeAsset({
+        balances: [
+          {
+            id: "b-latest",
+            assetId: "as1",
+            value: 250000,
+            date: "2025-06-01T00:00:00.000Z",
+            note: null,
+            createdAt: "2025-06-01T00:00:00.000Z",
+          },
+        ],
+      }),
+    ]);
+    let patched: { url: string; body: unknown } | null = null;
+    server.use(
+      mockRoute("PATCH /api/assets/assets/:id", () => {
+        const { balances: _b, currentBalance: _c, currentBalanceDate: _d, ...asset } = makeAsset();
+        return asset;
+      }),
+      mockRoute("PATCH /api/assets/assets/:id/balances/:balanceId", async ({ request }) => {
+        patched = { url: new URL(request.url).pathname, body: await request.json() };
+        return {
+          id: "b-latest",
+          assetId: "as1",
+          value: 240000,
+          date: "2025-06-01T00:00:00.000Z",
+          note: null,
+          createdAt: "2025-06-01T00:00:00.000Z",
+        };
+      })
+    );
+
+    renderWithProviders(<HoldingItemArea kind="asset" type="Property" />);
     fireEvent.click(await screen.findByText("Family Home"));
     fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
     const field = await screen.findByLabelText("Equity value");

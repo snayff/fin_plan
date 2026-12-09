@@ -211,7 +211,7 @@ const waterfallTypeSamples = [
   {
     label: "base / 16px · medium · body",
     className: "text-base font-medium font-body",
-    text: "Josh Salary",
+    text: "Jane Salary",
     context: "Row item label (Nunito Sans)",
   },
   {
