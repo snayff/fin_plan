@@ -6,6 +6,7 @@ import { InfoTip } from "@/components/ui/InfoTip";
 import { SubcategoryGroup } from "./SubcategoryGroup";
 import { AddSubcategoryButton } from "./AddSubcategoryButton";
 import type { TierItemRow } from "@/hooks/useWaterfall";
+import { TIERS } from "@/config/tiers";
 
 interface SubcategoryRow {
   id: string;
@@ -32,15 +33,6 @@ interface Props {
   onDeleteItem: (id: string) => Promise<unknown>;
 }
 
-const TIER_META: Record<WaterfallTier, { label: string; colorClass: string }> = {
-  income: { label: "INCOME", colorClass: "text-tier-income" },
-  committed: { label: "COMMITTED", colorClass: "text-tier-committed" },
-  discretionary: {
-    label: "DISCRETIONARY",
-    colorClass: "text-tier-discretionary",
-  },
-};
-
 export function WaterfallTierTable({
   tier,
   subcategories,
@@ -53,7 +45,7 @@ export function WaterfallTierTable({
   onSaveAmount,
   onDeleteItem,
 }: Props) {
-  const meta = TIER_META[tier];
+  const meta = TIERS[tier];
   const [draftsBySub, setDraftsBySub] = useState<Record<string, string[]>>({});
 
   const handleAddDraft = (subcategoryId: string) => {
@@ -101,11 +93,11 @@ export function WaterfallTierTable({
       {/* Tier header */}
       <div className="flex items-baseline justify-between border-b border-foreground/5 px-4 py-3">
         <div className="flex items-center gap-2">
-          <span className={`inline-block h-2 w-2 rounded-full bg-tier-${tier}`} />
+          <span className={`inline-block h-2 w-2 rounded-full ${meta.dotClass}`} />
           <h3
-            className={`font-heading text-sm font-bold uppercase tracking-widest ${meta.colorClass}`}
+            className={`font-heading text-sm font-bold uppercase tracking-widest ${meta.textClass}`}
           >
-            {meta.label}
+            {meta.label.toUpperCase()}
           </h3>
         </div>
         <span className="font-numeric tabular-nums text-sm text-text-secondary">

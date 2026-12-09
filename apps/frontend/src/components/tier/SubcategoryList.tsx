@@ -3,7 +3,7 @@ import { usePrefersReducedMotion } from "@/utils/motion";
 import { AnimatedCurrency } from "@/components/common/AnimatedCurrency";
 import { SkeletonLoader } from "@/components/common/SkeletonLoader";
 import { isStale } from "@/utils/dates";
-import type { TierConfig, TierKey } from "./tierConfig";
+import type { TierConfig, TierKey } from "@/config/tiers";
 import type { TierItemRow } from "@/hooks/useWaterfall";
 import { LeftNavButton } from "@/components/common/LeftNavButton";
 

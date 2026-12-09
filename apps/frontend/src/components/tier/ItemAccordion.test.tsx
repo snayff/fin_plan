@@ -1,7 +1,7 @@
 import { describe, it, expect } from "bun:test";
 import { render, screen, fireEvent } from "@testing-library/react";
 import ItemAccordion from "./ItemAccordion";
-import { TIER_CONFIGS } from "./tierConfig";
+import { TIERS } from "@/config/tiers";
 import type { ComponentProps } from "react";
 
 type AccordionItem = ComponentProps<typeof ItemAccordion>["item"];
@@ -27,7 +27,7 @@ function renderAccordion(item = freshItem, onEdit = () => {}) {
   return render(
     <ItemAccordion
       item={item}
-      config={TIER_CONFIGS.committed}
+      config={TIERS.committed}
       onEdit={onEdit}
       now={new Date("2026-01-15T00:00:00Z")}
       stalenessMonths={6}

@@ -43,7 +43,7 @@ export function CashflowYearBar({
           className="pointer-events-none absolute top-0 bottom-0 border-l border-dashed border-attention"
           style={{ left: `${todayDayProportion * 100}%` }}
         >
-          <span className="absolute -top-4 left-1/2 -translate-x-1/2 text-[9px] uppercase tracking-widest text-attention font-heading">
+          <span className="absolute -top-4 left-1/2 -translate-x-1/2 text-4xs uppercase tracking-widest text-attention font-heading">
             today
           </span>
         </span>

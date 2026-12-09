@@ -3,7 +3,7 @@ import { describe, it, expect, mock } from "bun:test";
 import { screen, fireEvent } from "@testing-library/react";
 import { renderWithProviders } from "@/test/helpers/render";
 import SubcategoryList from "./SubcategoryList";
-import { TIER_CONFIGS } from "./tierConfig";
+import { TIERS } from "@/config/tiers";
 import type { TierItemRow } from "@/hooks/useWaterfall";
 
 mock.module("@/hooks/useAnimatedValue", () => ({
@@ -53,7 +53,7 @@ function renderList(selectedId = "sub-housing", onSelect = mock(() => {})) {
   return renderWithProviders(
     <SubcategoryList
       tier="committed"
-      config={TIER_CONFIGS.committed}
+      config={TIERS.committed}
       subcategories={subcategories}
       subcategoryTotals={subcategoryTotals}
       selectedId={selectedId}
@@ -130,7 +130,7 @@ describe("SubcategoryList", () => {
     renderWithProviders(
       <SubcategoryList
         tier="committed"
-        config={TIER_CONFIGS.committed}
+        config={TIERS.committed}
         subcategories={subcategories}
         subcategoryTotals={totalsWithStaleItem}
         selectedId="sub-housing"

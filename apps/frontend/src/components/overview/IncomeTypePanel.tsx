@@ -8,7 +8,7 @@ import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 import { Breadcrumb } from "@/components/common/Breadcrumb";
 
 const ROW_CLASS =
-  "flex items-center justify-between py-2 px-3 rounded cursor-pointer hover:bg-accent/50 transition-colors text-[13px] font-body text-text-secondary";
+  "flex items-center justify-between py-2 px-3 rounded cursor-pointer hover:bg-accent/50 transition-colors text-ui font-body text-text-secondary";
 
 interface SelectedItem {
   id: string;

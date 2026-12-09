@@ -17,7 +17,7 @@ const GRID_COLS: Record<number, string> = {
 export function RetirementSummary({ members, horizonEndYear }: RetirementSummaryProps) {
   if (members.length === 0) {
     return (
-      <div className="bg-surface border border-surface-elevated rounded-xl p-5">
+      <div className="border border-surface-elevated rounded-xl p-5">
         <span className="label-chart">Retirement</span>
         <div className="h-24 flex items-center justify-center">
           <p className="text-sm text-text-tertiary">No household members found</p>

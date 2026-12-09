@@ -44,21 +44,21 @@ function CascadeStep({
   return (
     <div className="flex flex-col gap-1 py-3">
       <div className="flex justify-between items-baseline">
-        <span className={`text-[11px] font-bold uppercase tracking-wider ${tierClass}`}>
+        <span className={`text-2xs font-bold uppercase tracking-wider ${tierClass}`}>
           {label}
         </span>
         {amount !== undefined && (
-          <span className={`font-numeric text-[11px] font-medium ${tierClass}`}>{amount}</span>
+          <span className={`font-numeric text-2xs font-medium ${tierClass}`}>{amount}</span>
         )}
       </div>
-      <div className="text-[11px] text-foreground/50">{description}</div>
+      <div className="text-2xs text-foreground/50">{description}</div>
       <div className="flex justify-between items-baseline mt-0.5">
         <span className="label-chart">{resultLabel}</span>
         <span
           className={
             isTerminus
               ? "font-numeric text-base font-semibold text-tier-surplus"
-              : "font-numeric text-[13px] font-semibold text-body-secondary"
+              : "font-numeric text-ui font-semibold text-body-secondary"
           }
         >
           {result}
@@ -86,6 +86,7 @@ export default function SurplusPage() {
   return (
     <div data-page="surplus" data-testid="surplus-page" className="h-full">
       <TwoPanelLayout
+        label="Surplus"
         left={
           <div className="flex flex-col h-full">
             <PageHeader

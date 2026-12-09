@@ -86,7 +86,7 @@ export function ConfigPeoplePanel({ readOnly, year, initialAdding = false }: Pro
       <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-6">
         {/* Inline add form */}
         {!readOnly && showAddInput && (
-          <div className="border-t border-foreground/5 bg-foreground/[0.02] py-3 pr-4 flex flex-col gap-3 border-l-2 border-tier-discretionary pl-[30px]">
+          <div className="border-t border-foreground/5 bg-foreground/[0.02] py-3 pr-4 flex flex-col gap-3 border-l-2 border-tier-discretionary pl-indent">
             <div className="flex flex-col gap-1">
               <label htmlFor="gift-person-name" className="label-chart">
                 Name <span className="text-text-muted">*</span>
@@ -115,7 +115,7 @@ export function ConfigPeoplePanel({ readOnly, year, initialAdding = false }: Pro
                   nameError ? "border-attention/60" : "border-foreground/10",
                 ].join(" ")}
               />
-              {nameError && <p className="text-[11px] text-attention">{nameError}</p>}
+              {nameError && <p className="text-2xs text-attention">{nameError}</p>}
             </div>
             <div className="flex items-center gap-2">
               <button
@@ -154,7 +154,7 @@ export function ConfigPeoplePanel({ readOnly, year, initialAdding = false }: Pro
                 className="rounded-md px-3 py-1 text-xs text-text-tertiary transition-colors data-[active=true]:border data-[active=true]:border-foreground/10 data-[active=true]:bg-foreground/5 data-[active=true]:font-medium data-[active=true]:text-foreground"
               >
                 {f.label}{" "}
-                <span className="font-mono text-[11px] text-text-tertiary">{counts[f.id]}</span>
+                <span className="font-mono text-2xs text-text-tertiary">{counts[f.id]}</span>
               </button>
             ))}
           </div>
@@ -184,12 +184,12 @@ export function ConfigPeoplePanel({ readOnly, year, initialAdding = false }: Pro
                   <div className="flex items-center gap-1.5">
                     <span className="text-sm font-medium text-foreground">{p.name}</span>
                     {p.memberId !== null && (
-                      <span className="rounded bg-tier-discretionary/12 px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-tier-discretionary/70">
+                      <span className="rounded bg-tier-discretionary/12 px-1.5 py-0.5 text-4xs uppercase tracking-wide text-tier-discretionary/70">
                         Household
                       </span>
                     )}
                   </div>
-                  <div className="mt-0.5 flex gap-1.5 text-[11px]">
+                  <div className="mt-0.5 flex gap-1.5 text-2xs">
                     {p.plannedCount > 0 && (
                       <span className="font-mono text-text-tertiary">{p.plannedCount} planned</span>
                     )}
@@ -208,7 +208,7 @@ export function ConfigPeoplePanel({ readOnly, year, initialAdding = false }: Pro
                     <button
                       type="button"
                       onClick={() => remove.mutate(p.id)}
-                      className="text-[11px] text-foreground/0 transition-colors group-hover:text-text-tertiary group-hover:hover:text-foreground"
+                      className="text-2xs text-foreground/0 transition-colors group-hover:text-text-tertiary group-hover:hover:text-foreground"
                     >
                       Delete
                     </button>

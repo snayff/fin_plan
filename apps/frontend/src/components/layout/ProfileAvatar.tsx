@@ -91,7 +91,7 @@ export function ProfileAvatar() {
         aria-expanded={open}
         aria-haspopup="menu"
         onClick={() => setOpen((o) => !o)}
-        className="h-8 w-8 rounded-full flex items-center justify-center font-heading font-bold text-xs text-white border-2 border-transparent hover:border-action/40 active:scale-[0.97] transition-[transform,border-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action/60"
+        className="h-8 w-8 rounded-full flex items-center justify-center font-heading font-bold text-xs text-primary-foreground border-2 border-transparent hover:border-primary/40 active:scale-[0.97] transition-[transform,border-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
         style={{
           background: `linear-gradient(135deg, hsl(${hue}, 60%, 55%) 0%, hsl(${(hue + 60) % 360}, 70%, 60%) 100%)`,
         }}

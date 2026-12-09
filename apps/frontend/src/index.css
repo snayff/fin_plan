@@ -82,13 +82,13 @@
     --text-muted-alpha: 0.55;
 
     /* Action — electric violet */
-    --primary: 263 84% 52%; /* #7c3aed — buttons, focus rings, CTAs */
+    --primary: 263 84% 52%; /* #6d1eeb — buttons, focus rings, CTAs */
     --primary-foreground: 0 0% 100%; /* white text on action */
     --primary-hover: 263 84% 45%; /* ~#6928d4 */
     --primary-subtle: 263 40% 15%; /* subtle violet background */
 
     /* Page Accent — soft violet for non-tier pages */
-    --page-accent: 258 90% 70%; /* #a17ef9 — breadcrumbs, section headers, nav indicators. L raised 66→70 for WCAG AA (5.04:1 on --card); see wcag-contrast-audit-2026-04-21.md F5 */
+    --page-accent: 258 90% 70%; /* #976ef7 — breadcrumbs, section headers, nav indicators. L raised 66→70 for WCAG AA (5.04:1 on --card); see wcag-contrast-audit-2026-04-21.md F5 */
 
     /* Secondary Actions (Muted) */
     --secondary: 225 32% 16%;
@@ -149,12 +149,18 @@
     /* Border Radius */
     --radius: 0.5rem; /* 8px */
 
-    /* Chart Colors (updated for new palette) */
-    --chart-1: 199 86% 49%; /* tier-income blue */
-    --chart-2: 239 84% 67%; /* tier-committed indigo */
-    --chart-3: 271 91% 65%; /* tier-discretionary purple */
-    --chart-4: 175 72% 57%; /* tier-surplus teal-mint */
-    --chart-5: 263 84% 52%; /* action violet */
+    /* Chart series colours — read through src/config/chartColours.ts.
+       Series that show a tier use the --tier-* token instead. */
+    --chart-1: 199 86% 49%; /* #0ea5e9 blue — stocks & shares */
+    --chart-2: 239 84% 67%; /* #6366f1 indigo — savings, real-terms net worth */
+    --chart-3: 271 91% 65%; /* #a855f7 purple */
+    --chart-4: 175 72% 57%; /* #4adcd0 teal-mint */
+    --chart-5: 263 84% 52%; /* #7c3aed action violet */
+    --chart-6: 258.3 89.5% 66.3%; /* #8b5cf6 violet — net worth, pensions, retirement markers */
+    --chart-7: 234.5 89.5% 73.9%; /* #818cf8 light indigo — net-worth sparkline */
+
+    /* Scrim — dims the page behind modal dialogs and sheets */
+    --scrim: 0 0% 0%;
 
     /* Z-Index Scale (10-point increments) */
     --z-base: 0;
@@ -269,7 +275,7 @@
 
 @layer components {
   /* Subheading label system — three semantic roles for uppercase section labels.
-     See design-tokens.md § Typography > Subheading Labels.
+     See design-system.md § 1.3 Typography.
 
      All three use --text-secondary (0.65 α) — the dedicated token that clears
      WCAG AA on every surface (7.59:1 on --card). Previously .label-section and
@@ -278,13 +284,24 @@
      is pinned to a single passing token instead.
      Re-audit if --card or --text-secondary changes. */
   .label-section {
-    @apply text-[11px] font-heading font-semibold uppercase tracking-wider text-body-secondary;
+    @apply text-2xs font-heading font-semibold uppercase tracking-wider text-body-secondary;
   }
   .label-detail {
     @apply text-xs font-heading font-semibold uppercase tracking-wider text-body-secondary;
   }
   .label-chart {
-    @apply text-[10px] font-heading font-semibold uppercase tracking-widest text-body-secondary;
+    @apply text-3xs font-heading font-semibold uppercase tracking-widest text-body-secondary;
+  }
+
+  /* Callout gradient card — indigo→purple at low opacity (design-system.md
+     § 1.2 "Callout Gradient Cards"). One class so the recipe lives in one place. */
+  .callout-card {
+    background: linear-gradient(
+      135deg,
+      hsl(var(--callout-card-from) / 0.08) 0%,
+      hsl(var(--callout-card-to) / 0.05) 100%
+    );
+    border: 1px solid hsl(var(--callout-card-from) / 0.1);
   }
 }
 

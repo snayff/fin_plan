@@ -3,6 +3,9 @@ import tseslint from "typescript-eslint";
 import reactHooks from "eslint-plugin-react-hooks";
 import reactRefresh from "eslint-plugin-react-refresh";
 import jsxA11y from "eslint-plugin-jsx-a11y";
+import { readFileSync } from "node:fs";
+import { URL } from "node:url";
+import tailwindConfig from "./tailwind.config.js";
 
 // jsx-a11y rules land as `warn` (see mobile-accessibility plan Phase 1).
 // Escalate individual rules to `error` as their violations are resolved.
@@ -22,17 +25,16 @@ jsxA11yWarnRules["jsx-a11y/no-autofocus"] = "off";
 /**
  * Design-system drift prevention.
  *
- * Two families of rules:
+ * Three families of rules:
  *  - className colour/border/layout primitives (hex, rgb(a), border-dashed, min-h-screen, min-h-0).
  *  - colour literals in JSX colour-bearing props (`style`, `stroke`, `fill`, `color`, `stopColor`) —
- *    these catch hardcoded colours that bypass className entirely.
+ *    these catch hardcoded colours that bypass className entirely. Charts take their colours from
+ *    src/config/chartColours.ts, so no file is exempt.
+ *  - finplan/design-tokens (below): colour classes must be palette tokens and text sizes must
+ *    come from the type scale.
  *
- * Exemptions are SPLIT by concern rather than blanket-disabling no-restricted-syntax:
- *  - PAGE_LAYOUT_EXEMPT_FILES turn off ONLY the min-h-screen selectors (full-screen / auth pages).
- *    Colour + border-dashed rules stay ACTIVE on those pages.
- *  - COLOUR_ATTR_EXEMPT_FILES turn off ONLY the new style/stroke/fill colour-attr selectors
- *    (data-viz charts that need literal colour strings, and avatars whose colour is computed at
- *    runtime). className colour rules stay ACTIVE on those files.
+ * PAGE_LAYOUT_EXEMPT_FILES turn off ONLY the min-h-screen selectors (full-screen / auth pages).
+ * Colour + border-dashed rules stay ACTIVE on those pages.
  *
  * PAGE_LAYOUT_EXEMPT_FILES must stay in sync with EXEMPT_PAGES in src/design-system.test.tsx
  * (the test asserts this alignment).
@@ -168,21 +170,6 @@ const PAGE_LAYOUT_EXEMPT_FILES = [
   "src/pages/auth/ResetPasswordPage.tsx",
 ];
 
-// Files exempt from the style/stroke/fill colour-literal rules only (className colour rules
-// stay active): data-viz charts that require literal colour strings, and avatars whose
-// colour is computed at runtime from the name.
-const COLOUR_ATTR_EXEMPT_FILES = [
-  "src/components/forecast/NetWorthChart.tsx",
-  "src/components/forecast/SurplusAccumulationChart.tsx",
-  "src/components/overview/TierDoughnut.tsx",
-  "src/components/overview/NetWorthCard.tsx",
-  "src/components/common/EntityAvatar.tsx",
-  "src/components/common/PanelError.tsx",
-  "src/components/ui/GhostedListEmpty.tsx",
-  "src/components/settings/ActionBadge.tsx",
-  "src/components/design/renew/ComponentRenewPatterns.tsx",
-];
-
 /**
  * Query keys come from the factory in src/hooks/queryKeys.ts, so prefix
  * invalidation stays reliable. An array literal as a `queryKey` (or as the key
@@ -191,8 +178,148 @@ const COLOUR_ATTR_EXEMPT_FILES = [
  */
 const QUERY_KEY_MSG =
   "Use a key from queryKeys (src/hooks/queryKeys.ts) instead of an array literal; add the key there if it is missing.";
+/**
+ * Design tokens in class strings: colours must be palette tokens from
+ * tailwind.config.js (`text-tier-income`, `bg-foreground/5`), never Tailwind's
+ * default palette (`text-red-400`, `bg-white/10`) or a name the config does not
+ * define (which silently generates no CSS). Text sizes must come from the type
+ * scale, never `text-[11px]`. See design-system.md § 1.2 and § 1.3.
+ *
+ * Checked: string literals and template text inside a `className` attribute,
+ * inside `cn()` / `clsx()` / `cva()` calls, and in object properties whose
+ * key ends in `Class` / `Classes` / `ClassName` (config maps such as TIERS).
+ */
+function flattenColourNames(colours, prefix = "") {
+  return Object.entries(colours).flatMap(([key, value]) => {
+    const name = key === "DEFAULT" ? prefix.replace(/-$/, "") : `${prefix}${key}`;
+    return value && typeof value === "object" && !Array.isArray(value)
+      ? flattenColourNames(value, `${name}-`)
+      : [name];
+  });
+}
+const PALETTE = new Set([
+  "transparent",
+  "current",
+  "inherit",
+  ...flattenColourNames(tailwindConfig.theme.extend.colors),
+]);
+const FONT_SIZES = new Set([
+  ...["xs", "sm", "base", "lg", "xl", "2xl", "3xl", "4xl", "5xl", "6xl", "7xl", "8xl", "9xl"],
+  ...Object.keys(tailwindConfig.theme.extend.fontSize),
+]);
+// Utilities that take a colour, with the non-colour values each also accepts.
+const COLOUR_UTILITIES = [
+  [
+    "text",
+    (v) =>
+      FONT_SIZES.has(v) || /^(left|center|right|justify|start|end|wrap|nowrap|balance|pretty|ellipsis|clip)$/.test(v),
+  ],
+  [
+    "bg",
+    (v) =>
+      /^(fixed|local|scroll|auto|cover|contain|center|top|bottom|left|right|none|no-repeat|(left|right)-(top|bottom)|repeat(-.+)?|clip-.+|origin-.+|blend-.+|gradient-to-.+)$/.test(
+        v
+      ),
+  ],
+  [
+    "border(?:-[xytrblse])?",
+    (v) =>
+      /^(\d+|[xytrblse](-\d+)?|solid|dashed|dotted|double|hidden|none|collapse|separate|spacing(-.+)?)$/.test(v),
+  ],
+  ["divide", (v) => /^([xy](-\d+|-reverse)?|solid|dashed|dotted|double|none)$/.test(v)],
+  ["ring-offset", (v) => /^\d+$/.test(v)],
+  ["ring", (v) => /^(\d+|inset)$/.test(v)],
+  ["outline", (v) => /^(none|solid|dashed|dotted|double|\d+|offset-\d+)$/.test(v)],
+  ["(?:fill|stroke)", (v) => /^(none|\d+)$/.test(v)],
+  ["(?:from|via|to)", (v) => /^\d+%$/.test(v)],
+  ["decoration", (v) => /^(solid|double|dotted|dashed|wavy|auto|from-font|clone|slice|\d+)$/.test(v)],
+  ["(?:placeholder|caret|accent)", (v) => v === "auto"],
+].map(([prefix, nonColour]) => [new RegExp(`^${prefix}-(.+)$`), nonColour]);
+// Utility classes src/index.css defines itself (`.text-body-secondary`).
+const CSS_UTILITIES = new Set(
+  [...readFileSync(new URL("./src/index.css", import.meta.url), "utf8").matchAll(/^\s*\.([\w-]+)\s*[{,]/gm)].map(
+    (m) => m[1]
+  )
+);
+const ARBITRARY_TEXT_SIZE = /^text-\[[\d.]+(px|r?em)\]$/;
+
+/** Split a class string into utilities with variants (`hover:`, `data-[x]:`) removed. */
+function utilitiesIn(text) {
+  return text
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((cls) => {
+      let depth = 0;
+      let start = 0;
+      for (let i = 0; i < cls.length; i++) {
+        if (cls[i] === "[") depth++;
+        else if (cls[i] === "]") depth--;
+        else if (cls[i] === ":" && depth === 0) start = i + 1;
+      }
+      return cls.slice(start).replace(/^!/, "").replace(/^-/, "");
+    });
+}
+
+function checkUtility(utility) {
+  if (CSS_UTILITIES.has(utility)) return null;
+  if (ARBITRARY_TEXT_SIZE.test(utility)) return "textSize";
+  for (const [pattern, nonColour] of COLOUR_UTILITIES) {
+    const match = pattern.exec(utility);
+    if (!match) continue;
+    const value = match[1].replace(/\/(\d+|\[[^\]]+\])$/, "");
+    if (value.startsWith("[") || PALETTE.has(value) || nonColour(value)) return null;
+    return "palette";
+  }
+  return null;
+}
+
+const CLASS_FUNCTIONS = new Set(["cn", "clsx", "cva"]);
+const CLASS_KEY = /(Class|Classes|ClassName)$/;
+function isClassContext(node) {
+  for (let n = node.parent; n; n = n.parent) {
+    if (n.type === "JSXAttribute") return n.name.name === "className";
+    if (n.type === "CallExpression" && CLASS_FUNCTIONS.has(n.callee.name)) return true;
+    if (n.type === "Property" && n.value === node && CLASS_KEY.test(n.key.name ?? "")) return true;
+    if (
+      n.type === "Program" ||
+      n.type === "FunctionDeclaration" ||
+      n.type === "ArrowFunctionExpression" ||
+      n.type === "FunctionExpression"
+    )
+      return false;
+  }
+  return false;
+}
+
+const designTokensRule = {
+  meta: {
+    type: "problem",
+    messages: {
+      palette:
+        "`{{utility}}` is not a palette token. Use a colour from tailwind.config.js (design-system.md § 1.2); Tailwind's default palette and undefined names are not allowed.",
+      textSize:
+        "`{{utility}}` is an arbitrary text size. Use the type scale (text-4xs … text-ui-lg, or a Tailwind default) — design-system.md § 1.3.",
+    },
+    schema: [],
+  },
+  create(context) {
+    const check = (node, text) => {
+      if (typeof text !== "string" || !isClassContext(node)) return;
+      for (const utility of utilitiesIn(text)) {
+        const problem = checkUtility(utility);
+        if (problem) context.report({ node, messageId: problem, data: { utility } });
+      }
+    };
+    return {
+      Literal: (node) => check(node, node.value),
+      TemplateElement: (node) => check(node, node.value.cooked),
+    };
+  },
+};
+
 const finplanPlugin = {
   rules: {
+    "design-tokens": designTokensRule,
     "query-keys-from-factory": {
       meta: { type: "problem", messages: { literal: QUERY_KEY_MSG }, schema: [] },
       create(context) {
@@ -221,6 +348,7 @@ export default tseslint.config(
     rules: {
       ...reactHooks.configs.recommended.rules,
       "finplan/query-keys-from-factory": "error",
+      "finplan/design-tokens": "error",
       ...jsxA11yWarnRules,
       "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
       "@typescript-eslint/no-explicit-any": "error",
@@ -257,14 +385,6 @@ export default tseslint.config(
     files: PAGE_LAYOUT_EXEMPT_FILES,
     rules: {
       "no-restricted-syntax": ["error", ...componentRules],
-    },
-  },
-  // Colour-attr-exempt files (charts / runtime-coloured avatars): drop ONLY the new
-  // style/stroke/fill colour-literal selectors. className colour rules stay active.
-  {
-    files: COLOUR_ATTR_EXEMPT_FILES,
-    rules: {
-      "no-restricted-syntax": ["error", ...classNameColourRules],
     },
   },
   // Test files legitimately stub Fastify/Prisma/DOM internals with `any`.

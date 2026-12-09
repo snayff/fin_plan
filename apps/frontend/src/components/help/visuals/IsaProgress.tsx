@@ -20,7 +20,7 @@ export function IsaProgress() {
           style={{ width: `${pct}%` }}
         />
       </div>
-      <p className="text-[10px] text-muted-foreground/60 mt-2">
+      <p className="text-3xs text-muted-foreground/60 mt-2">
         Resets 6 April · {formatCurrency(limit - contributed)} remaining
       </p>
     </div>

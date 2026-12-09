@@ -4,7 +4,7 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import ItemArea from "./ItemArea";
-import { TIER_CONFIGS } from "./tierConfig";
+import { TIERS } from "@/config/tiers";
 import type { TierItemRow } from "@/hooks/useWaterfall";
 
 mock.module("@/hooks/useWaterfall", () => ({
@@ -50,7 +50,7 @@ function renderArea(itemList = items) {
       <QueryClientProvider client={qc}>
         <ItemArea
           tier="committed"
-          config={TIER_CONFIGS.committed}
+          config={TIERS.committed}
           subcategory={subcategory}
           subcategories={subcategories}
           items={itemList}
@@ -99,14 +99,9 @@ describe("ItemArea", () => {
     });
   });
 
-  it("empty state CTA card uses correct gradient opacity", () => {
+  it("empty state CTA card uses the callout card gradient", () => {
     const { container } = renderArea([]);
-    const allElements = container.querySelectorAll("*");
-    const ctaCard = Array.from(allElements).find((el) =>
-      (el as HTMLElement).style?.background?.includes("linear-gradient")
-    ) as HTMLElement;
-    expect(ctaCard).toBeTruthy();
-    expect(ctaCard.style.background).toContain("0.08");
+    expect(container.querySelector(".callout-card")).toBeTruthy();
   });
 
   it("collapses accordion when same row is clicked again", async () => {
@@ -141,7 +136,7 @@ function renderGifts(opts: { synced: boolean; itemList?: TierItemRow[] }) {
       <QueryClientProvider client={qc}>
         <ItemArea
           tier="discretionary"
-          config={TIER_CONFIGS.discretionary}
+          config={TIERS.discretionary}
           subcategory={giftsSubcategory}
           subcategories={[{ id: "sub-gifts", name: "Gifts" }]}
           items={opts.itemList ?? []}

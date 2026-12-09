@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useFormatCurrency } from "@/hooks/useFormatCurrency";
+import { TIERS, type CascadeTierKey } from "@/config/tiers";
 
 interface WaterfallSankeyProps {
   income: number;
@@ -8,20 +9,7 @@ interface WaterfallSankeyProps {
   surplus: number;
 }
 
-const TIER_COLOURS = {
-  income: "#0ea5e9",
-  committed: "#6366f1",
-  discretionary: "#a855f7",
-  surplus: "#4adcd0",
-} as const;
-
-type BandKey = "committed" | "discretionary" | "surplus";
-
-const TIER_LABELS: Record<BandKey, string> = {
-  committed: "Committed",
-  discretionary: "Discretionary",
-  surplus: "Surplus",
-};
+type BandKey = Exclude<CascadeTierKey, "income">;
 
 const WIDTH = 320;
 const HEIGHT = 200;
@@ -64,7 +52,7 @@ function buildBands(
   // Committed: flows from income (top portion) to middle top
   bands.push({
     key: "committed",
-    colour: TIER_COLOURS.committed,
+    colour: TIERS.committed.color,
     fraction: cFrac,
     yStartLeft: BAND_TOP,
     heightLeft: cHeight,
@@ -76,7 +64,7 @@ function buildBands(
   // Discretionary: flows from income (middle portion) to middle bottom
   bands.push({
     key: "discretionary",
-    colour: TIER_COLOURS.discretionary,
+    colour: TIERS.discretionary.color,
     fraction: dFrac,
     yStartLeft: BAND_TOP + cHeight,
     heightLeft: dHeight,
@@ -87,7 +75,7 @@ function buildBands(
   // Surplus: flows from remaining income through to right
   bands.push({
     key: "surplus",
-    colour: TIER_COLOURS.surplus,
+    colour: TIERS.surplus.color,
     fraction: sFrac,
     yStartLeft: BAND_TOP + cHeight + dHeight,
     heightLeft: sHeight,
@@ -173,7 +161,7 @@ export function WaterfallSankey({
             width={16}
             height={BAND_HEIGHT}
             rx={4}
-            fill={TIER_COLOURS.income}
+            fill={TIERS.income.color}
             opacity={0.8}
           />
         )}
@@ -185,7 +173,7 @@ export function WaterfallSankey({
             <path
               key={band.key}
               role="img"
-              aria-label={`${TIER_LABELS[band.key]}: ${formatCurrency(amounts[band.key])}`}
+              aria-label={`${TIERS[band.key].label}: ${formatCurrency(amounts[band.key])}`}
               d={bandPath(
                 COL_LEFT + 8,
                 COL_MID - 8,
@@ -226,7 +214,7 @@ export function WaterfallSankey({
               <path
                 key={band.key}
                 role="img"
-                aria-label={`${TIER_LABELS[band.key]}: ${formatCurrency(amounts[band.key])}`}
+                aria-label={`${TIERS[band.key].label}: ${formatCurrency(amounts[band.key])}`}
                 d={bandPath(
                   COL_MID + 8,
                   COL_RIGHT - 8,
@@ -252,7 +240,7 @@ export function WaterfallSankey({
             width={16}
             height={leftBands.find((b) => b.key === "surplus")?.heightRight ?? 0}
             rx={4}
-            fill={TIER_COLOURS.surplus}
+            fill={TIERS.surplus.color}
             opacity={0.8}
           />
         )}
@@ -273,9 +261,9 @@ export function WaterfallSankey({
           <span
             className="text-xs font-medium font-heading"
             // Tier colour is dataset-driven (semantic per band); kept as a value.
-            style={{ color: TIER_COLOURS[hoveredBand] }}
+            style={{ color: TIERS[hoveredBand].color }}
           >
-            {TIER_LABELS[hoveredBand]}
+            {TIERS[hoveredBand].label}
           </span>
           <span className="text-xs ml-2 tabular-nums font-numeric text-foreground/85">
             {formatCurrency(amounts[hoveredBand])}/mo

@@ -113,7 +113,7 @@ function AllocationCard({
           <span className="text-sm text-foreground">{allocation.eventName}</span>
           {needsDate && (
             <GlossaryTermMarker entryId="gifts-personal-date">
-              <span className="inline-flex items-center gap-1 rounded bg-attention-bg px-1.5 py-0.5 text-[11px] text-attention border border-attention-border">
+              <span className="inline-flex items-center gap-1 rounded bg-attention-bg px-1.5 py-0.5 text-2xs text-attention border border-attention-border">
                 <span aria-hidden className="h-1 w-1 rounded-full bg-attention" />
                 needs date
               </span>

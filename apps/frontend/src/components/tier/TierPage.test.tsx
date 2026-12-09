@@ -3,7 +3,7 @@ import { createQueryClient } from "@/lib/queryClient";
 import { act, render, screen } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import TierPage from "./TierPage";
-import type { TierKey } from "./tierConfig";
+import type { TierKey } from "@/config/tiers";
 import type { TierShortfallResult } from "@/hooks/useShortfall";
 
 let _searchParams = new URLSearchParams();

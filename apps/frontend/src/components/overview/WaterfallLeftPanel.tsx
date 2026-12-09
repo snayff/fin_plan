@@ -14,6 +14,7 @@ import { WaterfallConnector } from "@/components/overview/WaterfallConnector";
 import { ShortfallBadge } from "@/components/common/ShortfallBadge";
 import { useTierShortfall } from "@/hooks/useShortfall";
 import { useFormatCurrency, useShowPence } from "@/hooks/useFormatCurrency";
+import { TIERS } from "@/config/tiers";
 
 interface WaterfallLeftPanelProps {
   summary: WaterfallSummary;
@@ -22,7 +23,7 @@ interface WaterfallLeftPanelProps {
 }
 
 const ROW_CLASS =
-  "flex items-center justify-between py-1.5 px-2 rounded cursor-pointer hover:bg-accent/50 transition-colors text-[13px] font-body text-text-secondary";
+  "flex items-center justify-between py-1.5 px-2 rounded cursor-pointer hover:bg-accent/50 transition-colors text-ui font-body text-text-secondary";
 
 const AMOUNT_CLASS = "font-numeric text-muted-foreground";
 
@@ -34,7 +35,7 @@ function StaleCountBadge({ count }: { count: number }) {
       aria-label={`${count} item${count === 1 ? "" : "s"} need review`}
     >
       <span
-        className="inline-block h-[5px] w-[5px] rounded-full shrink-0 bg-attention"
+        className="inline-block size-dot rounded-full shrink-0 bg-attention"
         aria-hidden
       />
       {count} stale
@@ -67,7 +68,7 @@ function SectionHeader({
       <div className="flex items-center gap-2">
         <h2
           className={cn(
-            "text-[13px] font-heading font-semibold tracking-tier uppercase",
+            "text-ui font-heading font-semibold tracking-tier uppercase",
             colorClass
           )}
         >
@@ -76,7 +77,7 @@ function SectionHeader({
         <StaleCountBadge count={staleCount} />
         {extraBadge}
       </div>
-      <span className={cn("text-[15px] font-numeric font-semibold", colorClass)}>{total}</span>
+      <span className={cn("text-ui-lg font-numeric font-semibold", colorClass)}>{total}</span>
     </div>
   );
 
@@ -100,7 +101,7 @@ function SectionHeader({
           <div className="flex items-center gap-2">
             <h2
               className={cn(
-                "pointer-events-auto text-[13px] font-heading font-semibold tracking-tier uppercase",
+                "pointer-events-auto text-ui font-heading font-semibold tracking-tier uppercase",
                 colorClass
               )}
             >
@@ -109,7 +110,7 @@ function SectionHeader({
             <StaleCountBadge count={staleCount} />
             {extraBadge && <span className="pointer-events-auto">{extraBadge}</span>}
           </div>
-          <span className={cn("text-[15px] font-numeric font-semibold", colorClass)}>{total}</span>
+          <span className={cn("text-ui-lg font-numeric font-semibold", colorClass)}>{total}</span>
         </div>
       </div>
     );
@@ -175,7 +176,7 @@ export function WaterfallLeftPanel({
         <SectionHeader
           label={<GlossaryTermMarker entryId="net-income">Income</GlossaryTermMarker>}
           total={<AnimatedCurrency value={income.total} />}
-          colorClass="text-tier-income"
+          colorClass={TIERS.income.textClass}
           staleCount={incomeStaleCount}
           onHeaderClick={() => navigate("/income")}
           headerTestId="tier-heading-income"
@@ -218,7 +219,7 @@ export function WaterfallLeftPanel({
         <SectionHeader
           label={<GlossaryTermMarker entryId="committed-spend">Committed</GlossaryTermMarker>}
           total={<AnimatedCurrency value={committedTotal(committed)} />}
-          colorClass="text-tier-committed"
+          colorClass={TIERS.committed.textClass}
           staleCount={committedStaleCount}
           extraBadge={
             committedShortfall.isLive &&
@@ -266,7 +267,7 @@ export function WaterfallLeftPanel({
           {committed.monthlyAvg12 > 0 && (
             <div
               className={cn(
-                "flex items-center justify-between py-1.5 px-2 text-[13px] text-muted-foreground text-xs"
+                "flex items-center justify-between py-1.5 px-2 text-ui leading-4 text-muted-foreground"
               )}
             >
               <GlossaryTermMarker entryId="amortised">incl. yearly ÷12</GlossaryTermMarker>
@@ -289,7 +290,7 @@ export function WaterfallLeftPanel({
             <GlossaryTermMarker entryId="discretionary-spend">Discretionary</GlossaryTermMarker>
           }
           total={<AnimatedCurrency value={discretionary.total} />}
-          colorClass="text-tier-discretionary"
+          colorClass={TIERS.discretionary.textClass}
           staleCount={discretionaryStaleCount}
           extraBadge={
             discretionaryShortfall.isLive &&
@@ -351,14 +352,14 @@ export function WaterfallLeftPanel({
             className="absolute inset-0 pointer-events-none rounded"
             style={{
               background:
-                "radial-gradient(ellipse at 50% 50%, hsl(175 72% 57% / 0.09) 0%, transparent 70%)",
+                "radial-gradient(ellipse at 50% 50%, hsl(var(--tier-surplus) / 0.09) 0%, transparent 70%)",
             }}
           />
         )}
         <SectionHeader
           label={<GlossaryTermMarker entryId="surplus">Surplus</GlossaryTermMarker>}
           total={<AnimatedCurrency value={surplus.amount} />}
-          colorClass="text-tier-surplus"
+          colorClass={TIERS.surplus.textClass}
           staleCount={0}
           onHeaderClick={() => navigate("/surplus")}
           headerTestId="tier-heading-surplus"
@@ -367,7 +368,7 @@ export function WaterfallLeftPanel({
         <div aria-live="polite" aria-atomic="true">
           {income.total > 0 && surplus.percentOfIncome < surplusBenchmark && (
             <div className="flex items-center gap-1.5 px-2 text-xs text-attention">
-              <span className="h-[5px] w-[5px] rounded-full shrink-0 bg-attention" aria-hidden />
+              <span className="size-dot rounded-full shrink-0 bg-attention" aria-hidden />
               <span>Below benchmark</span>
             </div>
           )}

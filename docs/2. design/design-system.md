@@ -16,6 +16,13 @@ Dark theme only. No light mode. No theme switching. If this changes in future, t
 
 The colour system has three layers: **primitives** (raw values) → **semantic roles** (what it means) → **component tokens** (where it's used).
 
+**Source of truth.** The tokens live in `apps/frontend/src/index.css` (CSS custom properties) and are exposed as Tailwind colours by `apps/frontend/tailwind.config.js`. The hex values in this section are what those tokens render as; when they differ, the token file wins. Two modules sit on top of the tokens:
+
+- `src/config/tiers.ts` — the waterfall tiers: keys, order, labels, routes and tier colour classes (`TIERS`, `TIER_ORDER`, `ITEM_TIERS`). Components read tier names and colours from it rather than keeping their own maps.
+- `src/config/chartColours.ts` — every colour a chart, sparkline or inline SVG uses, as token references (`hsl(var(--chart-6))`), plus the shared Recharts tooltip and axis styles.
+
+**Lint.** `finplan/design-tokens` (in `apps/frontend/eslint.config.js`) fails any colour class that is not a token in `tailwind.config.js` — Tailwind's default palette (`text-red-400`, `bg-white/10`) and undefined names (`bg-surface`) included, since either renders nothing on-brand. Hex and `rgba()` literals in class names and in `style` / `fill` / `stroke` props fail too.
+
 #### Background & Depth
 
 | Token          | Value            | Role                                                                       |
@@ -27,7 +34,7 @@ The background is never a plain solid. Ambient radial glows give the canvas dept
 
 #### Page Ambient Glows
 
-Each page has dual radial gradient glows at low opacity, creating a subtle sense of place. Glows are corner-centred — primary radiates from the top-right corner, secondary from the bottom-left. The tight fade (25%) ensures the centre and majority of the page shows the true `#080a14` background, with colour only as a subtle corner accent.
+Each page has dual radial gradient glows at low opacity, creating a subtle sense of place. Glows are corner-centred — primary radiates from the top-right corner, secondary from the bottom-left. The tight fade (25%) ensures the centre and majority of the page shows the true `background` (`#070a13`), with colour only as a subtle corner accent.
 
 | Page          | Primary colour                | Primary opacity | Secondary colour   | Secondary opacity |
 | ------------- | ----------------------------- | --------------- | ------------------ | ----------------- |
@@ -46,11 +53,13 @@ Secondary colours follow the waterfall spectrum: each tier's secondary is the ne
 
 Three elevation levels with wide steps (~8–10 lightness points) for clear visual hierarchy.
 
-| Token              | Background | Border    | Used for                                |
-| ------------------ | ---------- | --------- | --------------------------------------- |
-| `surface`          | `#0d1120`  | `#1a1f35` | Cards, panels, sidebars                 |
-| `surface-elevated` | `#141b2e`  | `#222c45` | Modals, popovers, selected rows         |
-| `surface-overlay`  | `#1c2540`  | `#2a3558` | Dropdowns, tooltips, top-layer elements |
+| Level    | Background token (value)      | Border token (value)                 | Used for                                |
+| -------- | ----------------------------- | ------------------------------------ | --------------------------------------- |
+| Surface  | `card` (`#0d1121`)            | `border` (`#181f35`)                 | Cards, panels, sidebars                 |
+| Elevated | `surface-elevated` (`#141b2e`) | `surface-elevated-border` (`#212c45`) | Modals, popovers, selected rows         |
+| Overlay  | `surface-overlay` (`#1c2540`)  | `surface-overlay-border` (`#283558`)  | Dropdowns, tooltips, top-layer elements |
+
+The base surface is the `card` token (`bg-card`); there is no `surface` colour. `border` is also every element's default border colour.
 
 **Rule:** cards and panels use surface elevation to distinguish themselves from the page background. No shadows — the dark theme relies on border contrast, not elevation shadows.
 
@@ -58,12 +67,14 @@ Three elevation levels with wide steps (~8–10 lightness points) for clear visu
 
 All text uses a blue-white tint for cohesion with the cool palette. The base tint is `rgb(238, 242, 255)` at varying opacities.
 
-| Token            | Value                       | Used for                                    |
-| ---------------- | --------------------------- | ------------------------------------------- |
-| `text-primary`   | `rgba(238, 242, 255, 0.92)` | Headlines, key values, primary labels       |
-| `text-secondary` | `rgba(238, 242, 255, 0.65)` | Item names, descriptions, body text         |
-| `text-tertiary`  | `rgba(238, 242, 255, 0.55)` | Metadata, helper text, timestamps           |
-| `text-muted`     | `rgba(238, 242, 255, 0.55)` | Placeholders, disabled text, divider labels |
+| Class                 | Value                       | Used for                                    |
+| --------------------- | --------------------------- | ------------------------------------------- |
+| `text-foreground`     | `rgba(240, 242, 255, 0.92)` | Headlines, key values, primary labels       |
+| `text-text-secondary` | `rgba(240, 242, 255, 0.65)` | Item names, descriptions, body text         |
+| `text-text-tertiary`  | `rgba(240, 242, 255, 0.55)` | Metadata, helper text, timestamps           |
+| `text-text-muted`     | `rgba(240, 242, 255, 0.55)` | Placeholders, disabled text, divider labels |
+
+The tokens behind them are `--foreground`, `--text-secondary`, `--text-tertiary` and `--text-muted`. There is no `text-primary` colour: primary text is `text-foreground`. `text-muted-foreground` (0.55) is the shadcn equivalent of `text-text-muted`.
 
 `text-tertiary` and `text-muted` were raised from 0.40 / 0.25 to 0.55 to clear WCAG AA (4.5:1) on every surface.
 
@@ -97,10 +108,14 @@ One colour per waterfall tier, used exclusively for that tier's heading, accent 
 
 | Token                | Value     | Tier            | Semantic intent                       |
 | -------------------- | --------- | --------------- | ------------------------------------- |
-| `tier-income`        | `#0ea5e9` | Income          | The source — energetic, electric blue |
-| `tier-committed`     | `#6366f1` | Committed Spend | Neutral obligation — settled indigo   |
+| `tier-income`        | `#11a4e8` | Income          | The source — energetic, electric blue |
+| `tier-committed`     | `#7274f3` | Committed Spend | Neutral obligation — settled indigo   |
 | `tier-discretionary` | `#a855f7` | Discretionary   | Chosen spend — expressive purple      |
-| `tier-surplus`       | `#4adcd0` | Surplus         | The answer — rewarding teal-mint      |
+| `tier-surplus`       | `#42e0d3` | Surplus         | The answer — rewarding teal-mint      |
+
+`tier-committed` is lighter than Tailwind's indigo-500 (`#6366f1`) so it clears WCAG AA as text. Each tier also has a `-subtle` token (18% lightness) for badge backgrounds.
+
+**One source.** Tier names, order and colour classes come from `src/config/tiers.ts`: `TIERS[tier].textClass`, `.borderClass`, `.dotClass`, the tint classes (`hoverBgClass` /5, `expandedBgClass` /8, `selectedBgClass` /14, `badgeClass` /10 + border /15) and `.color` (`hsl(var(--tier-income))`) for SVG and inline styles. Never build a tier class at runtime (`` `bg-tier-${tier}` ``) — Tailwind never generates it.
 
 **Rule:** Tier colours are semantically protected. They must only appear in their tier context — heading text, accent bar, value text, and contextual interactive states (hover/selected backgrounds at reduced opacity). They must never be repurposed for status indicators, attention signals, buttons, or any non-tier UI element.
 
@@ -110,8 +125,10 @@ One colour per waterfall tier, used exclusively for that tier's heading, accent 
 
 | Token         | Value     | Used for                                                       | Notes                                                                           |
 | ------------- | --------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `action`      | `#7c3aed` | Buttons, focus rings, CTAs, primary interactive elements       | Electric violet — the app's action colour                                       |
-| `page-accent` | `#8b5cf6` | Breadcrumbs, section headers, nav indicators on non-tier pages | Soft violet — bluer and cooler than Discretionary, never reads as a tier signal |
+| `primary`     | `#6d1eeb` | Buttons, focus rings, CTAs, primary interactive elements       | Electric violet — the app's action colour (the "action" role; `ring` matches it) |
+| `page-accent` | `#976ef7` | Breadcrumbs, section headers, nav indicators on non-tier pages | Soft violet — bluer and cooler than Discretionary, never reads as a tier signal |
+
+`primary-foreground` is white, for text on `primary`. There is no `action` colour class — use `primary`.
 
 #### Callout Gradients
 
@@ -119,8 +136,8 @@ Gradient text for engagement and special highlights. Applied via `background-cli
 
 | Token               | Value                                 | Used for                                             |
 | ------------------- | ------------------------------------- | ---------------------------------------------------- |
-| `callout-primary`   | `#0ea5e9` → `#a855f7` (blue → purple) | Hero emphasis, key phrases, primary standout moments |
-| `callout-secondary` | `#a855f7` → `#4adcd0` (purple → teal) | Secondary emphasis, variety                          |
+| `callout-primary`   | `#11a4e8` → `#a855f7` (blue → purple) | Hero emphasis, key phrases, primary standout moments |
+| `callout-secondary` | `#a855f7` → `#42e0d3` (purple → teal) | Secondary emphasis, variety                          |
 
 **Rule:** Callout gradients are for engagement only — hero headlines, wordmark, key summary phrases, standout CTAs. Never use them for warnings, attention items, informational alerts, or tier headings.
 
@@ -128,10 +145,11 @@ Gradient text for engagement and special highlights. Applied via `background-cli
 
 Low-opacity gradient backgrounds used for hero cards and completion moments. Different from gradient text — these are card backgrounds, not typographic effects.
 
-| Gradient        | CSS                                                                             | Border                            | Canonical locations            |
-| --------------- | ------------------------------------------------------------------------------- | --------------------------------- | ------------------------------ |
-| Indigo → Purple | `linear-gradient(135deg, rgba(99,102,241,0.08) 0%, rgba(168,85,247,0.05) 100%)` | `1px solid rgba(99,102,241,0.1)`  | Empty state CTAs, Welcome hero |
-| Purple → Teal   | `linear-gradient(135deg, rgba(168,85,247,0.06) 0%, rgba(74,220,208,0.04) 100%)` | `1px solid rgba(168,85,247,0.08)` | Build completion card          |
+| Gradient        | CSS                                                                                                    | Border                                     | Canonical locations                         |
+| --------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------ | ------------------------------------------- |
+| Indigo → Purple | `linear-gradient(135deg, hsl(var(--callout-card-from) / 0.08) 0%, hsl(var(--callout-card-to) / 0.05) 100%)` | `1px solid hsl(var(--callout-card-from) / 0.1)` | Empty state CTAs, Welcome hero, net worth card |
+
+Apply it with the `.callout-card` component class (`index.css`), never an inline style. `--callout-card-from` is indigo `#6467f2` and `--callout-card-to` purple `#a855f7`. A purple → teal card for build completion was specified but is not built.
 
 **Rule:** All callout gradient cards use `rounded-xl`, `p-6` padding, and a 1px border at ~10% opacity of the gradient start colour. Three canonical locations: empty state CTAs (overview), welcome hero card, build completion card.
 
@@ -141,11 +159,11 @@ One colour, one pattern. Amber is the universal "noteworthy" signal — stalenes
 
 | Token              | Value                      | Used for                                                            |
 | ------------------ | -------------------------- | ------------------------------------------------------------------- |
-| `attention`        | `#f59e0b`                  | Dot indicator, text detail, inline labels — always this exact value |
-| `attention-bg`     | `rgba(245, 158, 11, 0.04)` | Nudge card background tint only                                     |
-| `attention-border` | `rgba(245, 158, 11, 0.08)` | Nudge card border only                                              |
+| `attention`        | `#f59f0a`                  | Dot indicator, text detail, inline labels — always this exact value |
+| `attention-bg`     | `rgba(245, 159, 10, 0.04)` | Nudge card background tint only                                     |
+| `attention-border` | `rgba(245, 159, 10, 0.08)` | Nudge card border only                                              |
 
-**Rule:** Amber is one colour, one pattern. `#f59e0b` everywhere — staleness dots, staleness text, cashflow attention dots, cashflow attention text, nudge card dots. The only variations are the subtle bg/border tints on nudge cards. No variations in hue or saturation across contexts.
+**Rule:** Amber is one colour, one pattern. `#f59f0a` everywhere — staleness dots, staleness text, cashflow attention dots, cashflow attention text, nudge card dots. The only variations are the subtle bg/border tints on nudge cards. No variations in hue or saturation across contexts.
 
 #### Status
 
@@ -153,8 +171,30 @@ The app is **non-judgemental**. Financial values are never colour-coded as good 
 
 | Token     | Value     | Used for                                                                              | Never for                                                   |
 | --------- | --------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `error`   | `#ef4444` | App errors only — validation failures, system errors, destructive action confirmation | Financial shortfalls, negative balances, over-budget states |
-| `success` | `#22c55e` | UI confirmations only — saved, completed, synced                                      | Positive balances, surplus amounts, financial "good" states |
+| `destructive` | `#ef4343` | App errors only — validation failures, system errors, destructive action confirmation | Financial shortfalls, negative balances, over-budget states |
+| `success` | `#21c45d` | UI confirmations only — saved, completed, synced                                      | Positive balances, surplus amounts, financial "good" states |
+
+`destructive-subtle` (`hsl(0 40% 15%)`) is the background for error buttons such as Retry.
+
+#### Chart Colours
+
+Charts read every colour through `src/config/chartColours.ts` — never a literal. Series that show a tier use that tier's colour (`TIERS[tier].color`); other series use the `chart-*` tokens:
+
+| Token     | Value     | Series                                                  |
+| --------- | --------- | ------------------------------------------------------- |
+| `chart-1` | `#11a4e8` | Stocks & shares                                         |
+| `chart-2` | `#6467f2` | Savings; real-terms net worth                           |
+| `chart-3` | `#a855f7` | (spare)                                                 |
+| `chart-4` | `#42e0d3` | (spare)                                                 |
+| `chart-5` | `#6d1eeb` | (spare)                                                 |
+| `chart-6` | `#8b5cf6` | Net worth; pensions; retirement markers                 |
+| `chart-7` | `#818cf8` | Net-worth sparkline                                     |
+
+Shared chart chrome: axis ticks `foreground` at 0.4, hover cursor at 0.15, empty doughnut track at 0.1; tooltips on `surface-elevated` with a `surface-elevated-border` border (`chartTooltipStyle`). Breakdown doughnuts colour their segments with `tierShades(tier, n)`: the tier colour mixed towards the text colour and towards the page background, brightest first.
+
+#### Scrim
+
+`scrim` (black) dims the page behind modal dialogs (`bg-scrim/80`) and sheets (`bg-scrim/60`).
 
 **Removed tokens (from previous design system):**
 
@@ -197,12 +237,12 @@ Six levels in the left panel, each a clear visual step:
 
 | Level        | Size             | Weight                      | Font                                                                                                          | Colour                        | Context                                                                                                               |
 | ------------ | ---------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Hero amount  | text-hero (30px) | font-numeric font-extrabold | Colour by context: text-primary (waterfall items), text-foreground (wealth), text-tier-surplus (surplus page) |
+| Hero amount  | text-hero (30px) | font-numeric font-extrabold | Colour by context: text-foreground (waterfall items), text-foreground (wealth), text-tier-surplus (surplus page) |
 | Page title   | 18px             | 700                         | `font-heading`                                                                                                | `text-tier-*` / `page-accent` | Fixed at top of left panel (uppercase, 0.09em spacing). Tier pages use tier colour; non-tier pages use `page-accent`. |
 | Tier total   | 15px             | 600                         | `font-numeric`                                                                                                | `text-tier-*`                 | Sum next to each tier heading, in tier colour                                                                         |
 | Tier heading | 13px             | 600                         | `font-heading`                                                                                                | `text-tier-*`                 | `INCOME`, `COMMITTED`, etc. (uppercase, 0.09em spacing)                                                               |
-| Item name    | 13px             | 400                         | `font-body`                                                                                                   | `text-secondary` (#94a3b8)    | Label for each line item — dimmed to recede                                                                           |
-| Item amount  | 13px             | 400                         | `font-numeric`                                                                                                | `#cbd5e1`                     | Value for each line item — subtle but readable                                                                        |
+| Item name    | 13px             | 400                         | `font-body`                                                                                                   | `text-text-secondary`         | Label for each line item — dimmed to recede                                                                           |
+| Item amount  | 13px             | 400                         | `font-numeric`                                                                                                | `text-foreground`             | Value for each line item — subtle but readable                                                                        |
 | Metadata     | 12px             | 500                         | `font-body`                                                                                                   | varies                        | Staleness age, dates, helper text                                                                                     |
 
 Tier headings and totals use the same colour as their tier (`text-tier-income`, `text-tier-committed`, `text-tier-discretionary`, `text-tier-surplus`). Surplus is treated identically to other tiers — same size, same weight, just teal.
@@ -217,20 +257,29 @@ Between each tier in the waterfall, a connector reinforces the arithmetic flow:
 | "minus discretionary" | Between Committed and Discretionary |
 | "equals"              | Between Discretionary and Surplus   |
 
-Connectors render as: horizontal rule — text — horizontal rule. Text uses `font-numeric`, 10.5px, `font-medium`, `text-muted`, `tracking-wide`. Rules use `bg-border/50` at 1px height.
+Connectors render as: horizontal rule — text — horizontal rule. Text uses `font-numeric`, `text-connector` (10.5px), `font-medium`, `text-muted-foreground`, `tracking-wide`. Rules use `bg-border/50` at 1px height.
 
-**Heading typography token:** heading elements use tighter treatment than body text — letter spacing: −0.025em; line height: 1.15. These are defined as dedicated heading tokens in `design-tokens.ts`. They do not apply to body text, labels, or numerical values.
+**Heading typography:** heading elements use tighter treatment than body text — letter spacing −0.025em, line height 1.15. `src/index.css` applies both to `h1`–`h6` in its base layer, and Tailwind exposes them as `tracking-heading` and `leading-heading`. They do not apply to body text, labels, or numerical values.
 
-#### Named Font-Size Tokens
+#### Type Scale
 
-| Token             | Size   | Usage                                         |
-| ----------------- | ------ | --------------------------------------------- |
-| `text-connector`  | 10.5px | WaterfallConnector annotation text            |
-| `text-tier`       | 13px   | Tier row item names in left panels            |
-| `text-tier-total` | 15px   | Tier heading total amounts                    |
-| `text-hero`       | 30px   | Hero amount (income, surplus, net worth, etc) |
+Tailwind's default sizes plus these steps (`theme.extend.fontSize` in `tailwind.config.js`):
 
-Standard Tailwind size classes (`text-xs`, `text-sm`, `text-base`, etc.) are used as-is for all other text. Arbitrary size classes (`text-[Xpx]`) are forbidden — use a named token or a Tailwind default.
+| Class            | Size   | Usage                                                            |
+| ---------------- | ------ | ---------------------------------------------------------------- |
+| `text-4xs`       | 9px    | Tiny uppercase tags and badges, small avatar initials            |
+| `text-3xs`       | 10px   | Chart labels (`.label-chart`), compact metadata                  |
+| `text-connector` | 10.5px | WaterfallConnector annotation text                               |
+| `text-2xs`       | 11px   | Section labels (`.label-section`), metadata, helper text         |
+| `text-xs`        | 12px   | Tailwind default                                                 |
+| `text-ui`        | 13px   | Tier headings, item rows and list rows in panels                 |
+| `text-sm`        | 14px   | Tailwind default                                                 |
+| `text-ui-lg`     | 15px   | Tier totals, larger inline amounts                               |
+| `text-hero`      | 30px   | Hero amount (income, surplus, net worth, etc)                    |
+
+The custom steps except `text-hero` set only the font size: the line height is inherited (1.5 for body text, 1.15 inside headings), whereas Tailwind's defaults each set their own. Add `leading-*` where a specific line height matters.
+
+Arbitrary size classes (`text-[11px]`) are forbidden and fail lint (`finplan/design-tokens`): use a step above or a Tailwind default. If a new size is genuinely needed, add it to the scale here and in `tailwind.config.js`.
 
 #### Section Label (canonical)
 
@@ -240,7 +289,7 @@ All section headers — "By Liquidity", "Purchases", "Gifts", "Held on Behalf Of
 text-xs font-medium uppercase tracking-wider text-muted-foreground
 ```
 
-**Exceptions:** Waterfall tier labels (`Income`, `Committed`, `Discretionary`, `Surplus`) use `text-tier font-heading font-semibold tracking-tier uppercase` + their tier colour. This is the only exception.
+**Exceptions:** Waterfall tier labels (`Income`, `Committed`, `Discretionary`, `Surplus`) use `text-ui font-heading font-semibold tracking-tier uppercase` + their tier colour (`TIERS[tier].textClass`). This is the only exception.
 
 ---
 
@@ -248,9 +297,17 @@ text-xs font-medium uppercase tracking-wider text-muted-foreground
 
 **8px grid.** All spacing values are multiples of 4px (half-grid) or 8px (full grid). Generous by default — the "calm by default" principle applies to space as much as colour.
 
+**Size tokens** (`theme.extend.spacing`) for sizes that repeat across components:
+
+| Token    | Size  | Usage                                                                    |
+| -------- | ----- | ------------------------------------------------------------------------ |
+| `dot`    | 5px   | Status dots: `size-dot rounded-full bg-attention`                        |
+| `indent` | 30px  | Expanded rows and inline forms, aligned under the item name: `pl-indent` |
+| `panel`  | 360px | The two-panel layout's left column: `w-panel min-w-panel`                |
+
 **Two-panel shell:**
 
-- Left panel: fixed width **360px**
+- Left panel: fixed width **360px** (`w-panel`)
 - Right panel: fills all remaining horizontal space
 - Single `border` token separates the panels — no gap, no shadow, no divider chrome
 - Top navigation bar: full width, above both panels
@@ -295,7 +352,7 @@ Interactive states use the contextual tier colour at varying opacities. On non-t
 | **Hover**      | ~5% tier/accent colour opacity background                                      |
 | **Selected**   | ~14% tier/accent colour opacity background + left border in tier/accent colour |
 | **Active nav** | Solid tier/accent colour text + 2px bottom underline bar                       |
-| **Focus**      | `action` colour focus ring (2px)                                               |
+| **Focus**      | `ring` colour (= `primary`) focus ring (2px)                                   |
 | **Disabled**   | Reduced opacity (0.4) — not colour change alone                                |
 
 ---
@@ -647,26 +704,16 @@ Used in the right panel item list (State 2 — tier selected). Each row represen
 
 Navigation trail displayed at the top of the right panel. Communicates the user's current depth and provides a back action.
 
-**Anatomy (State 2 — tier selected):**
+**Anatomy:**
 
 ```
-  COMMITTED SPEND
+  ← Committed / Monthly bills
 ```
 
-- Tier name only, in tier colour (or `page-accent` on non-tier pages)
-- `font-body`, weight 600, 9px, uppercase, letter-spacing 0.08em
-
-**Anatomy (State 3 — item selected):**
-
-```
-  ← Committed Spend / British Gas
-```
-
-- `←` back arrow: `ChevronLeft` (Lucide), `text-tertiary` — clickable, navigates to State 2
-- Tier name: tier colour, clickable (same as `←`)
-- `/` separator: `text-muted`
-- Item name: `text-secondary`
-- Same font treatment: `font-body`, weight 600, 9px, uppercase, letter-spacing 0.08em
+- A `<nav aria-label="Breadcrumb">` row with the right-panel header spacing: `px-4 py-3 border-b border-foreground/5`, `text-sm`, `text-muted-foreground`, sentence case
+- `←` and the parent name form one back button (`hover:text-foreground`); its accessible name is the parent, and the arrow is `aria-hidden`
+- `/` separator, `aria-hidden`
+- Current segment: `text-foreground font-medium`, `aria-current="page"`, not clickable
 
 **Behaviour:**
 
@@ -677,9 +724,9 @@ Navigation trail displayed at the top of the right panel. Communicates the user'
 **Rules:**
 
 - **Maximum two segments (tier / item). The breadcrumb never goes deeper.** Features that require content beyond item detail must use inline expansion, a modal, or a separate page — not a third breadcrumb segment. This is a structural constraint, not a limitation to work around.
-- On non-tier pages (Wealth, Planner, Settings), the tier colour is replaced by `page-accent`
+- The breadcrumb is neutral on every page: it carries no tier or accent colour
 
-**Implementation:** `Breadcrumb` (`components/common/Breadcrumb.tsx`, props `parent`, `current`, `onBack`) renders the State 3 trail as a right-panel header row: a `<nav aria-label="Breadcrumb">`, a back button named by its parent, and the current segment marked `aria-current="page"`. It keeps the app's current sentence-case `text-sm` treatment; the 9px uppercase type above is not yet applied (type tokens are a later pass).
+**Implementation:** `Breadcrumb` (`components/common/Breadcrumb.tsx`, props `parent`, `current`, `onBack`).
 
 ---
 
@@ -857,6 +904,8 @@ Applies to: Overview, Wealth, Planner. Exempt: Review Wizard, Waterfall Creation
 - Clicking a tier selects it (selected state: left border accent + ~14% tier colour background)
 - Content below `PageHeader` is wrapped in `flex-1 min-h-0 overflow-y-auto` — scrolls automatically when content exceeds viewport height
 
+**Landmarks:** `Layout` renders the page's `<header>` (top bar), a `<nav aria-label="Main">` holding only the page links, and the app's single `<main id="main-content">`. `TwoPanelLayout` takes a `label` (the page name) and renders the left panel as `<aside aria-label="{label}">` and the right panel as `<section aria-label="{label} detail" id="two-panel-main">` — a region, never a second `<main>`. The "Skip to content" and "Skip to detail panel" links target those ids. Inside a panel, a list of sections is its own labelled `<nav>` (e.g. "Settings sections").
+
 **Right panel rules:**
 
 - Default state: empty (muted placeholder prompt)
@@ -987,7 +1036,7 @@ The Overview left panel layout from top to bottom:
   │
   → minus committed spend
   │
-  ● COMMITTED SPEND         £4,817     ← #6366f1 indigo     [● 3 stale]
+  ● COMMITTED SPEND         £4,817     ← #7274f3 indigo     [● 3 stale]
   │
   → minus discretionary
   │
@@ -1781,7 +1830,7 @@ Each tier uses its own semantic colour for headings, accent bars, and value text
 
 ### Wealth & Planner
 
-These pages sit outside the core waterfall tier-colour system. Section headings and breadcrumbs use `page-accent` (`#8b5cf6` soft violet), giving them a distinct visual identity without borrowing from or conflicting with the four tier colours.
+These pages sit outside the core waterfall tier-colour system. Section headings and breadcrumbs use `page-accent` (`#a17ef9` soft violet), giving them a distinct visual identity without borrowing from or conflicting with the four tier colours.
 
 Status indicators within these pages follow the standard rules:
 
@@ -1839,35 +1888,62 @@ Subtext: `"Add your first [x] to begin building your plan"`.
 
 ## Appendix: Full Token Reference
 
-Quick-reference table of every colour token in the system.
+Every colour token in `apps/frontend/src/index.css`, with the colour it renders. Use the Tailwind class built from the token name (`bg-card`, `text-tier-income`, `border-surface-elevated-border`). Translucent tokens show their default alpha (`--<token>-alpha`). `src/design-doc.test.ts` checks this table against `index.css`, so it cannot drift: when a token changes, update its row.
 
-| Token                     | Value                       | Category |
-| ------------------------- | --------------------------- | -------- |
-| `background`              | `#080a14`                   | Base     |
-| `surface`                 | `#0d1120`                   | Surface  |
-| `surface-border`          | `#1a1f35`                   | Surface  |
-| `surface-elevated`        | `#141b2e`                   | Surface  |
-| `surface-elevated-border` | `#222c45`                   | Surface  |
-| `surface-overlay`         | `#1c2540`                   | Surface  |
-| `surface-overlay-border`  | `#2a3558`                   | Surface  |
-| `text-primary`            | `rgba(238, 242, 255, 0.92)` | Text     |
-| `text-secondary`          | `rgba(238, 242, 255, 0.65)` | Text     |
-| `text-tertiary`           | `rgba(238, 242, 255, 0.55)` | Text     |
-| `text-muted`              | `rgba(238, 242, 255, 0.55)` | Text     |
-| `tier-income`             | `#0ea5e9`                   | Tier     |
-| `tier-committed`          | `#6366f1`                   | Tier     |
-| `tier-discretionary`      | `#a855f7`                   | Tier     |
-| `tier-surplus`            | `#4adcd0`                   | Tier     |
-| `action`                  | `#7c3aed`                   | Accent   |
-| `page-accent`             | `#8b5cf6`                   | Accent   |
-| `callout-primary`         | `#0ea5e9 → #a855f7`         | Callout  |
-| `callout-secondary`       | `#a855f7 → #4adcd0`         | Callout  |
-| `attention`               | `#f59e0b`                   | Status   |
-| `attention-bg`            | `rgba(245, 158, 11, 0.04)`  | Status   |
-| `attention-border`        | `rgba(245, 158, 11, 0.08)`  | Status   |
-| `error`                   | `#ef4444`                   | Status   |
-| `success`                 | `#22c55e`                   | Status   |
+| Token                       | Value                       | Category |
+| --------------------------- | --------------------------- | -------- |
+| `background`                | `#070a13`                   | Base     |
+| `foreground`                | `rgba(240, 242, 255, 0.92)` | Text     |
+| `card`                      | `#0d1121`                   | Surface  |
+| `border`                    | `#181f35`                   | Surface  |
+| `surface-elevated`          | `#141b2e`                   | Surface  |
+| `surface-elevated-border`   | `#212c45`                   | Surface  |
+| `surface-overlay`           | `#1c2540`                   | Surface  |
+| `surface-overlay-border`    | `#283558`                   | Surface  |
+| `popover`                   | `#151c2d`                   | Surface  |
+| `muted`                     | `#1c2236`                   | Surface  |
+| `secondary`                 | `#1c2236`                   | Surface  |
+| `input`                     | `#1c2236`                   | Surface  |
+| `text-secondary`            | `rgba(240, 242, 255, 0.65)` | Text     |
+| `text-tertiary`             | `rgba(240, 242, 255, 0.55)` | Text     |
+| `text-muted`                | `rgba(240, 242, 255, 0.55)` | Text     |
+| `muted-foreground`          | `rgba(240, 242, 255, 0.55)` | Text     |
+| `tier-income`               | `#11a4e8`                   | Tier     |
+| `tier-committed`            | `#7274f3`                   | Tier     |
+| `tier-discretionary`        | `#a855f7`                   | Tier     |
+| `tier-surplus`              | `#42e0d3`                   | Tier     |
+| `tier-income-subtle`        | `#1c3540`                   | Tier     |
+| `tier-committed-subtle`     | `#1c1c40`                   | Tier     |
+| `tier-discretionary-subtle` | `#2f1c40`                   | Tier     |
+| `tier-surplus-subtle`       | `#1c403d`                   | Tier     |
+| `primary`                   | `#6d1eeb`                   | Accent   |
+| `primary-hover`             | `#5c12d3`                   | Accent   |
+| `primary-subtle`            | `#231736`                   | Accent   |
+| `primary-foreground`        | `#ffffff`                   | Accent   |
+| `ring`                      | `#6d1eeb`                   | Accent   |
+| `page-accent`               | `#976ef7`                   | Accent   |
+| `accent`                    | `#976ef7`                   | Accent   |
+| `callout-primary-from`      | `#11a4e8`                   | Callout  |
+| `callout-primary-to`        | `#a855f7`                   | Callout  |
+| `callout-secondary-from`    | `#a855f7`                   | Callout  |
+| `callout-secondary-to`      | `#42e0d3`                   | Callout  |
+| `callout-card-from`         | `#6467f2`                   | Callout  |
+| `callout-card-to`           | `#a855f7`                   | Callout  |
+| `chart-1`                   | `#11a4e8`                   | Chart    |
+| `chart-2`                   | `#6467f2`                   | Chart    |
+| `chart-3`                   | `#a855f7`                   | Chart    |
+| `chart-4`                   | `#42e0d3`                   | Chart    |
+| `chart-5`                   | `#6d1eeb`                   | Chart    |
+| `chart-6`                   | `#8b5cf6`                   | Chart    |
+| `chart-7`                   | `#818cf8`                   | Chart    |
+| `attention`                 | `#f59f0a`                   | Status   |
+| `attention-bg`              | `rgba(245, 159, 10, 0.04)`  | Status   |
+| `attention-border`          | `rgba(245, 159, 10, 0.08)`  | Status   |
+| `destructive`               | `#ef4343`                   | Status   |
+| `destructive-subtle`        | `#361717`                   | Status   |
+| `success`                   | `#21c45d`                   | Status   |
+| `scrim`                     | `#000000`                   | Overlay  |
 
 ---
 
-_Last updated: March 2026 — design system for the finplan rebuild._
+_Last updated: December 2026 — aligned with the token file._

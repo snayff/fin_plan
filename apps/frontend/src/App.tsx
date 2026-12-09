@@ -81,7 +81,10 @@ export function ProtectedAppRoutes() {
                     <Route path="/settings" element={<Navigate to="/settings/profile" replace />} />
                     <Route path="/settings/profile" element={<ProfileSettingsPage />} />
                     <Route path="/settings/household" element={<HouseholdSettingsPage />} />
-                    <Route path="/design-renew" element={<DesignRenewPage />} />
+                    {/* The design showcase is a development tool, not a product page. */}
+                    {import.meta.env.DEV && (
+                      <Route path="/design-renew" element={<DesignRenewPage />} />
+                    )}
                     <Route path="/waterfall" element={<FullWaterfallPage />} />
 
                     {/* Fallback */}

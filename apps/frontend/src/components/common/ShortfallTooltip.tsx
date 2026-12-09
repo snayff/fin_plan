@@ -41,7 +41,7 @@ export function ShortfallTooltip({
         ))}
       </div>
       {overflow > 0 && (
-        <div className="mt-2 pt-2 border-t border-foreground/5 text-foreground/55 text-[11px]">
+        <div className="mt-2 pt-2 border-t border-foreground/5 text-foreground/55 text-2xs">
           + {overflow} more ·{" "}
           <Link
             to="/forecast"

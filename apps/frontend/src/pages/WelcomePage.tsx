@@ -69,12 +69,7 @@ export default function WelcomePage() {
         {phase === "welcome" && (
           <div
             data-testid="welcome-hero-card"
-            className="rounded-xl p-6 space-y-6"
-            style={{
-              background:
-                "linear-gradient(135deg, hsl(var(--callout-card-from) / 0.08) 0%, hsl(var(--callout-card-to) / 0.05) 100%)",
-              border: "1px solid hsl(var(--callout-card-from) / 0.1)",
-            }}
+            className="callout-card rounded-xl p-6 space-y-6"
           >
             <div className="space-y-3">
               <h1 className="text-3xl font-bold tracking-tight">Welcome to finplan</h1>

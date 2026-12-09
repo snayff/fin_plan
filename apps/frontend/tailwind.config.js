@@ -118,14 +118,18 @@ export default {
           tertiary: withDefaultAlpha("text-tertiary"),
           muted: withDefaultAlpha("text-muted"),
         },
-        // Chart colors
+        // Chart series colours — charts read them through src/config/chartColours.ts
         chart: {
           1: channel("chart-1"),
           2: channel("chart-2"),
           3: channel("chart-3"),
           4: channel("chart-4"),
           5: channel("chart-5"),
+          6: channel("chart-6"),
+          7: channel("chart-7"),
         },
+        // Dimming layer behind modal dialogs and sheets
+        scrim: channel("scrim"),
         // Waterfall tier colours — semantically protected
         tier: {
           income: channel("tier-income"),
@@ -137,6 +141,16 @@ export default {
           discretionary: channel("tier-discretionary"),
           "discretionary-subtle": channel("tier-discretionary-subtle"),
         },
+      },
+      /*
+       * Size tokens for repeated one-off sizes: `dot` (status dots),
+       * `indent` (expanded rows and inline forms, aligned under the item
+       * name) and `panel` (the two-panel layout's left column).
+       */
+      spacing: {
+        dot: "5px",
+        indent: "30px",
+        panel: "360px",
       },
       borderRadius: {
         none: "0",
@@ -193,10 +207,20 @@ export default {
       lineHeight: {
         heading: "1.15",
       },
+      /*
+       * Type scale: these steps plus Tailwind's defaults (`text-xs` 12px,
+       * `text-sm` 14px, `text-base` 16px, …). Arbitrary sizes (`text-[11px]`)
+       * fail lint. The steps below set only the font size, so the line height
+       * is inherited (headings 1.15, body 1.5) — unlike Tailwind's defaults,
+       * which each carry their own.
+       */
       fontSize: {
-        connector: ["10.5px", { lineHeight: "1.4" }],
-        tier: ["13px", { lineHeight: "1.4" }],
-        "tier-total": ["15px", { lineHeight: "1.4" }],
+        "4xs": "9px",
+        "3xs": "10px",
+        "2xs": "11px",
+        connector: "10.5px",
+        ui: "13px",
+        "ui-lg": "15px",
         hero: ["30px", { lineHeight: "1.15" }],
       },
     },

@@ -73,7 +73,7 @@ export function AddSubcategoryButton({ onCreate }: Props) {
           Cancel
         </button>
       </div>
-      {error && <p className="text-[11px] text-attention">{error}</p>}
+      {error && <p className="text-2xs text-attention">{error}</p>}
     </div>
   );
 }

@@ -84,7 +84,7 @@ export function HouseholdSwitcher() {
         type="button"
         aria-expanded={isOpen}
         aria-haspopup="menu"
-        className="flex items-center gap-1 text-sm font-medium text-foreground hover:text-foreground/80 transition-colors truncate max-w-[180px] px-2 py-1 rounded border border-transparent hover:bg-white/[0.02]"
+        className="flex items-center gap-1 text-sm font-medium text-foreground hover:text-foreground/80 transition-colors truncate max-w-[180px] px-2 py-1 rounded border border-transparent hover:bg-foreground/[0.02]"
         onClick={() => setIsOpen(!isOpen)}
       >
         <span className="truncate">{activeName}</span>

@@ -14,7 +14,7 @@ import { useCreateItem, useDeleteItem, type TierItemRow } from "@/hooks/useWater
 import { sumMonthly, toMonthlyAmount } from "@finplan/shared";
 import type { ItemLifecycleState } from "@finplan/shared";
 import { AnimatedCurrency } from "@/components/common/AnimatedCurrency";
-import type { TierConfig, TierKey } from "./tierConfig";
+import type { TierConfig, TierKey } from "@/config/tiers";
 import { RightPanelHeader } from "@/components/common/RightPanelHeader";
 
 interface SubcategoryOption {

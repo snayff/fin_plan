@@ -34,7 +34,7 @@ export function AutoSaveField({
           <span
             aria-live="polite"
             aria-atomic="true"
-            className="autosave-saved-flash text-[10.5px] font-medium text-success"
+            className="autosave-saved-flash text-connector font-medium text-success"
           >
             {status === "saved" ? "✓ saved" : ""}
           </span>
@@ -43,7 +43,7 @@ export function AutoSaveField({
       {inline && label && <span className="sr-only">{label}</span>}
       {children}
       {status === "error" && errorMessage && (
-        <p role="alert" className="text-[11px] font-medium text-destructive">
+        <p role="alert" className="text-2xs font-medium text-destructive">
           {errorMessage}
         </p>
       )}

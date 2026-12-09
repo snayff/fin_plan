@@ -46,7 +46,7 @@ function SparklineTooltip({
       className="pointer-events-none absolute top-0 z-10 whitespace-nowrap bg-surface-overlay border border-[hsl(var(--surface-overlay-border))] rounded px-2 py-1 text-xs leading-snug"
       style={side}
     >
-      {dateLabel && <div className="text-white/50">{dateLabel}</div>}
+      {dateLabel && <div className="text-foreground/50">{dateLabel}</div>}
       <div style={{ color }}>{formatCurrency(value)}</div>
     </div>
   );

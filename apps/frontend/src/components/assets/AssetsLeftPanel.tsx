@@ -49,7 +49,7 @@ export function AssetsLeftPanel({ summary, selected, onSelect, staleCountByType 
             >
               <span>{ASSET_TYPE_LABELS[type]}</span>
               {staleCount > 0 && (
-                <span className="text-[10px] text-attention">● {staleCount} stale</span>
+                <span className="text-3xs text-attention">● {staleCount} stale</span>
               )}
             </LeftNavButton>
           );
@@ -70,7 +70,7 @@ export function AssetsLeftPanel({ summary, selected, onSelect, staleCountByType 
             >
               <span>{ACCOUNT_TYPE_LABELS[type]}</span>
               {staleCount > 0 && (
-                <span className="text-[10px] text-attention">● {staleCount} stale</span>
+                <span className="text-3xs text-attention">● {staleCount} stale</span>
               )}
             </LeftNavButton>
           );

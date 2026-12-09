@@ -121,7 +121,7 @@ export default function OverviewPage() {
 
   return (
     <div data-page="overview" data-testid="overview-page" className="h-full">
-      <TwoPanelLayout left={left} right={right} selectedKey={selectedKey} />
+      <TwoPanelLayout label="Overview" left={left} right={right} selectedKey={selectedKey} />
     </div>
   );
 }

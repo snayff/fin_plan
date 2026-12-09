@@ -28,11 +28,11 @@ export function IsaMemberBar({ pos, annualLimit, showName, showPence }: Props) {
     <div className="flex flex-col gap-1.5 py-2.5">
       <div className="flex items-baseline justify-between">
         {showName ? (
-          <span className="text-[12px] font-semibold text-foreground">{name}</span>
+          <span className="text-xs leading-normal font-semibold text-foreground">{name}</span>
         ) : (
-          <span className="text-[12px] font-semibold text-foreground">ISA allowance</span>
+          <span className="text-xs leading-normal font-semibold text-foreground">ISA allowance</span>
         )}
-        <span className="font-numeric text-[11px] text-text-secondary">
+        <span className="font-numeric text-2xs text-text-secondary">
           <strong className="text-foreground">{formatCurrency(used, showPence)}</strong> of{" "}
           {formatCurrency(annualLimit, showPence)} used
           {!overUsed && ` · ${formatCurrency(remaining, showPence)} remaining`}
@@ -65,7 +65,7 @@ export function IsaMemberBar({ pos, annualLimit, showName, showPence }: Props) {
           />
         )}
       </div>
-      <div className="flex items-baseline justify-between text-[10px] text-text-tertiary">
+      <div className="flex items-baseline justify-between text-3xs text-text-tertiary">
         <span className={overForecast || overUsed ? "text-attention" : undefined}>
           {overUsed
             ? `${formatCurrency(overUsedAmount, showPence)} over allowance`

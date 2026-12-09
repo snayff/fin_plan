@@ -8,7 +8,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useCreatePeriod, useDeletePeriod } from "@/hooks/useWaterfall";
-import type { TierConfig, TierKey } from "./tierConfig";
+import type { TierConfig, TierKey } from "@/config/tiers";
 import type { SpendType } from "./formatAmount";
 import { LinkedAccountPicker } from "./LinkedAccountPicker";
 import { getItemNamePlaceholder } from "./itemNamePlaceholder";
@@ -224,7 +224,7 @@ export default function ItemForm({
       className={[
         "border-t border-foreground/5 bg-foreground/[0.02] py-3 pr-4 flex flex-col gap-3",
         `border-l-2 ${config.borderClass}`,
-        "pl-[30px]",
+        "pl-indent",
       ].join(" ")}
     >
       <div className="grid grid-cols-2 gap-3">
@@ -426,7 +426,7 @@ export default function ItemForm({
                       "flex items-center gap-3 px-3 py-2 rounded-md border",
                       isCurrent
                         ? "bg-surface-elevated border-surface-elevated-border"
-                        : "bg-surface border-surface-border",
+                        : "border-border",
                     ].join(" ")}
                   >
                     <span className="font-numeric text-xs text-text-tertiary min-w-[80px]">
@@ -442,7 +442,7 @@ export default function ItemForm({
                     )}
                     {isCurrent && (
                       <span
-                        className={`text-[9px] font-semibold uppercase tracking-[0.06em] ${config?.textClass ?? "text-text-secondary"} opacity-70`}
+                        className={`text-4xs font-semibold uppercase tracking-[0.06em] ${config?.textClass ?? "text-text-secondary"} opacity-70`}
                       >
                         Current
                       </span>
@@ -455,7 +455,7 @@ export default function ItemForm({
                         await deletePeriod.mutateAsync(period.id);
                       }}
                       aria-label={`Remove period from ${formatMonthYear(startDate)}`}
-                      className="ml-auto text-xs text-text-muted hover:text-red-400 transition-colors disabled:opacity-40"
+                      className="ml-auto text-xs text-text-muted hover:text-destructive transition-colors disabled:opacity-40"
                     >
                       Remove
                     </button>
@@ -469,7 +469,7 @@ export default function ItemForm({
               <div
                 role="group"
                 aria-label="New period"
-                className="mt-1 flex flex-wrap items-end gap-2 rounded-md border border-surface-border bg-surface px-3 py-2"
+                className="mt-1 flex flex-wrap items-end gap-2 rounded-md border border-border px-3 py-2"
               >
                 <label className="flex flex-col gap-1">
                   <span id={`${periodId}-from`} className={labelClass}>
@@ -568,7 +568,7 @@ export default function ItemForm({
           <button
             type="button"
             onClick={onDelete}
-            className="text-xs text-text-muted hover:text-red-400 transition-colors"
+            className="text-xs text-text-muted hover:text-destructive transition-colors"
           >
             Delete
           </button>
@@ -577,7 +577,7 @@ export default function ItemForm({
           <button
             type="button"
             onClick={onConfirm}
-            className="rounded-md border border-teal-500/30 bg-teal-500/10 px-3 py-1 text-xs font-medium text-teal-400 hover:bg-teal-500/20 transition-colors"
+            className="rounded-md border border-page-accent/40 bg-page-accent/15 px-3 py-1 text-xs font-medium text-page-accent hover:bg-page-accent/25 transition-colors"
           >
             Still correct ✓
           </button>

@@ -19,7 +19,7 @@ export function TimeHorizonSelector({ value, onChange }: TimeHorizonSelectorProp
     <div
       role="group"
       aria-label="Time horizon"
-      className="flex items-center gap-0.5 bg-surface rounded-lg p-0.5 border border-surface-elevated"
+      className="flex items-center gap-0.5 rounded-lg p-0.5 border border-surface-elevated"
     >
       {HORIZONS.map(({ value: h, label }) => (
         <button
