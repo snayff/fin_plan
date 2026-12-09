@@ -10,30 +10,31 @@ mock.module("react-router-dom", () => ({
   useSearchParams: () => [_searchParams, (_next: URLSearchParams) => {}],
 }));
 
+const listQuery = () => ({
+  data: [],
+  isLoading: false,
+  isError: false,
+  refetch: async () => {},
+});
+const idle = () => ({ isPending: false, mutate: () => {}, mutateAsync: async () => {} });
+const kindHooks = (create: () => unknown) => ({
+  useByType: mock(listQuery),
+  useCreate: mock(create),
+  useUpdate: mock(idle),
+  useDelete: mock(idle),
+  useRecordBalance: mock(idle),
+  useConfirm: mock(idle),
+});
+const holdingHooks = {
+  asset: kindHooks(() => ({ isPending: false, mutateAsync: async () => {} })),
+  account: kindHooks(idle),
+};
+
 mock.module("../../hooks/useAssets.js", () => ({
   useAssetsSummary: mock(() => ({ data: null, isLoading: false })),
-  useAssetsByType: mock(() => ({
-    data: [],
-    isLoading: false,
-    isError: false,
-    refetch: async () => {},
-  })),
-  useAccountsByType: mock(() => ({
-    data: [],
-    isLoading: false,
-    isError: false,
-    refetch: async () => {},
-  })),
-  useCreateAsset: mock(() => ({ isPending: false, mutateAsync: async () => {} })),
-  useUpdateAsset: mock(() => ({ isPending: false, mutateAsync: async () => {} })),
-  useDeleteAsset: mock(() => ({ isPending: false, mutateAsync: async () => {} })),
-  useRecordAssetBalance: mock(() => ({ isPending: false, mutateAsync: async () => {} })),
-  useConfirmAsset: mock(() => ({ isPending: false, mutateAsync: async () => {} })),
-  useCreateAccount: mock(() => ({ isPending: false, mutateAsync: async () => {} })),
-  useUpdateAccount: mock(() => ({ isPending: false, mutateAsync: async () => {} })),
-  useDeleteAccount: mock(() => ({ isPending: false, mutateAsync: async () => {} })),
-  useRecordAccountBalance: mock(() => ({ isPending: false, mutateAsync: async () => {} })),
-  useConfirmAccount: mock(() => ({ isPending: false, mutateAsync: async () => {} })),
+  useAllAccounts: mock(() => ({ data: [], isLoading: false })),
+  holdingHooks,
+  holdingHooksFor: (kind: "asset" | "account") => holdingHooks[kind],
 }));
 
 mock.module("@/hooks/useSettings", () => ({

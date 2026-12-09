@@ -6,7 +6,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useAccountsByType } from "@/hooks/useAssets";
+import { holdingHooks } from "@/hooks/useAssets";
 
 interface Props {
   value: string | null | undefined;
@@ -18,7 +18,7 @@ const NONE_VALUE = "__none__";
 const labelClass = "label-chart";
 
 export function LinkedAccountPicker({ value, onChange }: Props) {
-  const { data: savingsAccounts = [] } = useAccountsByType("Savings");
+  const { data: savingsAccounts = [] } = holdingHooks.account.useByType("Savings");
   const triggerId = useId();
 
   return (
