@@ -1640,10 +1640,10 @@ The household switcher is the unified entry point for all household-scoped inter
 **Anatomy (open):**
 
 ```
-  [ Snaith ▴ ]
+  [ Smith ▴ ]
   ┌────────────────────────────┐
   │  SWITCH HOUSEHOLD          │
-  │   Snaith           ✓       │
+  │   Smith           ✓       │
   │   Parents                  │
   │  ────────────────────────  │
   │   ⚙  Household settings    │

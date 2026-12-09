@@ -48,11 +48,11 @@ Add these two cases to `apps/frontend/src/components/common/PageHeader.test.tsx`
 
 ```typescript
   it("renders context name and separator inside heading when contextName is provided", () => {
-    renderWithProviders(<PageHeader title="Household" contextName="Snaith" />);
+    renderWithProviders(<PageHeader title="Household" contextName="Smith" />);
     const heading = screen.getByRole("heading", { level: 1 });
     expect(heading.textContent).toContain("Household");
     expect(heading.textContent).toContain("/");
-    expect(heading.textContent).toContain("Snaith");
+    expect(heading.textContent).toContain("Smith");
   });
 
   it("does not render separator when contextName is omitted", () => {
@@ -146,14 +146,14 @@ Add this case to `apps/frontend/src/pages/HouseholdSettingsPage.test.tsx` (insid
     mockRole("owner");
     renderWithProviders(<HouseholdSettingsPage />);
     const heading = screen.getByRole("heading", { level: 1 });
-    expect(heading.textContent).toContain("Snaith");
+    expect(heading.textContent).toContain("Smith");
   });
 ```
 
 - [ ] **Step 2: Run test to verify it fails**
 
 Run: `cd apps/frontend && bun scripts/run-tests.ts HouseholdSettingsPage`  
-Expected: FAIL — heading textContent does not contain "Snaith" (it's currently in a `<p>` below the heading)
+Expected: FAIL — heading textContent does not contain "Smith" (it's currently in a `<p>` below the heading)
 
 - [ ] **Step 3: Update `SettingsLeftPanel` to accept `contextName`**
 
@@ -290,7 +290,7 @@ After the existing `Left Panel Header Anatomy` block (after the bullet about `co
 When a left panel represents a named instance (e.g. settings for a specific household), the active instance name may be shown inline in the `PageHeader` using the `contextName` prop:
 ```
 
-HOUSEHOLD / Snaith
+HOUSEHOLD / Smith
 
 ```
 
@@ -322,16 +322,16 @@ git commit -m "docs(design-system): add context breadcrumb header pattern to §3
 
 ### Frontend Tests
 
-- [ ] `PageHeader` renders "HOUSEHOLD / Snaith" inside `<h1>` when `contextName` is passed
+- [ ] `PageHeader` renders "HOUSEHOLD / Smith" inside `<h1>` when `contextName` is passed
 - [ ] `PageHeader` renders no `/` when `contextName` is omitted
 - [ ] `HouseholdSettingsPage` shows household name inside the `<h1>` heading
 - [ ] `ProfileSettingsPage` unaffected — still renders `subLabel` below header (existing behaviour)
 
 ### Key Scenarios
 
-- [ ] Happy path: open `/settings/household` — header reads "HOUSEHOLD / Snaith"
-- [ ] Hover over "Snaith" — no highlight, no cursor change
-- [ ] Click "Snaith" — nothing happens
+- [ ] Happy path: open `/settings/household` — header reads "HOUSEHOLD / Smith"
+- [ ] Hover over "Smith" — no highlight, no cursor change
+- [ ] Click "Smith" — nothing happens
 - [ ] Open `/settings/profile` — "Profile" header unaffected, sub-label "Your personal preferences" still present
 
 ---
@@ -342,7 +342,7 @@ git commit -m "docs(design-system): add context breadcrumb header pattern to §3
 - [ ] `bun run type-check` — no errors
 - [ ] `cd apps/frontend && bun scripts/run-tests.ts PageHeader` passes
 - [ ] `cd apps/frontend && bun scripts/run-tests.ts HouseholdSettingsPage` passes
-- [ ] Manual: `/settings/household` header shows "HOUSEHOLD / Snaith" inline; name is not underlined, no hover highlight, cursor stays default
+- [ ] Manual: `/settings/household` header shows "HOUSEHOLD / Smith" inline; name is not underlined, no hover highlight, cursor stays default
 
 ---
 
