@@ -530,6 +530,8 @@ A dropdown selector for choosing one option from a list. Used for frequency sele
 
 ### `ConfirmationModal`
 
+Implemented as `ConfirmDialog` (`components/ui/ConfirmDialog.tsx`). Every confirmation goes through it; extra body content (a destination picker, for example) goes in its `children`. Form modals that are not confirmations use `Modal` (`components/ui/Modal.tsx`), which renders a bottom sheet on mobile.
+
 Used for destructive actions that require explicit user confirmation before proceeding (e.g. deleting a waterfall item, removing a household member, rebuilding the waterfall).
 
 **Anatomy:**
@@ -560,6 +562,9 @@ Used for destructive actions that require explicit user confirmation before proc
 - `Escape` key dismisses the modal (equivalent to Cancel)
 - Clicking the overlay dismisses the modal (equivalent to Cancel)
 - The underlying page is inert — no scrolling, no interaction — while the modal is open
+- Initial focus goes to Cancel, the safe choice; the modal is named by its title and described by its body
+- On close, focus returns to the element that opened the modal (`useReturnFocus`)
+- Confirming does not close the modal by itself: the caller closes it when the action succeeds, so an async action shows its loading label and a failed one leaves the modal open
 
 **Rules:**
 
@@ -674,6 +679,8 @@ Navigation trail displayed at the top of the right panel. Communicates the user'
 - **Maximum two segments (tier / item). The breadcrumb never goes deeper.** Features that require content beyond item detail must use inline expansion, a modal, or a separate page — not a third breadcrumb segment. This is a structural constraint, not a limitation to work around.
 - On non-tier pages (Wealth, Planner, Settings), the tier colour is replaced by `page-accent`
 
+**Implementation:** `Breadcrumb` (`components/common/Breadcrumb.tsx`, props `parent`, `current`, `onBack`) renders the State 3 trail as a right-panel header row: a `<nav aria-label="Breadcrumb">`, a back button named by its parent, and the current segment marked `aria-current="page"`. It keeps the app's current sentence-case `text-sm` treatment; the 9px uppercase type above is not yet applied (type tokens are a later pass).
+
 ---
 
 ### `EntityAvatar`
@@ -692,10 +699,11 @@ Displays an identity image for a named entity. Used in right panel detail views 
 - Content: 1–2 initials, `font-heading`, white
 
 **Sizes:**
-| Name | Size | Context |
-|---|---|---|
-| `sm` | 24px | Compact list rows |
-| `md` | 32px | Standard detail contexts |
+
+| Name | Size | Context                     |
+| ---- | ---- | --------------------------- |
+| `sm` | 24px | Compact list rows           |
+| `md` | 32px | Standard detail contexts    |
 | `lg` | 48px | Right panel detail headline |
 
 **Display rules:**
@@ -885,7 +893,7 @@ HOUSEHOLD / Smith
 
 #### Left Panel Navigation Anatomy
 
-Tab-style navigation lists (subcategory lists, forecast sections, gift modes) follow a single pattern:
+Tab-style navigation lists (subcategory lists, forecast sections, gift modes, assets, settings, help topics) use the shared `LeftNavButton` (`components/common/LeftNavButton.tsx`) — never a hand-rolled button. It renders this pattern, takes an `accent` (a tier's `TierConfig`, or `page-accent` by default), slides the indicator between buttons when given an `indicatorLayoutId`, and carries the one keyboard focus ring (`focus-visible:ring-2 ring-inset ring-ring`). `design-system.test.tsx` fails if another component hand-rolls the indicator.
 
 ```
 Button:     relative flex w-full items-center px-4 py-2.5 text-left text-sm transition-colors
@@ -909,7 +917,7 @@ Value:      font-numeric font-semibold + accent colour class
 
 #### Right Panel Header Anatomy
 
-Every right panel begins with a header bar. The structure is fixed:
+Every right panel begins with a header bar, rendered by `RightPanelHeader` (`components/common/RightPanelHeader.tsx`: `title`, optional `leading`, `meta` and `actions`). The structure is fixed:
 
 ```
 Container:  flex items-center justify-between px-4 py-3 border-b border-foreground/5
@@ -1452,6 +1460,11 @@ Every query-driven panel must handle all four data states. No panel should ever 
 | Success                           | Content                                 | —                  |
 
 ### Components
+
+**`PanelState`** (`query`, `variant: "left" | "right" | "detail"`, `errorMessage?`, `isEmpty?`, `empty?`, `children?: (data) => ReactNode`)
+
+- The one way a query-driven panel renders these states: `SkeletonLoader` while loading, `PanelError` with Retry on failure (only when there is no data), `empty` when `isEmpty` says so, else `children(data)`
+- For a component with early returns: `if (!query.data) return <PanelState query={query} variant=… />`
 
 **`SkeletonLoader`** (`variant: "left-panel" | "right-panel"`)
 

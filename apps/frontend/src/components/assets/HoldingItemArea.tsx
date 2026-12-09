@@ -13,6 +13,7 @@ import GhostAddButton from "@/components/tier/GhostAddButton";
 import { GhostedListEmpty } from "@/components/ui/GhostedListEmpty";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { PanelState } from "@/components/common/PanelState";
+import { RightPanelHeader } from "@/components/common/RightPanelHeader";
 import { useSettings, getStalenessMonths } from "@/hooks/useSettings";
 import { useIsaAllowance } from "@/hooks/useIsaAllowance";
 import { formatShortDate, isDisposed } from "@/utils/dates";
@@ -181,23 +182,29 @@ export function HoldingItemArea(props: Props) {
   return (
     <div className="flex flex-col h-full">
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/5">
-        <div className="flex items-center gap-3">
-          <h2 className="font-heading text-base font-bold text-foreground">{label}</h2>
-          <span className="text-xs text-text-tertiary">
-            {items.length} {items.length === 1 ? "item" : "items"}
-          </span>
-          <span className="font-numeric text-sm text-page-accent">{formatCurrency(typeTotal)}</span>
-        </div>
-        <GhostAddButton
-          onClick={() => {
-            setIsAddingItem(true);
-            setExpandedId(null);
-            setEditingId(null);
-          }}
-          disabled={isAddingItem}
-        />
-      </div>
+      <RightPanelHeader
+        title={label}
+        meta={
+          <>
+            <span className="text-xs text-text-tertiary">
+              {items.length} {items.length === 1 ? "item" : "items"}
+            </span>
+            <span className="font-numeric text-sm text-page-accent">
+              {formatCurrency(typeTotal)}
+            </span>
+          </>
+        }
+        actions={
+          <GhostAddButton
+            onClick={() => {
+              setIsAddingItem(true);
+              setExpandedId(null);
+              setEditingId(null);
+            }}
+            disabled={isAddingItem}
+          />
+        }
+      />
 
       {/* Content */}
       <div className="px-6 flex-1 min-h-0 overflow-y-auto">
