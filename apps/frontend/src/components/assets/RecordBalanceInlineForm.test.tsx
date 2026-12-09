@@ -1,10 +1,7 @@
 import { describe, it, expect, mock } from "bun:test";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { RecordBalanceInlineForm } from "./RecordBalanceInlineForm";
-
-function todayISO() {
-  return new Date().toISOString().split("T")[0]!;
-}
+import { todayISO } from "@/utils/dates";
 
 describe("RecordBalanceInlineForm", () => {
   it("validates that a value greater than zero is required", () => {

@@ -1,6 +1,7 @@
 import { describe, it, expect, mock } from "bun:test";
+import { createQueryClient } from "@/lib/queryClient";
 import { renderHook, waitFor, act } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
 
 const mockCreatePerson = mock(async () => ({ id: "p1" }));
@@ -30,7 +31,7 @@ mock.module("@/lib/toast", () => ({
 const { useCreateGiftPerson } = await import("./useGifts");
 
 function wrapper({ children }: { children: any }) {
-  const qc = new QueryClient({
+  const qc = createQueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return createElement(QueryClientProvider, { client: qc }, children);
@@ -57,7 +58,7 @@ describe("useCreateGiftPerson onError", () => {
 
 describe("useUpsertAllocation optimistic", () => {
   it("updates allocations[] in quickAddMatrix cache before server resolves", async () => {
-    const qc = new QueryClient({
+    const qc = createQueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
     qc.setQueryData(["gifts", "quickAddMatrix", 2026], {
@@ -99,7 +100,7 @@ describe("useUpsertAllocation optimistic", () => {
   });
 
   it("rolls back on mutation failure", async () => {
-    const qc = new QueryClient({
+    const qc = createQueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
     qc.setQueryData(["gifts", "quickAddMatrix", 2026], {
@@ -140,7 +141,7 @@ describe("useUpsertAllocation optimistic", () => {
 
 describe("useUpsertAllocation invalidation scope", () => {
   it("invalidates only allocation-affected query keys, not all gift queries", async () => {
-    const qc = new QueryClient({
+    const qc = createQueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
 
@@ -188,7 +189,7 @@ describe("useUpsertAllocation invalidation scope", () => {
 
 describe("useSetGiftMode optimistic", () => {
   it("flips mode in settings cache before server resolves, rolls back on error", async () => {
-    const qc = new QueryClient({
+    const qc = createQueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
     qc.setQueryData(["gifts", "settings"], { mode: "quick" });

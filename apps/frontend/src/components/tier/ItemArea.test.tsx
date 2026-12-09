@@ -1,6 +1,7 @@
 import { describe, it, expect, mock } from "bun:test";
+import { createQueryClient } from "@/lib/queryClient";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import ItemArea from "./ItemArea";
 import { TIER_CONFIGS } from "./tierConfig";
@@ -43,7 +44,7 @@ const items: TierItemRow[] = [
 const subcategories = [{ id: "sub-housing", name: "Housing" }];
 
 function renderArea(itemList = items) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const qc = createQueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <MemoryRouter>
       <QueryClientProvider client={qc}>
@@ -134,7 +135,7 @@ const giftsSubcategory = {
 };
 
 function renderGifts(opts: { synced: boolean; itemList?: TierItemRow[] }) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const qc = createQueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <MemoryRouter>
       <QueryClientProvider client={qc}>

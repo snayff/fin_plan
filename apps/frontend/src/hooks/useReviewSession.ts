@@ -1,54 +1,39 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { reviewSessionService } from "@/services/review-session.service";
 import { waterfallService } from "@/services/waterfall.service";
-import { showError } from "@/lib/toast";
+import { queryKeys } from "./queryKeys";
 
 // ─── Session hooks ─────────────────────────────────────────────────────────────
 
 export function useReviewSession() {
   return useQuery({
-    queryKey: ["review-session"],
+    queryKey: queryKeys.reviewSession,
     queryFn: reviewSessionService.getSession,
   });
 }
 
 export function useCreateReviewSession() {
-  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => reviewSessionService.createSession(),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["review-session"] });
-    },
-    onError: (error: unknown) => {
-      showError(error instanceof Error ? error.message : "Failed to start review");
-    },
+    meta: { errorMessage: "Failed to start review", invalidates: [queryKeys.reviewSession] },
   });
 }
 
 export function useUpdateReviewSession() {
-  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (data: Parameters<typeof reviewSessionService.updateSession>[0]) =>
       reviewSessionService.updateSession(data),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["review-session"] });
-    },
-    onError: (error: unknown) => {
-      showError(error instanceof Error ? error.message : "Failed to save review progress");
+    meta: {
+      errorMessage: "Failed to save review progress",
+      invalidates: [queryKeys.reviewSession],
     },
   });
 }
 
 export function useDeleteReviewSession() {
-  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => reviewSessionService.deleteSession(),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["review-session"] });
-    },
-    onError: (error: unknown) => {
-      showError(error instanceof Error ? error.message : "Failed to discard review");
-    },
+    meta: { errorMessage: "Failed to discard review", invalidates: [queryKeys.reviewSession] },
   });
 }
 
@@ -56,35 +41,35 @@ export function useDeleteReviewSession() {
 
 export function useReviewIncome() {
   return useQuery({
-    queryKey: ["waterfall", "income"],
+    queryKey: queryKeys.waterfall.reviewList("income"),
     queryFn: waterfallService.listIncome,
   });
 }
 
 export function useReviewCommitted() {
   return useQuery({
-    queryKey: ["waterfall", "committed"],
+    queryKey: queryKeys.waterfall.reviewList("committed"),
     queryFn: waterfallService.listCommitted,
   });
 }
 
 export function useReviewYearly() {
   return useQuery({
-    queryKey: ["waterfall", "yearly"],
+    queryKey: queryKeys.waterfall.reviewList("yearly"),
     queryFn: waterfallService.listYearly,
   });
 }
 
 export function useReviewDiscretionary() {
   return useQuery({
-    queryKey: ["waterfall", "discretionary"],
+    queryKey: queryKeys.waterfall.reviewList("discretionary"),
     queryFn: waterfallService.listDiscretionary,
   });
 }
 
 export function useReviewSavings() {
   return useQuery({
-    queryKey: ["waterfall", "savings"],
+    queryKey: queryKeys.waterfall.reviewList("savings"),
     queryFn: waterfallService.listSavings,
   });
 }

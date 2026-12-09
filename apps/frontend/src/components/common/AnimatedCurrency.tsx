@@ -1,6 +1,5 @@
 import { useAnimatedValue } from "@/hooks/useAnimatedValue";
-import { formatCurrency } from "@/utils/format";
-import { useSettings } from "@/hooks/useSettings";
+import { useFormatCurrency, useShowPence } from "@/hooks/useFormatCurrency";
 
 interface AnimatedCurrencyProps {
   value: number;
@@ -11,8 +10,8 @@ interface AnimatedCurrencyProps {
  * Drop-in replacement for `formatCurrency(value)` in JSX.
  */
 export function AnimatedCurrency({ value }: AnimatedCurrencyProps) {
-  const { data: settings } = useSettings();
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
+  const showPence = useShowPence();
   const display = useAnimatedValue(value, showPence ? 2 : 0);
-  return <>{formatCurrency(display, showPence)}</>;
+  return <>{formatCurrency(display)}</>;
 }

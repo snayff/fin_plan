@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
-import { isStale, getMonthsAgo, type SpendType } from "./formatAmount";
+import { type SpendType } from "./formatAmount";
+import { isStale, monthsElapsed, formatMonthYear } from "@/utils/dates";
 import ValueSparkline from "./ValueSparkline";
 import type { TierConfig } from "./tierConfig";
 
@@ -33,10 +34,6 @@ interface Props {
   stalenessMonths?: number;
 }
 
-function formatReviewDate(date: Date): string {
-  return new Date(date).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
-}
-
 export default function ItemAccordion({
   item,
   config,
@@ -45,8 +42,8 @@ export default function ItemAccordion({
   now,
   stalenessMonths = 12,
 }: Props) {
-  const stale = isStale(item.lastReviewedAt, now, stalenessMonths);
-  const monthsAgo = stale ? getMonthsAgo(item.lastReviewedAt, now) : 0;
+  const stale = isStale(item.lastReviewedAt, stalenessMonths, now);
+  const monthsAgo = stale ? monthsElapsed(item.lastReviewedAt, now) : 0;
 
   return (
     <div
@@ -75,7 +72,7 @@ export default function ItemAccordion({
               <span className="block label-chart">Last Reviewed</span>
               <span className="flex items-center gap-1.5 text-xs text-attention">
                 <span className="h-[5px] w-[5px] rounded-full bg-attention shrink-0" aria-hidden />
-                {formatReviewDate(item.lastReviewedAt)} · {monthsAgo} months ago
+                {formatMonthYear(item.lastReviewedAt)} · {monthsAgo} months ago
               </span>
             </div>
           )}

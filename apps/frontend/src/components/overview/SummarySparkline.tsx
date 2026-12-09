@@ -1,13 +1,12 @@
 import { useId, useMemo, useState, type PointerEvent } from "react";
 import { format, isValid, parseISO } from "date-fns";
-import { formatCurrency } from "@/utils/format";
-import { useSettings } from "@/hooks/useSettings";
 import {
   nearestIndex,
   sparklineAreaPath,
   sparklineLinePath,
   sparklinePoints,
 } from "./sparklinePath";
+import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 
 interface SummarySparklineProps {
   data: Array<{ date: string; value: number }>;
@@ -33,8 +32,7 @@ function SparklineTooltip({
   color: string;
   xFraction: number;
 }) {
-  const { data: settings } = useSettings();
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
   const parsed = parseISO(date);
   const dateLabel = isValid(parsed) ? format(parsed, "MMM yyyy") : null;
   // Sit beside the cursor, on whichever side has more room.
@@ -49,7 +47,7 @@ function SparklineTooltip({
       style={side}
     >
       {dateLabel && <div className="text-white/50">{dateLabel}</div>}
-      <div style={{ color }}>{formatCurrency(value, showPence)}</div>
+      <div style={{ color }}>{formatCurrency(value)}</div>
     </div>
   );
 }

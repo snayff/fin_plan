@@ -7,9 +7,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useQueryClient } from "@tanstack/react-query";
-import { useSettings } from "@/hooks/useSettings";
-import { formatCurrency } from "@/utils/format";
 import { useCreatePeriod, useDeletePeriod } from "@/hooks/useWaterfall";
 import type { TierConfig, TierKey } from "./tierConfig";
 import type { SpendType } from "./formatAmount";
@@ -17,19 +14,14 @@ import { LinkedAccountPicker } from "./LinkedAccountPicker";
 import { getItemNamePlaceholder } from "./itemNamePlaceholder";
 import GhostAddButton from "./GhostAddButton";
 import { formatDueDate } from "@/components/waterfall/tierRowFormat";
+import { formatMonthYear, toISODate, todayISO } from "@/utils/dates";
+import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 
 const TIER_TO_PERIOD_ITEM_TYPE: Record<TierKey, string> = {
   income: "income_source",
   committed: "committed_item",
   discretionary: "discretionary_item",
 };
-
-function toDateInputValue(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-}
 
 interface SubcategoryOption {
   id: string;
@@ -113,16 +105,15 @@ export default function ItemForm({
   isStale,
 }: Props) {
   const tier = config.tier;
-  const { data: settings } = useSettings();
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
   const [name, setName] = useState(item?.name ?? "");
   const [amount, setAmount] = useState(item?.amount?.toString() ?? "");
   const [spendType, setSpendType] = useState<SpendType>(item?.spendType ?? "monthly");
   const [subcategoryId, setSubcategoryId] = useState(item?.subcategoryId ?? initialSubcategoryId);
   const [notes, setNotes] = useState(item?.notes ?? "");
   const [dueDate, setDueDate] = useState<string>(() => {
-    if (item?.dueDate) return toDateInputValue(item.dueDate);
-    return toDateInputValue(new Date());
+    if (item?.dueDate) return toISODate(item.dueDate);
+    return todayISO();
   });
   const [linkedAccountId, setLinkedAccountId] = useState<string | null>(
     item?.linkedAccountId ?? null
@@ -132,28 +123,23 @@ export default function ItemForm({
   const [amountFocused, setAmountFocused] = useState(false);
 
   const [isAddingPeriod, setIsAddingPeriod] = useState(false);
-  const [newPeriodStart, setNewPeriodStart] = useState(() => toDateInputValue(new Date()));
+  const [newPeriodStart, setNewPeriodStart] = useState(() => todayISO());
   const [newPeriodAmount, setNewPeriodAmount] = useState("");
   // Prefilled with the payment date in force today; only sent if changed so an
   // amount-only change keeps following the existing date.
-  const currentDueDateValue = item?.dueDate ? toDateInputValue(item.dueDate) : "";
+  const currentDueDateValue = item?.dueDate ? toISODate(item.dueDate) : "";
   const [newPeriodDueDate, setNewPeriodDueDate] = useState(currentDueDateValue);
 
   const periodItemType = TIER_TO_PERIOD_ITEM_TYPE[tier];
   const itemId = item?.id ?? "";
-  const qc = useQueryClient();
   const createPeriod = useCreatePeriod(periodItemType, itemId);
   const deletePeriod = useDeletePeriod(periodItemType, itemId);
 
   function resetNewPeriod() {
     setIsAddingPeriod(false);
     setNewPeriodAmount("");
-    setNewPeriodStart(toDateInputValue(new Date()));
+    setNewPeriodStart(todayISO());
     setNewPeriodDueDate(currentDueDateValue);
-  }
-
-  function invalidateTierItems() {
-    void qc.invalidateQueries({ queryKey: ["waterfall", "tier-items", tier] });
   }
 
   const currentSubcategoryName = subcategories.find((s) => s.id === subcategoryId)?.name ?? "";
@@ -186,7 +172,7 @@ export default function ItemForm({
     !amountFocused && amount
       ? (() => {
           const n = parseFloat(amount);
-          return isNaN(n) ? amount : formatCurrency(n, showPence);
+          return isNaN(n) ? amount : formatCurrency(n);
         })()
       : amount;
 
@@ -442,10 +428,10 @@ export default function ItemForm({
                     ].join(" ")}
                   >
                     <span className="font-numeric text-xs text-text-tertiary min-w-[80px]">
-                      {startDate.toLocaleDateString("en-GB", { month: "short", year: "numeric" })}
+                      {formatMonthYear(startDate)}
                     </span>
                     <span className="font-numeric text-sm text-text-secondary min-w-[70px]">
-                      {formatCurrency(period.amount, showPence)}
+                      {formatCurrency(period.amount)}
                     </span>
                     {period.dueDate && (
                       <span className="text-xs text-text-tertiary">
@@ -465,9 +451,8 @@ export default function ItemForm({
                       disabled={deletePeriod.isPending}
                       onClick={async () => {
                         await deletePeriod.mutateAsync(period.id);
-                        invalidateTierItems();
                       }}
-                      aria-label={`Remove period from ${startDate.toLocaleDateString("en-GB", { month: "short", year: "numeric" })}`}
+                      aria-label={`Remove period from ${formatMonthYear(startDate)}`}
                       className="ml-auto text-xs text-text-muted hover:text-red-400 transition-colors disabled:opacity-40"
                     >
                       Remove
@@ -530,7 +515,6 @@ export default function ItemForm({
                       amount: parseAmount(newPeriodAmount),
                       ...(movesDueDate ? { dueDate: new Date(newPeriodDueDate) } : {}),
                     });
-                    invalidateTierItems();
                     resetNewPeriod();
                   }}
                   className="rounded-md bg-page-accent/20 px-2 py-1 text-xs font-medium text-page-accent hover:bg-page-accent/30 transition-colors disabled:cursor-not-allowed disabled:opacity-40"

@@ -7,11 +7,10 @@ import {
   ReferenceLine,
   ResponsiveContainer,
 } from "recharts";
-import { formatCurrency } from "@/utils/format";
-import { useSettings } from "@/hooks/useSettings";
 import { usePrefersReducedMotion } from "@/utils/motion";
 import { GlossaryTermMarker } from "@/components/help/GlossaryTermMarker";
 import type { NetWorthPoint } from "@finplan/shared";
+import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 
 interface RetirementMarker {
   year: number;
@@ -31,8 +30,7 @@ export function NetWorthChart({
   monthlyContributions,
 }: NetWorthChartProps) {
   const prefersReducedMotion = usePrefersReducedMotion();
-  const { data: settings } = useSettings();
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
   const isEmpty = data.length === 0 || data.every((d) => d.nominal === 0);
   const first = data[0];
   const last = data[data.length - 1];
@@ -78,7 +76,7 @@ export function NetWorthChart({
               />
               <Tooltip
                 formatter={(value: number, name: string) => [
-                  formatCurrency(value, showPence),
+                  formatCurrency(value),
                   name === "nominal" ? "Ignoring Inflation" : "Real Terms",
                 ]}
                 contentStyle={{
@@ -133,13 +131,13 @@ export function NetWorthChart({
           <div>
             <span className="text-xs text-text-tertiary">Today</span>
             <p className="font-numeric text-sm text-text-primary tabular-nums">
-              {formatCurrency(first.nominal, showPence)}
+              {formatCurrency(first.nominal)}
             </p>
           </div>
           <div>
             <span className="text-xs text-text-tertiary">Ignoring Inflation ({last.year})</span>
             <p className="font-numeric text-sm text-page-accent tabular-nums">
-              {formatCurrency(last.nominal, showPence)}
+              {formatCurrency(last.nominal)}
             </p>
           </div>
           <div>
@@ -147,14 +145,14 @@ export function NetWorthChart({
               <GlossaryTermMarker entryId="real-terms">Real Terms</GlossaryTermMarker> ({last.year})
             </span>
             <p className="font-numeric text-sm text-text-secondary tabular-nums">
-              {formatCurrency(last.real, showPence)}
+              {formatCurrency(last.real)}
             </p>
           </div>
           {monthlyContributions != null && monthlyContributions > 0 && (
             <div className="ml-auto">
               <span className="text-xs text-text-tertiary">Contributions</span>
               <p className="font-numeric text-sm text-page-accent/80 tabular-nums">
-                +{formatCurrency(monthlyContributions, showPence)}/mo
+                +{formatCurrency(monthlyContributions)}/mo
               </p>
             </div>
           )}

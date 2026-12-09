@@ -1,16 +1,15 @@
 import { useIsaAllowance } from "@/hooks/useIsaAllowance";
-import { useSettings } from "@/hooks/useSettings";
 import { IsaMemberBar } from "./IsaMemberBar";
 import { NudgeCard } from "@/components/common/NudgeCard";
 import { SkeletonLoader } from "@/components/common/SkeletonLoader";
 import { PanelError } from "@/components/common/PanelError";
-import { formatCurrency } from "@/utils/format";
 import type { IsaMemberPosition } from "@finplan/shared";
+import { useFormatCurrency, useShowPence } from "@/hooks/useFormatCurrency";
 
 export function IsaAllowanceIndicator() {
   const { data, isLoading, isError, refetch } = useIsaAllowance();
-  const { data: settings } = useSettings();
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
+  const showPence = useShowPence();
 
   if (isLoading) return <SkeletonLoader variant="right-panel" />;
   if (isError && !data) return <PanelError variant="right" onRetry={() => void refetch()} />;
@@ -51,12 +50,8 @@ export function IsaAllowanceIndicator() {
       {mostOver && (
         <NudgeCard
           message={`${mostOver.name}'s planned contributions would reach ${formatCurrency(
-            mostOver.forecastedYearTotal,
-            showPence
-          )} by 5 April — ${formatCurrency(
-            mostOver.forecastedYearTotal - annualLimit,
-            showPence
-          )} over the ${formatCurrency(annualLimit, showPence)} limit.`}
+            mostOver.forecastedYearTotal)} by 5 April — ${formatCurrency(
+            mostOver.forecastedYearTotal - annualLimit)} over the ${formatCurrency(annualLimit)} limit.`}
         />
       )}
     </div>

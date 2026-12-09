@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useHouseholdMembers, useSettings } from "../../hooks/useSettings.js";
 import { useAllAccounts } from "../../hooks/useAssets.js";
-import { formatCurrency } from "@/utils/format";
 import type { AssetType } from "@finplan/shared";
+import { isoDateOnly, todayISO } from "@/utils/dates";
+import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 
 interface Props {
   mode: "add" | "edit";
@@ -32,16 +33,6 @@ interface Props {
 const labelClass = "label-chart";
 const inputClass =
   "rounded-md border border-foreground/10 bg-foreground/[0.04] px-3 py-1.5 text-sm text-text-secondary placeholder:italic placeholder:text-text-muted focus:outline-none focus:border-page-accent/60";
-
-function isoDateOnly(value: string | null | undefined): string {
-  if (!value) return "";
-  // Server returns full ISO; the <input type="date"> needs YYYY-MM-DD
-  return value.length >= 10 ? value.slice(0, 10) : value;
-}
-
-function todayISO(): string {
-  return new Date().toISOString().split("T")[0]!;
-}
 
 export function AssetForm({
   mode,
@@ -81,7 +72,7 @@ export function AssetForm({
   const { data: members } = useHouseholdMembers();
   const { data: settings } = useSettings();
   const { data: accounts } = useAllAccounts();
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
 
   const growthRatePlaceholder: string = (() => {
     if (!settings || !assetType) return "e.g. 3.5 or -15";
@@ -97,7 +88,7 @@ export function AssetForm({
     !valueFocused && initialValue
       ? (() => {
           const n = parseFloat(initialValue);
-          return isNaN(n) ? initialValue : formatCurrency(n, showPence);
+          return isNaN(n) ? initialValue : formatCurrency(n);
         })()
       : initialValue;
 

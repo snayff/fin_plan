@@ -1,10 +1,10 @@
 import type { IncomeSourceRow } from "@finplan/shared";
 import { splitMonthly, SETTINGS_DEFAULTS } from "@finplan/shared";
-import { formatCurrency } from "@/utils/format";
 import { cn } from "@/lib/utils";
 import { StalenessIndicator } from "@/components/common/StalenessIndicator";
 import { GlossaryTermMarker } from "@/components/help/GlossaryTermMarker";
 import { useSettings } from "@/hooks/useSettings";
+import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 
 const ROW_CLASS =
   "flex items-center justify-between py-2 px-3 rounded cursor-pointer hover:bg-accent/50 transition-colors text-[13px] font-body text-text-secondary";
@@ -39,7 +39,7 @@ export function IncomeTypePanel({
   const threshold =
     settings?.stalenessThresholds?.income_source ??
     SETTINGS_DEFAULTS.stalenessThresholds.income_source;
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
   // Each source's monthly amount is its share of the type's total, so they add up to it.
   const monthlyShares = splitMonthly(
     sources.map((s) => [s]),
@@ -113,7 +113,7 @@ export function IncomeTypePanel({
                             </GlossaryTermMarker>
                           </span>
                         ))}
-                      <span>{formatCurrency(displayAmount, showPence)}</span>
+                      <span>{formatCurrency(displayAmount)}</span>
                     </div>
                   </div>
                 </div>

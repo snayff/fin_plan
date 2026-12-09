@@ -1,8 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { waterfallService } from "@/services/waterfall.service";
-import { showError } from "@/lib/toast";
 import { queryKeys } from "./queryKeys";
-import { invalidateWaterfallDependents } from "./invalidation";
+import { periodDependents, tierItemDependents, waterfallDependents, allWaterfallDependents } from "./invalidation";
 import type {
   CreatePeriodInput,
   UpdatePeriodInput,
@@ -30,34 +29,23 @@ import type {
 type WaterfallItemResponse =
   IncomeSourceResponse | CommittedItemResponse | DiscretionaryItemResponse;
 
-/**
- * Re-exported for existing consumers. Keys are sourced from the central
- * `queryKeys` module — values are unchanged.
- */
-export const WATERFALL_KEYS = {
-  summary: queryKeys.waterfall.summary,
-  financialSummary: queryKeys.waterfall.financialSummary,
-  history: queryKeys.waterfall.history,
-  subcategories: queryKeys.waterfall.subcategories,
-};
-
 export function useWaterfallSummary() {
   return useQuery({
-    queryKey: WATERFALL_KEYS.summary,
+    queryKey: queryKeys.waterfall.summary,
     queryFn: waterfallService.getSummary,
   });
 }
 
 export function useFinancialSummary() {
   return useQuery({
-    queryKey: WATERFALL_KEYS.financialSummary,
+    queryKey: queryKeys.waterfall.financialSummary,
     queryFn: waterfallService.getFinancialSummary,
   });
 }
 
 export function useItemHistory(type: string, id: string) {
   return useQuery({
-    queryKey: WATERFALL_KEYS.history(type, id),
+    queryKey: queryKeys.waterfall.history(type, id),
     queryFn: () => waterfallService.getHistory(type, id),
     enabled: !!id,
   });
@@ -82,8 +70,6 @@ function typeToUrlSegment(type: string): string {
 }
 
 export function useConfirmItem() {
-  const queryClient = useQueryClient();
-
   return useMutation<WaterfallItemResponse, Error, { type: WaterfallItemType; id: string }>({
     mutationFn: ({ type, id }) => {
       const segment = typeToUrlSegment(type);
@@ -102,22 +88,15 @@ export function useConfirmItem() {
           return Promise.reject(new Error(`Unknown type: ${type}`));
       }
     },
-    onSuccess: () => {
-      // Confirming only bumps lastReviewedAt — no monetary value changes — so we
-      // refresh the review-state surfaces only. Invalidating financial-summary,
-      // forecast, or cashflow here would trigger needless refetches of unchanged
-      // data (see PERF-3).
-      void queryClient.invalidateQueries({ queryKey: WATERFALL_KEYS.summary });
-    },
-    onError: (error: unknown) => {
-      showError(error instanceof Error ? error.message : "Failed to confirm item");
-    },
+    // Confirming only bumps lastReviewedAt — no monetary value changes — so we
+    // refresh the review-state surfaces only. Invalidating financial-summary,
+    // forecast, or cashflow here would trigger needless refetches of unchanged
+    // data (see PERF-3).
+    meta: { errorMessage: "Failed to confirm item", invalidates: [queryKeys.waterfall.summary] },
   });
 }
 
 export function useUpdateItem() {
-  const queryClient = useQueryClient();
-
   return useMutation<
     WaterfallItemResponse,
     Error,
@@ -140,26 +119,16 @@ export function useUpdateItem() {
           return Promise.reject(new Error(`Unknown type: ${type}`));
       }
     },
-    onSuccess: () => {
-      invalidateWaterfallDependents(queryClient);
-    },
-    onError: (error: unknown) => {
-      showError(error instanceof Error ? error.message : "Failed to update item");
+    meta: {
+      errorMessage: "Failed to update item",
+      invalidates: [...waterfallDependents, queryKeys.waterfall.tierItemsAll],
     },
   });
 }
 
-/**
- * Re-exported for existing consumers. Values are sourced from the central
- * `queryKeys` module and are unchanged.
- */
-export const TIER_ITEM_KEYS = {
-  items: queryKeys.waterfall.tierItems,
-};
-
 export function useSubcategories(tier: WaterfallTier) {
   return useQuery({
-    queryKey: WATERFALL_KEYS.subcategories(tier),
+    queryKey: queryKeys.waterfall.subcategories(tier),
     queryFn: () => waterfallService.getSubcategories(tier),
     staleTime: 10 * 60 * 1000,
   });
@@ -174,7 +143,6 @@ const spendTypeToFrequency: Record<string, IncomeFrequency> = {
 };
 
 export function useCreateItem(tier: WaterfallTier) {
-  const qc = useQueryClient();
   return useMutation<WaterfallItemResponse, Error, Record<string, unknown>>({
     mutationFn: (data) => {
       if (tier === "income") {
@@ -188,17 +156,7 @@ export function useCreateItem(tier: WaterfallTier) {
         return waterfallService.createCommitted(data as CreateCommittedItemInput);
       return waterfallService.createDiscretionary(data as CreateDiscretionaryItemInput);
     },
-    onSuccess: () => {
-      invalidateWaterfallDependents(qc);
-      void qc.invalidateQueries({ queryKey: TIER_ITEM_KEYS.items(tier) });
-    },
-    onError: (error: unknown) => {
-      const message =
-        error instanceof Error
-          ? error.message
-          : ((error as Record<string, unknown>)?.message as string | undefined);
-      showError(message ?? "Failed to save item");
-    },
+    meta: { errorMessage: "Failed to save item", invalidates: tierItemDependents(tier) },
   });
 }
 
@@ -211,7 +169,7 @@ export function useConfirmWaterfallItem(tier: WaterfallTier, id: string) {
       return waterfallService.confirmDiscretionary(id);
     },
     onMutate: async () => {
-      const itemsKey = TIER_ITEM_KEYS.items(tier);
+      const itemsKey = queryKeys.waterfall.tierItems(tier);
       await qc.cancelQueries({ queryKey: itemsKey });
       const snapshot = qc.getQueryData<TierItemRow[]>(itemsKey);
       if (snapshot) {
@@ -222,25 +180,23 @@ export function useConfirmWaterfallItem(tier: WaterfallTier, id: string) {
       }
       return { snapshot };
     },
-    onError: (error: unknown, _vars, ctx) => {
+    onError: (_error: unknown, _vars, ctx) => {
       if (ctx?.snapshot) {
-        qc.setQueryData(TIER_ITEM_KEYS.items(tier), ctx.snapshot);
+        qc.setQueryData(queryKeys.waterfall.tierItems(tier), ctx.snapshot);
       }
-      showError(error instanceof Error ? error.message : "Failed to confirm item");
     },
-    onSettled: () => {
-      // Confirming only bumps lastReviewedAt — no monetary value changes — so we
-      // refresh the review-state surfaces only (summary + the tier-items row).
-      // financial-summary/forecast/cashflow are intentionally left untouched
-      // (see PERF-3).
-      void qc.invalidateQueries({ queryKey: WATERFALL_KEYS.summary });
-      void qc.invalidateQueries({ queryKey: TIER_ITEM_KEYS.items(tier) });
+    // Confirming only bumps lastReviewedAt — no monetary value changes — so we
+    // refresh the review-state surfaces only (summary + the tier-items row).
+    // financial-summary/forecast/cashflow are intentionally left untouched
+    // (see PERF-3).
+    meta: {
+      errorMessage: "Failed to confirm item",
+      invalidates: [queryKeys.waterfall.summary, queryKeys.waterfall.tierItems(tier)],
     },
   });
 }
 
 export function useDeleteItem(tier: WaterfallTier, id: string) {
-  const qc = useQueryClient();
   return useMutation({
     mutationFn: () => {
       if (!id) return Promise.reject(new Error("No item ID provided for delete"));
@@ -248,18 +204,11 @@ export function useDeleteItem(tier: WaterfallTier, id: string) {
       if (tier === "committed") return waterfallService.deleteCommitted(id);
       return waterfallService.deleteDiscretionary(id);
     },
-    onSuccess: () => {
-      invalidateWaterfallDependents(qc);
-      void qc.invalidateQueries({ queryKey: TIER_ITEM_KEYS.items(tier) });
-    },
-    onError: (error: unknown) => {
-      showError(error instanceof Error ? error.message : "Failed to delete item");
-    },
+    meta: { errorMessage: "Failed to delete item", invalidates: tierItemDependents(tier) },
   });
 }
 
 export function useTierUpdateItem(tier: WaterfallTier, id: string) {
-  const qc = useQueryClient();
   return useMutation<WaterfallItemResponse, Error, Record<string, unknown>>({
     mutationFn: (data) => {
       if (tier === "income") {
@@ -278,13 +227,7 @@ export function useTierUpdateItem(tier: WaterfallTier, id: string) {
         return waterfallService.updateCommitted(id, data as UpdateCommittedItemInput);
       return waterfallService.updateDiscretionary(id, data as UpdateDiscretionaryItemInput);
     },
-    onSuccess: () => {
-      invalidateWaterfallDependents(qc);
-      void qc.invalidateQueries({ queryKey: TIER_ITEM_KEYS.items(tier) });
-    },
-    onError: (error: unknown) => {
-      showError(error instanceof Error ? error.message : "Failed to update item");
-    },
+    meta: { errorMessage: "Failed to update item", invalidates: tierItemDependents(tier) },
   });
 }
 
@@ -391,25 +334,17 @@ async function fetchTierItems(tier: WaterfallTier): Promise<TierItemRow[]> {
 
 export function useTierItems(tier: WaterfallTier) {
   return useQuery({
-    queryKey: TIER_ITEM_KEYS.items(tier),
+    queryKey: queryKeys.waterfall.tierItems(tier),
     queryFn: () => fetchTierItems(tier),
   });
 }
 
 export function useCreateSubcategory(tier: WaterfallTier) {
-  const qc = useQueryClient();
   return useMutation({
     mutationFn: (name: string) => waterfallService.createSubcategory(tier, name),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: WATERFALL_KEYS.subcategories(tier) });
-      void qc.invalidateQueries({ queryKey: WATERFALL_KEYS.summary });
-    },
-    onError: (error: unknown) => {
-      const message =
-        error instanceof Error
-          ? error.message
-          : ((error as Record<string, unknown>)?.message as string | undefined);
-      showError(message ?? "Failed to create subcategory");
+    meta: {
+      errorMessage: "Failed to create subcategory",
+      invalidates: [queryKeys.waterfall.subcategories(tier), queryKeys.waterfall.summary],
     },
   });
 }
@@ -456,85 +391,40 @@ export function useFullWaterfall() {
 
 // ─── Period hooks ─────────────────────────────────────────────────────────────
 
-/**
- * Re-exported for existing consumers. Sourced from the central `queryKeys`
- * module; values are unchanged.
- */
-export const PERIOD_KEYS = {
-  list: queryKeys.periods.list,
-};
-
 export function usePeriods(itemType: string, itemId: string) {
   return useQuery({
-    queryKey: PERIOD_KEYS.list(itemType, itemId),
+    queryKey: queryKeys.periods.list(itemType, itemId),
     queryFn: () => waterfallService.listPeriods(itemType, itemId),
     enabled: !!itemId,
   });
 }
 
 export function useCreatePeriod(itemType: string, itemId: string) {
-  const qc = useQueryClient();
   return useMutation({
     mutationFn: (data: Omit<CreatePeriodInput, "itemType" | "itemId">) =>
       waterfallService.createPeriod({ ...data, itemType, itemId } as CreatePeriodInput),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: PERIOD_KEYS.list(itemType, itemId) });
-      void qc.invalidateQueries({ queryKey: queryKeys.waterfall.summary });
-      void qc.invalidateQueries({ queryKey: queryKeys.forecast.all });
-      // A new period can move the payment date, so the whole projection is stale.
-      void qc.invalidateQueries({ queryKey: queryKeys.cashflow.projectionAll });
-      void qc.invalidateQueries({ queryKey: queryKeys.cashflow.monthAll });
-      void qc.invalidateQueries({ queryKey: queryKeys.cashflow.shortfall });
-    },
-    onError: (error: unknown) => {
-      showError(error instanceof Error ? error.message : "Failed to create period");
-    },
+    meta: { errorMessage: "Failed to create period", invalidates: periodDependents(itemType, itemId) },
   });
 }
 
 export function useUpdatePeriod(itemType: string, itemId: string) {
-  const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, data }: { id: string; data: UpdatePeriodInput }) =>
       waterfallService.updatePeriod(id, data),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: PERIOD_KEYS.list(itemType, itemId) });
-      void qc.invalidateQueries({ queryKey: queryKeys.waterfall.summary });
-      void qc.invalidateQueries({ queryKey: queryKeys.forecast.all });
-      void qc.invalidateQueries({ queryKey: queryKeys.cashflow.projectionAll });
-      void qc.invalidateQueries({ queryKey: queryKeys.cashflow.monthAll });
-      void qc.invalidateQueries({ queryKey: queryKeys.cashflow.shortfall });
-    },
-    onError: (error: unknown) => {
-      showError(error instanceof Error ? error.message : "Failed to update period");
-    },
+    meta: { errorMessage: "Failed to update period", invalidates: periodDependents(itemType, itemId) },
   });
 }
 
 export function useDeletePeriod(itemType: string, itemId: string) {
-  const qc = useQueryClient();
   return useMutation({
     mutationFn: (periodId: string) => waterfallService.deletePeriod(periodId),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: PERIOD_KEYS.list(itemType, itemId) });
-      void qc.invalidateQueries({ queryKey: queryKeys.waterfall.summary });
-      void qc.invalidateQueries({ queryKey: queryKeys.forecast.all });
-      void qc.invalidateQueries({ queryKey: queryKeys.cashflow.projectionAll });
-      void qc.invalidateQueries({ queryKey: queryKeys.cashflow.monthAll });
-      void qc.invalidateQueries({ queryKey: queryKeys.cashflow.shortfall });
-    },
-    onError: (error: unknown) => {
-      showError(error instanceof Error ? error.message : "Failed to delete period");
-    },
+    meta: { errorMessage: "Failed to delete period", invalidates: periodDependents(itemType, itemId) },
   });
 }
 
 export function useDeleteAllWaterfall() {
-  const qc = useQueryClient();
   return useMutation({
     mutationFn: () => waterfallService.deleteAll(),
-    onSuccess: () => {
-      invalidateWaterfallDependents(qc);
-    },
+    meta: { invalidates: allWaterfallDependents },
   });
 }

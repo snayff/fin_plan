@@ -1,5 +1,5 @@
 import { describe, it, expect, mock } from "bun:test";
-import { QueryClient } from "@tanstack/react-query";
+import { createQueryClient } from "@/lib/queryClient";
 import { renderWithProviders } from "@/test/helpers/render";
 import { screen, waitFor, fireEvent } from "@testing-library/react";
 import FullWaterfallPage from "./FullWaterfallPage";
@@ -23,14 +23,6 @@ mock.module("@/hooks/useWaterfall", () => ({
     isError: false,
   }),
   useCreateSubcategory: () => ({ mutateAsync: async () => {} }),
-  WATERFALL_KEYS: {
-    summary: ["waterfall", "summary"],
-    financialSummary: ["waterfall", "financial-summary"],
-    subcategories: (tier: string) => ["waterfall", "subcategories", tier],
-  },
-  TIER_ITEM_KEYS: {
-    items: (tier: string) => ["waterfall", "tier-items", tier],
-  },
 }));
 
 const createPeriodMock = mock(async () => ({ ok: true }));
@@ -100,7 +92,7 @@ describe("FullWaterfallPage", () => {
   });
 
   it("invalidates waterfall/forecast/cashflow/tier-item caches after a service-layer amount save (#118)", async () => {
-    const qc = new QueryClient({
+    const qc = createQueryClient({
       defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } },
     });
     const invalidateSpy = mock(qc.invalidateQueries.bind(qc));

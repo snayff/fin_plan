@@ -1,6 +1,7 @@
 import { describe, it, expect, mock } from "bun:test";
+import { createQueryClient } from "@/lib/queryClient";
 import { renderHook, waitFor, act } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
 
 const mockUpdateSettings = mock(async () => ({}));
@@ -85,7 +86,7 @@ describe("getStalenessMonths", () => {
 });
 
 function wrapper({ children }: { children: any }) {
-  const qc = new QueryClient({
+  const qc = createQueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return createElement(QueryClientProvider, { client: qc }, children);
@@ -119,7 +120,7 @@ describe("useUpdateSettings onError", () => {
 
 describe("useUpdateMemberRole optimistic", () => {
   it("flips role in household details cache before server resolves, rolls back on error", async () => {
-    const qc = new QueryClient({
+    const qc = createQueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
     qc.setQueryData(["household", "h1"], {

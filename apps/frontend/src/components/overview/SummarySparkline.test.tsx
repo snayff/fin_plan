@@ -1,6 +1,7 @@
 import { describe, it, expect } from "bun:test";
+import { createQueryClient } from "@/lib/queryClient";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { SummarySparkline } from "./SummarySparkline";
 import {
   nearestIndex,
@@ -10,7 +11,7 @@ import {
 } from "./sparklinePath";
 
 function renderSparkline(ui: React.ReactElement) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = createQueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
 }
 

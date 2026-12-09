@@ -1,6 +1,7 @@
 import { describe, it, expect, mock } from "bun:test";
+import { createQueryClient } from "@/lib/queryClient";
 import { renderHook, waitFor, act } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
 
 const mockCreateAsset = mock(async () => ({ id: "a1" }));
@@ -32,7 +33,7 @@ mock.module("@/lib/toast", () => ({
 const { useCreateAsset } = await import("./useAssets");
 
 function wrapper({ children }: { children: any }) {
-  const qc = new QueryClient({
+  const qc = createQueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return createElement(QueryClientProvider, { client: qc }, children);
@@ -59,7 +60,7 @@ describe("useCreateAsset onError", () => {
 
 describe("useConfirmAsset optimistic", () => {
   it("bumps lastReviewedAt for the targeted asset row", async () => {
-    const qc = new QueryClient({
+    const qc = createQueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
     const before = new Date("2026-01-01T00:00:00.000Z");

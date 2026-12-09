@@ -2,7 +2,7 @@ import { motion, LayoutGroup } from "framer-motion";
 import { usePrefersReducedMotion } from "@/utils/motion";
 import { AnimatedCurrency } from "@/components/common/AnimatedCurrency";
 import { SkeletonLoader } from "@/components/common/SkeletonLoader";
-import { isStale } from "./formatAmount";
+import { isStale } from "@/utils/dates";
 import type { TierConfig, TierKey } from "./tierConfig";
 import type { TierItemRow } from "@/hooks/useWaterfall";
 
@@ -72,7 +72,7 @@ export default function SubcategoryList({
           const isSelected = sub.id === selectedId;
           const summary = subcategoryTotals[sub.id];
           const isSubStale = (subcategoryTotals[sub.id]?.items ?? []).some((item) =>
-            isStale(item.lastReviewedAt, now, stalenessMonths)
+            isStale(item.lastReviewedAt, stalenessMonths, now)
           );
           return (
             <motion.button

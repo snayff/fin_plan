@@ -1,6 +1,7 @@
 import { describe, it, expect, mock } from "bun:test";
+import { createQueryClient } from "@/lib/queryClient";
 import { render, screen, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import TierPage from "../TierPage";
 
@@ -77,7 +78,7 @@ function LocationProbe() {
   return <output data-testid="location">{location.search}</output>;
 }
 
-const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+const qc = createQueryClient({ defaultOptions: { queries: { retry: false } } });
 
 function Page() {
   return (

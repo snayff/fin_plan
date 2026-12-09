@@ -3,14 +3,14 @@ import { PageHeader } from "@/components/common/PageHeader";
 import { useWaterfallSummary } from "@/hooks/useWaterfall";
 import { useSettings } from "@/hooks/useSettings";
 import { committedTotal, computeSurplus, toGBP, SETTINGS_DEFAULTS } from "@finplan/shared";
-import { formatCurrency } from "@/utils/format";
 import { GlossaryTermMarker } from "@/components/help/GlossaryTermMarker";
+import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 
 export default function SurplusPage() {
   const { data, isLoading } = useWaterfallSummary();
   const { data: settings } = useSettings();
   const benchmarkPct = settings?.surplusBenchmarkPct ?? SETTINGS_DEFAULTS.surplusBenchmarkPct;
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
 
   const income = data?.income.total ?? 0;
   const committed = data ? committedTotal(data.committed) : 0;
@@ -41,7 +41,7 @@ export default function SurplusPage() {
                             Income
                           </span>
                           <span className="font-numeric text-[11px] font-medium text-tier-income">
-                            {formatCurrency(toGBP(income), showPence)}
+                            {formatCurrency(toGBP(income))}
                           </span>
                         </div>
                         <div className="text-[11px] text-foreground/50">
@@ -50,7 +50,7 @@ export default function SurplusPage() {
                         <div className="flex justify-between items-baseline mt-0.5">
                           <span className="label-chart">Balance</span>
                           <span className="font-numeric text-[13px] font-semibold text-body-secondary">
-                            {formatCurrency(toGBP(income), showPence)}
+                            {formatCurrency(toGBP(income))}
                           </span>
                         </div>
                       </div>
@@ -61,7 +61,7 @@ export default function SurplusPage() {
                             Committed
                           </span>
                           <span className="font-numeric text-[11px] font-medium text-tier-committed">
-                            − {formatCurrency(toGBP(committed), showPence)}
+                            − {formatCurrency(toGBP(committed))}
                           </span>
                         </div>
                         <div className="text-[11px] text-foreground/50">
@@ -70,7 +70,7 @@ export default function SurplusPage() {
                         <div className="flex justify-between items-baseline mt-0.5">
                           <span className="label-chart">Remaining</span>
                           <span className="font-numeric text-[13px] font-semibold text-body-secondary">
-                            {formatCurrency(toGBP(income - committed), showPence)}
+                            {formatCurrency(toGBP(income - committed))}
                           </span>
                         </div>
                       </div>
@@ -81,7 +81,7 @@ export default function SurplusPage() {
                             Discretionary
                           </span>
                           <span className="font-numeric text-[11px] font-medium text-tier-discretionary">
-                            − {formatCurrency(toGBP(discretionary), showPence)}
+                            − {formatCurrency(toGBP(discretionary))}
                           </span>
                         </div>
                         <div className="text-[11px] text-foreground/50">
@@ -90,7 +90,7 @@ export default function SurplusPage() {
                         <div className="flex justify-between items-baseline mt-0.5">
                           <span className="label-chart">Remaining</span>
                           <span className="font-numeric text-[13px] font-semibold text-body-secondary">
-                            {formatCurrency(toGBP(surplus), showPence)}
+                            {formatCurrency(toGBP(surplus))}
                           </span>
                         </div>
                       </div>
@@ -105,7 +105,7 @@ export default function SurplusPage() {
                         <div className="flex justify-between items-baseline mt-0.5">
                           <span className="label-chart">Monthly</span>
                           <span className="font-numeric text-base font-semibold text-tier-surplus">
-                            {formatCurrency(toGBP(surplus), showPence)}
+                            {formatCurrency(toGBP(surplus))}
                           </span>
                         </div>
                       </div>
@@ -140,7 +140,7 @@ export default function SurplusPage() {
                   At the end of each month, you should have
                 </p>
                 <p className="font-numeric text-4xl font-bold text-tier-surplus">
-                  {formatCurrency(toGBP(surplus), showPence)}
+                  {formatCurrency(toGBP(surplus))}
                 </p>
                 <p className="text-sm text-foreground/50">left over.</p>
                 <p className="mt-1 text-xs text-text-tertiary">

@@ -1,14 +1,13 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useHouseholdMembers } from "../../hooks/useSettings.js";
-import { useSettings } from "@/hooks/useSettings";
-import { formatCurrency } from "@/utils/format";
-import { isStale, monthsElapsed } from "@/utils/staleness";
+import { isStale, monthsElapsed, formatShortDate, formatMonthYear } from "@/utils/dates";
 import type { AssetItem, AccountItem } from "../../services/assets.service.js";
 import type { AccountType } from "@finplan/shared";
 import { AssetForm } from "./AssetForm.js";
 import { AccountForm } from "./AccountForm.js";
 import { RecordBalanceInlineForm } from "./RecordBalanceInlineForm.js";
 import { IsaTaxYearBanner } from "./IsaTaxYearBanner.js";
+import { useFormatCurrency, useShowPence } from "@/hooks/useFormatCurrency";
 
 type Item = AssetItem | AccountItem;
 
@@ -59,19 +58,6 @@ const rowVariants = {
   },
 };
 
-function formatDate(dateStr: string | null) {
-  if (!dateStr) return "Never recorded";
-  return new Date(dateStr).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
-
-function formatReviewDate(date: Date | string): string {
-  return new Date(date).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
-}
-
 export function AssetAccountRow({
   item,
   itemKind,
@@ -95,8 +81,8 @@ export function AssetAccountRow({
   onZeroIsaContribution,
 }: BaseProps) {
   const { data: members } = useHouseholdMembers();
-  const { data: settings } = useSettings();
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
+  const showPence = useShowPence();
 
   const memberName = item.memberId
     ? (members?.find((m) => m.id === item.memberId)?.firstName ?? item.memberId)
@@ -150,7 +136,7 @@ export function AssetAccountRow({
             {item.disposedAt && (
               <span className="ml-2 label-chart">
                 {new Date(item.disposedAt) <= new Date() ? "Disposed" : "Sells"}{" "}
-                {formatReviewDate(item.disposedAt)}
+                {formatMonthYear(item.disposedAt)}
               </span>
             )}
           </span>
@@ -158,7 +144,7 @@ export function AssetAccountRow({
             {typeLabel} · {memberName}
             {itemKind === "account" && (item as AccountItem).monthlyContribution > 0 && (
               <span className="ml-1.5 text-[10px] font-medium text-page-accent/70">
-                +{formatCurrency((item as AccountItem).monthlyContribution, showPence)}/mo
+                +{formatCurrency((item as AccountItem).monthlyContribution)}/mo
               </span>
             )}
           </span>
@@ -167,10 +153,10 @@ export function AssetAccountRow({
         {/* Right: balance + date */}
         <span className="flex flex-col items-end gap-px">
           <span className="text-sm font-numeric text-text-secondary">
-            {formatCurrency(item.currentBalance, showPence)}
+            {formatCurrency(item.currentBalance)}
           </span>
           <span className="text-[11px] text-text-tertiary">
-            {formatDate(item.currentBalanceDate)}
+            {item.currentBalanceDate ? formatShortDate(item.currentBalanceDate) : "Never recorded"}
           </span>
         </span>
       </button>
@@ -265,9 +251,9 @@ export function AssetAccountRow({
                     <div className="flex flex-col gap-1">
                       {item.balances.map((b) => (
                         <div key={b.id} className="flex justify-between text-xs">
-                          <span className="text-text-tertiary">{formatDate(b.date)}</span>
+                          <span className="text-text-tertiary">{formatShortDate(b.date)}</span>
                           <span className="font-numeric text-text-secondary">
-                            {formatCurrency(b.value, showPence)}
+                            {formatCurrency(b.value)}
                           </span>
                         </div>
                       ))}
@@ -284,7 +270,7 @@ export function AssetAccountRow({
                         className="h-[5px] w-[5px] rounded-full bg-attention shrink-0"
                         aria-hidden
                       />
-                      {formatReviewDate(item.lastReviewedAt)} · {monthsAgo} months ago
+                      {formatMonthYear(item.lastReviewedAt)} · {monthsAgo} months ago
                     </span>
                   </div>
                 )}
@@ -308,7 +294,7 @@ export function AssetAccountRow({
                             )}
                           </span>
                           <span className="font-numeric text-text-secondary">
-                            {formatCurrency(li.amount, showPence)}
+                            {formatCurrency(li.amount)}
                             {li.spendType !== "monthly" && (
                               <span className="ml-1 text-[10px] text-text-muted">
                                 /{li.spendType}
@@ -324,7 +310,7 @@ export function AssetAccountRow({
                             <div className="flex justify-between text-xs border-t border-foreground/5 pt-1 mt-0.5">
                               <span className="text-text-muted">Total/mo</span>
                               <span className="font-numeric font-medium text-page-accent/80">
-                                {formatCurrency(a.monthlyContribution, showPence)}
+                                {formatCurrency(a.monthlyContribution)}
                               </span>
                             </div>
                           );
@@ -342,8 +328,8 @@ export function AssetAccountRow({
                                   a.isOverCap ? "text-attention" : "text-page-accent/80",
                                 ].join(" ")}
                               >
-                                {formatCurrency(used, showPence)} /{" "}
-                                {formatCurrency(limit, showPence)}
+                                {formatCurrency(used)} /{" "}
+                                {formatCurrency(limit)}
                               </span>
                             </div>
                             <div className="h-1 mt-1 rounded-sm bg-foreground/[0.05] overflow-hidden">
@@ -357,7 +343,7 @@ export function AssetAccountRow({
                             </div>
                             {a.isOverCap && (
                               <p className="text-[11px] text-attention mt-1">
-                                Over cap by {formatCurrency(used - limit, showPence)}/mo
+                                Over cap by {formatCurrency(used - limit)}/mo
                               </p>
                             )}
                           </>
