@@ -85,7 +85,8 @@ export const apiContract = {
   "GET /api/auth/csrf-token": csrfTokenResponseSchema,
   "POST /api/auth/register": authSessionResponseSchema,
   "POST /api/auth/login": authSessionResponseSchema,
-  "POST /api/auth/refresh": authRefreshResponseSchema,
+  // 204 when there is no refresh cookie (a signed-out visit).
+  "POST /api/auth/refresh": authRefreshResponseSchema.or(noContent),
   "POST /api/auth/logout": noContent,
   "GET /api/auth/me": userResponseSchema,
   "PATCH /api/auth/me": userResponseSchema,

@@ -1,7 +1,8 @@
 import { describe, it, expect, mock, beforeEach, afterEach, jest } from "bun:test";
 import { useAuthStore } from "./authStore";
 import { setAuthenticated, mockUser } from "../test/helpers/auth";
-import { authService } from "../services/auth.service";
+import { authService, NO_SESSION } from "../services/auth.service";
+import { ApiError } from "../lib/api";
 import { queryClient } from "../lib/queryClient";
 import { SEARCH_RECENTS_STORAGE_PREFIX } from "../features/search/useSearchRecents";
 
@@ -111,6 +112,22 @@ describe("useAuthStore", () => {
       expect(getCurrentUserMock).not.toHaveBeenCalled();
       expect(state.isAuthenticated).toBe(true);
       expect(state.authStatus).toBe("authenticated");
+    });
+
+    it("treats a signed-out visit (no session) as unauthenticated without warning", async () => {
+      const warn = mock(() => {});
+      const original = console.warn;
+      console.warn = warn;
+      try {
+        (authService.refreshToken as any).mockRejectedValue(
+          new ApiError({ message: "No session", code: NO_SESSION, statusCode: 204 })
+        );
+        await useAuthStore.getState().initializeAuth();
+        expect(useAuthStore.getState().authStatus).toBe("unauthenticated");
+        expect(warn).not.toHaveBeenCalled();
+      } finally {
+        console.warn = original;
+      }
     });
 
     it("sets unauthenticated state when refresh fails", async () => {
