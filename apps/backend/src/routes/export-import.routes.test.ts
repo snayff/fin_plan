@@ -52,10 +52,8 @@ const mockExportEnvelope = {
   committedItems: [],
   discretionaryItems: [],
   itemAmountPeriods: [],
-  waterfallHistory: [],
   assets: [],
   accounts: [],
-  purchaseItems: [],
   plannerYearBudgets: [],
   giftPersons: [],
 };

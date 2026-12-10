@@ -6,7 +6,6 @@
  */
 
 import { prisma } from "../../config/database";
-import { hashPassword } from "../../utils/password";
 
 // ─── Environment Guard ──────────────────────────────────────────────────────
 
@@ -94,27 +93,3 @@ export async function createTestHousehold(): Promise<{ id: string; name: string 
   return { id: household.id, name: household.name };
 }
 
-// ─── User Seeding ───────────────────────────────────────────────────────────
-
-/**
- * Creates a real user with a properly hashed password.
- * Intended for journey tests that authenticate via the real login endpoint.
- */
-export async function seedUser(
-  email: string,
-  password: string
-): Promise<{ userId: string; email: string }> {
-  assertTestEnvironment();
-
-  const passwordHash = await hashPassword(password);
-
-  const user = await prisma.user.create({
-    data: {
-      email,
-      passwordHash,
-      name: email.split("@")[0] ?? "Test User",
-    },
-  });
-
-  return { userId: user.id, email: user.email };
-}

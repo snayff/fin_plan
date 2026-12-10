@@ -108,14 +108,14 @@ const mockSummary: WaterfallSummary = {
 describe("FinancialSummaryPanel with visualisations", () => {
   it("renders the Sankey diagram", () => {
     renderWithProviders(
-      <FinancialSummaryPanel waterfallSummary={mockSummary} isSnapshot={false} />
+      <FinancialSummaryPanel waterfallSummary={mockSummary} />
     );
     expect(screen.getByLabelText("Waterfall flow diagram")).toBeTruthy();
   });
 
   it("renders committed and discretionary doughnut charts", () => {
     renderWithProviders(
-      <FinancialSummaryPanel waterfallSummary={mockSummary} isSnapshot={false} />
+      <FinancialSummaryPanel waterfallSummary={mockSummary} />
     );
     // Legend entries from subcategories
     expect(screen.getByText("Housing")).toBeTruthy();
@@ -124,7 +124,7 @@ describe("FinancialSummaryPanel with visualisations", () => {
 
   it("committed doughnut centre includes the non-monthly average (monthlyTotal + monthlyAvg12)", () => {
     renderWithProviders(
-      <FinancialSummaryPanel waterfallSummary={mockSummary} isSnapshot={false} />
+      <FinancialSummaryPanel waterfallSummary={mockSummary} />
     );
     // committed monthlyTotal 2000 + monthlyAvg12 2000 = 4000 in the doughnut centre.
     expect(screen.getByText("£4,000")).toBeTruthy();
@@ -132,7 +132,7 @@ describe("FinancialSummaryPanel with visualisations", () => {
 
   it("renders the four sparkline tier cards", () => {
     renderWithProviders(
-      <FinancialSummaryPanel waterfallSummary={mockSummary} isSnapshot={false} />
+      <FinancialSummaryPanel waterfallSummary={mockSummary} />
     );
     expect(screen.getByText("INCOME")).toBeTruthy();
     expect(screen.getByText("COMMITTED")).toBeTruthy();

@@ -467,42 +467,4 @@ export const authService = {
       data: { isRevoked: true },
     });
   },
-
-  /**
-   * Get active sessions for a user (grouped by token family)
-   */
-  async getUserSessions(userId: string) {
-    // Get the latest non-revoked token per family to represent each session
-    const tokens = await prisma.refreshToken.findMany({
-      where: { userId, isRevoked: false, expiresAt: { gt: new Date() } },
-      orderBy: { createdAt: "desc" },
-      select: {
-        id: true,
-        familyId: true,
-        ipAddress: true,
-        userAgent: true,
-        lastUsedAt: true,
-        createdAt: true,
-      },
-    });
-
-    // Deduplicate by familyId (keep the most recent per family)
-    const seen = new Set<string>();
-    return tokens.filter((t: (typeof tokens)[number]) => {
-      if (seen.has(t.familyId)) return false;
-      seen.add(t.familyId);
-      return true;
-    });
-  },
-
-  /**
-   * Revoke a single session by its family ID (with ownership check)
-   */
-  async revokeSession(sessionFamilyId: string, userId: string): Promise<boolean> {
-    const result = await prisma.refreshToken.updateMany({
-      where: { familyId: sessionFamilyId, userId },
-      data: { isRevoked: true },
-    });
-    return result.count > 0;
-  },
 };

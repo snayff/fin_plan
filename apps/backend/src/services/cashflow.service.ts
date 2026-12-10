@@ -6,7 +6,7 @@ import type {
   ItemAmountPeriod,
 } from "@prisma/client";
 import { NotFoundError, ValidationError } from "../utils/errors.js";
-import { audited, auditEventTx, computeDiff } from "./audit.service.js";
+import { audited, auditEventsTx, computeDiff } from "./audit.service.js";
 import type { ActorCtx } from "./audit.service.js";
 import { findEffectivePeriod } from "./period.service.js";
 import { computeDisposalProceeds } from "./forecast.service.js";
@@ -501,6 +501,80 @@ type CashflowContext = Awaited<ReturnType<typeof loadCashflowContext>>;
  * output (see roundProjection), so intermediate balances never accumulate
  * rounding error.
  */
+/**
+ * The linked balance on `target`, replayed from `balance` recorded on `anchor`.
+ * Shared by the projection (target: the first day of the visible window) and
+ * the shortfall check (target: today). Two symmetric branches:
+ *   - anchor < target: walk forward, applying each day's events and the daily
+ *     discretionary baseline.
+ *   - anchor > target: walk backward, inverting them. The user updated their
+ *     balance after the target day, so derive what it was on that day.
+ * `now` is passed through to buildEvents (it dates disposal proceeds).
+ */
+function replayBalance(
+  ctx: CashflowContext,
+  balance: number,
+  anchor: Date,
+  target: Date,
+  now?: Date
+): number {
+  const { income, committed, discretionary, periodsByKey, disposalSources, linkedAccountIds } = ctx;
+  const dailyBaseline = (day: Date) =>
+    computeMonthlyDiscretionaryBaseline(discretionary, periodsByKey, day) /
+    daysInMonth(day.getUTCFullYear(), day.getUTCMonth() + 1);
+
+  if (anchor < target) {
+    const events = buildEvents(
+      anchor,
+      target,
+      income,
+      committed,
+      discretionary,
+      periodsByKey,
+      disposalSources,
+      linkedAccountIds,
+      now
+    );
+    const cursor = new Date(anchor);
+    for (const e of events) {
+      while (cursor < e.date) {
+        balance -= dailyBaseline(cursor);
+        cursor.setUTCDate(cursor.getUTCDate() + 1);
+      }
+      balance += e.amount;
+    }
+    while (cursor < target) {
+      balance -= dailyBaseline(cursor);
+      cursor.setUTCDate(cursor.getUTCDate() + 1);
+    }
+  } else if (anchor > target) {
+    const events = buildEvents(
+      target,
+      anchor,
+      income,
+      committed,
+      discretionary,
+      periodsByKey,
+      disposalSources,
+      linkedAccountIds,
+      now
+    );
+    const eventsByDay = new Map<number, number>();
+    for (const e of events) {
+      const key = e.date.getTime();
+      eventsByDay.set(key, (eventsByDay.get(key) ?? 0) + e.amount);
+    }
+    const cursor = new Date(anchor);
+    while (cursor > target) {
+      cursor.setUTCDate(cursor.getUTCDate() - 1);
+      balance += dailyBaseline(cursor);
+      const evAmount = eventsByDay.get(cursor.getTime());
+      if (evAmount !== undefined) balance -= evAmount;
+    }
+  }
+  return balance;
+}
+
 function computeProjection(ctx: CashflowContext, input: ProjectionInput): CashflowProjection {
   const {
     latestBalances,
@@ -526,68 +600,9 @@ function computeProjection(ctx: CashflowContext, input: ProjectionInput): Cashfl
   const monthCount = input.monthCount;
 
   // Replay anchor → start of visible window so month 1 always opens at the
-  // start-of-month balance. Two symmetric branches:
-  //   - anchor < window start: walk forward, applying events.
-  //   - anchor > window start: walk backward, inverting events. The user
-  //     just updated their balance mid-month, and we need to derive the
-  //     hypothetical 1st-of-month figure so the current month renders
-  //     identically to every other month.
+  // start-of-month balance (see replayBalance).
   const visibleWindowStart = startOfMonth(startYear, startMonth);
-  let balance = startingBalance;
-  if (anchor < visibleWindowStart) {
-    const replayEvents = buildEvents(
-      anchor,
-      visibleWindowStart,
-      income,
-      committed,
-      discretionary,
-      periodsByKey,
-      disposalSources,
-      linkedAccountIds,
-      today
-    );
-    const cursor = new Date(anchor);
-    for (const e of replayEvents) {
-      while (cursor < e.date) {
-        const baseline = computeMonthlyDiscretionaryBaseline(discretionary, periodsByKey, cursor);
-        balance -= baseline / daysInMonth(cursor.getUTCFullYear(), cursor.getUTCMonth() + 1);
-        cursor.setUTCDate(cursor.getUTCDate() + 1);
-      }
-      balance += e.amount;
-    }
-    while (cursor < visibleWindowStart) {
-      const baseline = computeMonthlyDiscretionaryBaseline(discretionary, periodsByKey, cursor);
-      balance -= baseline / daysInMonth(cursor.getUTCFullYear(), cursor.getUTCMonth() + 1);
-      cursor.setUTCDate(cursor.getUTCDate() + 1);
-    }
-  } else if (anchor > visibleWindowStart) {
-    const replayEvents = buildEvents(
-      visibleWindowStart,
-      anchor,
-      income,
-      committed,
-      discretionary,
-      periodsByKey,
-      disposalSources,
-      linkedAccountIds,
-      today
-    );
-    const eventsByDay = new Map<number, number>();
-    for (const e of replayEvents) {
-      const key = e.date.getTime();
-      eventsByDay.set(key, (eventsByDay.get(key) ?? 0) + e.amount);
-    }
-    const cursor = new Date(anchor);
-    while (cursor > visibleWindowStart) {
-      cursor.setUTCDate(cursor.getUTCDate() - 1);
-      const baseline = computeMonthlyDiscretionaryBaseline(discretionary, periodsByKey, cursor);
-      balance += baseline / daysInMonth(cursor.getUTCFullYear(), cursor.getUTCMonth() + 1);
-      const evAmount = eventsByDay.get(cursor.getTime());
-      if (evAmount !== undefined) {
-        balance -= evAmount;
-      }
-    }
-  }
+  const balance = replayBalance(ctx, startingBalance, anchor, visibleWindowStart, today);
 
   const months: CashflowProjection["months"] = [];
   let tightestDipValue = Infinity;
@@ -786,25 +801,46 @@ export const cashflowService = {
       }
     }
 
+    // A fixed number of queries whatever the batch size: read the current
+    // states, one updateMany per target value, read the rows back, and write
+    // the audit rows (one per update, as before) in one insert.
     return prisma.$transaction(async (tx) => {
-      const results: Array<Omit<LinkableAccountRow, "latestBalance" | "latestBalanceDate">> = [];
-      for (const update of input.updates) {
-        const beforeState = (await tx.account.findUnique({
-          where: { id: update.accountId },
-          select: { isCashflowLinked: true },
-        })) as Record<string, unknown> | null;
+      const before = await tx.account.findMany({
+        where: { id: { in: ids }, householdId },
+        select: { id: true, isCashflowLinked: true },
+      });
+      const beforeById = new Map(
+        before.map((a) => [a.id, { isCashflowLinked: a.isCashflowLinked }])
+      );
 
-        const updated = await tx.account.update({
-          where: { id: update.accountId },
-          data: { isCashflowLinked: update.isCashflowLinked },
-        });
+      for (const value of [true, false]) {
+        const target = input.updates
+          .filter((u) => u.isCashflowLinked === value)
+          .map((u) => u.accountId);
+        if (target.length > 0) {
+          await tx.account.updateMany({
+            where: { id: { in: target }, householdId },
+            data: { isCashflowLinked: value },
+          });
+        }
+      }
 
-        const changes = computeDiff(beforeState, {
-          isCashflowLinked: updated.isCashflowLinked,
-        });
+      const after = await tx.account.findMany({
+        where: { id: { in: ids }, householdId },
+        select: { id: true, name: true, type: true, isCashflowLinked: true },
+      });
+      const afterById = new Map(after.map((a) => [a.id, a]));
 
-        // durable: committed atomically with the surrounding $transaction
-        await auditEventTx(tx, {
+      const results = input.updates.map((update) => {
+        const row = afterById.get(update.accountId);
+        if (!row) throw new NotFoundError("One or more accounts not found");
+        return row;
+      });
+
+      // durable: committed atomically with the surrounding $transaction
+      await auditEventsTx(
+        tx,
+        results.map((row) => ({
           householdId,
           actorId: ctx.actorId,
           actorName: ctx.actorName,
@@ -812,13 +848,14 @@ export const cashflowService = {
           userAgent: ctx.userAgent,
           action: "UPDATE_ACCOUNT_CASHFLOW_LINK",
           resource: "account",
-          resourceId: update.accountId,
-          changes,
-        });
+          resourceId: row.id,
+          changes: computeDiff(beforeById.get(row.id) ?? null, {
+            isCashflowLinked: row.isCashflowLinked,
+          }),
+        }))
+      );
 
-        results.push(toLinkableRow(updated));
-      }
-      return results;
+      return results.map(toLinkableRow);
     });
   },
 
@@ -937,57 +974,7 @@ export const cashflowService = {
       latestBalances.length > 0 ? latestBalances.reduce((y, b) => (b.date > y.date ? b : y)) : null;
     const anchor = youngest ? utcDay(youngest.date) : today;
 
-    let balanceToday = startingBalance;
-    if (anchor < today) {
-      const replay = buildEvents(
-        anchor,
-        today,
-        income,
-        committed,
-        discretionary,
-        periodsByKey,
-        disposalSources,
-        linkedAccountIds
-      );
-      const cursor = new Date(anchor);
-      for (const e of replay) {
-        while (cursor < e.date) {
-          const baseline = computeMonthlyDiscretionaryBaseline(discretionary, periodsByKey, cursor);
-          balanceToday -= baseline / daysInMonth(cursor.getUTCFullYear(), cursor.getUTCMonth() + 1);
-          cursor.setUTCDate(cursor.getUTCDate() + 1);
-        }
-        balanceToday += e.amount;
-      }
-      while (cursor < today) {
-        const baseline = computeMonthlyDiscretionaryBaseline(discretionary, periodsByKey, cursor);
-        balanceToday -= baseline / daysInMonth(cursor.getUTCFullYear(), cursor.getUTCMonth() + 1);
-        cursor.setUTCDate(cursor.getUTCDate() + 1);
-      }
-    } else if (anchor > today) {
-      const replay = buildEvents(
-        today,
-        anchor,
-        income,
-        committed,
-        discretionary,
-        periodsByKey,
-        disposalSources,
-        linkedAccountIds
-      );
-      const eventsByDay = new Map<number, number>();
-      for (const e of replay) {
-        const key = e.date.getTime();
-        eventsByDay.set(key, (eventsByDay.get(key) ?? 0) + e.amount);
-      }
-      const cursor = new Date(anchor);
-      while (cursor > today) {
-        cursor.setUTCDate(cursor.getUTCDate() - 1);
-        const baseline = computeMonthlyDiscretionaryBaseline(discretionary, periodsByKey, cursor);
-        balanceToday += baseline / daysInMonth(cursor.getUTCFullYear(), cursor.getUTCMonth() + 1);
-        const evAmount = eventsByDay.get(cursor.getTime());
-        if (evAmount !== undefined) balanceToday -= evAmount;
-      }
-    }
+    const balanceToday = replayBalance(ctx, startingBalance, anchor, today);
 
     // Walk events within the window
     const events = buildEvents(

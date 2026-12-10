@@ -53,7 +53,7 @@ export function IsaMemberBar({ pos, annualLimit, showName, showPence }: Props) {
             left: `${usedPct}%`,
             width: `${forecastPct}%`,
             backgroundImage:
-              "repeating-linear-gradient(45deg, var(--tier-surplus) 0 3px, transparent 3px 6px)",
+              "repeating-linear-gradient(45deg, hsl(var(--tier-surplus)) 0 3px, transparent 3px 6px)",
             opacity: 0.4,
           }}
         />

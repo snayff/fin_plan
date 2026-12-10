@@ -64,7 +64,6 @@ export const exportService = {
           discretionaryItems: result.discretionaryItems.length,
           assets: result.assets.length,
           accounts: result.accounts.length,
-          purchaseItems: result.purchaseItems.length,
           plannerYearBudgets: result.plannerYearBudgets.length,
           giftPeople: result.gifts?.people.length ?? 0,
           giftEvents: result.gifts?.events.length ?? 0,
@@ -77,8 +76,8 @@ export const exportService = {
   },
 
   /**
-   * Build the export without auditing it. Used directly only for the internal
-   * pre-import backup, which the IMPORT_DATA audit row already covers.
+   * Build the export without auditing it; `exportHousehold` audits the
+   * caller-facing export.
    */
   async buildExport(householdId: string, userId: string): Promise<HouseholdExport> {
     await assertExportAccess(householdId, userId);
@@ -99,7 +98,6 @@ export const exportService = {
           discretionaryItems,
           assets,
           accounts,
-          purchaseItems,
           plannerYearBudgets,
           giftPlannerSettings,
           giftPeople,
@@ -123,7 +121,6 @@ export const exportService = {
           }),
           tx.asset.findMany({ where: { householdId }, include: { balances: true } }),
           tx.account.findMany({ where: { householdId }, include: { balances: true } }),
-          tx.purchaseItem.findMany({ where: { householdId } }),
           tx.plannerYearBudget.findMany({ where: { householdId } }),
           tx.giftPlannerSettings.findUnique({ where: { householdId } }),
           tx.giftPerson.findMany({ where: { householdId }, orderBy: { sortOrder: "asc" } }),
@@ -138,29 +135,22 @@ export const exportService = {
           memberNameByMemberId.set(m.id, m.name);
         }
 
-        // Collect all waterfall item IDs so we can fetch their periods and history
-        // in bulk (one query per table instead of N per item).
+        // Collect all waterfall item IDs so we can fetch their periods in bulk
+        // (one query instead of N per item).
         const incomeIds = incomeSources.map((i) => i.id);
         const committedIds = committedItems.map((i) => i.id);
         const discretionaryIds = discretionaryItems.map((i) => i.id);
         const allItemIds = [...incomeIds, ...committedIds, ...discretionaryIds];
 
-        const [periods, history] = await Promise.all([
+        const periods =
           allItemIds.length > 0
-            ? tx.itemAmountPeriod.findMany({
+            ? await tx.itemAmountPeriod.findMany({
                 where: { householdId, itemId: { in: allItemIds } },
                 orderBy: { startDate: "asc" },
               })
-            : Promise.resolve([] as Awaited<ReturnType<typeof tx.itemAmountPeriod.findMany>>),
-          allItemIds.length > 0
-            ? tx.waterfallHistory.findMany({
-                where: { householdId, itemId: { in: allItemIds } },
-                orderBy: { recordedAt: "asc" },
-              })
-            : Promise.resolve([] as Awaited<ReturnType<typeof tx.waterfallHistory.findMany>>),
-        ]);
+            : [];
 
-        // Build item name + type lookups for portable references in periods/history.
+        // Build item name + type lookups for portable references in periods.
         const itemNameById = new Map<string, string>();
         const itemTypeById = new Map<
           string,
@@ -275,12 +265,6 @@ export const exportService = {
             amount: p.amount,
             dueDate: p.dueDate ? toDateString(p.dueDate) : null,
           })),
-          waterfallHistory: history.map((h) => ({
-            itemType: h.itemType,
-            itemName: itemNameById.get(h.itemId) ?? "",
-            value: h.value,
-            recordedAt: h.recordedAt.toISOString(),
-          })),
           assets: assets.map((a) => ({
             name: a.name,
             type: a.type,
@@ -308,21 +292,8 @@ export const exportService = {
               note: b.note,
             })),
           })),
-          purchaseItems: purchaseItems.map((p) => ({
-            yearAdded: p.yearAdded,
-            name: p.name,
-            estimatedCost: p.estimatedCost,
-            priority: p.priority,
-            scheduledThisYear: p.scheduledThisYear,
-            fundingSources: p.fundingSources,
-            fundingAccountId: p.fundingAccountId,
-            status: p.status,
-            reason: p.reason,
-            comment: p.comment,
-          })),
           plannerYearBudgets: plannerYearBudgets.map((b) => ({
             year: b.year,
-            purchaseBudget: b.purchaseBudget,
             giftBudget: b.giftBudget,
           })),
           gifts: {

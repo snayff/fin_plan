@@ -5,7 +5,7 @@
  * express the rule. Reach for this hook when behaviour must branch in JS:
  *   - URL hook write strategy (replace vs push)
  *   - ResponsiveDialog variant pick (Sheet vs Dialog)
- *   - Conditionally-hidden interactions (reorder controls, snapshot timeline)
+ *   - Conditionally-hidden interactions (reorder controls)
  *
  * Implementation: `window.matchMedia('(max-width: 1023px)')` via `useSyncExternalStore`
  * for safe SSR rendering (returns `false` on the server). See

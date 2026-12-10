@@ -3,11 +3,6 @@ import { prismaMock, resetPrismaMocks } from "../test/mocks/prisma";
 import { buildMember } from "../test/fixtures";
 
 mock.module("../config/database", () => ({ prisma: prismaMock }));
-mock.module("./export.service", () => ({
-  exportService: {
-    buildExport: mock(() => Promise.resolve({ household: { name: "Backup" } })),
-  },
-}));
 
 import { importService } from "./import.service";
 
@@ -75,6 +70,7 @@ function fullExport() {
       },
     ],
     itemAmountPeriods: [],
+    // Older exports carry a waterfallHistory section; import ignores it.
     waterfallHistory: [
       { itemType: "income_source" as const, itemName: "Day job", value: 3000, recordedAt: ISO },
       { itemType: "committed_item" as const, itemName: "Flat", value: 1200, recordedAt: ISO },
@@ -184,8 +180,7 @@ describe("importService.importHousehold — full create_new restore", () => {
       ctx as any
     );
 
-    expect(result).toMatchObject({ success: true, householdId: "hh-new" });
-    expect(result.backupId).toBeUndefined();
+    expect(result).toEqual({ householdId: "hh-new" });
 
     // Member with owner name is skipped; Alice imported with DOB + retirement year.
     expect(prismaMock.member.createMany).toHaveBeenCalledWith({
@@ -253,7 +248,7 @@ describe("importService.importHousehold — full create_new restore", () => {
     ]);
   });
 
-  it("throws when a waterfall history entry references an unknown item", async () => {
+  it("ignores the waterfallHistory section of older exports, even entries naming unknown items", async () => {
     wireCreateMocks();
     const envelope = fullExport();
     envelope.waterfallHistory = [
@@ -261,7 +256,7 @@ describe("importService.importHousehold — full create_new restore", () => {
     ];
     await expect(
       importService.importHousehold("ignored", "u1", envelope, "create_new", TEST_CTX)
-    ).rejects.toThrow(/no matching item/);
+    ).resolves.toEqual({ householdId: "hh-new" });
   });
 
   it("throws when a gift allocation references an unknown person", async () => {
@@ -296,14 +291,12 @@ describe("importService.importHousehold — full create_new restore", () => {
   });
 });
 
-describe("importService.importHousehold — overwrite restore", () => {
-  it("backs up, purges existing data, and re-imports into the target household", async () => {
+describe("importService.importHousehold — overwrite", () => {
+  it("purges existing data and re-imports into the target household", async () => {
     wireCreateMocks();
     // Caller is the owner of the target household.
     prismaMock.member.findFirst.mockResolvedValue(buildMember({ role: "owner" }));
-    prismaMock.importBackup.create.mockResolvedValue({ id: "backup-1" } as any);
-    prismaMock.importBackup.deleteMany.mockResolvedValue({ count: 0 } as any);
-    // Existing waterfall items so the period/history purge branch runs.
+    // Existing waterfall items so the period purge branch runs.
     prismaMock.incomeSource.findMany.mockResolvedValue([{ id: "old-inc" }] as any);
     prismaMock.committedItem.findMany.mockResolvedValue([{ id: "old-com" }] as any);
     prismaMock.discretionaryItem.findMany.mockResolvedValue([] as any);
@@ -316,21 +309,13 @@ describe("importService.importHousehold — overwrite restore", () => {
       TEST_CTX
     );
 
-    expect(result).toMatchObject({
-      success: true,
-      householdId: "hh-existing",
-      backupId: "backup-1",
-    });
-    expect(prismaMock.importBackup.create).toHaveBeenCalled();
+    expect(result).toEqual({ householdId: "hh-existing" });
     expect(prismaMock.household.update).toHaveBeenCalledWith({
       where: { id: "hh-existing" },
       data: { name: "Imported Household" },
     });
     // Purge is scoped to the target household.
     expect(prismaMock.itemAmountPeriod.deleteMany).toHaveBeenCalledWith({
-      where: { householdId: "hh-existing" },
-    });
-    expect(prismaMock.waterfallHistory.deleteMany).toHaveBeenCalledWith({
       where: { householdId: "hh-existing" },
     });
     // Non-caller members purged.

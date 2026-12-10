@@ -82,13 +82,28 @@ function FullWaterfallPageBody() {
   }, [navigate]);
 
   // ── Save callbacks (service-layer, no per-item hooks) ─────────────────────
+  // Service-layer writes bypass the mutation hooks, so refresh the caches the
+  // matching hooks (meta.invalidates: tierItemDependents) would have refreshed.
+  const invalidateTier = (tier: WaterfallTier) => {
+    for (const queryKey of tierItemDependents(tier)) {
+      void queryClient.invalidateQueries({ queryKey });
+    }
+  };
+
   const makeSaveName =
     (tier: WaterfallTier) =>
     async (id: string, name: string): Promise<unknown> => {
       try {
-        if (tier === "income") return await waterfallService.updateIncome(id, { name });
-        if (tier === "committed") return await waterfallService.updateCommitted(id, { name });
-        return await waterfallService.updateDiscretionary(id, { name });
+        const result =
+          tier === "income"
+            ? await waterfallService.updateIncome(id, { name })
+            : tier === "committed"
+              ? await waterfallService.updateCommitted(id, { name })
+              : await waterfallService.updateDiscretionary(id, { name });
+        // The same set useTierUpdateItem refreshes: item names show in the
+        // summary, the tier lists and the cashflow and forecast breakdowns.
+        invalidateTier(tier);
+        return result;
       } catch (err) {
         setHasSaveFailures(true);
         throw err;
@@ -106,11 +121,7 @@ function FullWaterfallPageBody() {
           amount,
           startDate: new Date(),
         });
-        // Service-layer writes bypass the mutation hooks, so invalidate the
-        // caches those hooks normally refresh to keep totals/forecasts current.
-        for (const queryKey of tierItemDependents(tier)) {
-          void queryClient.invalidateQueries({ queryKey });
-        }
+        invalidateTier(tier);
         return result;
       } catch (err) {
         setHasSaveFailures(true);
@@ -122,9 +133,14 @@ function FullWaterfallPageBody() {
     (tier: WaterfallTier) =>
     async (id: string): Promise<unknown> => {
       try {
-        if (tier === "income") return await waterfallService.deleteIncome(id);
-        if (tier === "committed") return await waterfallService.deleteCommitted(id);
-        return await waterfallService.deleteDiscretionary(id);
+        const result =
+          tier === "income"
+            ? await waterfallService.deleteIncome(id)
+            : tier === "committed"
+              ? await waterfallService.deleteCommitted(id)
+              : await waterfallService.deleteDiscretionary(id);
+        invalidateTier(tier);
+        return result;
       } catch (err) {
         setHasSaveFailures(true);
         throw err;
@@ -190,9 +206,7 @@ function FullWaterfallPageBody() {
             onDeleteItem={makeDeleteItem("income")}
           />
 
-          <WaterfallConnector
-            text={`−  ${formatCurrency(committedTierTotal)}  committed`}
-          />
+          <WaterfallConnector text={`−  ${formatCurrency(committedTierTotal)}  committed`} />
 
           {/* Committed tier */}
           <WaterfallTierTable
@@ -208,9 +222,7 @@ function FullWaterfallPageBody() {
             onDeleteItem={makeDeleteItem("committed")}
           />
 
-          <WaterfallConnector
-            text={`−  ${formatCurrency(discretionaryTotal)}  discretionary`}
-          />
+          <WaterfallConnector text={`−  ${formatCurrency(discretionaryTotal)}  discretionary`} />
 
           {/* Discretionary tier */}
           <WaterfallTierTable

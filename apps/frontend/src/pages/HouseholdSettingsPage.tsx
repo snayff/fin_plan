@@ -3,6 +3,7 @@ import { useMemo, useRef, useState, useCallback } from "react";
 import { Navigate } from "react-router-dom";
 import { SettingsLeftPanel, type SettingsNavItem } from "@/components/settings/SettingsLeftPanel";
 import { TwoPanelLayout } from "@/components/layout/TwoPanelLayout";
+import { MobileUnsupportedNotice } from "@/components/common/MobileUnsupportedNotice";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import {
   SettingsRightPanel,
@@ -61,22 +62,21 @@ export default function HouseholdSettingsPage() {
   }, [role]);
 
   const [activeId, setActiveId] = useState<string>("details");
-  const [mobileOpen, setMobileOpen] = useState(false);
   const rightRef = useRef<SettingsRightPanelHandle | null>(null);
   const handleNavClick = useCallback((id: string) => {
     setActiveId(id);
-    setMobileOpen(true);
     rightRef.current?.scrollToSection(id);
   }, []);
 
   if (!householdId) return <Navigate to="/settings/profile" replace />;
+  // Household administration is desktop-only (design anchor 6).
+  if (isMobile) return <MobileUnsupportedNotice pageName="Household Settings" />;
 
   return (
     <div data-page="settings" className="relative h-full">
       <TwoPanelLayout
         label="Household settings"
         rightFill
-        selectedKey={isMobile && mobileOpen ? activeId : null}
         left={
           <SettingsLeftPanel
             title="Household"
@@ -92,7 +92,6 @@ export default function HouseholdSettingsPage() {
             title="Household"
             activeId={activeId}
             onActiveChange={setActiveId}
-            onMobileBack={isMobile ? () => setMobileOpen(false) : undefined}
           >
             <HouseholdDetailsSection />
             <HouseholdMembersSection />

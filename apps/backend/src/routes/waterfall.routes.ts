@@ -14,7 +14,6 @@ import {
   updateCommittedItemSchema,
   createDiscretionaryItemSchema,
   updateDiscretionaryItemSchema,
-  confirmBatchSchema,
   deleteAllWaterfallSchema,
   createPeriodSchema,
   updatePeriodSchema,
@@ -22,7 +21,6 @@ import {
   resetSubcategoriesSchema,
   createSubcategorySchema,
   idParamSchema,
-  waterfallHistoryParamsSchema,
   periodItemParamsSchema,
   waterfallTierParamSchema,
 } from "@finplan/shared";
@@ -31,8 +29,7 @@ const MUTATING_METHODS = ["POST", "PATCH", "DELETE"];
 
 /**
  * The five item routes (list, create, update, delete, confirm) for one waterfall
- * item kind. Yearly bills and savings allocations reuse the committed and
- * discretionary schemas and service operations; only the path and list differ.
+ * item kind.
  *
  * Create, update and confirm answer with the item as the list returns it (its
  * current amount, lifecycle state and periods), so each item kind has one
@@ -152,18 +149,6 @@ export async function waterfallRoutes(fastify: FastifyInstance) {
   });
 
   registerItemRoutes(fastify, itemOpts, {
-    path: "/yearly",
-    createSchema: createCommittedItemSchema,
-    updateSchema: updateCommittedItemSchema,
-    list: waterfallService.listYearly,
-    get: waterfallService.getCommitted,
-    create: waterfallService.createYearly,
-    update: waterfallService.updateYearly,
-    remove: waterfallService.deleteYearly,
-    confirm: waterfallService.confirmYearly,
-  });
-
-  registerItemRoutes(fastify, itemOpts, {
     path: "/discretionary",
     createSchema: createDiscretionaryItemSchema,
     updateSchema: updateDiscretionaryItemSchema,
@@ -175,32 +160,7 @@ export async function waterfallRoutes(fastify: FastifyInstance) {
     confirm: waterfallService.confirmDiscretionary,
   });
 
-  registerItemRoutes(fastify, itemOpts, {
-    path: "/savings",
-    createSchema: createDiscretionaryItemSchema,
-    updateSchema: updateDiscretionaryItemSchema,
-    list: waterfallService.listSavings,
-    get: waterfallService.getDiscretionary,
-    create: waterfallService.createSavings,
-    update: waterfallService.updateSavings,
-    remove: waterfallService.deleteSavings,
-    confirm: waterfallService.confirmSavings,
-  });
-
-  // ─── History ──────────────────────────────────────────────────────────────
-
-  fastify.get("/history/:type/:id", pre, async (req, reply) => {
-    const { type, id } = waterfallHistoryParamsSchema.parse(req.params);
-    return reply.send(await waterfallService.getHistory(req.householdId!, type, id));
-  });
-
-  // ─── Batch + rebuild ──────────────────────────────────────────────────────
-
-  fastify.post("/confirm-batch", preMutation, async (req, reply) => {
-    const data = confirmBatchSchema.parse(req.body);
-    await waterfallService.confirmBatch(req.householdId!, data, actorCtx(req));
-    return reply.status(204).send();
-  });
+  // ─── Rebuild ──────────────────────────────────────────────────────
 
   fastify.delete("/all", preMutation, async (req, reply) => {
     deleteAllWaterfallSchema.parse(req.body);

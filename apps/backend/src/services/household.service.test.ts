@@ -1179,7 +1179,6 @@ describe("householdService.delete", () => {
     );
     prismaMock.discretionaryItem.findMany.mockResolvedValue([]);
     prismaMock.snapshot.count.mockResolvedValue(0);
-    prismaMock.purchaseItem.count.mockResolvedValue(0);
     prismaMock.household.delete.mockResolvedValue({} as any);
     prismaMock.user.findMany.mockResolvedValue([]);
     prismaMock.auditLog.create.mockResolvedValue({} as any);
@@ -1304,7 +1303,6 @@ describe("householdService.delete", () => {
       idRows("dis", value("discretionary")) as never
     );
     prismaMock.snapshot.count.mockResolvedValue(value("snapshots") as never);
-    prismaMock.purchaseItem.count.mockResolvedValue(value("goals") as never);
   }
 
   it("writes a DELETE_HOUSEHOLD audit row with cascade counts and deletes the household", async () => {
@@ -1322,7 +1320,6 @@ describe("householdService.delete", () => {
       committed: 5,
       discretionary: 6,
       snapshots: 7,
-      goals: 8,
     });
     prismaMock.auditLog.create.mockResolvedValue({} as any);
     prismaMock.household.delete.mockResolvedValue({} as any);
@@ -1346,8 +1343,7 @@ describe("householdService.delete", () => {
               committed: 5,
               discretionary: 6,
               snapshots: 7,
-              goals: 8,
-            }),
+                    }),
           }),
         }),
       })

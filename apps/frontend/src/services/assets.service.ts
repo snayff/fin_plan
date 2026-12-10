@@ -25,7 +25,6 @@ import type {
 export type {
   AssetItem,
   AccountItem,
-  LinkedContributionItem,
   AssetsSummary,
 } from "@finplan/shared";
 

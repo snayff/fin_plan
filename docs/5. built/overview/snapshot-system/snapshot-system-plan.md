@@ -7,6 +7,8 @@ status: pending
 
 # Snapshot System — Implementation Plan
 
+> **Partly retired (#285).** The named-snapshot routes (list, view, create, rename, delete) and their UI have been removed. The automatic snapshots that feed the Overview trend lines remain, and existing named snapshots stay in the database and in exports. Future snapshot work is tracked in #93.
+
 > **For Claude:** Use `/execute-plan snapshot-system` to implement this plan task-by-task.
 
 > **Purpose:** An ordered, task-by-task build guide. Each task follows TDD red-green-commit and contains complete, ready-to-run code — no "implement X" placeholders. This is the input to `/execute-plan`. The spec defines _what_ to build; this plan defines _how_.

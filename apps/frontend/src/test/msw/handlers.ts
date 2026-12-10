@@ -33,10 +33,7 @@ export const handlers = [
   mockRoute("GET /api/waterfall/financial-summary", f.financialSummaryFixture),
   mockRoute("GET /api/waterfall/income", []),
   mockRoute("GET /api/waterfall/committed", []),
-  mockRoute("GET /api/waterfall/yearly", []),
   mockRoute("GET /api/waterfall/discretionary", []),
-  mockRoute("GET /api/waterfall/savings", []),
-  mockRoute("GET /api/waterfall/history/:type/:id", []),
   mockRoute("GET /api/waterfall/periods/:itemType/:itemId", []),
   mockRoute("GET /api/waterfall/subcategories/:tier/counts", {}),
   mockRoute("GET /api/waterfall/subcategories/:tier", ({ params }) =>
@@ -56,11 +53,7 @@ export const handlers = [
   mockRoute("GET /api/cashflow/linkable-accounts", []),
   mockRoute("GET /api/forecast", f.forecastFixture),
 
-  // Planner and gifts
-  mockRoute("GET /api/planner/purchases", []),
-  mockRoute("GET /api/planner/budget/:year", ({ params }) =>
-    f.yearBudgetFixture(Number(params.year))
-  ),
+  // Gifts
   mockRoute("GET /api/gifts/settings", f.giftSettingsFixture),
   mockRoute("GET /api/gifts/state", ({ request }) => f.giftStateFixture(yearOf(request))),
   mockRoute("GET /api/gifts/upcoming", f.giftUpcomingFixture),
@@ -69,9 +62,7 @@ export const handlers = [
   mockRoute("GET /api/gifts/config/events", []),
   mockRoute("GET /api/gifts/config/quick-add-matrix", f.giftQuickAddMatrixFixture),
 
-  // Snapshots, review, search and activity
-  mockRoute("GET /api/snapshots", []),
-  mockRoute("GET /api/review-session", null),
+  // Search and activity
   mockRoute("GET /api/search", { results: [] }),
   mockRoute("GET /api/audit-log", { entries: [], nextCursor: null }),
   mockRoute("GET /api/security-activity", { entries: [], nextCursor: null }),

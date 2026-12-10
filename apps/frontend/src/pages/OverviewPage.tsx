@@ -6,7 +6,6 @@ import {
   INCOME_TYPES,
   resolveOverviewView,
   encodeViewParam,
-  type ResolvedView,
 } from "./OverviewPage.resolver";
 import { SkeletonLoader } from "@/components/common/SkeletonLoader";
 import { PanelError } from "@/components/common/PanelError";
@@ -43,7 +42,9 @@ export default function OverviewPage() {
   const view = resolveOverviewView(rawView, summary);
   const isMobile = useIsMobile();
 
-  const selectView = useCallback((next: ResolvedView) => setView(encodeViewParam(next)), [setView]);
+  // Every item entry point (doughnut drill-down rows, the income-type and bill
+  // lists) opens the item by id; the resolver finds its tier in the summary.
+  const selectItem = useCallback((id: string) => setView(`item:${id}`), [setView]);
 
   // Build left panel content (below the header)
   const leftContent = isLoading ? (
@@ -62,7 +63,6 @@ export default function OverviewPage() {
               ? "aggregate:committed_bills"
               : null
       }
-      isSnapshot={false}
     />
   ) : (
     <OverviewEmptyState />
@@ -80,7 +80,11 @@ export default function OverviewPage() {
         {leftContent}
         {showInlineSummary && (
           <div className="mt-4 border-t border-foreground/10">
-            <FinancialSummaryPanel waterfallSummary={summary} isSnapshot={false} inline />
+            <FinancialSummaryPanel
+              waterfallSummary={summary}
+              onSelectItem={selectItem}
+              inline
+            />
           </div>
         )}
       </div>
@@ -98,7 +102,7 @@ export default function OverviewPage() {
         label={view.label}
         sources={group?.sources ?? []}
         total={group?.monthlyTotal}
-        onSelectSource={(item) => selectView({ type: "item", item })}
+        onSelectSource={(item) => selectItem(item.id)}
         onBack={clearView}
         selectedItemId={null}
       />
@@ -107,13 +111,18 @@ export default function OverviewPage() {
     right = (
       <CommittedBillsPanel
         bills={summary.committed.bills}
-        onSelectBill={(item) => selectView({ type: "item", item })}
+        onSelectBill={(item) => selectItem(item.id)}
         onBack={clearView}
         selectedItemId={null}
       />
     );
   } else {
-    right = <FinancialSummaryPanel waterfallSummary={summary} isSnapshot={false} />;
+    right = (
+      <FinancialSummaryPanel
+        waterfallSummary={summary}
+        onSelectItem={selectItem}
+      />
+    );
   }
 
   // selectedKey drives mobile push-nav: null = show left, non-null = show right

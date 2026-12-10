@@ -2,10 +2,10 @@
  * OverviewPage — realistic interaction (userEvent) + axe a11y coverage.
  *
  * OverviewPage.test.tsx exercises the error state; this file renders the happy
- * path from a real WaterfallSummary fixture, drives the item-detail *edit* flow
- * through real typing/clicking (asserting the confirm mutation fires with the
- * right item), and runs the serious/critical axe policy against both the
- * waterfall list view and the item-detail view — previously out of a11y scope.
+ * path from a real WaterfallSummary fixture, drives the item-detail "Still
+ * correct" action through real clicking (asserting the confirm mutation fires),
+ * and runs the serious/critical axe policy against both the waterfall list view
+ * and the item-detail view. ItemDetailPanel.test.tsx covers the panel itself.
  */
 import { describe, it, expect, mock } from "bun:test";
 import { screen, waitFor } from "@testing-library/react";
@@ -69,9 +69,27 @@ const summaryFixture: WaterfallSummary = {
   surplus: { amount: 1300, percentOfIncome: 43 },
 };
 
-const confirmItemMutate = mock((_args: unknown, opts?: { onSuccess?: () => void }) => {
+const confirmMutate = mock((_vars: unknown, opts?: { onSuccess?: () => void }) => {
   opts?.onSuccess?.();
 });
+const confirmCalls: Array<{ tier: string; id: string }> = [];
+
+const incomeRow = {
+  id: "income-1",
+  name: "Main Salary",
+  amount: 3000,
+  spendType: "monthly",
+  subcategoryId: "sub-salary",
+  notes: null,
+  dueDate: new Date(REVIEWED),
+  lastReviewedAt: new Date(REVIEWED),
+  createdAt: new Date(REVIEWED),
+  sortOrder: 0,
+  memberId: null,
+  periods: [
+    { id: "p-1", startDate: new Date(REVIEWED), endDate: null, amount: 3000, dueDate: null },
+  ],
+};
 
 mock.module("@/hooks/useWaterfall", () => ({
   useWaterfallSummary: () => ({
@@ -86,17 +104,26 @@ mock.module("@/hooks/useWaterfall", () => ({
     isError: false,
     refetch: () => {},
   }),
-  useItemHistory: () => ({ data: [], isLoading: false, isError: false, refetch: () => {} }),
-  useConfirmItem: () => ({ mutate: confirmItemMutate, isPending: false }),
-  useUpdateItem: () => ({ mutate: () => {}, isPending: false }),
+  useTierItems: () => ({
+    data: [incomeRow],
+    isLoading: false,
+    isError: false,
+    isSuccess: true,
+    status: "success",
+    refetch: () => {},
+  }),
+  useConfirmWaterfallItem: (tier: string, id: string) => ({
+    mutate: (vars: unknown, opts?: { onSuccess?: () => void }) => {
+      confirmCalls.push({ tier, id });
+      confirmMutate(vars, opts);
+    },
+    isPending: false,
+  }),
   useEndIncome: () => ({ mutate: () => {}, isPending: false }),
 }));
 
 mock.module("@/hooks/useSettings", () => ({
   useSettings: () => ({ data: { showPence: false } }),
-  useSnapshot: () => ({ data: undefined, isLoading: false, isError: false }),
-  useSnapshots: () => ({ data: [], isLoading: false, isError: false, refetch: () => {} }),
-  useCreateSnapshot: () => ({ mutate: () => {}, isPending: false }),
   getStalenessMonths: () => 12,
 }));
 
@@ -111,47 +138,21 @@ mock.module("@/hooks/useShortfall", () => ({
   }),
 }));
 
-mock.module("@/hooks/useNudge", () => ({
-  useSavingsNudge: () => null,
-}));
-
-describe("OverviewPage — item edit flow (userEvent)", () => {
-  it("confirms the item when the user edits an amount and saves", async () => {
+describe("OverviewPage — item detail (userEvent)", () => {
+  it("marks the deep-linked item still-correct via the 'Still correct' action", async () => {
     const user = userEvent.setup();
-    confirmItemMutate.mockClear();
+    confirmMutate.mockClear();
+    confirmCalls.length = 0;
     renderWithProviders(<OverviewPage />, { initialEntries: ["/?view=item:income-1"] });
 
     // The item-detail panel resolves from the deep-linked view param.
     await screen.findByRole("heading", { name: "Main Salary" });
-
-    await user.click(screen.getByRole("button", { name: /^edit$/i }));
-
-    const amountInput = await screen.findByLabelText(/new amount/i);
-    await user.clear(amountInput);
-    await user.type(amountInput, "3200");
-    await user.click(screen.getByRole("button", { name: /^save$/i }));
-
-    await waitFor(() => {
-      expect(confirmItemMutate).toHaveBeenCalledTimes(1);
-    });
-    // Amount edits are persisted via the period system, so Save confirms the
-    // reviewed item; assert the correct item id/type were sent.
-    const firstArg = confirmItemMutate.mock.calls[0]![0] as { id: string; type: string };
-    expect(firstArg.id).toBe("income-1");
-    expect(firstArg.type).toBe("income");
-  });
-
-  it("marks the item still-correct via the 'Still correct' action", async () => {
-    const user = userEvent.setup();
-    confirmItemMutate.mockClear();
-    renderWithProviders(<OverviewPage />, { initialEntries: ["/?view=item:income-1"] });
-
-    await screen.findByRole("heading", { name: "Main Salary" });
     await user.click(screen.getByRole("button", { name: /still correct/i }));
 
     await waitFor(() => {
-      expect(confirmItemMutate).toHaveBeenCalledTimes(1);
+      expect(confirmMutate).toHaveBeenCalledTimes(1);
     });
+    expect(confirmCalls).toEqual([{ tier: "income", id: "income-1" }]);
   });
 });
 

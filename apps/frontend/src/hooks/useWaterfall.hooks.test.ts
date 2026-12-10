@@ -96,22 +96,6 @@ describe("useWaterfall query hooks", () => {
     expect(svc.getFinancialSummary).toHaveBeenCalled();
   });
 
-  it("useItemHistory fetches history when an id is provided", async () => {
-    const { result } = renderHook(() => hooks.useItemHistory("income_source", "i1"), {
-      wrapper: makeWrapper(),
-    });
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(svc.getHistory).toHaveBeenCalledWith("income_source", "i1");
-  });
-
-  it("useItemHistory stays disabled with an empty id", () => {
-    const { result } = renderHook(() => hooks.useItemHistory("income_source", ""), {
-      wrapper: makeWrapper(),
-    });
-    expect(result.current.fetchStatus).toBe("idle");
-    expect(svc.getHistory).not.toHaveBeenCalled();
-  });
-
   it("useSubcategories fetches subcategories for a tier", async () => {
     const { result } = renderHook(() => hooks.useSubcategories("committed"), {
       wrapper: makeWrapper(),
@@ -157,15 +141,6 @@ async function runMutation(
 }
 
 describe("useWaterfall mutation hooks", () => {
-  it("useUpdateItem routes each item type to the matching service call", async () => {
-    const { result } = renderHook(() => hooks.useUpdateItem(), { wrapper: makeWrapper() });
-    await runMutation(result, { type: "income_source", id: "i1", data: { name: "x" } });
-    await runMutation(result, { type: "yearly_bill", id: "y1", data: { name: "x" } });
-    await runMutation(result, { type: "savings_allocation", id: "s1", data: { name: "x" } });
-    expect(svc.updateIncome).toHaveBeenCalledWith("i1", { name: "x" });
-    expect(svc.updateYearly).toHaveBeenCalledWith("y1", { name: "x" });
-    expect(svc.updateSavings).toHaveBeenCalledWith("s1", { name: "x" });
-  });
 
   it("useCreateItem maps income spendType to frequency and routes committed/discretionary", async () => {
     const inc = renderHook(() => hooks.useCreateItem("income"), { wrapper: makeWrapper() });

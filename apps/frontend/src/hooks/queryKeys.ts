@@ -20,22 +20,16 @@ import type {
   ForecastHorizon,
 } from "@finplan/shared";
 
-/** The per-type list routes the review wizard reads. */
-export type ReviewListType = "income" | "committed" | "yearly" | "discretionary" | "savings";
-
 export const queryKeys = {
   waterfall: {
     /** Root prefix for all waterfall keys. */
     all: ["waterfall"] as const,
     summary: ["waterfall", "summary"] as const,
     financialSummary: ["waterfall", "financial-summary"] as const,
-    history: (type: string, id: string) => ["waterfall", "history", type, id] as const,
     subcategories: (tier: string) => ["waterfall", "subcategories", tier] as const,
     tierItems: (tier: string) => ["waterfall", "tier-items", tier] as const,
     /** Prefix for every tier's item list. */
     tierItemsAll: ["waterfall", "tier-items"] as const,
-    /** Raw per-type lists read by the review wizard. */
-    reviewList: (type: ReviewListType) => ["waterfall", type] as const,
   },
 
   periods: {
@@ -97,15 +91,6 @@ export const queryKeys = {
     settings: ["gifts", "settings"] as const,
   },
 
-  planner: {
-    all: ["planner"] as const,
-    purchases: (year: number) => ["planner", "purchases", year] as const,
-    purchasesPrefix: ["planner", "purchases"] as const,
-    budget: (year: number) => ["planner", "budget", year] as const,
-  },
-
-  reviewSession: ["review-session"] as const,
-
   search: {
     all: ["search"] as const,
     results: (query: string) => ["search", query] as const,
@@ -113,8 +98,6 @@ export const queryKeys = {
 
   settings: {
     settings: ["settings"] as const,
-    snapshots: ["snapshots"] as const,
-    snapshot: (id: string) => ["snapshots", id] as const,
     household: (id: string) => ["household", id] as const,
     householdsList: ["households"] as const,
     auditLog: (filters: unknown) => ["audit-log", filters] as const,

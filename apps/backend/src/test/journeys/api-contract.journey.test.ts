@@ -15,9 +15,7 @@ import { authService } from "../../services/auth.service";
  */
 
 /** Routes this journey does not call, and why. */
-const NOT_CALLED: Record<string, string> = {
-  "POST /api/households/import/restore/:backupId": "undo-import route, due for removal",
-};
+const NOT_CALLED: Record<string, string> = {};
 
 // One journey of ~150 sequential requests against a real database, each step
 // using what the one before created. It takes about 5 s on an idle machine, the
@@ -84,7 +82,6 @@ describe("API contract journey", () => {
       ).accessToken;
       await call(owner, "GET /api/auth/me");
       await call(owner, "PATCH /api/auth/me", { body: { name: "Jane Q Smith" } });
-      await call(owner, "GET /api/auth/sessions");
 
       await call(owner, "GET /api/households");
       await call(owner, "PATCH /api/households/:id", {
@@ -210,21 +207,16 @@ describe("API contract journey", () => {
       await call(owner, "POST /api/waterfall/committed/:id/confirm", { params: { id: bill.id } });
 
       const yearly = json(
-        await call(owner, "POST /api/waterfall/yearly", {
+        await call(owner, "POST /api/waterfall/committed", {
           body: {
             name: "Insurance",
             amount: 600,
+            spendType: "yearly",
             subcategoryId: committedSubs[0].id,
             dueDate: `${year}-09-01`,
           },
         })
       );
-      await call(owner, "GET /api/waterfall/yearly");
-      await call(owner, "PATCH /api/waterfall/yearly/:id", {
-        params: { id: yearly.id },
-        body: { name: "Home insurance" },
-      });
-      await call(owner, "POST /api/waterfall/yearly/:id/confirm", { params: { id: yearly.id } });
 
       const disc = json(
         await call(owner, "POST /api/waterfall/discretionary", {
@@ -287,7 +279,7 @@ describe("API contract journey", () => {
       await call(owner, "GET /api/assets/summary");
 
       const savings = json(
-        await call(owner, "POST /api/waterfall/savings", {
+        await call(owner, "POST /api/waterfall/discretionary", {
           body: {
             name: "ISA saving",
             amount: 200,
@@ -296,21 +288,9 @@ describe("API contract journey", () => {
           },
         })
       );
-      await call(owner, "GET /api/waterfall/savings");
-      await call(owner, "PATCH /api/waterfall/savings/:id", {
-        params: { id: savings.id },
-        body: { amount: 250 },
-      });
-      await call(owner, "POST /api/waterfall/savings/:id/confirm", { params: { id: savings.id } });
 
       await call(owner, "GET /api/waterfall");
       await call(owner, "GET /api/waterfall/financial-summary");
-      await call(owner, "GET /api/waterfall/history/:type/:id", {
-        params: { type: "income_source", id: income.id },
-      });
-      await call(owner, "POST /api/waterfall/confirm-batch", {
-        body: { items: [{ type: "committed_item", id: bill.id }] },
-      });
       const periods = json<any[]>(
         await call(owner, "GET /api/waterfall/periods/:itemType/:itemId", {
           params: { itemType: "committed_item", itemId: bill.id },
@@ -373,24 +353,6 @@ describe("API contract journey", () => {
       await call(owner, "GET /api/forecast", { query: { horizonYears: 10 } });
       await call(owner, "GET /api/search", { query: { q: "Rent" } });
 
-      // ── Planner ───────────────────────────────────────────────────────────
-      const purchase = json(
-        await call(owner, "POST /api/planner/purchases", {
-          body: { name: "Sofa", estimatedCost: 800, priority: "medium" },
-        })
-      );
-      await call(owner, "GET /api/planner/purchases");
-      await call(owner, "PATCH /api/planner/purchases/:id", {
-        params: { id: purchase.id },
-        body: { comment: "Spring sale" },
-      });
-      await call(owner, "GET /api/planner/budget/:year", { params: { year } });
-      await call(owner, "PUT /api/planner/budget/:year", {
-        params: { year },
-        body: { purchaseBudget: 2000 },
-      });
-      await call(owner, "DELETE /api/planner/purchases/:id", { params: { id: purchase.id } });
-
       // ── Gifts ─────────────────────────────────────────────────────────────
       await call(owner, "GET /api/gifts/settings");
       await call(owner, "GET /api/gifts/state", { query: { year } });
@@ -435,24 +397,6 @@ describe("API contract journey", () => {
       await call(owner, "DELETE /api/gifts/events/:id", { params: { id: event.id } });
       await call(owner, "DELETE /api/gifts/people/:id", { params: { id: person.id } });
 
-      // ── Snapshots and review session ──────────────────────────────────────
-      const snapshot = json(
-        await call(owner, "POST /api/snapshots", { body: { name: "Start of year" } })
-      );
-      await call(owner, "GET /api/snapshots");
-      await call(owner, "GET /api/snapshots/:id", { params: { id: snapshot.id } });
-      await call(owner, "PATCH /api/snapshots/:id", {
-        params: { id: snapshot.id },
-        body: { name: "January" },
-      });
-      await call(owner, "DELETE /api/snapshots/:id", { params: { id: snapshot.id } });
-
-      await call(owner, "GET /api/review-session");
-      await call(owner, "POST /api/review-session");
-      await call(owner, "GET /api/review-session");
-      await call(owner, "PATCH /api/review-session", { body: { currentStep: 1 } });
-      await call(owner, "DELETE /api/review-session");
-
       // ── Audit and security activity ───────────────────────────────────────
       await call(owner, "GET /api/audit-log", { query: { limit: 5 } });
       await call(owner, "GET /api/security-activity", { query: { limit: 5 } });
@@ -460,9 +404,7 @@ describe("API contract journey", () => {
       // ── Export and import ─────────────────────────────────────────────────
       const exported = json(await call(owner, "GET /api/households/export"));
       await call(owner, "POST /api/households/validate-import", { body: exported });
-      // A new user imports the export as a household of their own. (The undo
-      // route, POST /api/households/import/restore/:backupId, is not exercised:
-      // it is due for removal.)
+      // A new user imports the export over the household they just made.
       const importer = new ApiTestClient(app);
       importer.accessToken = json(
         await call(importer, "POST /api/auth/register", {
@@ -471,14 +413,14 @@ describe("API contract journey", () => {
       ).accessToken;
       await call(importer, "POST /api/households", { body: { name: "Kim's household" } });
       await call(importer, "POST /api/households/import", {
-        query: { mode: "create_new" },
+        query: { mode: "overwrite" },
         body: exported,
       });
 
       // ── Deletes and exits ─────────────────────────────────────────────────
-      await call(owner, "DELETE /api/waterfall/savings/:id", { params: { id: savings.id } });
+      await call(owner, "DELETE /api/waterfall/discretionary/:id", { params: { id: savings.id } });
       await call(owner, "DELETE /api/waterfall/discretionary/:id", { params: { id: disc.id } });
-      await call(owner, "DELETE /api/waterfall/yearly/:id", { params: { id: yearly.id } });
+      await call(owner, "DELETE /api/waterfall/committed/:id", { params: { id: yearly.id } });
       await call(owner, "DELETE /api/waterfall/committed/:id", { params: { id: bill.id } });
       await call(owner, "DELETE /api/waterfall/income/:id", { params: { id: income.id } });
       await call(owner, "POST /api/waterfall/subcategories/reset", {
@@ -524,17 +466,12 @@ describe("API contract journey", () => {
         body: { token: reset!.token, newPassword: "ResetPassword789!" },
       });
 
-      const sessions = json(await call(third, "GET /api/auth/sessions")).sessions;
-      await call(third, "DELETE /api/auth/sessions/:familyId", {
-        params: { familyId: sessions[0].familyId },
-      });
       const third2 = new ApiTestClient(app);
       third2.accessToken = json(
         await call(third2, "POST /api/auth/login", {
           body: { email: "third@test.com", password: "SecurePass123!" },
         })
       ).accessToken;
-      await call(third2, "DELETE /api/auth/sessions");
       await call(third2, "POST /api/auth/logout", { body: {} });
 
       const uncalled = Object.keys(apiContract).filter((key) => !called.has(key));

@@ -13,11 +13,6 @@ function nextId() {
   return `00000000-0000-0000-0000-${String(counter).padStart(12, "0")}`;
 }
 
-/** Reset the counter between test suites if needed */
-export function resetFixtureCounter() {
-  counter = 0;
-}
-
 const CREATED = new Date("2025-01-01T00:00:00Z");
 
 export function buildUser(overrides: ModelFixture<"User"> = {}): FullModelFixture<"User"> {

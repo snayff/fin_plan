@@ -383,23 +383,6 @@ export const forecastService = {
 
 // ─── Exports for cashflow service / tests ────────────────────────────────────
 
-/**
- * Compound a starting balance forward by an arbitrary fractional number of years
- * using monthly compounding (no contributions).
- *
- * Retained for callers that only need pure growth; for disposal proceeds use
- * `computeDisposalProceeds` so growth AND contribution accrual stay consistent
- * between forecast and cashflow (#128).
- */
-export function compoundForwardYears(
-  initialBalance: number,
-  annualRate: number,
-  years: number
-): number {
-  if (years <= 0) return initialBalance;
-  return futureValueMonthly(initialBalance, 0, annualRate * 100, years);
-}
-
 const YEAR_MS = 365.25 * 24 * 60 * 60 * 1000;
 
 export interface DisposalProceedsInput {

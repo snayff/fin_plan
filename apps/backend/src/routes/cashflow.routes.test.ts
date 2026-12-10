@@ -44,12 +44,14 @@ mock.module("../lib/actor-ctx", () => ({
 mock.module("../services/audit.service.js", () => ({
   audited: async ({ mutation }: any) => mutation(prismaMock),
   auditEventTx: async (tx: any, entry: any) => tx.auditLog.create({ data: entry }),
+  auditEventsTx: async (tx: any, entries: any[]) => tx.auditLog.createMany({ data: entries }),
   computeDiff: () => [],
   actorFields: (ctx: object) => ctx,
 }));
 mock.module("../services/audit.service", () => ({
   audited: async ({ mutation }: any) => mutation(prismaMock),
   auditEventTx: async (tx: any, entry: any) => tx.auditLog.create({ data: entry }),
+  auditEventsTx: async (tx: any, entries: any[]) => tx.auditLog.createMany({ data: entries }),
   computeDiff: () => [],
   actorFields: (ctx: object) => ctx,
 }));

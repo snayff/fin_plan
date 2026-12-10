@@ -6,10 +6,8 @@ import {
   membershipResponseSchema,
   inviteDetailResponseSchema,
   errorResponseSchema,
-  messageResponseSchema,
   financialSummaryResponseSchema,
   isaAllowanceResponseSchema,
-  yearBudgetResponseSchema,
 } from "./responses";
 import { apiContract, noContent } from "./api-contract";
 
@@ -151,10 +149,6 @@ describe("other response schemas", () => {
     ).toThrow();
   });
 
-  it("messageResponseSchema rejects extra fields", () => {
-    expect(() => messageResponseSchema.parse({ message: "ok", code: 1 })).toThrow();
-  });
-
   it("the financial summary allows a null net worth and requires sparklines", () => {
     const current = {
       netWorth: null,
@@ -185,19 +179,6 @@ describe("other response schemas", () => {
     };
     expect(isaAllowanceResponseSchema.parse(summary)).toEqual(summary);
     expect(() => isaAllowanceResponseSchema.parse({ ...summary, taxYearStart: ISO })).toThrow();
-  });
-
-  it("an unsaved year budget has null id and timestamps", () => {
-    const transient = {
-      id: null,
-      householdId: "h1",
-      year: 2026,
-      purchaseBudget: 0,
-      giftBudget: 0,
-      createdAt: null,
-      updatedAt: null,
-    };
-    expect(yearBudgetResponseSchema.parse(transient)).toEqual(transient);
   });
 });
 

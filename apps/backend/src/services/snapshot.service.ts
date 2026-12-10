@@ -1,17 +1,9 @@
 import { prisma } from "../config/database.js";
-import {
-  NotFoundError,
-  ConflictError,
-  AuthorizationError,
-  isUniqueConstraintError,
-} from "../utils/errors.js";
 import { waterfallService } from "./waterfall.service.js";
 import { assetsService } from "./assets.service.js";
-import { audited } from "./audit.service.js";
-import type { ActorCtx } from "./audit.service.js";
-import { toGBP, AuditAction } from "@finplan/shared";
+import { toGBP } from "@finplan/shared";
 import { financialSummaryResponseSchema } from "@finplan/shared";
-import type { CreateSnapshotInput, RenameSnapshotInput, FinancialSummary } from "@finplan/shared";
+import type { FinancialSummary } from "@finplan/shared";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -119,93 +111,6 @@ function withLivePoint(series: Point[], value: number | null, today: string): Po
 // ─── Service ──────────────────────────────────────────────────────────────────
 
 export const snapshotService = {
-  async listSnapshots(householdId: string) {
-    return prisma.snapshot.findMany({
-      where: { householdId },
-      select: { id: true, name: true, isAuto: true, createdAt: true },
-      orderBy: { createdAt: "desc" },
-    });
-  },
-
-  async getSnapshot(householdId: string, id: string) {
-    const snapshot = await prisma.snapshot.findUnique({ where: { id } });
-    if (!snapshot || snapshot.householdId !== householdId) {
-      throw new NotFoundError("Snapshot not found");
-    }
-    return snapshot;
-  },
-
-  async createSnapshot(householdId: string, input: CreateSnapshotInput, ctx: ActorCtx) {
-    const content = await buildSnapshotContent(householdId);
-    try {
-      return await audited({
-        db: prisma,
-        ctx,
-        action: AuditAction.CREATE_SNAPSHOT,
-        resource: "snapshot",
-        resourceId: (after: { id: string }) => after.id,
-        beforeFetch: async () => null,
-        mutation: (tx) =>
-          tx.snapshot.create({
-            data: { householdId, name: input.name, isAuto: false, ...content },
-          }),
-      });
-    } catch (err: unknown) {
-      if (isUniqueConstraintError(err)) {
-        throw new ConflictError("A snapshot with that name already exists");
-      }
-      throw err;
-    }
-  },
-
-  async renameSnapshot(householdId: string, id: string, input: RenameSnapshotInput, ctx: ActorCtx) {
-    const snapshot = await prisma.snapshot.findUnique({ where: { id } });
-    if (!snapshot || snapshot.householdId !== householdId) {
-      throw new NotFoundError("Snapshot not found");
-    }
-    if (snapshot.isAuto) {
-      throw new AuthorizationError("Auto-snapshots cannot be renamed");
-    }
-    try {
-      return await audited({
-        db: prisma,
-        ctx,
-        action: AuditAction.UPDATE_SNAPSHOT,
-        resource: "snapshot",
-        resourceId: id,
-        beforeFetch: async (tx) =>
-          tx.snapshot.findUnique({ where: { id } }) as Promise<Record<string, unknown> | null>,
-        mutation: (tx) => tx.snapshot.update({ where: { id }, data: { name: input.name } }),
-      });
-    } catch (err: unknown) {
-      if (isUniqueConstraintError(err)) {
-        throw new ConflictError("A snapshot with that name already exists");
-      }
-      throw err;
-    }
-  },
-
-  async deleteSnapshot(householdId: string, id: string, ctx: ActorCtx) {
-    const snapshot = await prisma.snapshot.findUnique({ where: { id } });
-    if (!snapshot || snapshot.householdId !== householdId) {
-      throw new NotFoundError("Snapshot not found");
-    }
-    if (snapshot.isAuto) {
-      throw new AuthorizationError("Auto-snapshots cannot be deleted");
-    }
-    await audited({
-      db: prisma,
-      ctx,
-      action: AuditAction.DELETE_SNAPSHOT,
-      resource: "snapshot",
-      resourceId: id,
-      beforeFetch: async (tx) =>
-        tx.snapshot.findUnique({ where: { id } }) as Promise<Record<string, unknown> | null>,
-      mutation: (tx) => tx.snapshot.delete({ where: { id } }),
-      deletes: true,
-    });
-  },
-
   async ensureJan1Snapshot(householdId: string, now: Date = new Date()) {
     const dateKey = utcDateKey(now);
     if (!dateKey.endsWith("-01-01")) return;

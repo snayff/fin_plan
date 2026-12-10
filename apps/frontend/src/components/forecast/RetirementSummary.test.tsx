@@ -28,10 +28,4 @@ describe("RetirementSummary", () => {
     expect(screen.getByText("Bob")).toBeTruthy();
   });
 
-  it("shows empty state when no members", () => {
-    renderWithProviders(<RetirementSummary members={[]} horizonEndYear={2036} />, {
-      initialEntries: ["/forecast"],
-    });
-    expect(screen.getByText(/no household members found/i)).toBeTruthy();
-  });
 });

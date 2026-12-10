@@ -4,13 +4,10 @@ import type {
   RouteShorthandOptions,
   onRequestHookHandler,
 } from "fastify";
-import { authService } from "../services/auth.service";
 import { authFlowService } from "../services/auth-flow.service";
-import { auditEvent } from "../services/audit.service";
 import { userOnlyAuth } from "../middleware/auth.middleware";
 import { setRefreshTokenCookie, clearRefreshTokenCookie } from "../lib/refresh-cookie";
 import { replyWithSession } from "../lib/session-reply";
-import { NotFoundError } from "../utils/errors";
 import {
   changePasswordSchema,
   forgotPasswordSchema,
@@ -257,59 +254,5 @@ export async function authRoutes(fastify: FastifyInstance) {
     const body = resetPasswordSchema.parse(request.body);
     await authFlowService.resetPassword(body, requestContext(request));
     return reply.status(204).send();
-  });
-
-  /**
-   * GET /api/auth/sessions
-   * List active sessions for the current user
-   */
-  fastify.get("/sessions", { preHandler: userOnlyAuth }, async (request, reply) => {
-    const userId = request.user!.userId;
-    const sessions = await authService.getUserSessions(userId);
-    return reply.send({ sessions });
-  });
-
-  /**
-   * DELETE /api/auth/sessions/:familyId
-   * Revoke a specific session
-   */
-  fastify.delete("/sessions/:familyId", { preHandler: userOnlyAuth }, async (request, reply) => {
-    const userId = request.user!.userId;
-    const { familyId } = request.params as { familyId: string };
-
-    const revoked = await authService.revokeSession(familyId, userId);
-    if (!revoked) {
-      throw new NotFoundError("Session not found");
-    }
-
-    await auditEvent({
-      userId,
-      action: "SESSION_REVOKED",
-      resource: "session",
-      resourceId: familyId,
-      ...requestContext(request),
-    });
-
-    return reply.send({ message: "Session revoked" });
-  });
-
-  /**
-   * DELETE /api/auth/sessions
-   * Revoke all sessions (logout everywhere)
-   */
-  fastify.delete("/sessions", { preHandler: userOnlyAuth }, async (request, reply) => {
-    const userId = request.user!.userId;
-
-    await authService.revokeAllUserTokens(userId);
-
-    await auditEvent({
-      userId,
-      action: "ALL_SESSIONS_REVOKED",
-      resource: "session",
-      ...requestContext(request),
-    });
-
-    clearRefreshTokenCookie(reply);
-    return reply.send({ message: "All sessions revoked" });
   });
 }

@@ -204,33 +204,12 @@ function setupExportMocks() {
     },
   ]);
 
-  // Purchase items
-  prismaMock.purchaseItem.findMany.mockResolvedValue([
-    {
-      id: "pi-1",
-      householdId: HOUSEHOLD_ID,
-      yearAdded: 2026,
-      name: "New sofa",
-      estimatedCost: 1200,
-      priority: "medium",
-      scheduledThisYear: true,
-      fundingSources: ["savings"],
-      fundingAccountId: null,
-      status: "not_started",
-      reason: null,
-      comment: "For the living room",
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    },
-  ]);
-
   // Planner year budgets
   prismaMock.plannerYearBudget.findMany.mockResolvedValue([
     {
       id: "pyb-1",
       householdId: HOUSEHOLD_ID,
       year: 2026,
-      purchaseBudget: 5000,
       giftBudget: 1000,
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -317,9 +296,6 @@ function setupExportMocks() {
       createdAt: new Date(),
     },
   ]);
-
-  // Waterfall history — empty for this test
-  prismaMock.waterfallHistory.findMany.mockResolvedValue([]);
 }
 
 // ---------------------------------------------------------------------------
@@ -436,9 +412,6 @@ function setupImportMocks() {
   // Account balance create
   prismaMock.accountBalance.create.mockResolvedValue({ id: "new-acb-1" });
 
-  // Purchase item create
-  prismaMock.purchaseItem.create.mockResolvedValue({ id: "new-pi-1" });
-
   // Planner year budget create
   prismaMock.plannerYearBudget.create.mockResolvedValue({ id: "new-pyb-1" });
 
@@ -486,7 +459,6 @@ describe("export → import round-trip", () => {
     expect(envelope.discretionaryItems).toHaveLength(0);
     expect(envelope.assets).toHaveLength(1);
     expect(envelope.accounts).toHaveLength(1);
-    expect(envelope.purchaseItems).toHaveLength(1);
     expect(envelope.plannerYearBudgets).toHaveLength(1);
     expect(envelope.gifts.settings.mode).toBe("synced");
     expect(envelope.gifts.people).toHaveLength(1);
@@ -516,8 +488,7 @@ describe("export → import round-trip", () => {
       TEST_CTX
     );
 
-    expect(importResult.success).toBe(true);
-    expect(importResult.householdId).toBe(NEW_HOUSEHOLD_ID);
+    expect(importResult).toEqual({ householdId: NEW_HOUSEHOLD_ID });
 
     // ---------------------------------------------------------------
     // STEP 3: Verify the import called the right prisma methods
@@ -666,29 +637,12 @@ describe("export → import round-trip", () => {
       })
     );
 
-    // Purchase item created (fundingAccountId nulled out — not portable)
-    expect(rows(prismaMock.purchaseItem.createMany)).toHaveLength(1);
-    expect(rows(prismaMock.purchaseItem.createMany)).toContainEqual(
-      expect.objectContaining({
-        householdId: NEW_HOUSEHOLD_ID,
-        name: "New sofa",
-        estimatedCost: 1200,
-        priority: "medium",
-        scheduledThisYear: true,
-        fundingSources: ["savings"],
-        fundingAccountId: null,
-        status: "not_started",
-        comment: "For the living room",
-      })
-    );
-
     // Planner year budget created
     expect(rows(prismaMock.plannerYearBudget.createMany)).toHaveLength(1);
     expect(rows(prismaMock.plannerYearBudget.createMany)).toContainEqual(
       expect.objectContaining({
         householdId: NEW_HOUSEHOLD_ID,
         year: 2026,
-        purchaseBudget: 5000,
         giftBudget: 1000,
       })
     );

@@ -19,7 +19,8 @@ interface TierDoughnutProps {
   tierTotal: number;
   subcategories: SubcategoryTotal[];
   items: DrillItem[];
-  isSnapshot: boolean;
+  /** Opens an item's detail from its row in the drill-down legend. */
+  onSelectItem?: (id: string) => void;
 }
 
 const SIZE = 160;
@@ -36,7 +37,7 @@ export function TierDoughnut({
   tierTotal,
   subcategories,
   items,
-  isSnapshot,
+  onSelectItem,
 }: TierDoughnutProps) {
   const shouldReduce = useReducedMotion();
   const formatCurrency = useFormatCurrency();
@@ -101,6 +102,7 @@ export function TierDoughnut({
     const legendEntries = subItems.map((it, i) => ({
       colour: drillColours[i] ?? TIERS[tier].color,
       label: it.name,
+      onSelect: onSelectItem ? () => onSelectItem(it.id) : undefined,
     }));
 
     return (
@@ -167,10 +169,6 @@ export function TierDoughnut({
             const sub = sorted[i]!;
             const colour = colours[i] ?? TIERS[tier].color;
             const pathD = arc(d) ?? "";
-
-            if (isSnapshot) {
-              return <path key={sub.id} d={pathD} fill={colour} />;
-            }
 
             return (
               <motion.path

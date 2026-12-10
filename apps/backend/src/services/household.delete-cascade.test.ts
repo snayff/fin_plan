@@ -105,9 +105,6 @@ describe("householdService.delete — full data removal", () => {
       await prisma.itemAmountPeriod.create({
         data: { householdId, itemType, itemId, startDate: new Date("2026-01-01"), amount: 100 },
       });
-      await prisma.waterfallHistory.create({
-        data: { householdId, itemType, itemId, value: 100, recordedAt: new Date("2026-01-01") },
-      });
     }
 
     assetId = (await prisma.asset.create({ data: { householdId, name: "Car", type: "Vehicle" } }))
@@ -116,9 +113,6 @@ describe("householdService.delete — full data removal", () => {
       data: { assetId, value: 9000, date: new Date("2026-01-01") },
     });
 
-    await prisma.purchaseItem.create({
-      data: { householdId, yearAdded: 2026, name: "Laptop", estimatedCost: 1200 },
-    });
     await prisma.plannerYearBudget.create({ data: { householdId, year: 2026 } });
     await prisma.giftPlannerSettings.create({ data: { householdId } });
     const giftPerson = await prisma.giftPerson.create({
@@ -139,10 +133,6 @@ describe("householdService.delete — full data removal", () => {
     await prisma.giftRolloverDismissal.create({ data: { householdId, userId, year: 2026 } });
 
     await prisma.snapshot.create({ data: { householdId, name: "baseline", data: {} } });
-    await prisma.importBackup.create({
-      data: { householdId, data: {}, expiresAt: new Date(Date.now() + 60_000) },
-    });
-    await prisma.reviewSession.create({ data: { householdId } });
 
     // Control household — must be untouched by the deletion
     const control = await prisma.household.create({ data: { name: "Control HH" } });
@@ -187,7 +177,6 @@ describe("householdService.delete — full data removal", () => {
       prisma.discretionaryItem.count({ where: { householdId } }),
       prisma.asset.count({ where: { householdId } }),
       prisma.account.count({ where: { householdId } }),
-      prisma.purchaseItem.count({ where: { householdId } }),
       prisma.plannerYearBudget.count({ where: { householdId } }),
       prisma.giftPlannerSettings.count({ where: { householdId } }),
       prisma.giftPerson.count({ where: { householdId } }),
@@ -195,14 +184,11 @@ describe("householdService.delete — full data removal", () => {
       prisma.giftAllocation.count({ where: { householdId } }),
       prisma.giftRolloverDismissal.count({ where: { householdId } }),
       prisma.snapshot.count({ where: { householdId } }),
-      prisma.importBackup.count({ where: { householdId } }),
-      prisma.reviewSession.count({ where: { householdId } }),
     ]);
     expect(scopedCounts.every((c) => c === 0)).toBe(true);
 
     // Indirectly-scoped rows (no householdId column)
     expect(await prisma.itemAmountPeriod.count({ where: { itemId: { in: itemIds } } })).toBe(0);
-    expect(await prisma.waterfallHistory.count({ where: { itemId: { in: itemIds } } })).toBe(0);
     expect(await prisma.assetBalance.count({ where: { assetId } })).toBe(0);
     expect(await prisma.accountBalance.count({ where: { accountId } })).toBe(0);
   });

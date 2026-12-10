@@ -10,7 +10,6 @@ import * as discretionary from "./waterfall/discretionary.crud.js";
 import * as history from "./waterfall/history.js";
 import * as periods from "./waterfall/periods.js";
 
-export type { InitialPeriodInput } from "./waterfall/shared.js";
 
 export const waterfallService = {
   // ─── Summary ────────────────────────────────────────────────────────────────
@@ -32,14 +31,6 @@ export const waterfallService = {
   deleteCommitted: committed.deleteCommitted,
   confirmCommitted: committed.confirmCommitted,
 
-  // ─── Yearly items (CommittedItem with spendType=yearly) ─────────────────────
-  // One implementation per operation: yearly items are committed items.
-  listYearly: committed.listYearly,
-  createYearly: committed.createYearly,
-  updateYearly: committed.updateCommitted,
-  deleteYearly: committed.deleteCommitted,
-  confirmYearly: committed.confirmCommitted,
-
   // ─── Discretionary items ─────────────────────────────────────────────────────
   listDiscretionary: discretionary.listDiscretionary,
   getDiscretionary: discretionary.getDiscretionary,
@@ -48,20 +39,6 @@ export const waterfallService = {
   updateDiscretionary: discretionary.updateDiscretionary,
   deleteDiscretionary: discretionary.deleteDiscretionary,
   confirmDiscretionary: discretionary.confirmDiscretionary,
-
-  // ─── Savings (DiscretionaryItem in Savings subcategory) ─────────────────────
-  // One implementation per operation: savings allocations are discretionary items.
-  listSavings: discretionary.listSavings,
-  createSavings: discretionary.createDiscretionary,
-  updateSavings: discretionary.updateDiscretionary,
-  deleteSavings: discretionary.deleteDiscretionary,
-  confirmSavings: discretionary.confirmDiscretionary,
-
-  // ─── History ──────────────────────────────────────────────────────────────────
-  getHistory: history.getHistory,
-
-  // ─── Batch confirm ────────────────────────────────────────────────────────────
-  confirmBatch: history.confirmBatch,
 
   // ─── Delete all ───────────────────────────────────────────────────────────────
   deleteAll: history.deleteAll,

@@ -48,6 +48,10 @@ jobs:
       - name: Type Check
         run: bun run type-check
 
+      # Unused files, exports and dependencies (config: knip.json).
+      - name: Dead code (knip)
+        run: bun run knip
+
   # ─────────────────────────────────────────
   # Tests (PRs + branch pushes)
   # ─────────────────────────────────────────

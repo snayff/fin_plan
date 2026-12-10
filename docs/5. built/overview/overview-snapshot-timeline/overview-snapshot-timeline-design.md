@@ -1,5 +1,7 @@
 # Overview Snapshot Timeline — Approved Design
 
+> **Retired (#285).** The snapshot timeline was never mounted and has been removed, with the snapshot list/create/rename/delete routes. Snapshots themselves remain: the yearly automatic ones feed the Overview trend lines. Future snapshot work is tracked in #93. Kept for reference.
+
 **Date:** 2026-03-25
 **Feature:** overview-snapshot-timeline
 **Status:** Approved

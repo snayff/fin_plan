@@ -161,33 +161,4 @@ describe("authService session revocation helpers", () => {
     });
   });
 
-  it("revokeSession returns true when a session row was updated", async () => {
-    prismaMock.refreshToken.updateMany.mockResolvedValue({ count: 2 } as any);
-    expect(await authService.revokeSession("fam-9", "user-1")).toBe(true);
-  });
-
-  it("revokeSession returns false when nothing matched", async () => {
-    prismaMock.refreshToken.updateMany.mockResolvedValue({ count: 0 } as any);
-    expect(await authService.revokeSession("fam-9", "user-1")).toBe(false);
-  });
-});
-
-describe("authService.getUserSessions", () => {
-  it("returns the most recent token per family, deduplicated", async () => {
-    prismaMock.refreshToken.findMany.mockResolvedValue([
-      { id: "t1", familyId: "fam-a" },
-      { id: "t2", familyId: "fam-a" },
-      { id: "t3", familyId: "fam-b" },
-    ] as any);
-
-    const sessions = await authService.getUserSessions("user-1");
-
-    expect(sessions.map((s) => s.id)).toEqual(["t1", "t3"]);
-    expect(prismaMock.refreshToken.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({ userId: "user-1", isRevoked: false }),
-        orderBy: { createdAt: "desc" },
-      })
-    );
-  });
 });

@@ -30,11 +30,6 @@ const waterfallServiceMock = {
   ),
   deleteCommitted: mock(() => Promise.resolve()),
   confirmCommitted: mock(() => Promise.resolve(null)),
-  listYearly: mock(() => Promise.resolve([])),
-  createYearly: mock(() => Promise.resolve(null)),
-  updateYearly: mock(() => Promise.resolve(null)),
-  deleteYearly: mock(() => Promise.resolve()),
-  confirmYearly: mock(() => Promise.resolve(null)),
   listDiscretionary: mock(() => Promise.resolve([])),
   createDiscretionary: mock(() => Promise.resolve(null)),
   updateDiscretionary: mock((_householdId: string, _id: string, _data: unknown, _ctx?: unknown) =>
@@ -42,13 +37,6 @@ const waterfallServiceMock = {
   ),
   deleteDiscretionary: mock(() => Promise.resolve()),
   confirmDiscretionary: mock(() => Promise.resolve(null)),
-  listSavings: mock(() => Promise.resolve([])),
-  createSavings: mock(() => Promise.resolve(null)),
-  updateSavings: mock(() => Promise.resolve(null)),
-  deleteSavings: mock(() => Promise.resolve()),
-  confirmSavings: mock(() => Promise.resolve(null)),
-  getHistory: mock(() => Promise.resolve([])),
-  confirmBatch: mock(() => Promise.resolve()),
   deleteAll: mock((_householdId: string, _ctx: unknown) => Promise.resolve()),
   listItemPeriods: mock(() => Promise.resolve([])),
   createItemPeriod: mock(() => Promise.resolve({ id: "p1", amount: 0 })),
@@ -178,33 +166,11 @@ const mockCommittedBill = {
   updatedAt: new Date().toISOString(),
 };
 
-const mockYearlyBill = {
-  id: "ybill-1",
-  householdId: "hh-1",
-  name: "Car Insurance",
-  dueDate: new Date("2026-03-15"),
-  sortOrder: 0,
-  lastReviewedAt: new Date().toISOString(),
-  createdAt: new Date().toISOString(),
-  updatedAt: new Date().toISOString(),
-};
-
 const mockDiscretionaryCategory = {
   id: "disc-1",
   householdId: "hh-1",
   name: "Groceries",
   subcategoryId: "sub-food",
-  sortOrder: 0,
-  lastReviewedAt: new Date().toISOString(),
-  createdAt: new Date().toISOString(),
-  updatedAt: new Date().toISOString(),
-};
-
-const mockSavingsAllocation = {
-  id: "sav-1",
-  householdId: "hh-1",
-  name: "Emergency Fund",
-  subcategoryId: "sub-savings",
   sortOrder: 0,
   lastReviewedAt: new Date().toISOString(),
   createdAt: new Date().toISOString(),
@@ -233,31 +199,17 @@ beforeEach(() => {
   waterfallServiceMock.updateCommitted.mockResolvedValue(mockCommittedBill as any);
   waterfallServiceMock.deleteCommitted.mockResolvedValue(undefined);
   waterfallServiceMock.confirmCommitted.mockResolvedValue(mockCommittedBill as any);
-  waterfallServiceMock.listYearly.mockResolvedValue([mockYearlyBill] as any);
-  waterfallServiceMock.createYearly.mockResolvedValue(mockYearlyBill as any);
-  waterfallServiceMock.updateYearly.mockResolvedValue(mockYearlyBill as any);
-  waterfallServiceMock.deleteYearly.mockResolvedValue(undefined);
-  waterfallServiceMock.confirmYearly.mockResolvedValue(mockYearlyBill as any);
   waterfallServiceMock.listDiscretionary.mockResolvedValue([mockDiscretionaryCategory] as any);
   waterfallServiceMock.createDiscretionary.mockResolvedValue(mockDiscretionaryCategory as any);
   waterfallServiceMock.updateDiscretionary.mockResolvedValue(mockDiscretionaryCategory as any);
   waterfallServiceMock.deleteDiscretionary.mockResolvedValue(undefined);
   waterfallServiceMock.confirmDiscretionary.mockResolvedValue(mockDiscretionaryCategory as any);
-  waterfallServiceMock.listSavings.mockResolvedValue([mockSavingsAllocation] as any);
-  waterfallServiceMock.createSavings.mockResolvedValue(mockSavingsAllocation as any);
-  waterfallServiceMock.updateSavings.mockResolvedValue(mockSavingsAllocation as any);
-  waterfallServiceMock.deleteSavings.mockResolvedValue(undefined);
-  waterfallServiceMock.confirmSavings.mockResolvedValue(mockSavingsAllocation as any);
-  waterfallServiceMock.getHistory.mockResolvedValue([] as any);
   // Create, update and confirm answer with the item read back by id.
   const byId = (items: Array<{ id: string }>) => (_householdId: string, id: string) =>
     Promise.resolve(items.find((i) => i.id === id) ?? items[0]) as Promise<unknown>;
   waterfallServiceMock.getIncome.mockImplementation(byId([mockIncomeSource]));
-  waterfallServiceMock.getCommitted.mockImplementation(byId([mockCommittedBill, mockYearlyBill]));
-  waterfallServiceMock.getDiscretionary.mockImplementation(
-    byId([mockDiscretionaryCategory, mockSavingsAllocation])
-  );
-  waterfallServiceMock.confirmBatch.mockResolvedValue(undefined);
+  waterfallServiceMock.getCommitted.mockImplementation(byId([mockCommittedBill]));
+  waterfallServiceMock.getDiscretionary.mockImplementation(byId([mockDiscretionaryCategory]));
   waterfallServiceMock.deleteAll.mockResolvedValue(undefined);
 
   snapshotServiceMock.ensureJan1Snapshot.mockResolvedValue(undefined as any);
@@ -478,50 +430,6 @@ describe("POST /api/waterfall/committed", () => {
   });
 });
 
-// ─── Yearly Bills ─────────────────────────────────────────────────────────────
-
-describe("POST /api/waterfall/yearly", () => {
-  it("returns 401 without auth token", async () => {
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/waterfall/yearly",
-      payload: {
-        name: "Car Insurance",
-        amount: 600,
-        subcategoryId: "sub-1",
-        dueDate: "2026-03-15",
-      },
-    });
-    expect(res.statusCode).toBe(401);
-  });
-
-  it("returns 201 with created yearly bill", async () => {
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/waterfall/yearly",
-      headers: { authorization: "Bearer valid-token" },
-      payload: {
-        name: "Car Insurance",
-        amount: 600,
-        subcategoryId: "sub-1",
-        dueDate: "2026-03-15",
-      },
-    });
-    expect(res.statusCode).toBe(201);
-    expect(res.json().dueDate).toBe("2026-03-15T00:00:00.000Z");
-  });
-
-  it("returns 400 for missing subcategoryId", async () => {
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/waterfall/yearly",
-      headers: { authorization: "Bearer valid-token" },
-      payload: { name: "Car Insurance", amount: 600 },
-    });
-    expect(res.statusCode).toBe(400);
-  });
-});
-
 // ─── Discretionary ────────────────────────────────────────────────────────────
 
 describe("POST /api/waterfall/discretionary", () => {
@@ -551,83 +459,6 @@ describe("POST /api/waterfall/discretionary", () => {
       url: "/api/waterfall/discretionary",
       headers: { authorization: "Bearer valid-token" },
       payload: { name: "Groceries" },
-    });
-    expect(res.statusCode).toBe(400);
-  });
-});
-
-// ─── Savings Allocations ──────────────────────────────────────────────────────
-
-describe("POST /api/waterfall/savings", () => {
-  it("returns 401 without auth token", async () => {
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/waterfall/savings",
-      payload: { name: "Emergency Fund", amount: 200, subcategoryId: "sub-savings" },
-    });
-    expect(res.statusCode).toBe(401);
-  });
-
-  it("returns 201 with created savings allocation", async () => {
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/waterfall/savings",
-      headers: { authorization: "Bearer valid-token" },
-      payload: { name: "Emergency Fund", amount: 200, subcategoryId: "sub-savings" },
-    });
-    expect(res.statusCode).toBe(201);
-    expect(res.json().name).toBe("Emergency Fund");
-  });
-
-  it("returns 400 for missing amount", async () => {
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/waterfall/savings",
-      headers: { authorization: "Bearer valid-token" },
-      payload: { name: "Emergency Fund" },
-    });
-    expect(res.statusCode).toBe(400);
-  });
-});
-
-// ─── Confirm Batch ────────────────────────────────────────────────────────────
-
-describe("POST /api/waterfall/confirm-batch", () => {
-  it("returns 401 without auth token", async () => {
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/waterfall/confirm-batch",
-      payload: { items: [{ type: "income_source", id: "inc-1" }] },
-    });
-    expect(res.statusCode).toBe(401);
-  });
-
-  it("returns 204 with valid batch", async () => {
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/waterfall/confirm-batch",
-      headers: { authorization: "Bearer valid-token" },
-      payload: {
-        items: [
-          { type: "income_source", id: "inc-1" },
-          { type: "committed_bill", id: "bill-1" },
-          { type: "yearly_bill", id: "ybill-1" },
-          { type: "discretionary_category", id: "disc-1" },
-          { type: "savings_allocation", id: "sav-1" },
-        ],
-      },
-    });
-    expect(res.statusCode).toBe(204);
-  });
-
-  it("returns 400 for invalid item type", async () => {
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/waterfall/confirm-batch",
-      headers: { authorization: "Bearer valid-token" },
-      payload: {
-        items: [{ type: "unknown_type", id: "inc-1" }],
-      },
     });
     expect(res.statusCode).toBe(400);
   });
@@ -727,19 +558,6 @@ describe("GET /api/waterfall/subcategories/:tier", () => {
     expect(res.statusCode).toBe(201);
   });
 
-  it("POST /api/waterfall/yearly sends valid payload with subcategoryId and dueDate", async () => {
-    waterfallServiceMock.createYearly.mockResolvedValue({ id: "ci-2" } as any);
-
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/waterfall/yearly",
-      headers: { authorization: "Bearer test" },
-      payload: { name: "Insurance", amount: 600, subcategoryId: "sub-1", dueDate: "2026-03-15" },
-    });
-
-    expect(res.statusCode).toBe(201);
-  });
-
   it("POST /api/waterfall/discretionary sends amount (not monthlyBudget)", async () => {
     waterfallServiceMock.createDiscretionary.mockResolvedValue({ id: "di-1" } as any);
 
@@ -748,19 +566,6 @@ describe("GET /api/waterfall/subcategories/:tier", () => {
       url: "/api/waterfall/discretionary",
       headers: { authorization: "Bearer test" },
       payload: { name: "Groceries", amount: 400, subcategoryId: "sub-food" },
-    });
-
-    expect(res.statusCode).toBe(201);
-  });
-
-  it("POST /api/waterfall/savings sends amount (not monthlyAmount)", async () => {
-    waterfallServiceMock.createSavings.mockResolvedValue({ id: "di-2" } as any);
-
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/waterfall/savings",
-      headers: { authorization: "Bearer test" },
-      payload: { name: "Emergency Fund", amount: 200, subcategoryId: "sub-savings" },
     });
 
     expect(res.statusCode).toBe(201);
@@ -1047,16 +852,6 @@ describe("route param validation (#SEC-6)", () => {
   const oversized = "x".repeat(65); // exceeds ID_MAX (64) → idSchema rejects
   const auth = { authorization: "Bearer valid-token" };
 
-  it("GET /history/:type/:id returns 400 for a malformed id", async () => {
-    const res = await app.inject({
-      method: "GET",
-      url: `/api/waterfall/history/income/${oversized}`,
-      headers: auth,
-    });
-    expect(res.statusCode).toBe(400);
-    expect(waterfallServiceMock.getHistory).not.toHaveBeenCalled();
-  });
-
   it("GET /periods/:itemType/:itemId returns 400 for a malformed itemId", async () => {
     const res = await app.inject({
       method: "GET",
@@ -1065,20 +860,6 @@ describe("route param validation (#SEC-6)", () => {
     });
     expect(res.statusCode).toBe(400);
     expect(waterfallServiceMock.listItemPeriods).not.toHaveBeenCalled();
-  });
-
-  it("GET /history/:type/:id still accepts a well-formed id", async () => {
-    const res = await app.inject({
-      method: "GET",
-      url: "/api/waterfall/history/income/clh7x9a2b0000abcd1234efgh",
-      headers: auth,
-    });
-    expect(res.statusCode).toBe(200);
-    expect(waterfallServiceMock.getHistory).toHaveBeenCalledWith(
-      "hh-1",
-      "income",
-      "clh7x9a2b0000abcd1234efgh"
-    );
   });
 });
 

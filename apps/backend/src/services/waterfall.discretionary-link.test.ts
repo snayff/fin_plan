@@ -185,22 +185,7 @@ describe("waterfallService — linkedAccountId", () => {
     expect(found?.linkedAccount).toBeNull();
   });
 
-  it("createSavings accepts a link to an account in the same household", async () => {
-    const item = await waterfallService.createSavings(
-      householdId,
-      {
-        name: "ISA allocation",
-        amount: 100,
-        subcategoryId: savingsSubId,
-        spendType: "monthly",
-        linkedAccountId: savingsAccountId,
-      } as any,
-      ctx
-    );
-    expect((item as any).linkedAccountId).toBe(savingsAccountId);
-  });
-
-  it("createSavings rejects a link to an account in a different household", async () => {
+  it("createDiscretionary rejects a link to an account in a different household", async () => {
     const foreign = await createTestHousehold();
     const foreignAccount = await prisma.account.create({
       data: { householdId: foreign.id, name: "Foreign ISA", type: "Savings" },
@@ -208,7 +193,7 @@ describe("waterfallService — linkedAccountId", () => {
     try {
       let threw = false;
       try {
-        await waterfallService.createSavings(
+        await waterfallService.createDiscretionary(
           householdId,
           {
             name: "Bad link",
@@ -233,28 +218,7 @@ describe("waterfallService — linkedAccountId", () => {
     }
   });
 
-  it("createSavings rejects a link to a Current account", async () => {
-    let threw = false;
-    try {
-      await waterfallService.createSavings(
-        householdId,
-        {
-          name: "Bad type link",
-          amount: 100,
-          subcategoryId: savingsSubId,
-          spendType: "monthly",
-          linkedAccountId: currentAccountId,
-        } as any,
-        ctx
-      );
-    } catch (e: any) {
-      threw = true;
-      expect(e.message).toMatch(/Savings, StocksAndShares, or Pension/);
-    }
-    expect(threw).toBe(true);
-  });
-
-  it("updateSavings rejects a link to an account in a different household", async () => {
+  it("updateDiscretionary rejects a link to an account in a different household", async () => {
     const foreign = await createTestHousehold();
     const foreignAccount = await prisma.account.create({
       data: { householdId: foreign.id, name: "Foreign ISA", type: "Savings" },
@@ -265,7 +229,7 @@ describe("waterfallService — linkedAccountId", () => {
     try {
       let threw = false;
       try {
-        await waterfallService.updateSavings(
+        await waterfallService.updateDiscretionary(
           householdId,
           item.id,
           { linkedAccountId: foreignAccount.id } as any,
@@ -283,41 +247,17 @@ describe("waterfallService — linkedAccountId", () => {
     }
   });
 
-  it("updateSavings accepts a link to an account in the same household", async () => {
+  it("updateDiscretionary accepts a link to an account in the same household", async () => {
     const item = await prisma.discretionaryItem.create({
       data: { householdId, subcategoryId: savingsSubId, name: "Own allocation 2" },
     });
-    const updated = await waterfallService.updateSavings(
+    const updated = await waterfallService.updateDiscretionary(
       householdId,
       item.id,
       { linkedAccountId: savingsAccountId } as any,
       ctx
     );
     expect((updated as any).linkedAccountId).toBe(savingsAccountId);
-  });
-
-  it("updateSavings rejects linking on a planner-owned item", async () => {
-    const plannerItem = await prisma.discretionaryItem.create({
-      data: {
-        householdId,
-        subcategoryId: savingsSubId,
-        name: "Planner savings",
-        isPlannerOwned: true,
-      },
-    });
-    let threw = false;
-    try {
-      await waterfallService.updateSavings(
-        householdId,
-        plannerItem.id,
-        { linkedAccountId: savingsAccountId } as any,
-        ctx
-      );
-    } catch (e: any) {
-      threw = true;
-      expect(e.message).toMatch(/planner/i);
-    }
-    expect(threw).toBe(true);
   });
 
   it("updateDiscretionary rejects a cross-household link even when subcategoryId is supplied explicitly", async () => {

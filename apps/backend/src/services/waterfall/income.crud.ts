@@ -130,12 +130,9 @@ export async function deleteIncome(householdId: string, id: string, ctx: ActorCt
     beforeFetch: async (tx) =>
       tx.incomeSource.findUnique({ where: { id } }) as Promise<Record<string, unknown> | null>,
     mutation: async (tx) => {
-      // Periods and history reference items polymorphically (itemType/itemId)
-      // with no FK, so they must be removed explicitly or they orphan.
+      // Periods reference items polymorphically (itemType/itemId) with no FK,
+      // so they must be removed explicitly or they orphan.
       await tx.itemAmountPeriod.deleteMany({
-        where: { householdId, itemType: "income_source", itemId: id },
-      });
-      await tx.waterfallHistory.deleteMany({
         where: { householdId, itemType: "income_source", itemId: id },
       });
       await tx.incomeSource.delete({ where: { id } });

@@ -30,9 +30,6 @@ export const positiveMoneySchema = z.number().finite().positive().max(MONEY_MAX)
 /** Money amount that must be zero or greater. */
 export const nonNegativeMoneySchema = z.number().finite().min(0).max(MONEY_MAX);
 
-/** Money amount that may be negative (signed values, deltas). */
-export const signedMoneySchema = z.number().finite().min(-MONEY_MAX).max(MONEY_MAX);
-
 /** Integer sort-order field. */
 export const sortOrderSchema = z.number().int().min(0).max(SORT_ORDER_MAX);
 

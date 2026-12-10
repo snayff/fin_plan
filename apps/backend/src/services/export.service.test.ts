@@ -35,14 +35,12 @@ describe("exportService.exportHousehold", () => {
     prismaMock.discretionaryItem.findMany.mockResolvedValue([]);
     prismaMock.asset.findMany.mockResolvedValue([]);
     prismaMock.account.findMany.mockResolvedValue([]);
-    prismaMock.purchaseItem.findMany.mockResolvedValue([]);
     prismaMock.plannerYearBudget.findMany.mockResolvedValue([]);
     prismaMock.giftPlannerSettings.findUnique.mockResolvedValue(null);
     prismaMock.giftPerson.findMany.mockResolvedValue([]);
     prismaMock.giftEvent.findMany.mockResolvedValue([]);
     prismaMock.giftAllocation.findMany.mockResolvedValue([]);
     prismaMock.itemAmountPeriod.findMany.mockResolvedValue([]);
-    prismaMock.waterfallHistory.findMany.mockResolvedValue([]);
 
     const result = await exportService.buildExport("household-1", "user-1");
 
@@ -52,6 +50,8 @@ describe("exportService.exportHousehold", () => {
     expect(result.subcategories).toEqual([]);
     expect(result.incomeSources).toEqual([]);
     expect(result.exportedAt).toMatch(/T/);
+    // Amount history lives in the item periods; the old section is gone.
+    expect(result).not.toHaveProperty("waterfallHistory");
   });
 
   it("validates against householdExportSchema", async () => {
@@ -66,14 +66,12 @@ describe("exportService.exportHousehold", () => {
     prismaMock.discretionaryItem.findMany.mockResolvedValue([]);
     prismaMock.asset.findMany.mockResolvedValue([]);
     prismaMock.account.findMany.mockResolvedValue([]);
-    prismaMock.purchaseItem.findMany.mockResolvedValue([]);
     prismaMock.plannerYearBudget.findMany.mockResolvedValue([]);
     prismaMock.giftPlannerSettings.findUnique.mockResolvedValue(null);
     prismaMock.giftPerson.findMany.mockResolvedValue([]);
     prismaMock.giftEvent.findMany.mockResolvedValue([]);
     prismaMock.giftAllocation.findMany.mockResolvedValue([]);
     prismaMock.itemAmountPeriod.findMany.mockResolvedValue([]);
-    prismaMock.waterfallHistory.findMany.mockResolvedValue([]);
 
     const result = await exportService.buildExport("household-1", "user-1");
     const parsed = householdExportSchema.safeParse(result);
@@ -98,14 +96,12 @@ describe("exportService.exportHousehold", () => {
     prismaMock.discretionaryItem.findMany.mockResolvedValue([]);
     prismaMock.asset.findMany.mockResolvedValue([]);
     prismaMock.account.findMany.mockResolvedValue([]);
-    prismaMock.purchaseItem.findMany.mockResolvedValue([]);
     prismaMock.plannerYearBudget.findMany.mockResolvedValue([]);
     prismaMock.giftPlannerSettings.findUnique.mockResolvedValue(null);
     prismaMock.giftPerson.findMany.mockResolvedValue([]);
     prismaMock.giftEvent.findMany.mockResolvedValue([]);
     prismaMock.giftAllocation.findMany.mockResolvedValue([]);
     prismaMock.itemAmountPeriod.findMany.mockResolvedValue([]);
-    prismaMock.waterfallHistory.findMany.mockResolvedValue([]);
     prismaMock.auditLog.create.mockResolvedValue({});
 
     await exportService.exportHousehold("household-1", "user-1", ctx);
@@ -153,7 +149,6 @@ describe("exportService.exportHousehold", () => {
     prismaMock.discretionaryItem.findMany.mockResolvedValue([]);
     prismaMock.asset.findMany.mockResolvedValue([]);
     prismaMock.account.findMany.mockResolvedValue([]);
-    prismaMock.purchaseItem.findMany.mockResolvedValue([]);
     prismaMock.plannerYearBudget.findMany.mockResolvedValue([]);
     prismaMock.giftPlannerSettings.findUnique.mockResolvedValue(null);
     prismaMock.giftPerson.findMany.mockResolvedValue([]);
@@ -170,7 +165,6 @@ describe("exportService.exportHousehold", () => {
         createdAt: new Date(),
       },
     ]);
-    prismaMock.waterfallHistory.findMany.mockResolvedValue([]);
 
     const result = await exportService.buildExport("household-1", "user-1");
 

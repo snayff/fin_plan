@@ -182,7 +182,6 @@ describe("Export/Import Journey", () => {
     );
     expect(importRes.statusCode).toBe(200);
     const importResult = JSON.parse(importRes.body);
-    expect(importResult.success).toBe(true);
     expect(importResult.householdId).toBeString();
 
     // Switch the importer to the newly-created household and verify the data.
@@ -249,7 +248,6 @@ describe("Export/Import Journey", () => {
     );
     expect(importRes.statusCode).toBe(200);
     const result = JSON.parse(importRes.body);
-    expect(result.success).toBe(true);
     expect(result.householdId).toBe(householdId);
 
     // Same household, same data, and still exactly one owner member.
@@ -328,7 +326,6 @@ describe("Export/Import Journey", () => {
     envelope.committedItems = [];
     envelope.discretionaryItems = [];
     envelope.itemAmountPeriods = [];
-    envelope.waterfallHistory = [];
     envelope.assets = [];
     envelope.accounts = [];
 

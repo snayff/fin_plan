@@ -42,12 +42,6 @@ function stored(createdAt: string, totals: Partial<Record<Totals, number>> = {})
   };
 }
 
-const testCtx = {
-  householdId: "hh-1",
-  actorId: "user-1",
-  actorName: "Alice",
-};
-
 beforeEach(() => {
   resetPrismaMocks();
   mockGrandTotal = 0;
@@ -58,119 +52,6 @@ beforeEach(() => {
     discretionary: { total: 0 },
     surplus: { amount: 0 },
   };
-  prismaMock.auditLog.create.mockResolvedValue({} as any);
-});
-
-describe("snapshotService.listSnapshots", () => {
-  it("returns snapshots without full data field", async () => {
-    prismaMock.snapshot.findMany.mockResolvedValue([
-      { id: "s-1", name: "Test", isAuto: false, createdAt: new Date() },
-    ] as any);
-
-    const result = await snapshotService.listSnapshots("hh-1");
-
-    expect(prismaMock.snapshot.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        select: { id: true, name: true, isAuto: true, createdAt: true },
-      })
-    );
-    expect(result).toHaveLength(1);
-  });
-});
-
-describe("snapshotService.getSnapshot", () => {
-  it("throws NotFoundError when not found", async () => {
-    prismaMock.snapshot.findUnique.mockResolvedValue(null);
-
-    await expect(snapshotService.getSnapshot("hh-1", "s-1")).rejects.toThrow("Snapshot not found");
-  });
-
-  it("throws NotFoundError when owned by different household", async () => {
-    prismaMock.snapshot.findUnique.mockResolvedValue({
-      id: "s-1",
-      householdId: "hh-other",
-    } as any);
-
-    await expect(snapshotService.getSnapshot("hh-1", "s-1")).rejects.toThrow("Snapshot not found");
-  });
-});
-
-describe("snapshotService.createSnapshot", () => {
-  it("populates data from waterfallService and creates snapshot", async () => {
-    prismaMock.snapshot.create.mockResolvedValue({ id: "s-1", name: "My Snapshot" } as any);
-
-    await snapshotService.createSnapshot("hh-1", { name: "My Snapshot" }, testCtx);
-
-    expect(prismaMock.snapshot.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        householdId: "hh-1",
-        name: "My Snapshot",
-        isAuto: false,
-        data: expect.objectContaining({ incomeTotalMonthly: 0 }),
-      }),
-    });
-  });
-
-  it("stores the summary totals in their own columns, from the same figures as the payload", async () => {
-    mockSummary = {
-      incomeTotalMonthly: 4000,
-      income: { total: 4000 },
-      committed: { monthlyTotal: 1200, monthlyAvg12: 100 },
-      discretionary: { total: 500 },
-      surplus: { amount: 2200 },
-    };
-    mockGrandTotal = 50000;
-    prismaMock.snapshot.create.mockResolvedValue({ id: "s-1" } as any);
-
-    await snapshotService.createSnapshot("hh-1", { name: "Q1" }, testCtx);
-
-    expect(prismaMock.snapshot.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        income: 4000,
-        committed: 1300,
-        discretionary: 500,
-        surplus: 2200,
-        assetsTotal: 50000,
-        data: expect.objectContaining({ assetsTotal: 50000, surplus: { amount: 2200 } }),
-      }),
-    });
-  });
-
-  it("throws ConflictError on duplicate name (P2002)", async () => {
-    prismaMock.snapshot.create.mockRejectedValue({ code: "P2002" });
-
-    await expect(
-      snapshotService.createSnapshot("hh-1", { name: "Duplicate" }, testCtx)
-    ).rejects.toThrow("A snapshot with that name already exists");
-  });
-});
-
-describe("snapshotService.renameSnapshot", () => {
-  it("throws ConflictError on duplicate name (P2002)", async () => {
-    prismaMock.snapshot.findUnique.mockResolvedValue({
-      id: "s-1",
-      householdId: "hh-1",
-    } as any);
-    prismaMock.snapshot.update.mockRejectedValue({ code: "P2002" });
-
-    await expect(
-      snapshotService.renameSnapshot("hh-1", "s-1", { name: "Duplicate" }, testCtx)
-    ).rejects.toThrow("A snapshot with that name already exists");
-  });
-});
-
-describe("snapshotService.deleteSnapshot", () => {
-  it("deletes when ownership verified", async () => {
-    prismaMock.snapshot.findUnique.mockResolvedValue({
-      id: "s-1",
-      householdId: "hh-1",
-    } as any);
-    prismaMock.snapshot.delete.mockResolvedValue({} as any);
-
-    await snapshotService.deleteSnapshot("hh-1", "s-1", testCtx);
-
-    expect(prismaMock.snapshot.delete).toHaveBeenCalledWith({ where: { id: "s-1" } });
-  });
 });
 
 describe("snapshotService.ensureBaselineSnapshot", () => {
@@ -201,91 +82,34 @@ describe("snapshotService.ensureBaselineSnapshot", () => {
 
     expect(prismaMock.snapshot.createMany).not.toHaveBeenCalled();
   });
-});
 
-describe("snapshot audit logging", () => {
-  const ctx = {
-    householdId: "hh-1",
-    actorId: "user-1",
-    actorName: "Alice",
-  };
+  it("stores the summary totals in their own columns, from the same figures as the payload", async () => {
+    mockSummary = {
+      incomeTotalMonthly: 4000,
+      income: { total: 4000 },
+      committed: { monthlyTotal: 1200, monthlyAvg12: 100 },
+      discretionary: { total: 500 },
+      surplus: { amount: 2200 },
+    };
+    mockGrandTotal = 50000;
+    prismaMock.snapshot.count.mockResolvedValue(0);
+    prismaMock.snapshot.createMany.mockResolvedValue({ count: 1 });
 
-  beforeEach(() => {
-    prismaMock.auditLog.create.mockResolvedValue({} as any);
-  });
+    await snapshotService.ensureBaselineSnapshot("hh-1");
 
-  it("writes a CREATE_SNAPSHOT audit entry", async () => {
-    prismaMock.snapshot.create.mockResolvedValue({
-      id: "s-new",
-      name: "Q1",
-      isAuto: false,
-      householdId: "hh-1",
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      data: {},
-    } as any);
-
-    await snapshotService.createSnapshot("hh-1", { name: "Q1" }, ctx);
-
-    expect(prismaMock.auditLog.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          action: "CREATE_SNAPSHOT",
-          resource: "snapshot",
-          resourceId: "s-new",
-          actorId: "user-1",
+    expect(prismaMock.snapshot.createMany).toHaveBeenCalledWith({
+      skipDuplicates: true,
+      data: [
+        expect.objectContaining({
+          income: 4000,
+          committed: 1300,
+          discretionary: 500,
+          surplus: 2200,
+          assetsTotal: 50000,
+          data: expect.objectContaining({ assetsTotal: 50000, surplus: { amount: 2200 } }),
         }),
-      })
-    );
-  });
-
-  it("writes an UPDATE_SNAPSHOT audit entry on rename", async () => {
-    prismaMock.snapshot.findUnique.mockResolvedValueOnce({
-      id: "s-1",
-      householdId: "hh-1",
-      isAuto: false,
-      name: "Old",
-    } as any);
-    prismaMock.snapshot.update.mockResolvedValue({
-      id: "s-1",
-      householdId: "hh-1",
-      name: "New",
-      isAuto: false,
-    } as any);
-
-    await snapshotService.renameSnapshot("hh-1", "s-1", { name: "New" }, ctx);
-
-    expect(prismaMock.auditLog.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          action: "UPDATE_SNAPSHOT",
-          resource: "snapshot",
-          resourceId: "s-1",
-        }),
-      })
-    );
-  });
-
-  it("writes a DELETE_SNAPSHOT audit entry", async () => {
-    prismaMock.snapshot.findUnique.mockResolvedValueOnce({
-      id: "s-1",
-      householdId: "hh-1",
-      isAuto: false,
-      name: "Q1",
-    } as any);
-    prismaMock.snapshot.delete.mockResolvedValue({} as any);
-
-    await snapshotService.deleteSnapshot("hh-1", "s-1", ctx);
-
-    expect(prismaMock.auditLog.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          action: "DELETE_SNAPSHOT",
-          resource: "snapshot",
-          resourceId: "s-1",
-        }),
-      })
-    );
+      ],
+    });
   });
 });
 

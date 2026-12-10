@@ -78,7 +78,6 @@ Notes:
 - A create that the client treats as idempotent (upsert) returns **200**, not 201, because the row may already have existed.
 - 204 responses send **no body**. If a delete needs to return data (for example a cascade summary), it is a 200, not a 204.
 - Mutations with nothing to return (logout, password change, forgot and reset password, household switch and leave, member and invite removal, subcategory reset) are 204s.
-- The session-list routes (`GET`/`DELETE /api/auth/sessions`) still return `{ sessions }` and `{ message }`; they are due for removal.
 
 ### Server Plugins and Background Jobs
 
@@ -112,11 +111,13 @@ The Prisma schema (`apps/backend/prisma/schema.prisma`) holds these domains:
 
 - **Users and auth:** `User`, `RefreshToken`, `RevokedAccessToken`, `AuditLog`
 - **Households:** `Household`, `Member` (role `owner`, `admin` or `member`), `HouseholdInvite`, `HouseholdSettings`
-- **Waterfall:** `IncomeSource`, `CommittedItem`, `DiscretionaryItem`, `Subcategory`, and `ItemAmountPeriod` (dated amount periods for those items). `WaterfallHistory` holds per-item history rows, written only by import.
+- **Waterfall:** `IncomeSource`, `CommittedItem`, `DiscretionaryItem`, `Subcategory`, and `ItemAmountPeriod` (dated amount periods for those items, which are also each item's amount history).
 - **Assets and accounts:** `Asset` + `AssetBalance`, `Account` + `AccountBalance`
-- **Planner:** `PurchaseItem`, `PlannerYearBudget`
+- **Gift budgets:** `PlannerYearBudget` (the gift budget per year)
 - **Gifts:** `GiftPlannerSettings`, `GiftPerson`, `GiftEvent`, `GiftAllocation`, `GiftRolloverDismissal`
-- **History and backups:** `Snapshot` (the full payload, plus the five summary totals in their own columns for the Overview sparklines), `ImportBackup`, `ReviewSession`
+- **History:** `Snapshot` (the full payload, plus the five summary totals in their own columns for the Overview sparklines)
+
+Retired and awaiting a drop migration: `WaterfallHistory`, `PurchaseItem` (and `PlannerYearBudget.purchaseBudget`), `ReviewSession` and `ImportBackup`. They are still in the schema, but nothing reads or writes them.
 
 There are no transaction, category, budget, liability or goal models.
 
@@ -171,7 +172,7 @@ See [../patterns/form-validation.md](../patterns/form-validation.md). Forms chec
 
 `packages/shared` is the single source of truth for API contracts:
 
-- request schemas per domain in `src/schemas/*.schemas.ts` (auth, household, waterfall, assets, cashflow, forecast, gifts, planner, settings, snapshot, review-session, search, export-import, audit)
+- request schemas per domain in `src/schemas/*.schemas.ts` (auth, household, waterfall, assets, cashflow, forecast, gifts, settings, search, export-import, audit)
 - response schemas in `src/schemas/responses.ts`, which are strict allowlists of the fields a response may carry
 - schema-derived TypeScript types, exported for both apps. Update schemas are derived from the create schema's fields (`.omit()`, `.partial()`), never written out a second time
 - enums (`WaterfallTierEnum`, `HouseholdRoleEnum`, `assetTypeSchema` and so on) with their label maps and shared constants (length limits, `NEW_PASSWORD_MIN`, `SETTINGS_DEFAULTS`). Lists of values come from an enum's `.options`, not a literal array

@@ -8,7 +8,6 @@ import {
 } from "./waterfall.schemas";
 import { HouseholdRoleEnum } from "./household.schemas";
 import { accountTypeSchema, assetTypeSchema } from "./assets.schemas";
-import { PurchasePriorityEnum, PurchaseStatusEnum } from "./planner.schemas";
 import { GiftAllocationStatusEnum, GiftDateTypeEnum, GiftPlannerModeEnum } from "./gifts.schemas";
 import { MONEY_MAX, boundedDate } from "./common.schemas";
 
@@ -106,13 +105,6 @@ const exportItemAmountPeriodSchema = z.object({
   dueDate: z.string().max(40).nullable().optional(),
 });
 
-const exportWaterfallHistorySchema = z.object({
-  itemType: PeriodItemTypeEnum,
-  itemName: importName,
-  value: importMoney,
-  recordedAt: z.string().datetime(),
-});
-
 const exportAssetSchema = z.object({
   name: importName,
   type: assetTypeSchema,
@@ -146,22 +138,11 @@ const exportAccountSchema = z.object({
   ),
 });
 
-const exportPurchaseItemSchema = z.object({
-  yearAdded: importYear,
-  name: importName,
-  estimatedCost: importMoney,
-  priority: PurchasePriorityEnum,
-  scheduledThisYear: z.boolean(),
-  fundingSources: z.array(z.string().max(100)).max(50),
-  fundingAccountId: z.string().max(64).nullable().optional(),
-  status: PurchaseStatusEnum,
-  reason: importNotes.nullable().optional(),
-  comment: importNotes.nullable().optional(),
-});
-
+// A year's gift budget. Not strict: exports from before the purchases planner
+// was removed also carry `purchaseBudget`, which is stripped and ignored, and a
+// top-level `purchaseItems` list, which is stripped the same way.
 const exportPlannerYearBudgetSchema = z.object({
   year: importYear,
-  purchaseBudget: importMoney,
   giftBudget: importMoney,
 });
 
@@ -227,6 +208,9 @@ const exportSettingsSchema = z.object({
   showPence: z.boolean().optional(),
 });
 
+// Not strict: exports from before the item-history table was retired carry a
+// `waterfallHistory` section, which is stripped and ignored (amount history now
+// comes from itemAmountPeriods).
 export const householdExportSchema = z.object({
   schemaVersion: z.literal(CURRENT_SCHEMA_VERSION),
   exportedAt: z.string().datetime(),
@@ -238,10 +222,8 @@ export const householdExportSchema = z.object({
   committedItems: z.array(exportCommittedItemSchema),
   discretionaryItems: z.array(exportDiscretionaryItemSchema),
   itemAmountPeriods: z.array(exportItemAmountPeriodSchema),
-  waterfallHistory: z.array(exportWaterfallHistorySchema),
   assets: z.array(exportAssetSchema),
   accounts: z.array(exportAccountSchema),
-  purchaseItems: z.array(exportPurchaseItemSchema),
   plannerYearBudgets: z.array(exportPlannerYearBudgetSchema),
   gifts: exportGiftsSectionSchema,
 });
@@ -250,11 +232,7 @@ export const importOptionsSchema = z.object({
   mode: z.enum(["overwrite", "create_new"]),
 });
 
-export const importResultSchema = z.object({
-  success: z.boolean(),
-  householdId: z.string(),
-  backupId: z.string().optional(),
-});
+export const importResultSchema = z.object({ householdId: z.string() });
 
 export const CURRENT_EXPORT_SCHEMA_VERSION = CURRENT_SCHEMA_VERSION;
 

@@ -118,7 +118,7 @@ See `docs/2. design/design-system.md` for full details. Key invariants:
 
 Structural layout is in **Architecture** above. Domain rules:
 
-- **Contributions** flow from the Discretionary waterfall — never directly from account forms.
+- **Contributions** flow from the Discretionary waterfall — never directly from account forms. One exception: an ISA account form records the amount already paid in this tax year (`isaYearContribution`), a starting point for the allowance bar, not a recurring contribution.
 - **Household members always exist** (at minimum, the current user). Never branch on "empty household".
 - **`formatCurrency` requires the `showPence` setting** — verify the prop is threaded through to every sub-component that calls it.
 - **Money is rounded with `toGBP`** from `@finplan/shared`, once at a calculation's output (as cashflow and snapshots do) — don't add ad-hoc `Math.round`/`toFixed` rounding.

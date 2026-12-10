@@ -272,6 +272,27 @@ export async function auditEventTx(
   });
 }
 
+/**
+ * Write several audit rows inside an existing transaction in one insert, for a
+ * batch mutation that audits one row per changed record. Same rules as
+ * `auditEventTx`: every entry must name the row it describes.
+ */
+export async function auditEventsTx(
+  tx: Prisma.TransactionClient,
+  entries: TxAuditEntry[]
+): Promise<void> {
+  if (entries.length === 0) return;
+  for (const entry of entries) {
+    if (!entry.resourceId) throw new Error(`Audit ${entry.action}: resourceId is empty`);
+  }
+  await tx.auditLog.createMany({
+    data: entries.map(({ changes, ...rest }) => ({
+      ...rest,
+      ...(changes !== undefined ? { changes: changes as unknown as Prisma.InputJsonValue } : {}),
+    })),
+  });
+}
+
 export type AuditedParams<T> = {
   db: PrismaClient;
   /** Who acted, and in which household. Required: no mutation is audited anonymously. */

@@ -1,6 +1,5 @@
 import { useQuery, useMutation, useQueryClient, useInfiniteQuery } from "@tanstack/react-query";
 import { settingsService } from "@/services/settings.service";
-import { snapshotService } from "@/services/snapshot.service";
 import { householdService, type HouseholdDetails } from "@/services/household.service";
 import { useAuthStore } from "@/stores/authStore";
 import type {
@@ -56,52 +55,6 @@ export function useUpdateSettings() {
     meta: {
       errorMessage: "Failed to save settings",
       invalidates: settingsDependents,
-    },
-  });
-}
-
-export function useSnapshots() {
-  return useQuery({
-    queryKey: queryKeys.settings.snapshots,
-    queryFn: snapshotService.listSnapshots,
-  });
-}
-
-export function useSnapshot(id: string | null) {
-  return useQuery({
-    queryKey: queryKeys.settings.snapshot(id ?? ""),
-    queryFn: () => snapshotService.getSnapshot(id!),
-    enabled: !!id,
-  });
-}
-
-export function useCreateSnapshot() {
-  return useMutation({
-    mutationFn: (name: string) => snapshotService.createSnapshot({ name }),
-    meta: {
-      errorMessage: "Failed to create snapshot",
-      invalidates: [queryKeys.settings.snapshots],
-    },
-  });
-}
-
-export function useRenameSnapshot() {
-  return useMutation({
-    mutationFn: ({ id, name }: { id: string; name: string }) =>
-      snapshotService.renameSnapshot(id, { name }),
-    meta: {
-      errorMessage: "Failed to rename snapshot",
-      invalidates: [queryKeys.settings.snapshots],
-    },
-  });
-}
-
-export function useDeleteSnapshot() {
-  return useMutation({
-    mutationFn: (id: string) => snapshotService.deleteSnapshot(id),
-    meta: {
-      errorMessage: "Failed to delete snapshot",
-      invalidates: [queryKeys.settings.snapshots],
     },
   });
 }

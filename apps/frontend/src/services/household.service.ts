@@ -14,7 +14,6 @@ import type {
   MemberResponse,
   MemberWithUserResponse,
   MembershipResponse,
-  PendingInviteResponse,
   UpdateMemberInput,
 } from "@finplan/shared";
 import { apiClient } from "../lib/api";
@@ -24,7 +23,6 @@ import { apiClient } from "../lib/api";
 export type Household = HouseholdResponse;
 /** A member profile with its account, as the member lists return it. */
 export type Member = MemberWithUserResponse;
-export type HouseholdInvite = PendingInviteResponse;
 export type HouseholdDetails = HouseholdDetailResponse;
 export type Membership = MembershipResponse;
 export type InviteInfo = InviteDetailResponse;

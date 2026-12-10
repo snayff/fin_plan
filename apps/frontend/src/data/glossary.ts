@@ -287,11 +287,11 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
     id: "review",
     term: "Review",
     definition:
-      "A periodic prompt that walks you through confirming whether each item's recorded value is still correct. Completing a Review refreshes an item's staleness and optionally saves a snapshot of your waterfall at that point in time.",
+      "Confirming that an item's recorded value is still correct, with the Still correct button in its detail view. Reviewing an item refreshes its staleness.",
     tag: "finplan",
     relatedConceptIds: [],
-    relatedTermIds: ["staleness", "snapshot"],
-    appearsIn: ["Review Wizard", "Item rows"],
+    relatedTermIds: ["staleness"],
+    appearsIn: ["Item rows", "Right panel detail view"],
   },
   {
     id: "savings-waterfall-link",
@@ -317,21 +317,11 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
     id: "snapshot",
     term: "Snapshot",
     definition:
-      "A saved, read-only record of your waterfall at a specific point in time. Snapshots let you compare how your plan has changed over months or years.",
+      "A saved record of your waterfall's totals at a point in time. finplan saves one automatically at the start of each year, and the Overview trend lines are drawn from them.",
     tag: "finplan",
     relatedConceptIds: ["waterfall"],
     relatedTermIds: ["period"],
-    appearsIn: ["Overview timeline", "Snapshot banner"],
-  },
-  {
-    id: "snapshot-dot",
-    term: "Snapshot Dot (timeline navigator)",
-    definition:
-      "[snapshot name] — [date]. Click to view your waterfall as it was on this date (read-only).",
-    tag: "finplan",
-    relatedConceptIds: ["waterfall"],
-    relatedTermIds: ["snapshot"],
-    appearsIn: ["Timeline navigator above the Overview waterfall"],
+    appearsIn: ["Overview trend lines"],
   },
   {
     id: "gifts-spent",
@@ -350,7 +340,7 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
     tag: "finplan",
     relatedConceptIds: [],
     relatedTermIds: ["period"],
-    appearsIn: ["Item rows", "Review Wizard", "Right panel detail view"],
+    appearsIn: ["Item rows", "Right panel detail view"],
   },
   {
     id: "staleness-indicator",
@@ -370,7 +360,7 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
     tag: "finplan",
     relatedConceptIds: [],
     relatedTermIds: ["review", "staleness"],
-    appearsIn: ["Right panel detail view", "Review Wizard item card"],
+    appearsIn: ["Right panel detail view"],
   },
   {
     id: "subcategory",

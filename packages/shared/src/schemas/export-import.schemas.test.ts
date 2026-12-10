@@ -14,10 +14,8 @@ describe("householdExportSchema", () => {
       committedItems: [],
       discretionaryItems: [],
       itemAmountPeriods: [],
-      waterfallHistory: [],
       assets: [],
       accounts: [],
-      purchaseItems: [],
       plannerYearBudgets: [],
       gifts: {
         settings: { mode: "synced", syncedDiscretionaryItemId: null },
@@ -27,6 +25,40 @@ describe("householdExportSchema", () => {
       },
     });
     expect(result.success).toBe(true);
+  });
+
+  it("strips the waterfallHistory section older exports carry", () => {
+    const result = householdExportSchema.safeParse({
+      schemaVersion: 2,
+      exportedAt: new Date().toISOString(),
+      household: { name: "Test" },
+      settings: {},
+      members: [],
+      subcategories: [],
+      incomeSources: [],
+      committedItems: [],
+      discretionaryItems: [],
+      itemAmountPeriods: [],
+      waterfallHistory: [
+        {
+          itemType: "committed_item",
+          itemName: "Rent",
+          value: 900,
+          recordedAt: "2025-01-01T00:00:00.000Z",
+        },
+      ],
+      assets: [],
+      accounts: [],
+      plannerYearBudgets: [],
+      gifts: {
+        settings: { mode: "synced", syncedDiscretionaryItemId: null },
+        people: [],
+        events: [],
+        allocations: [],
+      },
+    });
+    expect(result.success).toBe(true);
+    expect(result.success && "waterfallHistory" in result.data).toBe(false);
   });
 
   it("rejects schemaVersion > 2", () => {
@@ -41,10 +73,8 @@ describe("householdExportSchema", () => {
       committedItems: [],
       discretionaryItems: [],
       itemAmountPeriods: [],
-      waterfallHistory: [],
       assets: [],
       accounts: [],
-      purchaseItems: [],
       plannerYearBudgets: [],
       gifts: {
         settings: { mode: "synced", syncedDiscretionaryItemId: null },
@@ -68,10 +98,8 @@ describe("householdExportSchema", () => {
       committedItems: [],
       discretionaryItems: [],
       itemAmountPeriods: [],
-      waterfallHistory: [],
       assets: [],
       accounts: [],
-      purchaseItems: [],
       plannerYearBudgets: [],
       gifts: {
         settings: { mode: "independent", syncedDiscretionaryItemId: null },

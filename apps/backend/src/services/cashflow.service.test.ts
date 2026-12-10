@@ -155,29 +155,29 @@ describe("cashflowService.updateAccountCashflowLink", () => {
 });
 
 describe("cashflowService.bulkUpdateLinkedAccounts", () => {
-  it("updates each account inside a transaction with per-account audit logs", async () => {
-    prismaMock.account.findMany.mockResolvedValue([
-      { id: "a1", householdId: "hh-1", type: "Current", isCashflowLinked: false },
-      { id: "a2", householdId: "hh-1", type: "Savings", isCashflowLinked: true },
-    ] as any);
+  it("updates the batch in a fixed number of writes, with one audit row per account", async () => {
+    prismaMock.account.findMany
+      // eligibility check
+      .mockResolvedValueOnce([
+        { id: "a1", householdId: "hh-1", type: "Current", isCashflowLinked: false },
+        { id: "a2", householdId: "hh-1", type: "Savings", isCashflowLinked: true },
+        { id: "a3", householdId: "hh-1", type: "Savings", isCashflowLinked: false },
+      ] as any)
+      // states before
+      .mockResolvedValueOnce([
+        { id: "a1", isCashflowLinked: false },
+        { id: "a2", isCashflowLinked: true },
+        { id: "a3", isCashflowLinked: false },
+      ] as any)
+      // rows after (any order)
+      .mockResolvedValueOnce([
+        { id: "a3", name: "Holiday Pot", type: "Savings", isCashflowLinked: true },
+        { id: "a2", name: "Emergency Pot", type: "Savings", isCashflowLinked: false },
+        { id: "a1", name: "Joint Current", type: "Current", isCashflowLinked: true },
+      ] as any);
     prismaMock.$transaction.mockImplementation(async (fn: any) => fn(prismaMock));
-    prismaMock.account.findUnique
-      .mockResolvedValueOnce({ isCashflowLinked: false } as any)
-      .mockResolvedValueOnce({ isCashflowLinked: true } as any);
-    prismaMock.account.update
-      .mockResolvedValueOnce({
-        id: "a1",
-        name: "Joint Current",
-        type: "Current",
-        isCashflowLinked: true,
-      } as any)
-      .mockResolvedValueOnce({
-        id: "a2",
-        name: "Emergency Pot",
-        type: "Savings",
-        isCashflowLinked: false,
-      } as any);
-    prismaMock.auditLog.create.mockResolvedValue({} as any);
+    prismaMock.account.updateMany.mockResolvedValue({ count: 1 } as any);
+    prismaMock.auditLog.createMany.mockResolvedValue({ count: 3 } as any);
 
     const result = await cashflowService.bulkUpdateLinkedAccounts(
       "hh-1",
@@ -185,16 +185,39 @@ describe("cashflowService.bulkUpdateLinkedAccounts", () => {
         updates: [
           { accountId: "a1", isCashflowLinked: true },
           { accountId: "a2", isCashflowLinked: false },
+          { accountId: "a3", isCashflowLinked: true },
         ],
       },
       fakeCtx
     );
 
-    expect(prismaMock.account.update).toHaveBeenCalledTimes(2);
-    expect(prismaMock.auditLog.create).toHaveBeenCalledTimes(2);
-    expect(result).toHaveLength(2);
-    expect(result[0]?.isCashflowLinked).toBe(true);
-    expect(result[1]?.isCashflowLinked).toBe(false);
+    expect(prismaMock.account.update).not.toHaveBeenCalled();
+    expect(prismaMock.account.updateMany).toHaveBeenCalledTimes(2);
+    expect(prismaMock.account.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ["a1", "a3"] }, householdId: "hh-1" },
+      data: { isCashflowLinked: true },
+    });
+    expect(prismaMock.account.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ["a2"] }, householdId: "hh-1" },
+      data: { isCashflowLinked: false },
+    });
+
+    expect(prismaMock.auditLog.createMany).toHaveBeenCalledTimes(1);
+    const audit = (prismaMock.auditLog.createMany.mock.calls[0]![0] as any).data as any[];
+    expect(audit.map((a) => a.resourceId)).toEqual(["a1", "a2", "a3"]);
+    expect(audit[0]).toMatchObject({
+      householdId: "hh-1",
+      action: "UPDATE_ACCOUNT_CASHFLOW_LINK",
+      resource: "account",
+      changes: [{ field: "isCashflowLinked", before: false, after: true }],
+    });
+
+    // Results follow the request order.
+    expect(result.map((r) => [r.id, r.isCashflowLinked])).toEqual([
+      ["a1", true],
+      ["a2", false],
+      ["a3", true],
+    ]);
   });
 
   it("rejects entire batch if any account is ineligible", async () => {

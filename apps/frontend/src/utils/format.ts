@@ -19,8 +19,6 @@ const withPence = new Intl.NumberFormat("en-GB", {
 export const formatCurrency = (n: number, showPence: boolean): string =>
   (showPence ? withPence : wholePounds).format(n);
 
-export const formatPct = (n: number): string => `${n.toFixed(2)}%`;
-
 /** A count with its noun, pluralised with "s": "1 item", "3 items". */
 export function countLabel(count: number, noun: string): string {
   return `${count} ${noun}${count !== 1 ? "s" : ""}`;
