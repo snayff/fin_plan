@@ -32,18 +32,15 @@ const ALL_TABLES = [
   "audit_logs",
   "refresh_tokens",
   "revoked_access_tokens",
-  // Planner — gifts
+  // Gifts and gift budgets
   "GiftAllocation",
   "GiftEvent",
   "GiftPerson",
   "GiftPlannerSettings",
   "GiftRolloverDismissal",
-  // Planner — purchases & budgets
-  "PurchaseItem",
   "PlannerYearBudget",
-  // Waterfall items & history
+  // Waterfall items & amount periods
   "item_amount_periods",
-  "WaterfallHistory",
   "DiscretionaryItem",
   "CommittedItem",
   "IncomeSource",
@@ -53,10 +50,8 @@ const ALL_TABLES = [
   "AssetBalance",
   "Account",
   "Asset",
-  // Snapshots & sessions
+  // Snapshots
   "Snapshot",
-  "import_backups",
-  "ReviewSession",
   // Household structure
   "HouseholdSettings",
   "household_invites",

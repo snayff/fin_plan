@@ -117,8 +117,6 @@ The Prisma schema (`apps/backend/prisma/schema.prisma`) holds these domains:
 - **Gifts:** `GiftPlannerSettings`, `GiftPerson`, `GiftEvent`, `GiftAllocation`, `GiftRolloverDismissal`
 - **History:** `Snapshot` (the full payload, plus the five summary totals in their own columns for the Overview sparklines)
 
-Retired and awaiting a drop migration: `WaterfallHistory`, `PurchaseItem` (and `PlannerYearBudget.purchaseBudget`), `ReviewSession` and `ImportBackup`. They are still in the schema, but nothing reads or writes them.
-
 There are no transaction, category, budget, liability or goal models.
 
 ### Sync
