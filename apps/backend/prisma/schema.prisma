@@ -39,12 +39,15 @@ model Household {
   auditLogs              AuditLog[]
   assets                 Asset[]
   accounts               Account[]
+  importBackups          ImportBackup[]
   itemAmountPeriods      ItemAmountPeriod[]
+  waterfallHistory       WaterfallHistory[]
   settings               HouseholdSettings?
   subcategories          Subcategory[]
   incomeSources          IncomeSource[]
   committedItems         CommittedItem[]
   discretionaryItems     DiscretionaryItem[]
+  purchaseItems          PurchaseItem[]
   plannerYearBudgets     PlannerYearBudget[]
   giftPlannerSettings    GiftPlannerSettings?
   giftPeople             GiftPerson[]
@@ -52,6 +55,7 @@ model Household {
   giftAllocations        GiftAllocation[]
   giftRolloverDismissals GiftRolloverDismissal[]
   snapshots              Snapshot[]
+  reviewSession          ReviewSession?
 
   @@map("households")
 }
@@ -322,6 +326,20 @@ enum WaterfallItemType {
   discretionary_item
 }
 
+model WaterfallHistory {
+  id          String            @id @default(cuid())
+  householdId String
+  itemType    WaterfallItemType
+  itemId      String
+  value       Float
+  recordedAt  DateTime
+  createdAt   DateTime          @default(now())
+  household   Household         @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  @@index([itemType, itemId, recordedAt])
+  @@index([householdId])
+}
+
 model ItemAmountPeriod {
   id          String            @id @default(cuid())
   householdId String
@@ -433,16 +451,51 @@ enum AccountType {
   Other
 }
 
-// ─── Gift budgets ─────────────────────────────────────────────────────────────
+// ─── Planner ──────────────────────────────────────────────────────────────────
+
+enum PurchasePriority {
+  lowest
+  low
+  medium
+  high
+}
+
+enum PurchaseStatus {
+  not_started
+  in_progress
+  done
+}
+
+model PurchaseItem {
+  id                String           @id @default(cuid())
+  householdId       String
+  yearAdded         Int
+  name              String
+  estimatedCost     Float
+  priority          PurchasePriority @default(low)
+  scheduledThisYear Boolean          @default(false)
+  fundingSources    String[]
+  fundingAccountId  String?
+  status            PurchaseStatus   @default(not_started)
+  reason            String?
+  comment           String?
+  addedAt           DateTime         @default(now())
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  household         Household        @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  @@index([householdId])
+}
 
 model PlannerYearBudget {
-  id          String    @id @default(cuid())
-  householdId String
-  year        Int
-  giftBudget  Float     @default(0)
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
-  household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  id             String    @id @default(cuid())
+  householdId    String
+  year           Int
+  purchaseBudget Float     @default(0)
+  giftBudget     Float     @default(0)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  household      Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
 
   @@unique([householdId, year])
 }
@@ -562,4 +615,31 @@ model Snapshot {
 
   @@unique([householdId, name])
   @@index([householdId, isAuto, createdAt])
+}
+
+model ImportBackup {
+  id          String   @id @default(cuid())
+  householdId String
+  data        Json
+  createdAt   DateTime @default(now())
+  expiresAt   DateTime
+
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  @@index([householdId])
+  @@index([expiresAt])
+  @@map("import_backups")
+}
+
+// ─── Wizard Sessions ──────────────────────────────────────────────────────────
+
+model ReviewSession {
+  id             String    @id @default(cuid())
+  householdId    String    @unique
+  currentStep    Int       @default(0)
+  confirmedItems Json      @default("{}")
+  updatedItems   Json      @default("{}")
+  startedAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  household      Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
 }
