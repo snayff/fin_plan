@@ -117,7 +117,7 @@ export function ConfigModePanel({
                   className="w-full cursor-pointer px-6 py-3 text-left text-sm text-foreground hover:bg-foreground/5"
                 >
                   <div>{row.label}</div>
-                  <div className="text-[11px] text-text-tertiary">{row.description}</div>
+                  <div className="text-2xs text-text-tertiary">{row.description}</div>
                 </button>
               </li>
             ))}

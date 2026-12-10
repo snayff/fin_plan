@@ -21,7 +21,7 @@ export default function OverviewEmptyState() {
             </span>
             <span className="font-numeric text-xs text-text-tertiary">£—</span>
             {i < GHOSTED_TIERS.length - 1 && (
-              <span className="text-[10px] text-text-tertiary opacity-60">↓</span>
+              <span className="text-3xs text-text-tertiary opacity-60">↓</span>
             )}
           </div>
         ))}

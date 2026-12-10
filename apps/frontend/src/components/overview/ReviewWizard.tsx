@@ -94,7 +94,7 @@ function ItemCard({
           {stale && <p className="text-xs text-attention">Stale</p>}
         </div>
         {isResolved ? (
-          <span className="text-xs text-green-600 font-medium">✓ Done</span>
+          <span className="text-xs text-success font-medium">✓ Done</span>
         ) : (
           <div className="flex gap-2">
             {!editing && (

@@ -53,7 +53,7 @@ export function GiftPersonList({ people, onSelect }: Props) {
                 <div className="flex items-center gap-2">
                   <span className="text-sm text-foreground">{p.name}</span>
                   {p.isHouseholdMember && (
-                    <span className="rounded bg-foreground/10 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-foreground/50">
+                    <span className="rounded bg-foreground/10 px-1.5 py-0.5 text-3xs uppercase tracking-wide text-foreground/50">
                       Household
                     </span>
                   )}
@@ -65,7 +65,7 @@ export function GiftPersonList({ people, onSelect }: Props) {
                     />
                   )}
                 </div>
-                <div className="mt-1 flex gap-3 text-[11px]">
+                <div className="mt-1 flex gap-3 text-2xs">
                   <span className="text-text-tertiary">{p.plannedCount} planned</span>
                   <span className="text-foreground/65">{p.boughtCount} bought</span>
                 </div>
@@ -74,7 +74,7 @@ export function GiftPersonList({ people, onSelect }: Props) {
                 <div className="font-mono text-sm tabular-nums text-foreground">
                   {formatCurrency(p.plannedTotal)}
                 </div>
-                <div className="font-mono text-[11px] tabular-nums text-text-tertiary">
+                <div className="font-mono text-2xs tabular-nums text-text-tertiary">
                   {formatCurrency(p.spentTotal)} spent
                 </div>
               </div>

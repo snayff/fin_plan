@@ -107,7 +107,7 @@ export function LinkedAccountsPopover({ onClose }: LinkedAccountsPopoverProps) {
                   <span className="font-numeric text-xs text-text-secondary shrink-0 w-16 text-right">
                     {formatCurrency(a.latestBalance ?? 0)}
                   </span>
-                  <span className="text-[10px] text-text-tertiary shrink-0 w-12 text-right">
+                  <span className="text-3xs text-text-tertiary shrink-0 w-12 text-right">
                     {a.latestBalanceDate ? format(new Date(a.latestBalanceDate), "d MMM") : ""}
                   </span>
                 </label>

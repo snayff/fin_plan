@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { type SpendType } from "./formatAmount";
 import { isStale, monthsElapsed, formatMonthYear } from "@/utils/dates";
 import ValueSparkline from "./ValueSparkline";
-import type { TierConfig } from "./tierConfig";
+import type { TierConfig } from "@/config/tiers";
 
 interface ItemPeriod {
   id: string;
@@ -50,7 +50,7 @@ export default function ItemAccordion({
       className={[
         "border-t border-foreground/5 bg-foreground/[0.02] py-2.5 pr-4",
         `border-l-2 ${config.borderClass}`,
-        "pl-[30px]",
+        "pl-indent",
       ].join(" ")}
     >
       <div className="flex items-start gap-3">
@@ -71,7 +71,7 @@ export default function ItemAccordion({
             <div>
               <span className="block label-chart">Last Reviewed</span>
               <span className="flex items-center gap-1.5 text-xs text-attention">
-                <span className="h-[5px] w-[5px] rounded-full bg-attention shrink-0" aria-hidden />
+                <span className="size-dot rounded-full bg-attention shrink-0" aria-hidden />
                 {formatMonthYear(item.lastReviewedAt)} · {monthsAgo} months ago
               </span>
             </div>

@@ -260,7 +260,7 @@ export function QuickAddPanel({ year, readOnly, onDirtyChange }: Props) {
       {/* Header */}
       <div className="px-4 py-3 border-b border-foreground/5">
         <h2 className="font-heading text-base font-bold text-foreground">Quick Add</h2>
-        <p className="mt-0.5 text-[11px] text-text-tertiary">
+        <p className="mt-0.5 text-2xs text-text-tertiary">
           {people.length} people · {events.length} events
         </p>
       </div>
@@ -285,7 +285,7 @@ export function QuickAddPanel({ year, readOnly, onDirtyChange }: Props) {
 
             {/* Add person form */}
             {addForm === "person" && (
-              <div className="border-t border-foreground/5 bg-foreground/[0.02] py-3 pr-4 flex flex-col gap-3 border-l-2 border-tier-discretionary pl-[30px]">
+              <div className="border-t border-foreground/5 bg-foreground/[0.02] py-3 pr-4 flex flex-col gap-3 border-l-2 border-tier-discretionary pl-indent">
                 <div className="flex flex-col gap-1">
                   <span className={labelClass}>
                     Name <span className="text-text-tertiary">*</span>
@@ -310,7 +310,7 @@ export function QuickAddPanel({ year, readOnly, onDirtyChange }: Props) {
                     ].join(" ")}
                   />
                   {personNameError && (
-                    <p className="text-[11px] text-attention">{personNameError}</p>
+                    <p className="text-2xs text-attention">{personNameError}</p>
                   )}
                 </div>
                 <div className="flex items-center gap-2">
@@ -336,7 +336,7 @@ export function QuickAddPanel({ year, readOnly, onDirtyChange }: Props) {
 
             {/* Add event form */}
             {addForm === "event" && (
-              <div className="border-t border-foreground/5 bg-foreground/[0.02] py-3 pr-4 flex flex-col gap-3 border-l-2 border-tier-discretionary pl-[30px]">
+              <div className="border-t border-foreground/5 bg-foreground/[0.02] py-3 pr-4 flex flex-col gap-3 border-l-2 border-tier-discretionary pl-indent">
                 <div className="grid grid-cols-2 gap-3">
                   <div className="col-span-2 flex flex-col gap-1">
                     <span className={labelClass}>
@@ -468,10 +468,10 @@ export function QuickAddPanel({ year, readOnly, onDirtyChange }: Props) {
               <tbody>
                 {people.map((p) => (
                   <tr key={p.id} className="group hover:bg-foreground/[0.02]">
-                    <td className="sticky left-0 z-10 bg-inherit px-4 py-0 text-[13px] font-medium text-foreground whitespace-nowrap border-b border-foreground/5">
+                    <td className="sticky left-0 z-10 bg-inherit px-4 py-0 text-ui font-medium text-foreground whitespace-nowrap border-b border-foreground/5">
                       {p.name}
                       {p.memberId && (
-                        <span className="ml-1.5 inline-block rounded bg-violet-500/12 px-1.5 py-px text-[9px] uppercase tracking-wider text-violet-400">
+                        <span className="ml-1.5 inline-block rounded bg-page-accent/12 px-1.5 py-px text-4xs uppercase tracking-wider text-page-accent">
                           Household
                         </span>
                       )}
@@ -491,7 +491,7 @@ export function QuickAddPanel({ year, readOnly, onDirtyChange }: Props) {
                           placeholder="—"
                           value={cells[`${p.id}-${e.id}`] ?? ""}
                           onChange={(ev) => set(p.id, e.id, ev.target.value)}
-                          className="w-full min-w-[64px] bg-transparent px-2.5 py-3 text-right font-mono text-xs tabular-nums text-foreground/70 placeholder:text-foreground/20 focus:bg-violet-500/8 focus:text-foreground focus:outline-none"
+                          className="w-full min-w-[64px] bg-transparent px-2.5 py-3 text-right font-mono text-xs tabular-nums text-foreground/70 placeholder:text-foreground/20 focus:bg-page-accent/8 focus:text-foreground focus:outline-none"
                         />
                       </td>
                     ))}
@@ -529,7 +529,7 @@ export function QuickAddPanel({ year, readOnly, onDirtyChange }: Props) {
             <div className="flex flex-col gap-0.5">
               <span className="label-chart">Budget</span>
               <div className="flex items-center gap-0.5">
-                <span className="font-mono text-[15px] font-semibold tabular-nums text-text-tertiary">
+                <span className="font-mono text-ui-lg font-semibold tabular-nums text-text-tertiary">
                   £
                 </span>
                 <input
@@ -544,19 +544,19 @@ export function QuickAddPanel({ year, readOnly, onDirtyChange }: Props) {
                   onKeyDown={(e) => {
                     if (e.key === "Enter") saveBudget();
                   }}
-                  className="w-24 bg-transparent font-mono text-[15px] font-semibold tabular-nums text-foreground border-b border-foreground/20 focus:border-page-accent/60 focus:outline-none py-0"
+                  className="w-24 bg-transparent font-mono text-ui-lg font-semibold tabular-nums text-foreground border-b border-foreground/20 focus:border-page-accent/60 focus:outline-none py-0"
                 />
               </div>
             </div>
             <div className="flex flex-col gap-0.5">
               <span className="label-chart">Currently allocated</span>
-              <span className="font-mono text-[15px] font-semibold tabular-nums text-foreground">
+              <span className="font-mono text-ui-lg font-semibold tabular-nums text-foreground">
                 {formatCurrency(allocated)}
               </span>
             </div>
             <div className="flex flex-col gap-0.5">
               <span className="label-chart">Remaining</span>
-              <span className="font-mono text-[15px] font-semibold tabular-nums text-foreground">
+              <span className="font-mono text-ui-lg font-semibold tabular-nums text-foreground">
                 {formatCurrency(remaining)}
               </span>
             </div>
@@ -576,7 +576,7 @@ export function QuickAddPanel({ year, readOnly, onDirtyChange }: Props) {
             type="button"
             onClick={save}
             disabled={readOnly || bulk.isPending}
-            className="rounded-md bg-violet-600/15 border border-violet-600/40 px-3 py-1.5 text-xs text-violet-300 hover:bg-violet-600/25"
+            className="rounded-md bg-primary/15 border border-primary/40 px-3 py-1.5 text-xs text-page-accent hover:bg-primary/25"
           >
             Save
           </button>

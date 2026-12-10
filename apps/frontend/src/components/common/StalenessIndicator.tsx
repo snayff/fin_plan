@@ -14,7 +14,7 @@ export function StalenessIndicator({ lastReviewedAt, thresholdMonths }: Stalenes
 
   return (
     <span className="inline-flex items-center gap-1 text-xs text-attention" title={label}>
-      <span className="inline-block h-[5px] w-[5px] rounded-full bg-attention shrink-0" />
+      <span className="inline-block size-dot rounded-full bg-attention shrink-0" />
       <GlossaryTermMarker entryId="staleness">{months}mo ago</GlossaryTermMarker>
     </span>
   );

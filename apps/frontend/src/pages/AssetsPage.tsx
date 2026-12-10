@@ -39,6 +39,7 @@ export default function AssetsPage() {
 
   return (
     <TwoPanelLayout
+      label="Assets"
       selectedKey={urlSelected}
       left={<AssetsLeftPanel summary={summary} selected={selected} onSelect={setSelected} />}
       right={

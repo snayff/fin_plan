@@ -135,7 +135,7 @@ export function AssetForm({
   }
 
   return (
-    <div className="border-t border-foreground/5 bg-foreground/[0.02] py-3 pr-4 flex flex-col gap-3 border-l-2 border-page-accent pl-[30px]">
+    <div className="border-t border-foreground/5 bg-foreground/[0.02] py-3 pr-4 flex flex-col gap-3 border-l-2 border-page-accent pl-indent">
       <div className="grid grid-cols-2 gap-3">
         {/* Name */}
         <div className="col-span-2 flex flex-col gap-1">
@@ -303,7 +303,7 @@ export function AssetForm({
           <button
             type="button"
             onClick={onDeleteRequest}
-            className="text-xs text-text-muted hover:text-red-400 transition-colors"
+            className="text-xs text-text-muted hover:text-destructive transition-colors"
           >
             Delete
           </button>
@@ -313,7 +313,7 @@ export function AssetForm({
             type="button"
             onClick={onConfirm}
             disabled={isSavingConfirm}
-            className="rounded-md border border-teal-500/30 bg-teal-500/10 px-3 py-1 text-xs font-medium text-teal-400 hover:bg-teal-500/20 transition-colors disabled:opacity-40"
+            className="rounded-md border border-page-accent/40 bg-page-accent/15 px-3 py-1 text-xs font-medium text-page-accent hover:bg-page-accent/25 transition-colors disabled:opacity-40"
           >
             Still correct ✓
           </button>

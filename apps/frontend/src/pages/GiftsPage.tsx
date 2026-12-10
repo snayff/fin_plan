@@ -78,6 +78,7 @@ function GiftsPageBody() {
     return (
       <div data-page="gifts" data-testid="gifts-page" className="relative h-full">
         <TwoPanelLayout
+          label="Gifts"
           left={<SkeletonLoader variant="left-panel" />}
           right={
             <PanelError
@@ -95,6 +96,7 @@ function GiftsPageBody() {
     return (
       <div data-page="gifts" data-testid="gifts-page" className="relative h-full">
         <TwoPanelLayout
+          label="Gifts"
           left={<SkeletonLoader variant="left-panel" />}
           right={<SkeletonLoader variant="right-panel" />}
         />
@@ -108,6 +110,7 @@ function GiftsPageBody() {
     <div data-page="gifts" data-testid="gifts-page" className="relative h-full">
       <YearRolloverBanner year={year} pending={state.rolloverPending} />
       <TwoPanelLayout
+        label="Gifts"
         left={
           <GiftsLeftAside
             mode={mode}

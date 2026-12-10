@@ -13,6 +13,7 @@ import { usePrefersReducedMotion } from "@/utils/motion";
 import type { CashflowEvent, CashflowMonthDetail } from "@finplan/shared";
 import { CashflowEventList } from "./CashflowEventList";
 import { useFormatCurrency } from "@/hooks/useFormatCurrency";
+import { chartAxisTick, chartColours } from "@/config/chartColours";
 
 interface CashflowMonthViewProps {
   detail: CashflowMonthDetail;
@@ -77,7 +78,7 @@ export function CashflowMonthView({
               aria-current={active ? "true" : undefined}
               title={inWindow ? undefined : "Outside the 24-month projection window"}
               className={cn(
-                "w-7 h-7 rounded text-[10px] font-heading uppercase focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-page-accent",
+                "w-7 h-7 rounded text-3xs font-heading uppercase focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-page-accent",
                 !inWindow && "opacity-30 cursor-not-allowed",
                 inWindow && active && "bg-page-accent text-background",
                 inWindow && !active && amber && "bg-attention/20 text-attention",
@@ -138,7 +139,7 @@ function StatCard({
       >
         {value}
       </div>
-      {sub && <div className="text-[10px] text-text-tertiary mt-0.5">{sub}</div>}
+      {sub && <div className="text-3xs text-text-tertiary mt-0.5">{sub}</div>}
     </div>
   );
 }
@@ -197,13 +198,13 @@ function CashflowMonthChart({
             type="number"
             domain={[0, lastDay]}
             ticks={ticks}
-            tick={{ fontSize: 11, fill: "rgba(238,242,255,0.4)" }}
+            tick={chartAxisTick}
             tickLine={false}
             axisLine={false}
           />
           <YAxis
             tickFormatter={(v: number) => formatCurrency(v)}
-            tick={{ fontSize: 11, fill: "rgba(238,242,255,0.4)" }}
+            tick={chartAxisTick}
             tickLine={false}
             axisLine={false}
             width={64}
@@ -216,7 +217,7 @@ function CashflowMonthChart({
           {showZeroBaseline && (
             <ReferenceLine
               y={0}
-              stroke="hsl(var(--attention))"
+              stroke={chartColours.attention}
               strokeOpacity={0.4}
               strokeDasharray="2 2"
             />
@@ -224,13 +225,13 @@ function CashflowMonthChart({
           {todayDay !== null && (
             <ReferenceLine
               x={todayDay}
-              stroke="hsl(var(--attention))"
+              stroke={chartColours.attention}
               strokeDasharray="4 4"
               strokeWidth={1.5}
               label={({ viewBox }) => {
                 const { x } = viewBox as { x: number };
                 return (
-                  <text x={x} y={12} textAnchor="middle" fill="hsl(var(--attention))" fontSize={11}>
+                  <text x={x} y={12} textAnchor="middle" fill={chartColours.attention} fontSize={11}>
                     today
                   </text>
                 );
@@ -238,7 +239,7 @@ function CashflowMonthChart({
             />
           )}
           <Tooltip
-            cursor={{ stroke: "rgba(238,242,255,0.15)", strokeWidth: 1 }}
+            cursor={{ stroke: chartColours.cursor, strokeWidth: 1 }}
             content={(props) => {
               if (!props.active || !props.payload || props.payload.length === 0) return null;
               const point = props.payload[0]?.payload as ChartPoint | undefined;
@@ -256,13 +257,13 @@ function CashflowMonthChart({
           <Line
             type="stepAfter"
             dataKey="balance"
-            stroke="hsl(var(--page-accent))"
+            stroke={chartColours.accent}
             strokeWidth={2}
             dot={false}
             activeDot={{
               r: 4,
-              fill: "hsl(var(--page-accent))",
-              stroke: "hsl(var(--background))",
+              fill: chartColours.accent,
+              stroke: chartColours.background,
               strokeWidth: 2,
             }}
             isAnimationActive={!prefersReducedMotion}
@@ -274,8 +275,8 @@ function CashflowMonthChart({
             connectNulls={false}
             dot={{
               r: 3,
-              fill: "hsl(var(--page-accent))",
-              stroke: "hsl(var(--background))",
+              fill: chartColours.accent,
+              stroke: chartColours.background,
               strokeWidth: 1,
             }}
             activeDot={false}

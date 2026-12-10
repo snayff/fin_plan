@@ -2,7 +2,7 @@ import { PageHeader } from "@/components/common/PageHeader";
 import { GiftsBudgetSummary } from "./GiftsBudgetSummary";
 import type { GiftBudgetSummary } from "@finplan/shared";
 import { LeftNavButton } from "@/components/common/LeftNavButton";
-import { TIER_CONFIGS } from "@/components/tier/tierConfig";
+import { TIERS } from "@/config/tiers";
 
 export type GiftsMode = "gifts" | "upcoming" | "config";
 
@@ -34,7 +34,7 @@ export function GiftsLeftAside({ mode, onModeChange, budget, readOnly }: Props) 
                 selected={isActive}
                 data-active={isActive}
                 onClick={() => onModeChange(tab.id)}
-                accent={TIER_CONFIGS.discretionary}
+                accent={TIERS.discretionary}
               >
                 {tab.label}
               </LeftNavButton>

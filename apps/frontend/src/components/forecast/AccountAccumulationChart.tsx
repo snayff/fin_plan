@@ -3,6 +3,7 @@ import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from "rec
 import { usePrefersReducedMotion } from "@/utils/motion";
 import type { AccountBalancePoint } from "@finplan/shared";
 import { useFormatCurrency } from "@/hooks/useFormatCurrency";
+import { chartAxisTick, chartTooltipStyle } from "@/config/chartColours";
 
 interface AccountAccumulationChartProps {
   label: string;
@@ -28,7 +29,7 @@ export function AccountAccumulationChart({
   const last = data[data.length - 1];
 
   return (
-    <div className="bg-surface border border-surface-elevated rounded-xl overflow-hidden">
+    <div className="border border-surface-elevated rounded-xl overflow-hidden">
       <div className="px-5 pt-4 pb-2">
         <span className="label-chart">{label}</span>
       </div>
@@ -49,25 +50,20 @@ export function AccountAccumulationChart({
               </defs>
               <XAxis
                 dataKey="year"
-                tick={{ fontSize: 11, fill: "rgba(238,242,255,0.4)" }}
+                tick={chartAxisTick}
                 tickLine={false}
                 axisLine={false}
               />
               <YAxis
                 tickFormatter={(v: number) => `£${Math.round(v / 1000)}k`}
-                tick={{ fontSize: 11, fill: "rgba(238,242,255,0.4)" }}
+                tick={chartAxisTick}
                 tickLine={false}
                 axisLine={false}
                 width={48}
               />
               <Tooltip
                 formatter={(value: number) => [formatCurrency(value), "Balance"]}
-                contentStyle={{
-                  background: "#141b2e",
-                  border: "1px solid #222c45",
-                  borderRadius: 8,
-                  fontSize: 12,
-                }}
+                contentStyle={chartTooltipStyle}
               />
               <Area
                 type="monotone"
@@ -87,13 +83,13 @@ export function AccountAccumulationChart({
         <div className="px-5 py-3 border-t border-surface-elevated flex items-center gap-6">
           <div>
             <span className="text-xs text-text-tertiary">Today</span>
-            <p className="font-numeric text-sm text-text-primary tabular-nums">
+            <p className="font-numeric text-sm text-foreground tabular-nums">
               {formatCurrency(first.balance)}
             </p>
           </div>
           <div>
             <span className="text-xs text-text-tertiary">Projected ({last.year})</span>
-            <p className="font-numeric text-sm text-text-primary tabular-nums">
+            <p className="font-numeric text-sm text-foreground tabular-nums">
               {formatCurrency(last.balance)}
             </p>
           </div>

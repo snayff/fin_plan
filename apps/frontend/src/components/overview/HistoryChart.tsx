@@ -10,6 +10,7 @@ import {
 import { format } from "date-fns";
 import { usePrefersReducedMotion } from "@/utils/motion";
 import { useFormatCurrency } from "@/hooks/useFormatCurrency";
+import { chartColours } from "@/config/chartColours";
 
 interface HistoryChartProps {
   data: { recordedAt: string; value: number }[];
@@ -54,7 +55,7 @@ export function HistoryChart({ data, snapshotDate }: HistoryChartProps) {
           {snapshotX && (
             <ReferenceLine
               x={snapshotX}
-              stroke="hsl(var(--attention))"
+              stroke={chartColours.attention}
               strokeDasharray="4 4"
               strokeWidth={1.5}
             />
@@ -62,7 +63,7 @@ export function HistoryChart({ data, snapshotDate }: HistoryChartProps) {
           <Line
             type="monotone"
             dataKey="value"
-            stroke="hsl(var(--primary))"
+            stroke={chartColours.primary}
             strokeWidth={2}
             dot={false}
             isAnimationActive={!prefersReducedMotion}

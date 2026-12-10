@@ -42,7 +42,7 @@ export function LinkedAccountsButton({
             <span className="font-numeric text-sm text-foreground">
               {formatCurrency(startingBalance)}
             </span>
-            <span className="text-[11px] text-text-tertiary">
+            <span className="text-2xs text-text-tertiary">
               {asOf && (
                 <>
                   as of {asOf}

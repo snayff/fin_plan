@@ -2,7 +2,7 @@ import { describe, it, expect } from "bun:test";
 import { screen, fireEvent } from "@testing-library/react";
 import { renderWithProviders } from "@/test/helpers/render";
 import ItemRow from "./ItemRow";
-import { TIER_CONFIGS } from "./tierConfig";
+import { TIERS } from "@/config/tiers";
 
 const baseItem = {
   id: "item-1",
@@ -21,7 +21,7 @@ describe("ItemRow", () => {
     renderWithProviders(
       <ItemRow
         item={baseItem}
-        config={TIER_CONFIGS.committed}
+        config={TIERS.committed}
         isExpanded={false}
         onToggle={() => {}}
         now={new Date("2026-01-15T00:00:00Z")}
@@ -34,7 +34,7 @@ describe("ItemRow", () => {
     renderWithProviders(
       <ItemRow
         item={{ ...baseItem, spendType: "monthly", amount: 350 }}
-        config={TIER_CONFIGS.committed}
+        config={TIERS.committed}
         isExpanded={false}
         onToggle={() => {}}
         now={new Date("2026-01-15T00:00:00Z")}
@@ -47,7 +47,7 @@ describe("ItemRow", () => {
     renderWithProviders(
       <ItemRow
         item={{ ...baseItem, spendType: "monthly", amount: 350 }}
-        config={TIER_CONFIGS.committed}
+        config={TIERS.committed}
         isExpanded={false}
         onToggle={() => {}}
         now={new Date("2026-01-15T00:00:00Z")}
@@ -60,7 +60,7 @@ describe("ItemRow", () => {
     renderWithProviders(
       <ItemRow
         item={baseItem}
-        config={TIER_CONFIGS.committed}
+        config={TIERS.committed}
         isExpanded={false}
         onToggle={() => {}}
         now={new Date("2026-01-15T00:00:00Z")}
@@ -74,7 +74,7 @@ describe("ItemRow", () => {
     renderWithProviders(
       <ItemRow
         item={{ ...baseItem, memberId: null }}
-        config={TIER_CONFIGS.committed}
+        config={TIERS.committed}
         isExpanded={false}
         onToggle={() => {}}
         now={new Date("2026-01-15T00:00:00Z")}
@@ -87,7 +87,7 @@ describe("ItemRow", () => {
     renderWithProviders(
       <ItemRow
         item={{ ...baseItem, memberId: "m1" }}
-        config={TIER_CONFIGS.income}
+        config={TIERS.income}
         isExpanded={false}
         onToggle={() => {}}
         now={new Date("2026-01-15T00:00:00Z")}
@@ -101,7 +101,7 @@ describe("ItemRow", () => {
     renderWithProviders(
       <ItemRow
         item={{ ...baseItem, spendType: "one_off", amount: 3200 }}
-        config={TIER_CONFIGS.committed}
+        config={TIERS.committed}
         isExpanded={false}
         onToggle={() => {}}
         now={new Date("2026-01-15T00:00:00Z")}
@@ -115,7 +115,7 @@ describe("ItemRow", () => {
     renderWithProviders(
       <ItemRow
         item={{ ...baseItem, lastReviewedAt: new Date("2024-06-01T00:00:00Z") }}
-        config={TIER_CONFIGS.committed}
+        config={TIERS.committed}
         isExpanded={false}
         onToggle={() => {}}
         now={new Date("2026-01-15T00:00:00Z")}
@@ -129,7 +129,7 @@ describe("ItemRow", () => {
     renderWithProviders(
       <ItemRow
         item={{ ...baseItem, lastReviewedAt: new Date("2024-06-01T00:00:00Z") }}
-        config={TIER_CONFIGS.committed}
+        config={TIERS.committed}
         isExpanded={false}
         onToggle={() => {}}
         now={new Date("2026-01-15T00:00:00Z")}
@@ -143,7 +143,7 @@ describe("ItemRow", () => {
     renderWithProviders(
       <ItemRow
         item={{ ...baseItem, lastReviewedAt: new Date("2025-12-01T00:00:00Z") }}
-        config={TIER_CONFIGS.committed}
+        config={TIERS.committed}
         isExpanded={false}
         onToggle={() => {}}
         now={new Date("2026-01-15T00:00:00Z")}
@@ -157,7 +157,7 @@ describe("ItemRow", () => {
     const { container: _container } = renderWithProviders(
       <ItemRow
         item={baseItem}
-        config={TIER_CONFIGS.committed}
+        config={TIERS.committed}
         isExpanded={true}
         onToggle={() => {}}
         now={new Date("2026-01-15T00:00:00Z")}
@@ -173,7 +173,7 @@ describe("ItemRow", () => {
     renderWithProviders(
       <ItemRow
         item={baseItem}
-        config={TIER_CONFIGS.committed}
+        config={TIERS.committed}
         isExpanded={false}
         onToggle={() => {
           called = true;

@@ -15,7 +15,7 @@ export function SkeletonLoader({ variant, className }: SkeletonLoaderProps) {
 
   const shimmer = reduced
     ? ""
-    : "relative overflow-hidden before:absolute before:inset-0 before:animate-[shimmer_1.5s_infinite] before:bg-gradient-to-r before:from-transparent before:via-white/10 before:to-transparent";
+    : "relative overflow-hidden before:absolute before:inset-0 before:animate-[shimmer_1.5s_infinite] before:bg-gradient-to-r before:from-transparent before:via-foreground/10 before:to-transparent";
 
   if (variant === "left-panel") {
     return (

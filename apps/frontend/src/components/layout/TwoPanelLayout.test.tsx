@@ -7,14 +7,14 @@ import { expectNoA11yViolations } from "@/test/helpers/axe";
 describe("TwoPanelLayout", () => {
   it("has no serious or critical a11y violations", async () => {
     const { container } = renderWithProviders(
-      <TwoPanelLayout left={<div>Left panel</div>} right={<div>Right panel</div>} />
+      <TwoPanelLayout label="Income" left={<div>Left panel</div>} right={<div>Right panel</div>} />
     );
     await expectNoA11yViolations(container);
   });
 
   it("has no serious or critical a11y violations when right is null", async () => {
     const { container } = renderWithProviders(
-      <TwoPanelLayout left={<div>Left panel</div>} right={null} rightPlaceholder="Select an item" />
+      <TwoPanelLayout label="Income" left={<div>Left panel</div>} right={null} rightPlaceholder="Select an item" />
     );
     await expectNoA11yViolations(container);
   });
@@ -52,6 +52,7 @@ describe("TwoPanelLayout responsive behaviour", () => {
     setViewport(false);
     render(
       <TwoPanelLayout
+        label="Income"
         left={<div data-testid="left">L</div>}
         right={<div data-testid="right">R</div>}
         selectedKey={null}
@@ -65,6 +66,7 @@ describe("TwoPanelLayout responsive behaviour", () => {
     setViewport(true);
     render(
       <TwoPanelLayout
+        label="Income"
         left={<div data-testid="left">L</div>}
         right={<div data-testid="right">R</div>}
         selectedKey={null}
@@ -78,6 +80,7 @@ describe("TwoPanelLayout responsive behaviour", () => {
     setViewport(true);
     render(
       <TwoPanelLayout
+        label="Income"
         left={<div data-testid="left">L</div>}
         right={<div data-testid="right">R</div>}
         selectedKey="some-id"
@@ -91,6 +94,7 @@ describe("TwoPanelLayout responsive behaviour", () => {
     setViewport(true);
     render(
       <TwoPanelLayout
+        label="Income"
         left={<div data-testid="left">L</div>}
         right={null}
         selectedKey="some-id"
@@ -104,11 +108,37 @@ describe("TwoPanelLayout responsive behaviour", () => {
     setViewport(true);
     render(
       <TwoPanelLayout
+        label="Income"
         left={<div data-testid="left">L</div>}
         right={<div data-testid="right">R</div>}
       />
     );
     expect(screen.getByTestId("left")).toBeInTheDocument();
     expect(screen.queryByTestId("right")).not.toBeInTheDocument();
+  });
+});
+
+describe("TwoPanelLayout landmarks", () => {
+  beforeEach(() => setViewport(false));
+  afterEach(() => {
+    window.matchMedia = originalMatchMedia;
+  });
+
+  test("names both panels from the page label and adds no <main>", () => {
+    const { container } = render(
+      <TwoPanelLayout label="Income" left={<div>L</div>} right={<div>R</div>} />
+    );
+    expect(screen.getByRole("complementary", { name: "Income" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Income detail" })).toBeInTheDocument();
+    expect(container.querySelector("main")).toBeNull();
+  });
+
+  test("the skip link targets the detail panel", () => {
+    render(<TwoPanelLayout label="Income" left={<div>L</div>} right={<div>R</div>} />);
+    const target = screen.getByRole("region", { name: "Income detail" });
+    expect(screen.getByRole("link", { name: "Skip to detail panel" })).toHaveAttribute(
+      "href",
+      `#${target.id}`
+    );
   });
 });

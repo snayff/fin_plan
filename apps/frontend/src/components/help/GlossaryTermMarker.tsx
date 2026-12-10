@@ -139,7 +139,7 @@ export function GlossaryTermMarker({ entryId, children }: Props) {
 
             {entry.relatedConceptIds.filter((id) => id !== entryId).length > 0 && (
               <div className="mt-2 pt-2 border-t">
-                <p className="text-[11px] text-muted-foreground/70 mb-1">Related Concepts</p>
+                <p className="text-2xs text-muted-foreground/70 mb-1">Related Concepts</p>
                 <div className="flex flex-wrap gap-1">
                   {entry.relatedConceptIds
                     .filter((id) => id !== entryId)
@@ -150,7 +150,7 @@ export function GlossaryTermMarker({ entryId, children }: Props) {
                         <Link
                           key={conceptId}
                           to={`/help?entry=${conceptId}`}
-                          className="text-[11px] text-foreground/60 hover:text-foreground underline transition-colors"
+                          className="text-2xs text-foreground/60 hover:text-foreground underline transition-colors"
                           onClick={closePopover}
                         >
                           {concept.title}

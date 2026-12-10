@@ -58,8 +58,7 @@ export function PanelError({ onRetry, variant, message }: PanelErrorProps) {
       <GhostSkeleton variant={variant} />
       <div
         role="alert"
-        className="absolute inset-0 flex flex-col items-center justify-center gap-3"
-        style={{ background: "rgba(8,10,20,0.70)", backdropFilter: "blur(2px)" }}
+        className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background/70 backdrop-blur-[2px]"
       >
         <p className="text-sm font-medium text-destructive">Failed to load</p>
         {message && (
@@ -71,12 +70,7 @@ export function PanelError({ onRetry, variant, message }: PanelErrorProps) {
           type="button"
           onClick={onRetry}
           aria-describedby={message ? messageId : undefined}
-          className="text-xs px-3 py-1.5 rounded-md transition-opacity hover:opacity-80"
-          style={{
-            background: "hsl(0,40%,15%)",
-            border: "1px solid hsl(0,60%,25%)",
-            color: "hsl(var(--destructive))",
-          }}
+          className="text-xs px-3 py-1.5 rounded-md border border-destructive/30 bg-destructive-subtle text-destructive transition-opacity hover:opacity-80"
         >
           Retry
         </button>

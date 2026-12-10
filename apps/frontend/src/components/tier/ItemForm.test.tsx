@@ -15,7 +15,7 @@ mock.module("@/hooks/useWaterfall", () => ({
 }));
 
 import ItemForm from "./ItemForm";
-import { TIER_CONFIGS } from "./tierConfig";
+import { TIERS } from "@/config/tiers";
 
 const subcategories = [
   { id: "sub-housing", name: "Housing" },
@@ -32,7 +32,7 @@ describe("ItemForm — add mode", () => {
     renderWithClient(
       <ItemForm
         mode="add"
-        config={TIER_CONFIGS.committed}
+        config={TIERS.committed}
         subcategories={subcategories}
         initialSubcategoryId="sub-housing"
         onSave={() => {}}
@@ -50,7 +50,7 @@ describe("ItemForm — add mode", () => {
     renderWithClient(
       <ItemForm
         mode="add"
-        config={TIER_CONFIGS.committed}
+        config={TIERS.committed}
         subcategories={subcategories}
         initialSubcategoryId="sub-housing"
         onSave={() => {}}
@@ -66,7 +66,7 @@ describe("ItemForm — add mode", () => {
     renderWithClient(
       <ItemForm
         mode="add"
-        config={TIER_CONFIGS.committed}
+        config={TIERS.committed}
         subcategories={subcategories}
         initialSubcategoryId="sub-housing"
         onSave={() => {}}
@@ -83,7 +83,7 @@ describe("ItemForm — add mode", () => {
     const { container } = renderWithClient(
       <ItemForm
         mode="add"
-        config={TIER_CONFIGS.committed}
+        config={TIERS.committed}
         subcategories={subcategories}
         initialSubcategoryId="sub-housing"
         onSave={() => {}}
@@ -100,7 +100,7 @@ describe("ItemForm — add mode", () => {
     renderWithClient(
       <ItemForm
         mode="add"
-        config={TIER_CONFIGS.committed}
+        config={TIERS.committed}
         subcategories={subcategories}
         initialSubcategoryId="sub-housing"
         onSave={(data) => {
@@ -125,7 +125,7 @@ describe("ItemForm — add mode", () => {
     renderWithClient(
       <ItemForm
         mode="add"
-        config={TIER_CONFIGS.income}
+        config={TIERS.income}
         subcategories={subcategories}
         members={[
           { id: "m1", firstName: "Alice" },
@@ -144,7 +144,7 @@ describe("ItemForm — add mode", () => {
     renderWithClient(
       <ItemForm
         mode="add"
-        config={TIER_CONFIGS.committed}
+        config={TIERS.committed}
         subcategories={subcategories}
         initialSubcategoryId="sub-housing"
         onSave={() => {}}
@@ -176,7 +176,7 @@ describe("ItemForm — edit mode (stale item)", () => {
       <ItemForm
         mode="edit"
         item={staleItem}
-        config={TIER_CONFIGS.committed}
+        config={TIERS.committed}
         subcategories={subcategories}
         initialSubcategoryId="sub-housing"
         onSave={() => {}}
@@ -215,7 +215,7 @@ describe("ItemForm — edit mode (fresh item)", () => {
       <ItemForm
         mode="edit"
         item={freshItem}
-        config={TIER_CONFIGS.committed}
+        config={TIERS.committed}
         subcategories={subcategories}
         initialSubcategoryId="sub-housing"
         onSave={() => {}}
@@ -237,7 +237,7 @@ describe("ItemForm — amount validation & formatting", () => {
     renderWithClient(
       <ItemForm
         mode="add"
-        config={TIER_CONFIGS.committed}
+        config={TIERS.committed}
         subcategories={subcategories}
         initialSubcategoryId="sub-housing"
         onSave={onSave}
@@ -258,7 +258,7 @@ describe("ItemForm — amount validation & formatting", () => {
     renderWithClient(
       <ItemForm
         mode="add"
-        config={TIER_CONFIGS.committed}
+        config={TIERS.committed}
         subcategories={subcategories}
         initialSubcategoryId="sub-housing"
         onSave={onSave}
@@ -299,7 +299,7 @@ describe("ItemForm — value-history period editor", () => {
       <ItemForm
         mode="edit"
         item={itemWithPeriods}
-        config={TIER_CONFIGS.income}
+        config={TIERS.income}
         subcategories={subcategories}
         initialSubcategoryId="sub-housing"
         onSave={() => {}}
@@ -319,7 +319,7 @@ describe("ItemForm — value-history period editor", () => {
       <ItemForm
         mode="edit"
         item={itemWithPeriods}
-        config={TIER_CONFIGS.income}
+        config={TIERS.income}
         subcategories={subcategories}
         initialSubcategoryId="sub-housing"
         onSave={() => {}}
@@ -342,7 +342,7 @@ describe("ItemForm — value-history period editor", () => {
       <ItemForm
         mode="edit"
         item={itemWithPeriods}
-        config={TIER_CONFIGS.income}
+        config={TIERS.income}
         subcategories={subcategories}
         initialSubcategoryId="sub-housing"
         onSave={() => {}}
@@ -363,7 +363,7 @@ describe("ItemForm — value-history period editor", () => {
       <ItemForm
         mode="edit"
         item={itemWithPeriods}
-        config={TIER_CONFIGS.committed}
+        config={TIERS.committed}
         subcategories={subcategories}
         initialSubcategoryId="sub-housing"
         onSave={() => {}}
@@ -409,7 +409,7 @@ describe("ItemForm — accessible names", () => {
     renderWithClient(
       <ItemForm
         mode="add"
-        config={TIER_CONFIGS.committed}
+        config={TIERS.committed}
         subcategories={subcategories}
         initialSubcategoryId="sub-housing"
         onSave={() => {}}
@@ -440,7 +440,7 @@ describe("ItemForm — accessible names", () => {
     renderWithClient(
       <ItemForm
         mode="add"
-        config={TIER_CONFIGS.discretionary}
+        config={TIERS.discretionary}
         subcategories={[{ id: "sub-savings", name: "Savings" }]}
         initialSubcategoryId="sub-savings"
         onSave={() => {}}

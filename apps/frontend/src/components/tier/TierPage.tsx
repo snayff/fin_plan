@@ -18,7 +18,7 @@ import {
 import { useGiftPlannerSettings } from "@/hooks/useGifts";
 import { useTierShortfall } from "@/hooks/useShortfall";
 import { useUrlSelection } from "@/hooks/useUrlSelection";
-import { TIER_CONFIGS, type TierKey } from "./tierConfig";
+import { TIERS, type TierKey } from "@/config/tiers";
 import { useFocusParam } from "@/features/search/useFocusParam";
 import { useAddParam } from "@/features/search/useAddParam";
 import { useShowPence } from "@/hooks/useFormatCurrency";
@@ -35,7 +35,7 @@ interface SubcategorySummary {
 }
 
 export default function TierPage({ tier }: TierPageProps) {
-  const config = TIER_CONFIGS[tier];
+  const config = TIERS[tier];
   const {
     data: subcategories,
     isLoading: subsLoading,
@@ -140,6 +140,7 @@ export default function TierPage({ tier }: TierPageProps) {
   return (
     <div data-page={tier} data-testid={`tier-page-${tier}`} className="h-full">
       <TwoPanelLayout
+        label={config.label}
         selectedKey={urlSelectedId}
         left={
           <div className="flex h-full flex-col">

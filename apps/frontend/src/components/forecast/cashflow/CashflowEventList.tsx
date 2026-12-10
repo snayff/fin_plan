@@ -26,11 +26,11 @@ export function CashflowEventList({ events }: CashflowEventListProps) {
               <span className="flex items-center gap-1.5">
                 {isLiquidation && (
                   <span
-                    className="h-1.5 w-1.5 rounded-full bg-teal-400 shrink-0"
+                    className="h-1.5 w-1.5 rounded-full bg-attention shrink-0"
                     aria-hidden
                   />
                 )}
-                <span className={isLiquidation ? "text-teal-300" : "text-foreground"}>
+                <span className={isLiquidation ? "text-attention" : "text-foreground"}>
                   {e.label}
                 </span>
               </span>
@@ -39,7 +39,7 @@ export function CashflowEventList({ events }: CashflowEventListProps) {
               <span
                 className={[
                   "font-numeric",
-                  isLiquidation ? "text-teal-400" : "text-text-secondary",
+                  isLiquidation ? "text-attention" : "text-text-secondary",
                 ].join(" ")}
               >
                 {sign}

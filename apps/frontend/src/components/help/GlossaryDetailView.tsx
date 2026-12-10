@@ -17,13 +17,13 @@ export function GlossaryDetailView({ entryId, onNavigate }: Props) {
 
   return (
     <div className="p-6 max-w-2xl">
-      <h1 className="font-heading text-2xl font-bold text-foreground mb-2">{entry.term}</h1>
+      <h2 className="font-heading text-2xl font-bold text-foreground mb-2">{entry.term}</h2>
 
       <span
         className={
           entry.tag === "financial"
-            ? "inline-block text-[10px] px-2 py-0.5 rounded-full bg-foreground/8 text-foreground/50 mb-3"
-            : "inline-block text-[10px] px-2 py-0.5 rounded-full bg-page-accent/10 text-page-accent/70 mb-3"
+            ? "inline-block text-3xs px-2 py-0.5 rounded-full bg-foreground/8 text-foreground/50 mb-3"
+            : "inline-block text-3xs px-2 py-0.5 rounded-full bg-page-accent/10 text-page-accent/70 mb-3"
         }
       >
         {entry.tag === "financial" ? "Financial term" : "finplan concept"}

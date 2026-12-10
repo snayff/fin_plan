@@ -117,7 +117,7 @@ export function ConfigEventsPanel({ readOnly, initialAdding = false }: Props) {
                   </span>
                   {e.name}
                 </span>
-                <span className="text-[11px] text-text-muted">
+                <span className="text-2xs text-text-muted">
                   {e.dateType === "shared" ? (
                     <GlossaryTermMarker entryId="gifts-shared-date">{`${e.dateMonth}/${e.dateDay}`}</GlossaryTermMarker>
                   ) : (
@@ -145,7 +145,7 @@ export function ConfigEventsPanel({ readOnly, initialAdding = false }: Props) {
                   <button
                     type="button"
                     onClick={() => remove.mutate(e.id)}
-                    className="text-xs text-text-muted hover:text-red-400 transition-colors"
+                    className="text-xs text-text-muted hover:text-destructive transition-colors"
                   >
                     Delete
                   </button>
@@ -162,7 +162,7 @@ export function ConfigEventsPanel({ readOnly, initialAdding = false }: Props) {
           )}
 
           {!readOnly && showForm && (
-            <div className="mt-3 border-t border-foreground/5 bg-foreground/[0.02] py-3 pr-4 flex flex-col gap-3 border-l-2 border-tier-discretionary pl-[30px]">
+            <div className="mt-3 border-t border-foreground/5 bg-foreground/[0.02] py-3 pr-4 flex flex-col gap-3 border-l-2 border-tier-discretionary pl-indent">
               <div className="grid grid-cols-2 gap-3">
                 {/* Event name */}
                 <div className="col-span-2 flex flex-col gap-1">

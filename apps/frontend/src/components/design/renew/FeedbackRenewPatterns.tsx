@@ -1,148 +1,138 @@
-// Renew feedback patterns — toasts, button loading, action feedback
-import { PatternSection } from "./PatternSection";
+// Panel states, banners, toasts and dialogs.
+import { useState } from "react";
+import { PanelState, type PanelQuery } from "@/components/common/PanelState";
+import { SkeletonLoader } from "@/components/common/SkeletonLoader";
+import { StaleDataBanner } from "@/components/common/StaleDataBanner";
+import { GhostedListEmpty } from "@/components/ui/GhostedListEmpty";
+import ConfirmDialog from "@/components/ui/ConfirmDialog";
+import Modal from "@/components/ui/Modal";
+import { Button } from "@/components/ui/button";
+import { showError, showSuccess } from "@/lib/toast";
+import { DocPointer, PatternGroup, PatternSection } from "./PatternSection";
 import { PatternExample } from "./PatternExample";
 
-function DemoToast({
-  variant,
-  message,
-}: {
-  variant: "success" | "error" | "info";
-  message: string;
-}) {
-  const variantClass = {
-    success: "border-success/40 bg-success/10",
-    error: "border-destructive/40 bg-destructive/10",
-    info: "border-border bg-card",
-  }[variant];
+const noop = () => {};
 
-  const iconColor = {
-    success: "text-success",
-    error: "text-destructive",
-    info: "text-text-secondary",
-  }[variant];
+const LOADING: PanelQuery<string[]> = {
+  data: undefined,
+  isLoading: true,
+  isError: false,
+  refetch: noop,
+};
+const FAILED: PanelQuery<string[]> = {
+  data: undefined,
+  isLoading: false,
+  isError: true,
+  refetch: noop,
+};
+const EMPTY: PanelQuery<string[]> = { data: [], isLoading: false, isError: false, refetch: noop };
 
-  const icon = { success: "✓", error: "✕", info: "ℹ" }[variant];
-
+function DialogDemos() {
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
   return (
-    <div
-      className={`flex items-start gap-3 px-4 py-3 rounded-lg border text-sm w-72 ${variantClass}`}
-    >
-      <span className={`font-bold ${iconColor} mt-0.5`}>{icon}</span>
-      <p className="text-foreground flex-1">{message}</p>
-      <button className="text-text-tertiary hover:text-foreground text-xs">✕</button>
+    <div className="flex gap-2">
+      <Button variant="outline" size="sm" onClick={() => setConfirmOpen(true)}>
+        Open ConfirmDialog
+      </Button>
+      <Button variant="outline" size="sm" onClick={() => setModalOpen(true)}>
+        Open Modal
+      </Button>
+      <ConfirmDialog
+        isOpen={confirmOpen}
+        onClose={() => setConfirmOpen(false)}
+        onConfirm={() => setConfirmOpen(false)}
+        title="Remove Jane Smith?"
+        message="They lose access to the Smith household immediately."
+        confirmText="Remove"
+        variant="danger"
+      />
+      <Modal
+        isOpen={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title="Add item"
+        description="Form modals use Modal; confirmations use ConfirmDialog."
+      >
+        <Button size="sm" onClick={() => setModalOpen(false)}>
+          Close
+        </Button>
+      </Modal>
     </div>
   );
 }
 
 export function FeedbackRenewPatterns() {
+  // Fixed at mount so the banner's "x minutes ago" ages like the real one.
+  const [erroredAt] = useState(() => new Date(Date.now() - 3 * 60_000));
+
   return (
-    <div className="space-y-12">
-      <div>
-        <h2 className="text-2xl font-heading font-bold text-foreground mb-2">Feedback</h2>
-        <p className="text-sm text-text-secondary">
-          How the app communicates the outcome of user actions.
-        </p>
-      </div>
-
-      <PatternSection
-        id="toast-notifications"
-        title="Toast notifications"
-        description="Non-blocking, bottom-right anchored, auto-dismiss after 4s, dismissable manually. Success uses success (green), error uses destructive (red), info is neutral."
-        useWhen={[
-          "success: async operation completed (save, sync, resync)",
-          "error: operation failed (save failed, sync failed)",
-          "info: neutral status update",
-        ]}
-        avoidWhen={[
-          "Using toasts for synchronous feedback — use micro-interactions instead",
-          "Stacking more than 2 toasts simultaneously",
-        ]}
-      >
-        <div className="space-y-3">
-          <PatternExample label="Success — async operation completed">
-            <DemoToast variant="success" message="Changes saved" />
+    <PatternGroup title="Feedback">
+      <PatternSection id="panel-state" title="PanelState" doc="§ 3.2 Right Panel States">
+        <div className="grid grid-cols-3 gap-4">
+          <PatternExample label="Loading" className="p-0">
+            <PanelState query={LOADING} variant="right" />
           </PatternExample>
-          <PatternExample label="Success — data refreshed after StaleDataBanner retry">
-            <DemoToast variant="success" message="Data refreshed" />
+          <PatternExample label="Error (Retry refetches)" className="p-0">
+            <PanelState query={FAILED} variant="right" errorMessage="Couldn't load this list." />
           </PatternExample>
-          <PatternExample label="Error — sync failure (retains cached data — see StaleDataBanner)">
-            <DemoToast variant="error" message="Couldn't connect — using last synced data" />
-          </PatternExample>
-          <PatternExample label="Info — neutral status">
-            <DemoToast variant="info" message="Snapshot saved as 'March 2026 Review'" />
+          <PatternExample label="Empty" className="p-0">
+            <PanelState
+              query={EMPTY}
+              variant="right"
+              isEmpty={(items) => items.length === 0}
+              empty={
+                <GhostedListEmpty
+                  ctaHeading="No bills yet"
+                  ctaText="Add your first committed bill."
+                  onCtaClick={noop}
+                />
+              }
+            />
           </PatternExample>
         </div>
       </PatternSection>
 
-      <PatternSection
-        id="action-feedback"
-        title="Action feedback"
-        description="Every user action that changes state produces visible feedback. Instant actions use micro-interactions on the element itself. Async operations use button loading states."
-        useWhen={[
-          'copy: icon transforms to "Copied!" chip for 2s',
-          '"Still correct ✓": brief state change on the button (visual confirmation)',
-          "Async save: loading spinner in button → success/error toast",
-          "Destructive action: modal confirmation before proceeding",
-        ]}
-        avoidWhen={[
-          "Silent state changes — always show feedback",
-          "Using a modal for non-destructive feedback",
-        ]}
-      >
-        <div className="grid grid-cols-2 gap-4">
-          <PatternExample label='"Still correct ✓" — brief visual confirmation'>
-            <div className="flex gap-2">
-              <button className="px-3 py-1.5 text-xs rounded border border-border text-foreground">
-                Edit
-              </button>
-              <button
-                className="px-3 py-1.5 text-xs rounded text-white font-medium"
-                style={{ backgroundColor: "hsl(var(--success))" }}
-              >
-                ✓ Confirmed
-              </button>
-            </div>
-            <p className="text-xs text-text-tertiary mt-2">
-              Brief state change on the button provides immediate visual confirmation, then returns
-              to action violet
-            </p>
-          </PatternExample>
-          <PatternExample label="Button loading state — spinner replaces label">
-            <button className="px-4 py-2 text-sm rounded-md bg-primary text-white flex items-center gap-2 opacity-80">
-              <span className="w-3 h-3 rounded-full border-2 border-white border-t-transparent animate-spin" />
-              Saving...
-            </button>
-          </PatternExample>
-          <PatternExample label="Copy — icon → 'Copied!' chip for 2s">
-            <div className="flex items-center gap-3">
-              <div className="flex items-center gap-1 text-sm text-text-secondary">
-                <span className="font-mono text-xs bg-background border border-border px-2 py-0.5 rounded">
-                  https://app/invite/abc123
-                </span>
-                <button className="px-2 py-0.5 rounded bg-success/10 text-success text-xs border border-success/30">
-                  Copied!
-                </button>
-              </div>
-            </div>
-          </PatternExample>
-          <PatternExample label="Destructive confirmation — modal before proceeding">
-            <div className="rounded-md border border-border bg-card p-4 space-y-3 text-sm max-w-xs">
-              <p className="font-medium text-foreground">Remove member?</p>
-              <p className="text-text-secondary text-xs">
-                This will revoke their access immediately.
-              </p>
-              <div className="flex gap-2">
-                <button className="px-3 py-1.5 text-xs rounded border border-border text-foreground">
-                  Cancel
-                </button>
-                <button className="px-3 py-1.5 text-xs rounded bg-destructive text-white">
-                  Remove
-                </button>
-              </div>
-            </div>
-          </PatternExample>
-        </div>
+      <PatternSection id="skeleton-loader" title="SkeletonLoader" doc="§ 2 SkeletonLoader">
+        <PatternExample
+          label='Left-panel variant (PanelState variant "left")'
+          className="w-panel p-0"
+        >
+          <SkeletonLoader variant="left-panel" />
+        </PatternExample>
       </PatternSection>
-    </div>
+
+      <PatternSection id="stale-data-banner" title="StaleDataBanner" doc="§ 2 StaleDataBanner">
+        <PatternExample label="Sync failed; cached data stays on screen" className="p-0">
+          <StaleDataBanner erroredAt={erroredAt} onRetry={noop} />
+        </PatternExample>
+      </PatternSection>
+
+      <PatternSection id="toast-notifications" title="Toast" doc="§ 2 Toast">
+        <PatternExample label="Fires the real toasts (lib/toast) into the bottom-right Toaster">
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={() => showSuccess("Changes saved")}>
+              showSuccess
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => showError("Couldn't save — try again")}
+            >
+              showError
+            </Button>
+          </div>
+        </PatternExample>
+      </PatternSection>
+
+      <PatternSection id="dialogs" title="ConfirmDialog + Modal" doc="§ 2 ConfirmationModal">
+        <PatternExample label="Click to open">
+          <DialogDemos />
+        </PatternExample>
+        <DocPointer
+          what="other action feedback (copy chips, micro-interactions)"
+          doc="design-system.md § 4.7"
+        />
+      </PatternSection>
+    </PatternGroup>
   );
 }

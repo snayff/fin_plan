@@ -4,7 +4,7 @@ import ItemAccordion from "./ItemAccordion";
 import ItemForm from "./ItemForm";
 import { isStale } from "@/utils/dates";
 import { useTierUpdateItem, useConfirmWaterfallItem, type TierItemRow } from "@/hooks/useWaterfall";
-import type { TierConfig, TierKey } from "./tierConfig";
+import type { TierConfig, TierKey } from "@/config/tiers";
 
 const accordionVariants = {
   initial: { height: 0, opacity: 0 },

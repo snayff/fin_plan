@@ -19,7 +19,7 @@ export function AttentionStrip({ body, tooltip, ariaLabel }: AttentionStripProps
             className="flex items-center gap-2 px-4 py-2 text-xs text-attention bg-attention-bg border-t border-b border-attention-border focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           >
             <span
-              className="inline-block h-[5px] w-[5px] rounded-full shrink-0 bg-attention"
+              className="inline-block size-dot rounded-full shrink-0 bg-attention"
               aria-hidden
             />
             <span className="font-numeric">{body}</span>

@@ -326,7 +326,7 @@ export function HoldingItemArea(props: Props) {
             <button
               type="button"
               onClick={() => setDisposedOpen((o) => !o)}
-              className="flex items-center gap-1.5 px-0 py-1 text-[11px] text-text-muted hover:text-text-tertiary transition-colors"
+              className="flex items-center gap-1.5 px-0 py-1 text-2xs text-text-muted hover:text-text-tertiary transition-colors"
               aria-expanded={disposedOpen}
             >
               <span>{disposedOpen ? "▾" : "▸"}</span>
@@ -349,13 +349,13 @@ export function HoldingItemArea(props: Props) {
                     >
                       <span className="flex flex-col gap-px">
                         <span className="text-xs text-text-secondary">{item.name}</span>
-                        <span className="text-[11px] text-text-muted">
+                        <span className="text-2xs text-text-muted">
                           Disposed {item.disposedAt ? formatShortDate(item.disposedAt) : ""}
                         </span>
                       </span>
                       <button
                         onClick={() => setDeletingId(item.id)}
-                        className="text-[11px] text-text-muted hover:text-red-400 transition-colors"
+                        className="text-2xs text-text-muted hover:text-destructive transition-colors"
                       >
                         Delete
                       </button>

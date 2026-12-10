@@ -90,7 +90,7 @@ export function UpcomingModePanel({ year, onNavigateToGifts }: Props) {
                             <span className="ml-1 text-text-tertiary">{row.day}</span>
                           ) : null}
                         </div>
-                        <div className="text-[11px] text-foreground/50">
+                        <div className="text-2xs text-foreground/50">
                           {row.recipients.map((r) => r.personName).join(", ")}
                         </div>
                       </div>
@@ -129,7 +129,7 @@ function CalloutGrid({ callouts }: { callouts: GiftUpcomingResponse["callouts"] 
           <div className="font-mono text-base tabular-nums text-foreground">
             {formatCurrency(callouts[c.id].total)}
           </div>
-          <div className="text-[10px] text-text-tertiary">
+          <div className="text-3xs text-text-tertiary">
             {callouts[c.id].count} {callouts[c.id].count === 1 ? "gift" : "gifts"}
           </div>
         </div>

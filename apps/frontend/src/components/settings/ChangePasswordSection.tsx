@@ -109,12 +109,12 @@ export function ChangePasswordSection() {
         </div>
 
         {error && (
-          <p role="alert" className="text-[11px] font-medium text-destructive">
+          <p role="alert" className="text-2xs font-medium text-destructive">
             {error}
           </p>
         )}
         {status === "success" && (
-          <p role="status" className="text-[11px] font-medium text-success">
+          <p role="status" className="text-2xs font-medium text-success">
             Password changed. Signing you out…
           </p>
         )}

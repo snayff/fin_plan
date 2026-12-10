@@ -32,7 +32,7 @@ function HeadlineCard({
       >
         {value}
       </div>
-      {sub && <div className="text-[10px] text-text-tertiary mt-0.5">{sub}</div>}
+      {sub && <div className="text-3xs text-text-tertiary mt-0.5">{sub}</div>}
     </div>
   );
 }

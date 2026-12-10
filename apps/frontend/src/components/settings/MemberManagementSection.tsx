@@ -265,11 +265,11 @@ export function MemberManagementSection() {
           >
             <div className="flex items-center gap-2">
               <span className="text-sm font-medium">{member.name}</span>
-              <Badge variant="outline" className="text-[10px] px-1.5 py-0">
+              <Badge variant="outline" className="text-3xs px-1.5 py-0">
                 {member.role}
               </Badge>
               {!member.userId && (
-                <Badge variant="outline" className="text-[10px] px-1.5 py-0 text-muted-foreground">
+                <Badge variant="outline" className="text-3xs px-1.5 py-0 text-muted-foreground">
                   Not yet linked
                 </Badge>
               )}

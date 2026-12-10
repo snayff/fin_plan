@@ -74,6 +74,7 @@ export default function HouseholdSettingsPage() {
   return (
     <div data-page="settings" className="relative h-full">
       <TwoPanelLayout
+        label="Household settings"
         rightFill
         selectedKey={isMobile && mobileOpen ? activeId : null}
         left={
