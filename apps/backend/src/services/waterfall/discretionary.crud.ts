@@ -182,12 +182,9 @@ export async function deleteDiscretionary(householdId: string, id: string, ctx: 
     beforeFetch: async (tx) =>
       tx.discretionaryItem.findUnique({ where: { id } }) as Promise<Record<string, unknown> | null>,
     mutation: async (tx) => {
-      // Periods and history reference items polymorphically (itemType/itemId)
-      // with no FK, so they must be removed explicitly or they orphan.
+      // Periods reference items polymorphically (itemType/itemId) with no FK,
+      // so they must be removed explicitly or they orphan.
       await tx.itemAmountPeriod.deleteMany({
-        where: { householdId, itemType: "discretionary_item", itemId: id },
-      });
-      await tx.waterfallHistory.deleteMany({
         where: { householdId, itemType: "discretionary_item", itemId: id },
       });
       await tx.discretionaryItem.delete({ where: { id } });
@@ -209,24 +206,4 @@ export async function confirmDiscretionary(householdId: string, id: string, ctx:
     mutation: async (tx) =>
       tx.discretionaryItem.update({ where: { id }, data: { lastReviewedAt: new Date() } }),
   });
-}
-
-// ─── Savings (DiscretionaryItem in Savings subcategory) ─────────────────────
-//
-// Savings allocations are discretionary items, so create, update, delete and
-// confirm use the discretionary implementations directly (see
-// waterfall.service.ts). That keeps rules such as clearing the linked account
-// when an item leaves Savings on every path. Only the list differs.
-
-export async function listSavings(householdId: string) {
-  const savingsSubcategory = await prisma.subcategory.findFirst({
-    where: { householdId, tier: "discretionary", name: "Savings" },
-  });
-  if (!savingsSubcategory) return [];
-  const items = await prisma.discretionaryItem.findMany({
-    where: { householdId, subcategoryId: savingsSubcategory.id },
-    orderBy: { sortOrder: "asc" },
-    include: { linkedAccount: { select: { id: true, name: true, type: true } } },
-  });
-  return enrichItemsWithPeriods(householdId, items, "discretionary_item");
 }

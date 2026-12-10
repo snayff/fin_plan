@@ -14,6 +14,7 @@ export const createHouseholdSchema = z.object({
   name: z.string().trim().min(1, "Household name is required").max(NAME_MAX),
 });
 
+/** @alias The rename route takes the same body as create. */
 export const renameHouseholdSchema = createHouseholdSchema;
 
 export const createHouseholdInviteSchema = z.object({

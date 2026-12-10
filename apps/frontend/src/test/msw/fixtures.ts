@@ -209,18 +209,6 @@ export const forecastFixture = fixture("GET /api/forecast", {
   monthlyContributionsByScope: { netWorth: 0, retirement: 0, savings: 0, stocksAndShares: 0 },
 });
 
-export function yearBudgetFixture(year: number) {
-  return fixture("GET /api/planner/budget/:year", {
-    id: null,
-    householdId: HOUSEHOLD_ID,
-    year,
-    purchaseBudget: 0,
-    giftBudget: 0,
-    createdAt: null,
-    updatedAt: null,
-  });
-}
-
 export const giftSettingsFixture = fixture("GET /api/gifts/settings", {
   mode: "synced",
   syncedDiscretionaryItemId: null,
@@ -304,21 +292,6 @@ export function discretionaryItemFixture(o: Overrides<Item<"POST /api/waterfall/
     isPlannerOwned: false,
     linkedAccountId: null,
     linkedAccount: null,
-    ...o,
-  });
-}
-
-export function reviewSessionFixture(
-  o: Partial<Item<"POST /api/review-session">> = {}
-): Item<"POST /api/review-session"> {
-  return fixture("POST /api/review-session", {
-    id: "review-1",
-    householdId: HOUSEHOLD_ID,
-    currentStep: 0,
-    confirmedItems: {},
-    updatedItems: {},
-    startedAt: T,
-    updatedAt: T,
     ...o,
   });
 }

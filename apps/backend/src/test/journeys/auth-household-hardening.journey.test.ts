@@ -123,13 +123,8 @@ describe("Auth and household request handling", () => {
       expect(refresh.statusCode).toBe(401);
     });
 
-    it("can list and revoke sessions and change password", async () => {
-      const user = await register("nohh2@test.com", "No Household");
-
-      expect((await get("/api/auth/sessions", user.token)).statusCode).toBe(200);
-      expect(
-        (await post("/api/auth/sessions", { token: user.token, method: "DELETE" })).statusCode
-      ).toBe(200);
+    it("can change password", async () => {
+      await register("nohh2@test.com", "No Household");
 
       const second = await post("/api/auth/login", {
         payload: { email: "nohh2@test.com", password: PASSWORD },

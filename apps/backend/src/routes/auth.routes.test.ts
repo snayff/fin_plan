@@ -12,8 +12,6 @@ mock.module("../services/auth.service", () => {
     findUserByEmail: mock(() => Promise.resolve(null)),
     refreshAccessToken: mock(() => {}),
     revokeAllUserTokens: mock(() => Promise.resolve()),
-    getUserSessions: mock(() => Promise.resolve([])),
-    revokeSession: mock(() => Promise.resolve(true)),
     updateUserName: mock(() => {}),
     changePassword: mock(() => Promise.resolve()),
     createPasswordResetToken: mock(() => Promise.resolve(null)),
@@ -1109,17 +1107,4 @@ describe("user-scoped auth routes work without an active household", () => {
     expect(response.statusCode).toBe(204);
   });
 
-  it("GET /sessions, DELETE /sessions/:familyId and DELETE /sessions", async () => {
-    const headers = { authorization: "Bearer token" };
-    expect(
-      (await app.inject({ method: "GET", url: "/api/auth/sessions", headers })).statusCode
-    ).toBe(200);
-    expect(
-      (await app.inject({ method: "DELETE", url: "/api/auth/sessions/family-1", headers }))
-        .statusCode
-    ).toBe(200);
-    expect(
-      (await app.inject({ method: "DELETE", url: "/api/auth/sessions", headers })).statusCode
-    ).toBe(200);
-  });
 });

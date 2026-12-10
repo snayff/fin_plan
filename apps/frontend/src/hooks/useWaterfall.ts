@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { waterfallService } from "@/services/waterfall.service";
 import { queryKeys } from "./queryKeys";
-import { periodDependents, tierItemDependents, waterfallDependents, allWaterfallDependents } from "./invalidation";
+import { periodDependents, tierItemDependents, allWaterfallDependents } from "./invalidation";
 import type {
   CreatePeriodInput,
   UpdatePeriodInput,
@@ -40,89 +40,6 @@ export function useFinancialSummary() {
   return useQuery({
     queryKey: queryKeys.waterfall.financialSummary,
     queryFn: waterfallService.getFinancialSummary,
-  });
-}
-
-export function useItemHistory(type: string, id: string) {
-  return useQuery({
-    queryKey: queryKeys.waterfall.history(type, id),
-    queryFn: () => waterfallService.getHistory(type, id),
-    enabled: !!id,
-  });
-}
-
-type WaterfallItemType =
-  | "income_source"
-  | "committed_bill"
-  | "yearly_bill"
-  | "discretionary_category"
-  | "savings_allocation";
-
-function typeToUrlSegment(type: string): string {
-  const map: Record<string, string> = {
-    income_source: "income",
-    committed_bill: "committed",
-    yearly_bill: "yearly",
-    discretionary_category: "discretionary",
-    savings_allocation: "savings",
-  };
-  return map[type] ?? type;
-}
-
-export function useConfirmItem() {
-  return useMutation<WaterfallItemResponse, Error, { type: WaterfallItemType; id: string }>({
-    mutationFn: ({ type, id }) => {
-      const segment = typeToUrlSegment(type);
-      switch (segment) {
-        case "income":
-          return waterfallService.confirmIncome(id);
-        case "committed":
-          return waterfallService.confirmCommitted(id);
-        case "yearly":
-          return waterfallService.confirmYearly(id);
-        case "discretionary":
-          return waterfallService.confirmDiscretionary(id);
-        case "savings":
-          return waterfallService.confirmSavings(id);
-        default:
-          return Promise.reject(new Error(`Unknown type: ${type}`));
-      }
-    },
-    // Confirming only bumps lastReviewedAt — no monetary value changes — so we
-    // refresh the review-state surfaces only. Invalidating financial-summary,
-    // forecast, or cashflow here would trigger needless refetches of unchanged
-    // data (see PERF-3).
-    meta: { errorMessage: "Failed to confirm item", invalidates: [queryKeys.waterfall.summary] },
-  });
-}
-
-export function useUpdateItem() {
-  return useMutation<
-    WaterfallItemResponse,
-    Error,
-    { type: WaterfallItemType; id: string; data: { name?: string } }
-  >({
-    mutationFn: ({ type, id, data }) => {
-      const segment = typeToUrlSegment(type);
-      switch (segment) {
-        case "income":
-          return waterfallService.updateIncome(id, data);
-        case "committed":
-          return waterfallService.updateCommitted(id, data);
-        case "yearly":
-          return waterfallService.updateYearly(id, data);
-        case "discretionary":
-          return waterfallService.updateDiscretionary(id, data);
-        case "savings":
-          return waterfallService.updateSavings(id, data);
-        default:
-          return Promise.reject(new Error(`Unknown type: ${type}`));
-      }
-    },
-    meta: {
-      errorMessage: "Failed to update item",
-      invalidates: [...waterfallDependents, queryKeys.waterfall.tierItemsAll],
-    },
   });
 }
 

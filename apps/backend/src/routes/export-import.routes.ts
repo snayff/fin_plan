@@ -54,29 +54,6 @@ export async function exportImportRoutes(fastify: FastifyInstance) {
     }
   );
 
-  // Restore from import backup (undo overwrite)
-  fastify.post(
-    "/households/import/restore/:backupId",
-    {
-      preHandler: [authMiddleware],
-      config: {
-        rateLimit: { max: 5, timeWindow: "1 hour" },
-      },
-    },
-    async (request, reply) => {
-      const userId = request.user!.userId;
-      const householdId = request.householdId!;
-      const { backupId } = request.params as { backupId: string };
-      const result = await importService.restoreFromBackup(
-        householdId,
-        userId,
-        backupId,
-        actorCtx(request)
-      );
-      return reply.send(result);
-    }
-  );
-
   // Validate import file (no write, stateless)
   fastify.post(
     "/households/validate-import",

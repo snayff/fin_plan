@@ -22,18 +22,6 @@ export const IncomeTypeEnum = z.enum([
 ]);
 export type IncomeType = z.infer<typeof IncomeTypeEnum>;
 
-const WaterfallItemTypeEnum = z.enum([
-  "income_source",
-  "committed_item",
-  "discretionary_item",
-  // Legacy (kept for WaterfallHistory backward compat)
-  "committed_bill",
-  "yearly_bill",
-  "discretionary_category",
-  "savings_allocation",
-]);
-export type WaterfallItemType = z.infer<typeof WaterfallItemTypeEnum>;
-
 // ─── New enums ───────────────────────────────────────────────────────────────
 
 export const SpendTypeEnum = z.enum(["monthly", "yearly", "one_off", "weekly", "quarterly"]);
@@ -139,21 +127,6 @@ export const updateIncomeSourceSchema = incomeSourceFields.omit(OPENING_PERIOD).
 export type CreateIncomeSourceInput = z.input<typeof createIncomeSourceSchema>;
 export type UpdateIncomeSourceInput = z.infer<typeof updateIncomeSourceSchema>;
 
-// ─── Batch confirm ────────────────────────────────────────────────────────────
-
-export const confirmBatchSchema = z.object({
-  items: z
-    .array(
-      z.object({
-        type: WaterfallItemTypeEnum,
-        id: idSchema,
-      })
-    )
-    .max(500),
-});
-
-export type ConfirmBatchInput = z.infer<typeof confirmBatchSchema>;
-
 // ─── Item lifecycle ─────────────────────────────────────────────────────────
 
 export const ItemLifecycleStateEnum = z.enum(["active", "future", "expired"]);
@@ -169,11 +142,6 @@ export type PeriodItemType = z.infer<typeof PeriodItemTypeEnum>;
 // The item-type segments stay free text (bounded): an unknown type is answered
 // by the service with the same 404 as an item that is not the caller's.
 
-/** `/waterfall/history/:type/:id`. */
-export const waterfallHistoryParamsSchema = z.object({
-  type: z.string().min(1).max(64),
-  id: idSchema,
-});
 /** `/waterfall/periods/:itemType/:itemId`. */
 export const periodItemParamsSchema = z.object({
   itemType: z.string().min(1).max(64),

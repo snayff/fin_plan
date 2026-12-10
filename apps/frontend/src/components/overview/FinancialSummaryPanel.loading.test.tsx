@@ -15,7 +15,7 @@ import { FinancialSummaryPanel } from "./FinancialSummaryPanel";
 
 describe("FinancialSummaryPanel loading state", () => {
   it("renders loading skeleton when data is not available", () => {
-    renderWithProviders(<FinancialSummaryPanel waterfallSummary={undefined} isSnapshot={false} />);
+    renderWithProviders(<FinancialSummaryPanel waterfallSummary={undefined} />);
     expect(screen.getByRole("status")).toBeTruthy();
   });
 });

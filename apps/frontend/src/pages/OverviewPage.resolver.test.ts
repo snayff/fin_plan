@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { WaterfallSummary } from "@finplan/shared";
-import { resolveOverviewView } from "./OverviewPage.resolver";
+import { resolveOverviewView, type ResolvedView } from "./OverviewPage.resolver";
 
 function makeSummary(): WaterfallSummary {
   return {
@@ -31,8 +31,13 @@ function makeSummary(): WaterfallSummary {
           lastReviewedAt: new Date("2026-01-15").toISOString(),
         },
       ],
+      nonMonthlyBills: [{ id: "yearly-1", name: "Car tax" }],
     },
-    discretionary: { total: 0, categories: [] },
+    discretionary: {
+      total: 0,
+      categories: [{ id: "disc-1", name: "Groceries" }],
+      savings: { allocations: [{ id: "save-1", name: "Rainy day" }] },
+    },
     surplus: 800,
   } as unknown as WaterfallSummary;
 }
@@ -66,7 +71,7 @@ describe("resolveOverviewView", () => {
     if (result.type === "item") {
       expect(result.item.id).toBe("src-1");
       expect(result.item.name).toBe("Acme Salary");
-      expect(result.item.type).toBe("income");
+      expect(result.item.tier).toBe("income");
     }
   });
 
@@ -76,8 +81,17 @@ describe("resolveOverviewView", () => {
     if (result.type === "item") {
       expect(result.item.id).toBe("bill-1");
       expect(result.item.name).toBe("Rent");
-      expect(result.item.type).toBe("committed");
+      expect(result.item.tier).toBe("committed");
     }
+  });
+
+  test.each([
+    ["yearly-1", "committed", "Car tax"],
+    ["disc-1", "discretionary", "Groceries"],
+    ["save-1", "discretionary", "Rainy day"],
+  ])("item:%s resolves to the %s tier", (id, tier, name) => {
+    const expected = { type: "item", item: { id, tier, name } } as ResolvedView;
+    expect(resolveOverviewView(`item:${id}`, makeSummary())).toEqual(expected);
   });
 
   test("item:<unknown id> resolves to none", () => {

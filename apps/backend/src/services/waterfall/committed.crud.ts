@@ -130,12 +130,9 @@ export async function deleteCommitted(householdId: string, id: string, ctx: Acto
     beforeFetch: async (tx) =>
       tx.committedItem.findUnique({ where: { id } }) as Promise<Record<string, unknown> | null>,
     mutation: async (tx) => {
-      // Periods and history reference items polymorphically (itemType/itemId)
-      // with no FK, so they must be removed explicitly or they orphan.
+      // Periods reference items polymorphically (itemType/itemId) with no FK,
+      // so they must be removed explicitly or they orphan.
       await tx.itemAmountPeriod.deleteMany({
-        where: { householdId, itemType: "committed_item", itemId: id },
-      });
-      await tx.waterfallHistory.deleteMany({
         where: { householdId, itemType: "committed_item", itemId: id },
       });
       await tx.committedItem.delete({ where: { id } });
@@ -157,26 +154,4 @@ export async function confirmCommitted(householdId: string, id: string, ctx: Act
     mutation: async (tx) =>
       tx.committedItem.update({ where: { id }, data: { lastReviewedAt: new Date() } }),
   });
-}
-
-// ─── Yearly items (CommittedItem with spendType=yearly) ─────────────────────
-//
-// Yearly items are committed items, so update, delete and confirm use the
-// committed implementations directly (see waterfall.service.ts). Only the list
-// and create differ: the list filters on spendType and create pins it.
-
-export async function listYearly(householdId: string) {
-  const items = await prisma.committedItem.findMany({
-    where: { householdId, spendType: "yearly" },
-    orderBy: { sortOrder: "asc" },
-  });
-  return enrichItemsWithPeriods(householdId, items, "committed_item");
-}
-
-export async function createYearly(
-  householdId: string,
-  data: CreateCommittedItemInput,
-  ctx: ActorCtx
-) {
-  return createCommitted(householdId, { ...data, spendType: "yearly" }, ctx);
 }

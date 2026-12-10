@@ -248,7 +248,7 @@ it("computes correct tax year boundary", async () => {
 | File                                                | Purpose                                                                                                                                            |
 | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/backend/src/test/setup.ts`                    | Sets env vars before test imports: `DATABASE_URL` (from `TEST_DATABASE_URL` if set, else the local test DB), JWT and cookie secrets, `NODE_ENV=test` |
-| `apps/backend/src/test/fixtures/index.ts`           | Builders typed against the schema: `buildUser()`, `buildHousehold()`, `buildMember()`, `buildHouseholdInvite()` + `resetFixtureCounter()` |
+| `apps/backend/src/test/fixtures/index.ts`           | Builders typed against the schema: `buildUser()`, `buildHousehold()`, `buildMember()`, `buildHouseholdInvite()` |
 | `apps/backend/src/test/mocks/prisma.ts`             | `prismaMock` (every model, typed from the Prisma client), `resetPrismaMocks()` (call in `beforeEach`), `ModelFixture` / `FullModelFixture` types |
 | `apps/backend/src/test/route-auth.test.ts`          | Walks the registered route table: every route except the public allowlist must run `authMiddleware` or `userOnlyAuth` first |
 | `apps/backend/src/test/helpers/fastify.ts`          | `buildTestApp()` — minimal Fastify instance for route tests (cookie and CSRF plugins only)                                                         |
@@ -261,14 +261,12 @@ it("computes correct tax year boundary", async () => {
 **Fixture builders** — all accept an optional overrides object:
 
 ```typescript
-import { buildUser, buildHousehold, buildMember, resetFixtureCounter } from "../test/fixtures";
+import { buildUser, buildHousehold, buildMember } from "../test/fixtures";
 
-// IDs are deterministic: 00000000-0000-0000-0000-000000000001, ...000002, etc.
+// IDs come from a module-level counter: 00000000-0000-0000-0000-000000000001, ...000002, etc.
 const user = buildUser({ email: "custom@test.com" });
 const household = buildHousehold({ name: "My Household" });
 const member = buildMember({ role: "owner", userId: user.id, householdId: household.id });
-
-beforeEach(() => resetFixtureCounter()); // reset counter between tests if deterministic IDs matter
 ```
 
 ---

@@ -216,7 +216,7 @@ export async function createInitialPeriod(
  * Check that a waterfall item exists in the household and narrow its free-text
  * type to the enum. An unknown type, a missing item and another household's
  * item all give the same 404, so the caller learns nothing about other data.
- * Used by history and by every period operation.
+ * Used by every period operation.
  */
 export async function assertItemOwned(
   householdId: string,

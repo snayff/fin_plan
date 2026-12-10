@@ -127,13 +127,11 @@ const MODELS = [
   "incomeSource",
   "committedItem",
   "discretionaryItem",
-  "waterfallHistory",
   "itemAmountPeriod",
   "asset",
   "assetBalance",
   "account",
   "accountBalance",
-  "purchaseItem",
   "plannerYearBudget",
   "giftPlannerSettings",
   "giftPerson",
@@ -141,8 +139,6 @@ const MODELS = [
   "giftAllocation",
   "giftRolloverDismissal",
   "snapshot",
-  "importBackup",
-  "reviewSession",
 ] as const satisfies readonly (keyof DelegatesMock)[];
 
 // Fails type-check if a model is added to the schema but not to MODELS.

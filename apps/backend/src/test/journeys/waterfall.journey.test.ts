@@ -382,7 +382,7 @@ describe("Waterfall Journey", () => {
     expect(summaryBBody.income.total).toBe(0);
   });
 
-  it("amount periods and value history are scoped to the owning household", async () => {
+  it("amount periods are scoped to the owning household", async () => {
     const userA = await registerUser("perioda@test.com", "Period A");
     await createHousehold(userA.accessToken, "Period Household A");
     const userB = await registerUser("periodb@test.com", "Period B");
@@ -464,31 +464,5 @@ describe("Waterfall Journey", () => {
     expect(periodAfter!.amount).toBe(3000);
     const periodCount = await prisma.itemAmountPeriod.count({ where: { itemId: incomeId } });
     expect(periodCount).toBe(1);
-
-    // ── Value history is household-scoped too ──
-    await prisma.waterfallHistory.create({
-      data: {
-        householdId: householdA!.id,
-        itemType: "income_source",
-        itemId: incomeId,
-        value: 3000,
-        recordedAt: new Date(),
-      },
-    });
-
-    const historyAsA = await app.inject({
-      method: "GET",
-      url: `/api/waterfall/history/income_source/${incomeId}`,
-      headers: authHeaders(userA.accessToken),
-    });
-    expect(historyAsA.statusCode).toBe(200);
-    expect(JSON.parse(historyAsA.body)).toHaveLength(1);
-
-    const historyAsB = await app.inject({
-      method: "GET",
-      url: `/api/waterfall/history/income_source/${incomeId}`,
-      headers: authHeaders(userB.accessToken),
-    });
-    expect(historyAsB.statusCode).toBe(404);
   });
 });

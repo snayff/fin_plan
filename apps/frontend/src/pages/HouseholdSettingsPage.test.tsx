@@ -1,4 +1,4 @@
-import { describe, it, expect, mock } from "bun:test";
+import { describe, it, expect, mock, afterEach } from "bun:test";
 import { screen } from "@testing-library/react";
 import { renderWithProviders } from "@/test/helpers/render";
 import HouseholdSettingsPage from "./HouseholdSettingsPage";
@@ -72,5 +72,31 @@ describe("HouseholdSettingsPage role-based visibility", () => {
     renderWithProviders(<HouseholdSettingsPage />);
     const heading = screen.getByRole("heading", { level: 1 });
     expect(heading.textContent).toContain("Smith household");
+  });
+});
+
+describe("HouseholdSettingsPage on mobile", () => {
+  const originalMatchMedia = window.matchMedia;
+  afterEach(() => {
+    window.matchMedia = originalMatchMedia;
+  });
+
+  it("soft-blocks the page with the desktop-only notice", () => {
+    window.matchMedia = (query: string): MediaQueryList =>
+      ({
+        matches: true,
+        media: query,
+        onchange: null,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        addListener: () => {},
+        removeListener: () => {},
+        dispatchEvent: () => false,
+      }) as unknown as MediaQueryList;
+    mockRole("owner");
+    renderWithProviders(<HouseholdSettingsPage />);
+    const notice = screen.getByTestId("mobile-unsupported-notice");
+    expect(notice.getAttribute("data-page-name")).toBe("Household Settings");
+    expect(screen.queryByRole("button", { name: "Data" })).toBeNull();
   });
 });

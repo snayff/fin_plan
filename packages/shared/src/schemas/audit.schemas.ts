@@ -89,7 +89,7 @@ export const AuditAction = {
   UPDATE_SUBCATEGORIES: "UPDATE_SUBCATEGORIES",
   RESET_SUBCATEGORIES: "RESET_SUBCATEGORIES",
   // Mutationless "confirm" (review-touch) of a waterfall item — covers
-  // income/committed/yearly/discretionary/savings confirms and confirm-batch.
+  // income/committed/discretionary confirms.
   CONFIRM_WATERFALL_ITEM: "CONFIRM_WATERFALL_ITEM",
   // Owner/admin-only destructive wipe of the entire household waterfall.
   DELETE_ALL_WATERFALL: "DELETE_ALL_WATERFALL",
@@ -106,7 +106,8 @@ export const AuditAction = {
   UPDATE_LIABILITY: "UPDATE_LIABILITY",
   DELETE_LIABILITY: "DELETE_LIABILITY",
 
-  // Snapshots
+  // Snapshots (create/update/delete are no longer emitted; kept so older
+  // audit rows still name a known action)
   CREATE_SNAPSHOT: "CREATE_SNAPSHOT",
   UPDATE_SNAPSHOT: "UPDATE_SNAPSHOT",
   DELETE_SNAPSHOT: "DELETE_SNAPSHOT",
@@ -124,13 +125,14 @@ export const AuditAction = {
   UPDATE_GIFT_MODE: "UPDATE_GIFT_MODE",
   DISMISS_GIFT_ROLLOVER: "DISMISS_GIFT_ROLLOVER",
 
-  // Planner
+  // Planner (no longer emitted; kept for older audit rows)
   CREATE_PLANNER_GOAL: "CREATE_PLANNER_GOAL",
   UPDATE_PLANNER_GOAL: "UPDATE_PLANNER_GOAL",
   DELETE_PLANNER_GOAL: "DELETE_PLANNER_GOAL",
   UPSERT_YEAR_BUDGET: "UPSERT_YEAR_BUDGET",
 
-  // Review / setup sessions (already emitted)
+  // Review / setup sessions (review actions are no longer emitted; kept for
+  // older audit rows)
   UPDATE_REVIEW_SESSION: "UPDATE_REVIEW_SESSION",
   DELETE_REVIEW_SESSION: "DELETE_REVIEW_SESSION",
   UPDATE_SETUP_SESSION: "UPDATE_SETUP_SESSION",

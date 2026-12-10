@@ -28,6 +28,18 @@ bun scripts/run-tests.ts auth --watch         # files matching "auth"
 - Re-runs affected test file(s) on save, in a fresh `bun test` subprocess (preserves the per-file isolation guarantee). Both apps share the runner and its watch mode (`scripts/isolated-test-runner.ts`, `scripts/test-watch.ts`).
 - Source → test mapping uses a filename heuristic: `foo.service.ts` → `foo.service.test.ts`, `Foo.tsx` → `Foo.test.tsx`. When no sibling exists and a filter is active, falls back to all test files matching the filter.
 
+## Dead code (knip)
+
+`bun run knip` lists unused files, exports, exported types and dependencies across the workspaces. CI runs it in the Lint & Type Check job, and any finding fails the job. Config is in `knip.json` at the repo root:
+
+- `ignoreExportsUsedInFile`: an export that its own file uses is not reported.
+- `ignoreBinaries: docker-compose`: the root scripts call the system binary.
+- Root `ignoreDependencies: lint-staged, prettier`: the husky pre-commit hook runs them, and knip doesn't see that.
+- `apps/backend/src/setup-test-user.ts` is an entry: it is run by hand (see `testing/user-journey-testing.md`).
+- Deliberate aliases carry a `/** @alias */` JSDoc tag (for example `renameHouseholdSchema`), so they are not reported as duplicate exports.
+
+When knip reports something, delete it rather than ignore it, unless a tool knip can't see uses it. In that case add an ignore entry with a reason here.
+
 ## Coverage floor & ratchet
 
 CI gates **true whole-codebase coverage** for all three packages (`apps/backend`,

@@ -13,7 +13,6 @@ Anchor #6 codifies finplan as "desktop-first; mobile is a scoped viewer". This d
 - Overview, Income, Committed, Discretionary, Surplus, Assets
 - Forecast (view + nav controls only; `LinkedAccountsPopover` is the lone edit surface)
 - Profile Settings
-- Household Settings (mobile push-nav: section list, then the chosen section)
 - Auth pages (`LoginPage`, `RegisterPage`, `AcceptInvitePage`, `WelcomePage`)
 
 **Soft-blocked on mobile** (renders `<MobileUnsupportedNotice />`):
@@ -21,6 +20,7 @@ Anchor #6 codifies finplan as "desktop-first; mobile is a scoped viewer". This d
 - FullWaterfall — bulk-entry workbench
 - Goals, Gifts — config-heavy
 - Help — long-form reading
+- Household Settings — household administration, including destructive actions (design anchor 6)
 
 ---
 
@@ -178,5 +178,4 @@ Lighthouse runs in CI in mobile-simulated mode with Performance and Accessibilit
 - Manual TalkBack pass on Android pending (in-scope per Phase 5).
 - `LinkedAccountsPopover` is a custom positioned popover, not yet converted to `ResponsiveDialog`. On mobile it renders as a positioned panel; acceptable but not ideal.
 - `WaterfallTierTable` two-line stacked mobile layout deferred — the component lives only in `FullWaterfallPage`, which is soft-blocked on mobile.
-- `SubcategoriesSection` drag-to-reorder has no mobile-specific treatment. It now renders on mobile, because Household Settings is responsive.
-- `SnapshotTimeline` is not mounted on any page at present, so its scrub interaction has no mobile treatment.
+- `SubcategoriesSection` drag-to-reorder has no mobile-specific treatment; it only renders inside Household Settings, which is soft-blocked on mobile.

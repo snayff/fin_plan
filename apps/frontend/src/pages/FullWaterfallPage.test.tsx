@@ -38,22 +38,42 @@ mock.module("@/services/waterfall.service", () => ({
   },
 }));
 
-// Render a button per tier that triggers the page's onSaveAmount callback.
+// Render buttons per tier that trigger the page's save and delete callbacks.
 mock.module("@/components/waterfall/WaterfallTierTable", () => ({
   WaterfallTierTable: ({
     tier,
     onSaveAmount,
+    onSaveName,
+    onDeleteItem,
   }: {
     tier: string;
     onSaveAmount: (id: string, amount: number) => Promise<unknown>;
+    onSaveName: (id: string, name: string) => Promise<unknown>;
+    onDeleteItem: (id: string) => Promise<unknown>;
   }) => (
-    <button
-      type="button"
-      data-testid={`waterfall-tier-${tier}`}
-      onClick={() => void onSaveAmount("item-1", 250)}
-    >
-      save {tier}
-    </button>
+    <div>
+      <button
+        type="button"
+        data-testid={`waterfall-tier-${tier}`}
+        onClick={() => void onSaveAmount("item-1", 250)}
+      >
+        save {tier}
+      </button>
+      <button
+        type="button"
+        data-testid={`rename-${tier}`}
+        onClick={() => void onSaveName("item-1", "Renamed")}
+      >
+        rename {tier}
+      </button>
+      <button
+        type="button"
+        data-testid={`delete-${tier}`}
+        onClick={() => void onDeleteItem("item-1")}
+      >
+        delete {tier}
+      </button>
+    </div>
   ),
 }));
 
@@ -118,6 +138,32 @@ describe("FullWaterfallPage", () => {
       expect(keys).toContain(JSON.stringify(["waterfall", "tier-items", "committed"]));
     });
   });
+
+  it.each([
+    ["rename", "income", ["waterfall", "tier-items", "income"]],
+    ["delete", "discretionary", ["waterfall", "tier-items", "discretionary"]],
+  ])(
+    "invalidates the tier's caches after a service-layer %s (%s)",
+    async (action, tier, tierKey) => {
+      const qc = createQueryClient({
+        defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } },
+      });
+      const invalidateSpy = mock(qc.invalidateQueries.bind(qc));
+      qc.invalidateQueries = invalidateSpy as typeof qc.invalidateQueries;
+
+      renderWithProviders(<FullWaterfallPage />, {
+        initialEntries: ["/waterfall"],
+        queryClient: qc,
+      });
+      fireEvent.click(await screen.findByTestId(`${action}-${tier}`));
+
+      await waitFor(() => {
+        const keys = invalidateSpy.mock.calls.map((c) => JSON.stringify(c[0]?.queryKey));
+        expect(keys).toContain(JSON.stringify(["waterfall", "summary"]));
+        expect(keys).toContain(JSON.stringify(tierKey));
+      });
+    }
+  );
 
   it("includes non-monthly committed average in committed deduction and surplus", async () => {
     // income 2000; committed monthlyTotal 500 + monthlyAvg12 100 (a yearly £1200 bill)

@@ -9,13 +9,6 @@ const settingsService = {
   updateSettings: mock(async () => ({})),
   dismissWaterfallTip: mock(async () => ({})),
 };
-const snapshotService = {
-  listSnapshots: mock(async () => [{ id: "sn1" }]),
-  getSnapshot: mock(async () => ({ id: "sn1" })),
-  createSnapshot: mock(async () => ({ id: "sn1" })),
-  renameSnapshot: mock(async () => ({ id: "sn1" })),
-  deleteSnapshot: mock(async () => undefined),
-};
 const householdService = {
   getHouseholdDetails: mock(async () => ({
     memberProfiles: [{ id: "m1", userId: "u1", name: "Alex Smith", role: "owner" }],
@@ -42,7 +35,6 @@ const authState = {
 };
 
 mock.module("@/services/settings.service", () => ({ settingsService }));
-mock.module("@/services/snapshot.service", () => ({ snapshotService }));
 mock.module("@/services/household.service", () => ({ householdService }));
 mock.module("@/services/auth.service", () => ({ authService }));
 mock.module("@/services/auditLog.service", () => ({ fetchAuditLog, updateMemberRole }));
@@ -75,7 +67,6 @@ async function run(result: { current: { mutateAsync: (v?: any) => Promise<unknow
 beforeEach(() => {
   const all = [
     ...Object.values(settingsService),
-    ...Object.values(snapshotService),
     ...Object.values(householdService),
     authService.getCurrentUser,
     fetchAuditLog,
@@ -86,20 +77,10 @@ beforeEach(() => {
 });
 
 describe("useSettings query hooks", () => {
-  it("useSettings + useSnapshots fetch", async () => {
-    const w = makeWrapper();
-    const s = renderHook(() => hooks.useSettings(), { wrapper: w });
-    const sn = renderHook(() => hooks.useSnapshots(), { wrapper: w });
+  it("useSettings fetches", async () => {
+    const s = renderHook(() => hooks.useSettings(), { wrapper: makeWrapper() });
     await waitFor(() => expect(s.result.current.isSuccess).toBe(true));
-    await waitFor(() => expect(sn.result.current.isSuccess).toBe(true));
     expect(settingsService.getSettings).toHaveBeenCalled();
-    expect(snapshotService.listSnapshots).toHaveBeenCalled();
-  });
-
-  it("useSnapshot is disabled when id is null", () => {
-    const { result } = renderHook(() => hooks.useSnapshot(null), { wrapper: makeWrapper() });
-    expect(result.current.fetchStatus).toBe("idle");
-    expect(snapshotService.getSnapshot).not.toHaveBeenCalled();
   });
 
   it("useHouseholdDetails fetches when an id is present", async () => {
@@ -128,7 +109,7 @@ describe("useSettings query hooks", () => {
 });
 
 describe("useSettings mutation hooks", () => {
-  it("settings + snapshot mutations", async () => {
+  it("settings mutations", async () => {
     const w = makeWrapper();
     await run(renderHook(() => hooks.useUpdateSettings(), { wrapper: w }).result, {
       showPence: true,
@@ -137,18 +118,6 @@ describe("useSettings mutation hooks", () => {
 
     await run(renderHook(() => hooks.useDismissWaterfallTip(), { wrapper: w }).result);
     expect(settingsService.dismissWaterfallTip).toHaveBeenCalled();
-
-    await run(renderHook(() => hooks.useCreateSnapshot(), { wrapper: w }).result, "Q1");
-    expect(snapshotService.createSnapshot).toHaveBeenCalledWith({ name: "Q1" });
-
-    await run(renderHook(() => hooks.useRenameSnapshot(), { wrapper: w }).result, {
-      id: "sn1",
-      name: "Q2",
-    });
-    expect(snapshotService.renameSnapshot).toHaveBeenCalledWith("sn1", { name: "Q2" });
-
-    await run(renderHook(() => hooks.useDeleteSnapshot(), { wrapper: w }).result, "sn1");
-    expect(snapshotService.deleteSnapshot).toHaveBeenCalledWith("sn1");
   });
 
   it("household + invite + member mutations", async () => {

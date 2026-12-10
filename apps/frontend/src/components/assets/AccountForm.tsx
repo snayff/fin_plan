@@ -389,6 +389,11 @@ export function AccountForm({
               </label>
               {isaError && <span className="ml-2 text-xs text-attention">{isaError}</span>}
             </div>
+            {/* The one contribution figure entered on an account form, by design: it is
+                what was already paid in this tax year, a starting point for the ISA
+                allowance bar, not a recurring contribution. Ongoing contributions still
+                come only from Discretionary items linked to the account, which the
+                allowance bar forecasts on top of this figure. */}
             {isISA && (
               <div className="col-span-2 flex flex-col gap-1">
                 <label htmlFor="isaYearContribution" className={labelClass}>

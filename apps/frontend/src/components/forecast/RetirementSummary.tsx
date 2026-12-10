@@ -14,18 +14,8 @@ const GRID_COLS: Record<number, string> = {
   4: "lg:grid-cols-4",
 };
 
+// A household always has at least one member, so there is always a card to show.
 export function RetirementSummary({ members, horizonEndYear }: RetirementSummaryProps) {
-  if (members.length === 0) {
-    return (
-      <div className="border border-surface-elevated rounded-xl p-5">
-        <span className="label-chart">Retirement</span>
-        <div className="h-24 flex items-center justify-center">
-          <p className="text-sm text-text-tertiary">No household members found</p>
-        </div>
-      </div>
-    );
-  }
-
   const cols = GRID_COLS[Math.min(members.length, 4)] ?? GRID_COLS[4]!;
 
   return (

@@ -8,8 +8,6 @@ import type {
   UpdateCommittedItemInput,
   CreateDiscretionaryItemInput,
   UpdateDiscretionaryItemInput,
-  ConfirmBatchInput,
-  UpsertYearBudgetInput,
   FinancialSummary,
   PeriodRow,
   CreatePeriodInput,
@@ -19,8 +17,6 @@ import type {
   DiscretionaryItemResponse,
   IncomeSourceResponse,
   CommittedItemResponse,
-  YearBudgetResponse,
-  WaterfallHistoryResponse,
   WaterfallTier,
 } from "@finplan/shared";
 
@@ -47,16 +43,6 @@ export const waterfallService = {
   confirmCommitted: (id: string) =>
     apiClient.post<CommittedItemResponse>(`/api/waterfall/committed/${id}/confirm`),
 
-  // Yearly bills (CommittedItem rows with a yearly cadence)
-  listYearly: () => apiClient.get<CommittedItemResponse[]>("/api/waterfall/yearly"),
-  createYearly: (data: CreateCommittedItemInput) =>
-    apiClient.post<CommittedItemResponse>("/api/waterfall/yearly", data),
-  updateYearly: (id: string, data: UpdateCommittedItemInput) =>
-    apiClient.patch<CommittedItemResponse>(`/api/waterfall/yearly/${id}`, data),
-  deleteYearly: (id: string) => apiClient.delete<void>(`/api/waterfall/yearly/${id}`),
-  confirmYearly: (id: string) =>
-    apiClient.post<CommittedItemResponse>(`/api/waterfall/yearly/${id}/confirm`),
-
   // Discretionary
   listDiscretionary: () =>
     apiClient.get<DiscretionaryItemResponse[]>("/api/waterfall/discretionary"),
@@ -68,21 +54,7 @@ export const waterfallService = {
   confirmDiscretionary: (id: string) =>
     apiClient.post<DiscretionaryItemResponse>(`/api/waterfall/discretionary/${id}/confirm`),
 
-  // Savings
-  listSavings: () => apiClient.get<DiscretionaryItemResponse[]>("/api/waterfall/savings"),
-  createSavings: (data: CreateDiscretionaryItemInput) =>
-    apiClient.post<DiscretionaryItemResponse>("/api/waterfall/savings", data),
-  updateSavings: (id: string, data: UpdateDiscretionaryItemInput) =>
-    apiClient.patch<DiscretionaryItemResponse>(`/api/waterfall/savings/${id}`, data),
-  deleteSavings: (id: string) => apiClient.delete<void>(`/api/waterfall/savings/${id}`),
-  confirmSavings: (id: string) =>
-    apiClient.post<DiscretionaryItemResponse>(`/api/waterfall/savings/${id}/confirm`),
-
-  // History + batch
-  getHistory: (type: string, id: string) =>
-    apiClient.get<WaterfallHistoryResponse[]>(`/api/waterfall/history/${type}/${id}`),
-  confirmBatch: (data: ConfirmBatchInput) =>
-    apiClient.post<void>("/api/waterfall/confirm-batch", data),
+  // Rebuild
   deleteAll: () => apiClient.delete<void>("/api/waterfall/all", { confirm: true }),
 
   // Subcategories
@@ -101,11 +73,6 @@ export const waterfallService = {
 
   resetSubcategories: (data: ResetSubcategoriesInput) =>
     apiClient.post<void>("/api/waterfall/subcategories/reset", data),
-
-  // Planner year budget (waterfall-adjacent)
-  getYearBudget: (year: number) => apiClient.get<YearBudgetResponse>(`/api/planner/budget/${year}`),
-  upsertYearBudget: (year: number, data: UpsertYearBudgetInput) =>
-    apiClient.put<YearBudgetResponse>(`/api/planner/budget/${year}`, data),
 
   getFinancialSummary: () => apiClient.get<FinancialSummary>("/api/waterfall/financial-summary"),
 

@@ -25,7 +25,6 @@ beforeEach(() => {
   prismaMock.subcategory.findMany.mockResolvedValue([]);
   prismaMock.itemAmountPeriod.findMany.mockResolvedValue([]);
   prismaMock.auditLog.create.mockResolvedValue({} as any);
-  prismaMock.waterfallHistory.create.mockResolvedValue({} as any);
 });
 
 // ─── List methods (period enrichment) ──────────────────────────────────────────
@@ -50,17 +49,6 @@ describe("waterfallService list methods enrich items with active period amounts"
     expect(result[0]).toHaveProperty("periods");
   });
 
-  it("listYearly filters to spendType=yearly", async () => {
-    prismaMock.committedItem.findMany.mockResolvedValue([
-      { id: "ci-2", householdId: "hh-1", name: "Insurance", spendType: "yearly" } as any,
-    ]);
-    await waterfallService.listYearly("hh-1");
-    expect(prismaMock.committedItem.findMany).toHaveBeenCalledWith({
-      where: { householdId: "hh-1", spendType: "yearly" },
-      orderBy: { sortOrder: "asc" },
-    });
-  });
-
   it("listDiscretionary includes the linked account", async () => {
     prismaMock.discretionaryItem.findMany.mockResolvedValue([
       { id: "di-1", householdId: "hh-1", name: "Groceries", spendType: "monthly" } as any,
@@ -82,26 +70,6 @@ describe("waterfallService list methods enrich items with active period amounts"
       include: { linkedAccount: { select: { id: true, name: true, type: true } } },
     });
   });
-
-  it("listSavings returns [] when there is no Savings subcategory", async () => {
-    prismaMock.subcategory.findFirst.mockResolvedValue(null);
-    const result = await waterfallService.listSavings("hh-1");
-    expect(result).toEqual([]);
-    expect(prismaMock.discretionaryItem.findMany).not.toHaveBeenCalled();
-  });
-
-  it("listSavings queries items in the Savings subcategory when it exists", async () => {
-    prismaMock.subcategory.findFirst.mockResolvedValue({ id: "sub-savings" } as any);
-    prismaMock.discretionaryItem.findMany.mockResolvedValue([
-      { id: "di-s", householdId: "hh-1", name: "Emergency Fund", spendType: "monthly" } as any,
-    ]);
-    await waterfallService.listSavings("hh-1");
-    expect(prismaMock.discretionaryItem.findMany).toHaveBeenCalledWith({
-      where: { householdId: "hh-1", subcategoryId: "sub-savings" },
-      orderBy: { sortOrder: "asc" },
-      include: { linkedAccount: { select: { id: true, name: true, type: true } } },
-    });
-  });
 });
 
 // ─── Delete methods ─────────────────────────────────────────────────────────────
@@ -114,14 +82,10 @@ describe("waterfallService delete methods", () => {
     } as any);
     prismaMock.incomeSource.delete.mockResolvedValue({} as any);
     prismaMock.itemAmountPeriod.deleteMany.mockResolvedValue({ count: 2 } as any);
-    prismaMock.waterfallHistory.deleteMany.mockResolvedValue({ count: 1 } as any);
     await waterfallService.deleteIncome("hh-1", "inc-1", ctx);
     expect(prismaMock.incomeSource.delete).toHaveBeenCalledWith({ where: { id: "inc-1" } });
-    // #132: polymorphic period/history rows are cleaned up by itemType/itemId.
+    // #132: polymorphic period rows are cleaned up by itemType/itemId.
     expect(prismaMock.itemAmountPeriod.deleteMany).toHaveBeenCalledWith({
-      where: { householdId: "hh-1", itemType: "income_source", itemId: "inc-1" },
-    });
-    expect(prismaMock.waterfallHistory.deleteMany).toHaveBeenCalledWith({
       where: { householdId: "hh-1", itemType: "income_source", itemId: "inc-1" },
     });
   });
@@ -148,26 +112,6 @@ describe("waterfallService delete methods", () => {
     expect(prismaMock.itemAmountPeriod.deleteMany).toHaveBeenCalledWith({
       where: { householdId: "hh-1", itemType: "committed_item", itemId: "ci-1" },
     });
-    expect(prismaMock.waterfallHistory.deleteMany).toHaveBeenCalledWith({
-      where: { householdId: "hh-1", itemType: "committed_item", itemId: "ci-1" },
-    });
-  });
-
-  it("deleteYearly removes an owned yearly committed item", async () => {
-    prismaMock.committedItem.findUnique.mockResolvedValue({
-      id: "ci-2",
-      householdId: "hh-1",
-    } as any);
-    prismaMock.committedItem.delete.mockResolvedValue({} as any);
-    await waterfallService.deleteYearly("hh-1", "ci-2", ctx);
-    expect(prismaMock.committedItem.delete).toHaveBeenCalledWith({ where: { id: "ci-2" } });
-    // Yearly items are CommittedItem rows → committed_item itemType.
-    expect(prismaMock.itemAmountPeriod.deleteMany).toHaveBeenCalledWith({
-      where: { householdId: "hh-1", itemType: "committed_item", itemId: "ci-2" },
-    });
-    expect(prismaMock.waterfallHistory.deleteMany).toHaveBeenCalledWith({
-      where: { householdId: "hh-1", itemType: "committed_item", itemId: "ci-2" },
-    });
   });
 
   it("deleteDiscretionary removes an owned, non-planner item", async () => {
@@ -180,9 +124,6 @@ describe("waterfallService delete methods", () => {
     await waterfallService.deleteDiscretionary("hh-1", "di-1", ctx);
     expect(prismaMock.discretionaryItem.delete).toHaveBeenCalledWith({ where: { id: "di-1" } });
     expect(prismaMock.itemAmountPeriod.deleteMany).toHaveBeenCalledWith({
-      where: { householdId: "hh-1", itemType: "discretionary_item", itemId: "di-1" },
-    });
-    expect(prismaMock.waterfallHistory.deleteMany).toHaveBeenCalledWith({
       where: { householdId: "hh-1", itemType: "discretionary_item", itemId: "di-1" },
     });
   });
@@ -198,37 +139,6 @@ describe("waterfallService delete methods", () => {
     );
     expect(prismaMock.discretionaryItem.delete).not.toHaveBeenCalled();
   });
-
-  it("deleteSavings removes an owned savings allocation", async () => {
-    prismaMock.discretionaryItem.findUnique.mockResolvedValue({
-      id: "di-s",
-      householdId: "hh-1",
-      isPlannerOwned: false,
-    } as any);
-    prismaMock.discretionaryItem.delete.mockResolvedValue({} as any);
-    await waterfallService.deleteSavings("hh-1", "di-s", ctx);
-    expect(prismaMock.discretionaryItem.delete).toHaveBeenCalledWith({ where: { id: "di-s" } });
-    expect(prismaMock.itemAmountPeriod.deleteMany).toHaveBeenCalledWith({
-      where: { householdId: "hh-1", itemType: "discretionary_item", itemId: "di-s" },
-    });
-    expect(prismaMock.waterfallHistory.deleteMany).toHaveBeenCalledWith({
-      where: { householdId: "hh-1", itemType: "discretionary_item", itemId: "di-s" },
-    });
-  });
-
-  // #129: planner-owned items (e.g. the synced Gifts item) must not be
-  // mutable through the /savings path.
-  it("deleteSavings refuses to delete a planner-owned item", async () => {
-    prismaMock.discretionaryItem.findUnique.mockResolvedValue({
-      id: "di-s",
-      householdId: "hh-1",
-      isPlannerOwned: true,
-    } as any);
-    await expect(waterfallService.deleteSavings("hh-1", "di-s", ctx)).rejects.toThrow(
-      "managed by the Gifts planner"
-    );
-    expect(prismaMock.discretionaryItem.delete).not.toHaveBeenCalled();
-  });
 });
 
 // ─── Confirm methods ────────────────────────────────────────────────────────────
@@ -236,9 +146,7 @@ describe("waterfallService delete methods", () => {
 describe("waterfallService confirm methods stamp lastReviewedAt", () => {
   const cases = [
     ["confirmCommitted", "committedItem"],
-    ["confirmYearly", "committedItem"],
     ["confirmDiscretionary", "discretionaryItem"],
-    ["confirmSavings", "discretionaryItem"],
   ] as const;
 
   const ctx = { householdId: "hh-1", actorId: "user-1", actorName: "Test" };
@@ -262,110 +170,6 @@ describe("waterfallService confirm methods stamp lastReviewedAt", () => {
       );
     });
   }
-});
-
-// ─── Update yearly / savings ────────────────────────────────────────────────────
-
-describe("waterfallService.updateYearly", () => {
-  it("updates an owned yearly item and sets lastReviewedAt", async () => {
-    prismaMock.committedItem.findUnique.mockResolvedValue({
-      id: "ci-2",
-      householdId: "hh-1",
-    } as any);
-    prismaMock.committedItem.update.mockResolvedValue({ id: "ci-2" } as any);
-    await waterfallService.updateYearly("hh-1", "ci-2", { name: "Renewed" }, ctx);
-    expect(prismaMock.committedItem.update).toHaveBeenCalledWith({
-      where: { id: "ci-2" },
-      data: { name: "Renewed", lastReviewedAt: expect.any(Date) },
-    });
-  });
-});
-
-describe("waterfallService.updateSavings", () => {
-  it("updates an owned savings allocation and sets lastReviewedAt", async () => {
-    prismaMock.discretionaryItem.findUnique.mockResolvedValue({
-      id: "di-s",
-      householdId: "hh-1",
-    } as any);
-    prismaMock.discretionaryItem.update.mockResolvedValue({ id: "di-s" } as any);
-    await waterfallService.updateSavings("hh-1", "di-s", { name: "Bigger fund" }, ctx);
-    expect(prismaMock.discretionaryItem.update).toHaveBeenCalledWith({
-      where: { id: "di-s" },
-      data: { name: "Bigger fund", lastReviewedAt: expect.any(Date) },
-    });
-  });
-
-  // #129: planner-owned items must not be editable through the /savings path.
-  it("rejects updates to a planner-owned item", async () => {
-    prismaMock.discretionaryItem.findUnique.mockResolvedValue({
-      id: "di-s",
-      householdId: "hh-1",
-      isPlannerOwned: true,
-    } as any);
-    await expect(
-      waterfallService.updateSavings("hh-1", "di-s", { name: "x" }, ctx)
-    ).rejects.toThrow("managed by the Gifts planner");
-    expect(prismaMock.discretionaryItem.update).not.toHaveBeenCalled();
-  });
-
-  // The savings path shares the discretionary implementation, so moving an
-  // allocation out of Savings clears its linked account here too.
-  it("clears linkedAccountId when the item moves out of Savings", async () => {
-    prismaMock.discretionaryItem.findUnique.mockResolvedValue({
-      id: "di-s",
-      householdId: "hh-1",
-      subcategoryId: "sub-savings",
-      linkedAccountId: "acc-1",
-    } as any);
-    prismaMock.subcategory.findFirst.mockImplementation((async (args: any) => {
-      if (args?.where?.name === "Savings") return { id: "sub-savings" };
-      return { id: "sub-food", householdId: "hh-1", tier: "discretionary" };
-    }) as any);
-    prismaMock.discretionaryItem.update.mockResolvedValue({ id: "di-s" } as any);
-
-    await waterfallService.updateSavings("hh-1", "di-s", { subcategoryId: "sub-food" }, ctx);
-
-    expect(prismaMock.discretionaryItem.update).toHaveBeenCalledWith({
-      where: { id: "di-s" },
-      data: expect.objectContaining({ subcategoryId: "sub-food", linkedAccountId: null }),
-    });
-  });
-
-  it("is the same implementation as the discretionary operations", () => {
-    expect(waterfallService.updateSavings).toBe(waterfallService.updateDiscretionary);
-    expect(waterfallService.deleteSavings).toBe(waterfallService.deleteDiscretionary);
-    expect(waterfallService.confirmSavings).toBe(waterfallService.confirmDiscretionary);
-    expect(waterfallService.createSavings).toBe(waterfallService.createDiscretionary);
-  });
-});
-
-describe("waterfallService yearly operations", () => {
-  it("update, delete and confirm are the committed implementations", () => {
-    expect(waterfallService.updateYearly).toBe(waterfallService.updateCommitted);
-    expect(waterfallService.deleteYearly).toBe(waterfallService.deleteCommitted);
-    expect(waterfallService.confirmYearly).toBe(waterfallService.confirmCommitted);
-  });
-});
-
-// ─── createSavings guard (#129) ─────────────────────────────────────────────────
-
-describe("waterfallService.createSavings guard branches", () => {
-  it("rejects creation in a planner-locked subcategory", async () => {
-    // validateSubcategoryOwnership and validateSubcategoryNotPlannerLocked both
-    // call subcategory.findFirst; the locked flag short-circuits with a 400.
-    prismaMock.subcategory.findFirst.mockResolvedValue({
-      id: "sub-gifts",
-      lockedByPlanner: true,
-    } as any);
-    await expect(
-      waterfallService.createSavings(
-        "hh-1",
-        { spendType: "monthly", name: "x", amount: 10, subcategoryId: "sub-gifts" },
-        ctx
-      )
-    ).rejects.toThrow("managed by the Gifts planner");
-    expect(prismaMock.discretionaryItem.create).not.toHaveBeenCalled();
-  });
 });
 
 // ─── updateDiscretionary branches ───────────────────────────────────────────────
@@ -633,88 +437,6 @@ describe("waterfallService update methods persist amount to the current period (
   });
 });
 
-// ─── getHistory ─────────────────────────────────────────────────────────────────
-
-describe("waterfallService.getHistory", () => {
-  it("returns history for an owned income source within the 24-month window", async () => {
-    prismaMock.incomeSource.findUnique.mockResolvedValue({
-      id: "inc-1",
-      householdId: "hh-1",
-    } as any);
-    prismaMock.waterfallHistory.findMany.mockResolvedValue([{ id: "h1" }] as any);
-    const result = await waterfallService.getHistory("hh-1", "income_source", "inc-1");
-    expect(result).toEqual([{ id: "h1" }] as any);
-    expect(prismaMock.waterfallHistory.findMany).toHaveBeenCalledWith({
-      where: {
-        householdId: "hh-1",
-        itemType: "income_source",
-        itemId: "inc-1",
-        recordedAt: { gte: expect.any(Date) },
-      },
-      orderBy: { recordedAt: "asc" },
-    });
-  });
-
-  it("verifies ownership for committed_item history", async () => {
-    prismaMock.committedItem.findUnique.mockResolvedValue({
-      id: "ci-1",
-      householdId: "hh-1",
-    } as any);
-    prismaMock.waterfallHistory.findMany.mockResolvedValue([] as any);
-    await waterfallService.getHistory("hh-1", "committed_item", "ci-1");
-    expect(prismaMock.committedItem.findUnique).toHaveBeenCalledWith({ where: { id: "ci-1" } });
-  });
-
-  it("verifies ownership for discretionary_item history", async () => {
-    prismaMock.discretionaryItem.findUnique.mockResolvedValue({
-      id: "di-1",
-      householdId: "hh-1",
-    } as any);
-    prismaMock.waterfallHistory.findMany.mockResolvedValue([] as any);
-    await waterfallService.getHistory("hh-1", "discretionary_item", "di-1");
-    expect(prismaMock.discretionaryItem.findUnique).toHaveBeenCalledWith({ where: { id: "di-1" } });
-  });
-
-  it("throws for an unknown item type", async () => {
-    await expect(waterfallService.getHistory("hh-1", "mystery", "x")).rejects.toThrow(
-      "Unknown item type"
-    );
-  });
-
-  it("throws when the referenced item is not owned", async () => {
-    prismaMock.incomeSource.findUnique.mockResolvedValue({
-      id: "inc-1",
-      householdId: "other",
-    } as any);
-    await expect(waterfallService.getHistory("hh-1", "income_source", "inc-1")).rejects.toThrow(
-      "Income source not found"
-    );
-  });
-});
-
-// ─── confirmBatch — all item-type labels ────────────────────────────────────────
-
-describe("waterfallService.confirmBatch routes every item-type label", () => {
-  it("dispatches bill, yearly, discretionary and savings labels to the right models", async () => {
-    prismaMock.auditLog.create.mockResolvedValue({} as any);
-    await waterfallService.confirmBatch(
-      "hh-1",
-      {
-        items: [
-          { type: "committed_bill", id: "b1" },
-          { type: "yearly_bill", id: "b2" },
-          { type: "discretionary_category", id: "d1" },
-          { type: "savings_allocation", id: "s1" },
-        ] as any,
-      },
-      { householdId: "hh-1", actorId: "user-1", actorName: "Test" }
-    );
-
-    expect(prismaMock.committedItem.updateMany).toHaveBeenCalledTimes(2);
-    expect(prismaMock.discretionaryItem.updateMany).toHaveBeenCalledTimes(2);
-  });
-});
-
 // ─── deleteAll ───────────────────────────────────────────────────────────────────
 
 describe("waterfallService.deleteAll", () => {
@@ -822,21 +544,5 @@ describe("waterfallService create methods create the opening period atomically",
     expect(arg.data).toMatchObject({ itemType: "committed_item", itemId: "ci-new", amount: 500 });
     expect(arg.data.startDate.getTime()).toBeGreaterThanOrEqual(before);
     expect(arg.data.endDate).toBeNull();
-  });
-
-  it("pins spendType to yearly for createYearly", async () => {
-    prismaMock.committedItem.create.mockResolvedValue({ id: "ci-y" } as any);
-    prismaMock.subcategory.findFirst.mockResolvedValue({ id: "sub-1" } as any);
-    prismaMock.itemAmountPeriod.create.mockResolvedValue({ id: "p-y" } as any);
-
-    await waterfallService.createYearly(
-      "hh-1",
-      { name: "Insurance", amount: 300, subcategoryId: "sub-1", spendType: "monthly" } as any,
-      ctx
-    );
-
-    expect(prismaMock.committedItem.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ spendType: "yearly" }),
-    });
   });
 });

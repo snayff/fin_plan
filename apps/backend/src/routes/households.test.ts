@@ -1064,7 +1064,6 @@ describe("export/import route co-location", () => {
   it.each([
     ["GET", "/api/households/export"],
     ["POST", "/api/households/import"],
-    ["POST", "/api/households/import/restore/:backupId"],
     ["POST", "/api/households/validate-import"],
   ])("registers %s %s under the household module", (method, url) => {
     expect(app.hasRoute({ method: method as any, url })).toBe(true);

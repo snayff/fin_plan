@@ -37,7 +37,6 @@ export {
   IncomeTypeEnum,
   createIncomeSourceSchema,
   updateIncomeSourceSchema,
-  confirmBatchSchema,
   deleteAllWaterfallSchema,
   SpendTypeEnum,
   WaterfallTierEnum,
@@ -47,10 +46,8 @@ export {
   updateDiscretionaryItemSchema,
   type IncomeFrequency,
   type IncomeType,
-  type WaterfallItemType,
   type CreateIncomeSourceInput,
   type UpdateIncomeSourceInput,
-  type ConfirmBatchInput,
   type SpendType,
   type WaterfallTier,
   type CreateCommittedItemInput,
@@ -58,7 +55,6 @@ export {
   type CreateDiscretionaryItemInput,
   type UpdateDiscretionaryItemInput,
   type ItemLifecycleState,
-  waterfallHistoryParamsSchema,
   periodItemParamsSchema,
   waterfallTierParamSchema,
   type PeriodItemType,
@@ -82,22 +78,6 @@ export {
   type UpdateSettingsInput,
 } from "./settings.schemas";
 
-// Snapshot schemas and types
-export {
-  createSnapshotSchema,
-  renameSnapshotSchema,
-  type CreateSnapshotInput,
-  type RenameSnapshotInput,
-} from "./snapshot.schemas";
-
-// Review session schemas and types
-export {
-  confirmedItemsSchema,
-  updatedItemsSchema,
-  updateReviewSessionSchema,
-  type UpdateReviewSessionInput,
-} from "./review-session.schemas";
-
 // Assets schemas and types
 export * from "./assets.schemas.js";
 
@@ -118,20 +98,6 @@ export {
   type ChangePasswordInput,
   type ResetPasswordInput,
 } from "./auth.schemas";
-
-// Planner schemas and types
-export {
-  PurchasePriorityEnum,
-  PurchaseStatusEnum,
-  createPurchaseSchema,
-  updatePurchaseSchema,
-  upsertYearBudgetSchema,
-  type PurchasePriority,
-  type PurchaseStatus,
-  type CreatePurchaseInput,
-  type UpdatePurchaseInput,
-  type UpsertYearBudgetInput,
-} from "./planner.schemas";
 
 // Export/Import schemas and types
 export {

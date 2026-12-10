@@ -24,7 +24,7 @@
 
 ## Committed Spend
 
-**Appears in**: Overview waterfall (section label), Review Wizard step header, Waterfall Creation Wizard
+**Appears in**: Overview waterfall (section label), Waterfall Creation Wizard
 
 **Tooltip**: Money you've contracted or obligated yourself to pay — outgoings you can't immediately choose to stop, such as your mortgage, phone contract, or annual insurance.
 
@@ -32,7 +32,7 @@
 
 ## Discretionary Spend
 
-**Appears in**: Overview waterfall (section label), Review Wizard step header, Waterfall Creation Wizard
+**Appears in**: Overview waterfall (section label), Waterfall Creation Wizard
 
 **Tooltip**: Spending you choose to make each month and could choose to reduce or stop — for example, your food budget, petrol, or subscriptions you could cancel.
 
@@ -40,7 +40,7 @@
 
 ## Surplus
 
-**Appears in**: Overview waterfall (section label), surplus indicator tooltip, Review Wizard summary
+**Appears in**: Overview waterfall (section label), surplus indicator tooltip
 
 **Tooltip**: What's left after your committed and discretionary spend is deducted from your income. The goal is to keep this positive and allocate it intentionally — to savings or a buffer.
 
@@ -144,9 +144,9 @@
 
 ## Snapshot
 
-**Appears in**: Timeline navigator (dot labels), snapshot banner, Review Wizard summary, `[+ Save snapshot]` control
+**Appears in**: Overview trend lines
 
-**Tooltip**: A saved, read-only record of your waterfall at a specific point in time. Snapshots let you compare how your plan has changed over months or years.
+**Tooltip**: A saved record of your waterfall's totals at a point in time. finplan saves one automatically at the start of each year, and the Overview trend lines are drawn from them.
 
 ---
 
@@ -184,15 +184,15 @@
 
 ## Review
 
-**Appears in**: Review Wizard, item rows (right panel), item detail view
+**Appears in**: Item rows (right panel), item detail view
 
-**Tooltip**: A periodic prompt that walks you through confirming whether each item's recorded value is still correct. Completing a Review refreshes an item's staleness and optionally saves a snapshot of your waterfall at that point in time.
+**Tooltip**: Confirming that an item's recorded value is still correct, with the Still correct button in its detail view. Reviewing an item refreshes its staleness.
 
 ---
 
 ## Staleness
 
-**Appears in**: Staleness indicator (amber dot tooltip), Review Wizard card header, right panel detail view ("Last reviewed" label)
+**Appears in**: Staleness indicator (amber dot tooltip), right panel detail view ("Last reviewed" label)
 
 **Tooltip**: A signal that a value hasn't been reviewed or confirmed within the expected timeframe and may no longer be accurate. Staleness is informational only — it never blocks you from using the app.
 
@@ -254,19 +254,9 @@
 
 ## Still Correct (checkmark confirm button)
 
-**Appears in**: `ButtonPair` in the right panel detail view, Review Wizard item card
+**Appears in**: `ButtonPair` in the right panel detail view
 
 **Tooltip**: Confirm this value is still accurate. Updates the last-reviewed date to today without changing the value.
-
----
-
-## Snapshot Dot (timeline navigator)
-
-**Appears in**: Timeline navigator above the Overview waterfall
-
-**Tooltip**: [snapshot name] — [date]. Click to view your waterfall as it was on this date (read-only).
-
-_Note: the tooltip is dynamic — it shows the actual snapshot name and date on hover._
 
 ---
 

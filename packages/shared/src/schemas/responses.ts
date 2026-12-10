@@ -34,7 +34,6 @@ import {
   WaterfallTierEnum,
 } from "./waterfall.schemas";
 import { assetTypeSchema, accountTypeSchema } from "./assets.schemas";
-import { PurchasePriorityEnum, PurchaseStatusEnum } from "./planner.schemas";
 import { GiftAllocationStatusEnum, GiftDateTypeEnum, GiftPlannerModeEnum } from "./gifts.schemas";
 import { HouseholdRoleEnum } from "./household.schemas";
 import { stalenessThresholdsSchema } from "./settings.schemas";
@@ -89,6 +88,7 @@ export const authSessionResponseSchema = z
   .strict();
 
 /** A refreshed session: the new access token and the signed-in user. */
+/** @alias A refresh returns the same session shape as login. */
 export const authRefreshResponseSchema = authSessionResponseSchema;
 
 export const csrfTokenResponseSchema = z.object({ csrfToken: z.string() }).strict();
@@ -289,18 +289,6 @@ export const discretionaryItemResponseSchema = discretionaryItemRowSchema.extend
     .nullable(),
 });
 
-export const waterfallHistoryResponseSchema = z
-  .object({
-    id: z.string(),
-    householdId: z.string(),
-    itemType: z.string(),
-    itemId: z.string(),
-    value: z.number(),
-    recordedAt: isoDatetime,
-    createdAt: isoDatetime,
-  })
-  .strict();
-
 // The summary's rows are items with their current amount, without periods.
 
 export const subcategoryTotalResponseSchema = z
@@ -397,7 +385,6 @@ export type PeriodRow = z.infer<typeof periodResponseSchema>;
 export type IncomeSourceResponse = z.infer<typeof incomeSourceResponseSchema>;
 export type CommittedItemResponse = z.infer<typeof committedItemResponseSchema>;
 export type DiscretionaryItemResponse = z.infer<typeof discretionaryItemResponseSchema>;
-export type WaterfallHistoryResponse = z.infer<typeof waterfallHistoryResponseSchema>;
 export type SubcategoryTotal = z.infer<typeof subcategoryTotalResponseSchema>;
 export type IncomeSourceRow = z.infer<typeof incomeSummaryRowSchema>;
 export type CommittedBillRow = z.infer<typeof committedSummaryRowSchema>;
@@ -422,28 +409,7 @@ export const errorResponseSchema = z
   })
   .strict();
 
-/** Only the session-list routes, due for removal, still return a message. */
-export const messageResponseSchema = z.object({ message: z.string() }).strict();
-
-export const sessionListResponseSchema = z
-  .object({
-    sessions: z.array(
-      z
-        .object({
-          id: z.string(),
-          familyId: z.string(),
-          ipAddress: z.string().nullable(),
-          userAgent: z.string().nullable(),
-          lastUsedAt: isoDatetime.nullable(),
-          createdAt: isoDatetime,
-        })
-        .strict()
-    ),
-  })
-  .strict();
-
 export type ErrorResponse = z.infer<typeof errorResponseSchema>;
-export type MessageResponse = z.infer<typeof messageResponseSchema>;
 
 // ─── Assets and accounts ────────────────────────────────────────────────────
 // The row is the stored asset or account (create, update and confirm return
@@ -575,47 +541,6 @@ export type AssetsSummary = z.infer<typeof assetsSummaryResponseSchema>;
 export type IsaAllowanceSummary = z.infer<typeof isaAllowanceResponseSchema>;
 export type IsaMemberPosition = IsaAllowanceSummary["byMember"][number];
 
-// ─── Planner ────────────────────────────────────────────────────────────────
-
-export const purchaseItemResponseSchema = z
-  .object({
-    id: z.string(),
-    householdId: z.string(),
-    yearAdded: z.number().int(),
-    name: z.string(),
-    estimatedCost: z.number(),
-    priority: PurchasePriorityEnum,
-    scheduledThisYear: z.boolean(),
-    fundingSources: z.array(z.string()),
-    fundingAccountId: z.string().nullable(),
-    status: PurchaseStatusEnum,
-    reason: z.string().nullable(),
-    comment: z.string().nullable(),
-    addedAt: isoDatetime,
-    createdAt: isoDatetime,
-    updatedAt: isoDatetime,
-  })
-  .strict();
-
-/**
- * A year's planner budget. Before one is saved the server answers with the
- * defaults, and `id`, `createdAt` and `updatedAt` are null.
- */
-export const yearBudgetResponseSchema = z
-  .object({
-    id: z.string().nullable(),
-    householdId: z.string(),
-    year: z.number().int(),
-    purchaseBudget: z.number(),
-    giftBudget: z.number(),
-    createdAt: isoDatetime.nullable(),
-    updatedAt: isoDatetime.nullable(),
-  })
-  .strict();
-
-export type PurchaseItemResponse = z.infer<typeof purchaseItemResponseSchema>;
-export type YearBudgetResponse = z.infer<typeof yearBudgetResponseSchema>;
-
 // ─── Settings ───────────────────────────────────────────────────────────────
 
 export const householdSettingsResponseSchema = z
@@ -641,52 +566,6 @@ export const householdSettingsResponseSchema = z
   .strict();
 
 export type HouseholdSettingsResponse = z.infer<typeof householdSettingsResponseSchema>;
-
-// ─── Snapshots ──────────────────────────────────────────────────────────────
-// The list carries no `data`. The blob is the waterfall summary at the time
-// the snapshot was taken, so it keeps whatever shape the summary had then: it
-// is not validated field by field.
-
-export const snapshotListItemResponseSchema = z
-  .object({ id: z.string(), name: z.string(), isAuto: z.boolean(), createdAt: isoDatetime })
-  .strict();
-
-export const snapshotDetailResponseSchema = z
-  .object({
-    id: z.string(),
-    householdId: z.string(),
-    name: z.string(),
-    isAuto: z.boolean(),
-    data: z.record(z.unknown()),
-    // The summary totals, kept beside the payload for the sparklines. Null
-    // where a snapshot taken before they were stored lacked the figure.
-    income: z.number().nullable(),
-    committed: z.number().nullable(),
-    discretionary: z.number().nullable(),
-    surplus: z.number().nullable(),
-    assetsTotal: z.number().nullable(),
-    createdAt: isoDatetime,
-  })
-  .strict();
-
-export type SnapshotListItemResponse = z.infer<typeof snapshotListItemResponseSchema>;
-export type SnapshotDetailResponse = z.infer<typeof snapshotDetailResponseSchema>;
-
-// ─── Review session ─────────────────────────────────────────────────────────
-
-export const reviewSessionResponseSchema = z
-  .object({
-    id: z.string(),
-    householdId: z.string(),
-    currentStep: z.number().int(),
-    confirmedItems: z.record(z.array(z.string())),
-    updatedItems: z.record(z.object({ from: z.number(), to: z.number() }).strict()),
-    startedAt: isoDatetime,
-    updatedAt: isoDatetime,
-  })
-  .strict();
-
-export type ReviewSessionResponse = z.infer<typeof reviewSessionResponseSchema>;
 
 // ─── Cashflow ───────────────────────────────────────────────────────────────
 

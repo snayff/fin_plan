@@ -4,11 +4,9 @@ import type { WaterfallTier } from "@finplan/shared";
 import { prisma } from "../config/database.js";
 import {
   ConflictError,
-  NotFoundError,
   ValidationError,
   isUniqueConstraintError,
 } from "../utils/errors.js";
-import { exportService } from "./export.service.js";
 import { requireOwner } from "./authorisation.js";
 import { auditEventTx, type ActorCtx } from "./audit.service.js";
 import { AuditAction } from "@finplan/shared";
@@ -17,6 +15,7 @@ import {
   householdExportSchema,
   type HouseholdExport,
   type ImportOptions,
+  type ImportResult,
 } from "@finplan/shared";
 
 /**
@@ -151,7 +150,7 @@ export const importService = {
     rawData: unknown,
     mode: ImportOptions["mode"],
     ctx: ActorCtx
-  ): Promise<{ success: boolean; householdId: string; backupId?: string }> {
+  ): Promise<ImportResult> {
     // Validate first — version check included
     const validation = this.validateImportData(rawData);
     if (!validation.valid) {
@@ -161,27 +160,10 @@ export const importService = {
     }
     const data = householdExportSchema.parse(rawData);
 
-    let backup: { id: string } | undefined;
-
     // For overwrite mode, caller must be owner of the target household.
     // For create_new mode, caller is free to create a fresh household.
     if (mode === "overwrite") {
       await assertOwner(targetHouseholdId, callerUserId);
-
-      // Auto-backup current data before overwrite
-      const backupData = await exportService.buildExport(targetHouseholdId, callerUserId);
-      backup = await prisma.importBackup.create({
-        data: {
-          householdId: targetHouseholdId,
-          data: backupData as object,
-          expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-        },
-      });
-
-      // Clean up expired backups opportunistically
-      await prisma.importBackup.deleteMany({
-        where: { expiresAt: { lt: new Date() } },
-      });
     }
 
     // Get caller's name for the owner Member record
@@ -232,11 +214,9 @@ export const importService = {
           await tx.auditLog.deleteMany({ where: { householdId } });
           await tx.snapshot.deleteMany({ where: { householdId } });
           await tx.householdInvite.deleteMany({ where: { householdId } });
-          await tx.reviewSession.deleteMany({ where: { householdId } });
 
-          // Purge amount periods and history — both are household-scoped.
+          // Purge amount periods — household-scoped.
           await tx.itemAmountPeriod.deleteMany({ where: { householdId } });
-          await tx.waterfallHistory.deleteMany({ where: { householdId } });
 
           await tx.incomeSource.deleteMany({ where: { householdId } });
           await tx.committedItem.deleteMany({ where: { householdId } });
@@ -246,7 +226,6 @@ export const importService = {
           await tx.asset.deleteMany({ where: { householdId } });
           await tx.account.deleteMany({ where: { householdId } });
 
-          await tx.purchaseItem.deleteMany({ where: { householdId } });
           await tx.plannerYearBudget.deleteMany({ where: { householdId } });
 
           // Gift data: allocations → events → people → settings (respect FK order)
@@ -454,32 +433,6 @@ export const importService = {
           tx.itemAmountPeriod.createMany({ data: rows })
         );
 
-        // === WATERFALL HISTORY ===
-        const historyRows = data.waterfallHistory.map((h, idx) => {
-          const itemMap =
-            h.itemType === "income_source"
-              ? incomeNameToId
-              : h.itemType === "committed_item"
-                ? committedNameToId
-                : discretionaryNameToId;
-          const itemId = itemMap.get(h.itemName);
-          if (!itemId) {
-            throw new ValidationError(
-              `Failed to import waterfall history entry (index ${idx}): no matching item '${h.itemName}' of type '${h.itemType}'`
-            );
-          }
-          return {
-            householdId,
-            itemType: h.itemType,
-            itemId,
-            value: h.value,
-            recordedAt: new Date(h.recordedAt),
-          };
-        });
-        await writeRows("waterfall history", historyRows, (rows) =>
-          tx.waterfallHistory.createMany({ data: rows })
-        );
-
         // === ASSETS ===
         const assetBalanceRows: Prisma.AssetBalanceCreateManyInput[] = [];
         const assetRows = data.assets.map((a) => {
@@ -537,37 +490,16 @@ export const importService = {
           tx.accountBalance.createMany({ data: rows })
         );
 
-        // === PURCHASE ITEMS ===
-        await writeRows(
-          "purchase items",
-          data.purchaseItems.map((p) => ({
-            householdId,
-            yearAdded: p.yearAdded,
-            name: p.name,
-            estimatedCost: p.estimatedCost,
-            priority: p.priority,
-            scheduledThisYear: p.scheduledThisYear,
-            fundingSources: p.fundingSources,
-            // Account IDs aren't portable across imports; leave unset
-            fundingAccountId: null,
-            status: p.status,
-            reason: p.reason ?? null,
-            comment: p.comment ?? null,
-          })),
-          (rows) => tx.purchaseItem.createMany({ data: rows })
-        );
-
-        // === PLANNER YEAR BUDGETS ===
+        // === GIFT YEAR BUDGETS ===
         assertUnique(
-          "planner year budget for year",
+          "gift year budget for year",
           data.plannerYearBudgets.map((b) => String(b.year))
         );
         await writeRows(
-          "planner year budgets",
+          "gift year budgets",
           data.plannerYearBudgets.map((b) => ({
             householdId,
             year: b.year,
-            purchaseBudget: b.purchaseBudget,
             giftBudget: b.giftBudget,
           })),
           (rows) => tx.plannerYearBudget.createMany({ data: rows })
@@ -699,42 +631,6 @@ export const importService = {
       { timeout: 30_000 }
     );
 
-    return {
-      success: true,
-      householdId: newHouseholdId,
-      backupId: mode === "overwrite" ? backup?.id : undefined,
-    };
-  },
-
-  async restoreFromBackup(
-    householdId: string,
-    callerUserId: string,
-    backupId: string,
-    ctx: ActorCtx
-  ): Promise<{ success: boolean; householdId: string }> {
-    await assertOwner(householdId, callerUserId);
-
-    const backupRecord = await prisma.importBackup.findUnique({ where: { id: backupId } });
-    if (!backupRecord || backupRecord.householdId !== householdId) {
-      throw new NotFoundError("Backup not found");
-    }
-    if (backupRecord.expiresAt < new Date()) {
-      throw new ValidationError("Backup has expired");
-    }
-
-    // Import the backup data as an overwrite (this will create its own backup of
-    // current state). Pass the actor ctx so the restore-overwrite is audited (#123).
-    const result = await this.importHousehold(
-      householdId,
-      callerUserId,
-      backupRecord.data,
-      "overwrite",
-      ctx
-    );
-
-    // Delete the used backup
-    await prisma.importBackup.delete({ where: { id: backupId } });
-
-    return { success: true, householdId: result.householdId };
+    return { householdId: newHouseholdId };
   },
 };

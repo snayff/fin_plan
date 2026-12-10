@@ -4,35 +4,6 @@ import { buildMember } from "../test/fixtures";
 import type { ActorCtx } from "./audit.service";
 
 mock.module("../config/database", () => ({ prisma: prismaMock }));
-mock.module("./export.service", () => ({
-  exportService: {
-    buildExport: mock(() =>
-      Promise.resolve({
-        schemaVersion: 2,
-        exportedAt: "2026-01-01T00:00:00.000Z",
-        household: { name: "Backup" },
-        settings: {},
-        members: [],
-        subcategories: [],
-        incomeSources: [],
-        committedItems: [],
-        discretionaryItems: [],
-        itemAmountPeriods: [],
-        waterfallHistory: [],
-        assets: [],
-        accounts: [],
-        purchaseItems: [],
-        plannerYearBudgets: [],
-        gifts: {
-          settings: { mode: "synced", syncedDiscretionaryItemId: null },
-          people: [],
-          events: [],
-          allocations: [],
-        },
-      })
-    ),
-  },
-}));
 
 import { importService } from "./import.service";
 
@@ -52,10 +23,10 @@ const minimalExport = {
   committedItems: [],
   discretionaryItems: [],
   itemAmountPeriods: [],
+  // Older exports carry this section; import ignores it.
   waterfallHistory: [],
   assets: [],
   accounts: [],
-  purchaseItems: [],
   plannerYearBudgets: [],
   gifts: {
     settings: { mode: "synced", syncedDiscretionaryItemId: null },
@@ -148,7 +119,6 @@ describe("importService.importHousehold", () => {
       TEST_CTX
     );
 
-    expect(result.success).toBe(true);
     expect(result.householdId).toBe("new-hh-id");
     expect(prismaMock.household.create).toHaveBeenCalledWith({
       data: { name: "Imported Household" },
@@ -270,7 +240,6 @@ describe("importService.importHousehold", () => {
       TEST_CTX
     );
 
-    expect(result.success).toBe(true);
     expect(result.householdId).toBe("new-hh-id");
 
     // Each table is one batch write, never a write per row.
@@ -338,10 +307,6 @@ describe("importService.importHousehold", () => {
     );
     prismaMock.user.findUnique.mockResolvedValue({ name: "Bob" });
 
-    // Auto-backup mocks (exportService is already mocked at module level)
-    prismaMock.importBackup.create.mockResolvedValue({ id: "backup-1" });
-    prismaMock.importBackup.deleteMany.mockResolvedValue({ count: 0 });
-
     // household.update returns the updated household
     prismaMock.household.update.mockResolvedValue({
       id: "household-1",
@@ -363,15 +328,12 @@ describe("importService.importHousehold", () => {
     prismaMock.auditLog.deleteMany.mockResolvedValue(deleteManyResult);
     prismaMock.snapshot.deleteMany.mockResolvedValue(deleteManyResult);
     prismaMock.householdInvite.deleteMany.mockResolvedValue(deleteManyResult);
-    prismaMock.reviewSession.deleteMany.mockResolvedValue(deleteManyResult);
     prismaMock.itemAmountPeriod.deleteMany.mockResolvedValue(deleteManyResult);
-    prismaMock.waterfallHistory.deleteMany.mockResolvedValue(deleteManyResult);
     prismaMock.incomeSource.deleteMany.mockResolvedValue(deleteManyResult);
     prismaMock.committedItem.deleteMany.mockResolvedValue(deleteManyResult);
     prismaMock.discretionaryItem.deleteMany.mockResolvedValue(deleteManyResult);
     prismaMock.asset.deleteMany.mockResolvedValue(deleteManyResult);
     prismaMock.account.deleteMany.mockResolvedValue(deleteManyResult);
-    prismaMock.purchaseItem.deleteMany.mockResolvedValue(deleteManyResult);
     prismaMock.plannerYearBudget.deleteMany.mockResolvedValue(deleteManyResult);
     prismaMock.giftAllocation.deleteMany.mockResolvedValue(deleteManyResult);
     prismaMock.giftEvent.deleteMany.mockResolvedValue(deleteManyResult);
@@ -419,9 +381,7 @@ describe("importService.importHousehold", () => {
       TEST_CTX
     );
 
-    expect(result.success).toBe(true);
-    expect(result.householdId).toBe("household-1");
-    expect(result.backupId).toBe("backup-1");
+    expect(result).toEqual({ householdId: "household-1" });
 
     // Caller's Member record is preserved: non-caller members are deleted
     expect(prismaMock.member.deleteMany).toHaveBeenCalledWith({
@@ -442,9 +402,6 @@ describe("importService.importHousehold", () => {
       where: { householdId: "household-1" },
     });
     expect(prismaMock.householdInvite.deleteMany).toHaveBeenCalledWith({
-      where: { householdId: "household-1" },
-    });
-    expect(prismaMock.reviewSession.deleteMany).toHaveBeenCalledWith({
       where: { householdId: "household-1" },
     });
   });

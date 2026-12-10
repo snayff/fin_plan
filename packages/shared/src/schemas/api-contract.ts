@@ -54,19 +54,11 @@ import {
   memberResponseSchema,
   memberWithUserResponseSchema,
   membershipResponseSchema,
-  messageResponseSchema,
   periodResponseSchema,
-  purchaseItemResponseSchema,
-  reviewSessionResponseSchema,
-  sessionListResponseSchema,
-  snapshotDetailResponseSchema,
-  snapshotListItemResponseSchema,
   subcategoryCountsResponseSchema,
   subcategoryResponseSchema,
   userResponseSchema,
-  waterfallHistoryResponseSchema,
   waterfallSummaryResponseSchema,
-  yearBudgetResponseSchema,
 } from "./responses";
 import { AuditLogResponseSchema, SecurityActivityResponseSchema } from "./audit.schemas";
 import { ForecastProjectionSchema } from "./forecast.schemas";
@@ -93,9 +85,6 @@ export const apiContract = {
   "POST /api/auth/change-password": noContent,
   "POST /api/auth/forgot-password": noContent,
   "POST /api/auth/reset-password": noContent,
-  "GET /api/auth/sessions": sessionListResponseSchema,
-  "DELETE /api/auth/sessions": messageResponseSchema,
-  "DELETE /api/auth/sessions/:familyId": messageResponseSchema,
 
   // ── Invites ─────────────────────────────────────────────────────────────
   "GET /api/auth/invite/:token": inviteDetailResponseSchema,
@@ -123,7 +112,6 @@ export const apiContract = {
   "GET /api/households/export": householdExportSchema,
   "POST /api/households/validate-import": importValidationResponseSchema,
   "POST /api/households/import": importResultSchema,
-  "POST /api/households/import/restore/:backupId": importResultSchema,
 
   // ── Settings ────────────────────────────────────────────────────────────
   "GET /api/settings": householdSettingsResponseSchema,
@@ -142,24 +130,12 @@ export const apiContract = {
   "PATCH /api/waterfall/committed/:id": committedItemResponseSchema,
   "DELETE /api/waterfall/committed/:id": noContent,
   "POST /api/waterfall/committed/:id/confirm": committedItemResponseSchema,
-  "GET /api/waterfall/yearly": list(committedItemResponseSchema),
-  "POST /api/waterfall/yearly": committedItemResponseSchema,
-  "PATCH /api/waterfall/yearly/:id": committedItemResponseSchema,
-  "DELETE /api/waterfall/yearly/:id": noContent,
-  "POST /api/waterfall/yearly/:id/confirm": committedItemResponseSchema,
   "GET /api/waterfall/discretionary": list(discretionaryItemResponseSchema),
   "POST /api/waterfall/discretionary": discretionaryItemResponseSchema,
   "PATCH /api/waterfall/discretionary/:id": discretionaryItemResponseSchema,
   "DELETE /api/waterfall/discretionary/:id": noContent,
   "POST /api/waterfall/discretionary/:id/confirm": discretionaryItemResponseSchema,
-  "GET /api/waterfall/savings": list(discretionaryItemResponseSchema),
-  "POST /api/waterfall/savings": discretionaryItemResponseSchema,
-  "PATCH /api/waterfall/savings/:id": discretionaryItemResponseSchema,
-  "DELETE /api/waterfall/savings/:id": noContent,
-  "POST /api/waterfall/savings/:id/confirm": discretionaryItemResponseSchema,
-  "POST /api/waterfall/confirm-batch": noContent,
   "DELETE /api/waterfall/all": noContent,
-  "GET /api/waterfall/history/:type/:id": list(waterfallHistoryResponseSchema),
   "GET /api/waterfall/periods/:itemType/:itemId": list(periodResponseSchema),
   "POST /api/waterfall/periods": periodResponseSchema,
   "PATCH /api/waterfall/periods/:id": periodResponseSchema,
@@ -195,14 +171,6 @@ export const apiContract = {
   "POST /api/cashflow/linkable-accounts/bulk": list(linkedAccountUpdateResponseSchema),
   "GET /api/forecast": ForecastProjectionSchema,
 
-  // ── Planner ─────────────────────────────────────────────────────────────
-  "GET /api/planner/purchases": list(purchaseItemResponseSchema),
-  "POST /api/planner/purchases": purchaseItemResponseSchema,
-  "PATCH /api/planner/purchases/:id": purchaseItemResponseSchema,
-  "DELETE /api/planner/purchases/:id": noContent,
-  "GET /api/planner/budget/:year": yearBudgetResponseSchema,
-  "PUT /api/planner/budget/:year": yearBudgetResponseSchema,
-
   // ── Gifts ───────────────────────────────────────────────────────────────
   "GET /api/gifts/settings": giftPlannerSettingsResponseSchema,
   "GET /api/gifts/state": giftPlannerStateResponseSchema,
@@ -223,18 +191,6 @@ export const apiContract = {
   "PUT /api/gifts/budget/:year": giftBudgetSetResponseSchema,
   "PUT /api/gifts/mode": giftPlannerSettingsResponseSchema,
   "DELETE /api/gifts/rollover-banner/:year": noContent,
-
-  // ── Snapshots and review session ────────────────────────────────────────
-  "GET /api/snapshots": list(snapshotListItemResponseSchema),
-  "POST /api/snapshots": snapshotDetailResponseSchema,
-  "GET /api/snapshots/:id": snapshotDetailResponseSchema,
-  "PATCH /api/snapshots/:id": snapshotDetailResponseSchema,
-  "DELETE /api/snapshots/:id": noContent,
-  /** null when no review is in progress. */
-  "GET /api/review-session": reviewSessionResponseSchema.nullable(),
-  "POST /api/review-session": reviewSessionResponseSchema,
-  "PATCH /api/review-session": reviewSessionResponseSchema,
-  "DELETE /api/review-session": noContent,
 
   // ── Search, audit and security activity ─────────────────────────────────
   "GET /api/search": SearchResponseSchema,
