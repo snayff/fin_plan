@@ -175,6 +175,8 @@ Before implementing any feature, read the relevant specs in `docs/`:
 
 GitHub Actions (`.github/workflows/ci.yml`) runs on PRs to `stage` and on pushes to `stage`/`production`: lint + type-check, test (real postgres service, plus the root `scripts/*.test.ts`), privacy scan, compile check, bundle size and Lighthouse; E2E runs on PRs only.
 
+- **One setup, one build:** every job sets up through `.github/actions/setup` (Bun from `packageManager` in the root `package.json`, cached frozen-lockfile install, Prisma client). Check Compile is the only build; bundle size and Lighthouse download its `frontend-dist` artefact. Lint and build keep a Turbo cache. Never pin a literal `bun-version` — `scripts/bun-version.test.ts` fails on drift, including the Dockerfiles' `oven/bun` tags.
+
 - **Security audit** (`.github/workflows/security-audit.yml`) runs daily, on PRs and `stage` pushes that change a `package.json`, `bun.lock` or the audit gate, and from `ci.yml` on push to `production`. It deliberately does not run on every PR, so a new upstream advisory doesn't turn unrelated PRs red.
 - **Deploy is disabled** (`if: false`) until the self-hosted runner in `docs/4. planning/_future/ci-self-hosted-runner/plan.md` exists. When re-enabled it runs on push to `production` and `needs` all seven check jobs: lint-and-typecheck, test, check-compile, security-audit, privacy-scan, frontend-perf-size, frontend-perf-lhci.
 - **Release** (`.github/workflows/release.yml`) runs via `workflow_run` only after CI succeeds on a `production` push.

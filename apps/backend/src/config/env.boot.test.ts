@@ -139,3 +139,56 @@ describe("env boot validation (SMTP)", () => {
     expect(result.stderr).toContain("SMTP_USER, SMTP_PASS");
   });
 });
+
+// docker-compose.yml passes optional settings through as `${VAR:-}`, which sets
+// them to "" when the deployment leaves them unset. An empty value must behave
+// exactly like an absent one, so the defaults apply.
+describe("env boot validation (empty values)", () => {
+  const EMPTY_OPTIONALS = {
+    SMTP_HOST: "",
+    SMTP_PORT: "",
+    SMTP_USER: "",
+    SMTP_PASS: "",
+    FROM_EMAIL: "",
+    APP_URL: "",
+    RATE_LIMIT_REDIS_URL: "",
+    DATABASE_POOL_MAX: "",
+    DATABASE_POOL_TIMEOUT_MS: "",
+  };
+
+  test("boots when optional settings are present but empty", () => {
+    const result = boot(EMPTY_OPTIONALS);
+    expect(result.stderr).toBe("");
+    expect(result.code).toBe(0);
+  });
+
+  test("applies the defaults for empty optional settings", () => {
+    const env: Record<string, string> = {
+      PATH: process.env.PATH ?? "",
+      HOME: process.env.HOME ?? "",
+      ...PROD_BASELINE,
+      ...EMPTY_OPTIONALS,
+    };
+    const script = `const { config } = await import(${JSON.stringify(ENV_PATH)});
+console.log(JSON.stringify({ port: config.SMTP_PORT, from: config.FROM_EMAIL, app: config.APP_URL, host: config.SMTP_HOST ?? null }));`;
+    const proc = Bun.spawnSync([process.execPath, "-e", script], {
+      env,
+      cwd: BACKEND_DIR,
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    expect(proc.exitCode).toBe(0);
+    expect(JSON.parse(proc.stdout.toString().trim())).toEqual({
+      port: 587,
+      from: "noreply@finplan.app",
+      app: "http://localhost:3000",
+      host: null,
+    });
+  });
+
+  test("still refuses an empty required secret", () => {
+    const result = boot({ JWT_SECRET: "" });
+    expect(result.code).not.toBe(0);
+    expect(result.stderr).toContain("JWT_SECRET");
+  });
+});

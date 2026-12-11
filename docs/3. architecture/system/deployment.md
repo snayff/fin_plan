@@ -31,8 +31,24 @@ Coolify clones the `production` branch on every deploy. If the branch is missing
 | `CORS_ORIGIN`                                      | Full origin including scheme, e.g. `https://example.com`                                                                                                                        |
 | `FRONTEND_HOST`                                    | **Bare hostname** used in the frontend's Traefik `Host()` rule, e.g. `example.com` — no scheme, no trailing slash. If it is wrong or missing the proxy returns 503 for the site |
 | `BACKUP_RETENTION_DAYS`, `BACKUP_INTERVAL_SECONDS` | Optional; defaults in `docker-compose.yml`                                                                                                                                      |
+| `APP_URL`                                          | Optional. Public origin used in password-reset links; set it to the same value as `CORS_ORIGIN`. Unset, links point at `http://localhost:3000`                                 |
+| `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`              | Optional, all-or-nothing (a partial set stops the backend booting). Unset, password-reset email can't be sent                                                                   |
+| `SMTP_PORT`, `FROM_EMAIL`                          | Optional; default `587` and the app's own `noreply@` address. Port `465` uses implicit TLS                                                                                      |
+| `DATABASE_POOL_MAX`, `DATABASE_POOL_TIMEOUT_MS`    | Optional; default 10 connections and 10000 ms wait for a free connection                                                                                                        |
+
+The optional backend variables are passed through as `${VAR:-}`, so an unset one reaches the container as an empty string. The backend treats an empty value as unset and applies its default (`config/env.ts`).
 
 **Domains** (Coolify → application → Domains): the frontend domain's protocol and the proxy/TLS setup depend on how traffic reaches the host. The correct settings are recorded in the private deployment runbook — check it before changing domains, as the wrong protocol produces a redirect loop.
+
+## Images
+
+Every image builds with the repo root as its context, so the root `.dockerignore` is the only one that applies.
+
+- **Backend** (`apps/backend/Dockerfile`) is multi-stage. A build stage installs the backend's dependency tree with `--frozen-lockfile`, generates the Prisma client and fetches the schema engine. Two final targets come from it, both running as the non-root `finplan` user over root-owned files:
+  - `runtime` (the default, used by `backend`): production dependencies only, the generated client and the backend and shared source. Bun runs the TypeScript source directly. It has no Prisma CLI.
+  - `migrate` (used by `migrate`): adds the Prisma CLI and runs `scripts/migrate.sh` (`prisma migrate deploy`). If the script finds no CLI it fails instead of downloading one.
+- **Frontend** (`apps/frontend/Dockerfile`) builds with Bun and serves `dist` from the unprivileged nginx image (user `nginx`, port 3000).
+- The Bun version in the Dockerfiles and CI comes from `packageManager` in the root `package.json`; `scripts/bun-version.test.ts` fails if they drift.
 
 **Repo-relative bind mounts don't work.** Coolify builds from a clone inside its helper container, so a mount like `./some/path:/target` resolves to an empty directory on the host. Bake files into the image with a Dockerfile instead (see the `backup` service).
 
