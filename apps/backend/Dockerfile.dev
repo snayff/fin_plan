@@ -1,4 +1,6 @@
-FROM oven/bun:1-alpine
+# Bun version: must match "packageManager" in the root package.json
+# (scripts/bun-version.test.ts checks it).
+FROM oven/bun:1.4.3-alpine
 
 WORKDIR /workspace
 

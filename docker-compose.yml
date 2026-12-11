@@ -1,9 +1,12 @@
 services:
-  # One-shot migration runner — runs before backend starts
+  # One-shot migration runner — runs before backend starts. It builds the
+  # `migrate` target, which carries the Prisma CLI; the backend's runtime
+  # image does not.
   migrate:
     build:
       context: .
       dockerfile: apps/backend/Dockerfile
+      target: migrate
     command: ["sh", "scripts/migrate.sh"]
     environment:
       DATABASE_URL: ${DATABASE_URL}
@@ -17,6 +20,7 @@ services:
     build:
       context: .
       dockerfile: apps/backend/Dockerfile
+      target: runtime
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -28,6 +32,21 @@ services:
       CSRF_SECRET: ${CSRF_SECRET}
       CORS_ORIGIN: ${CORS_ORIGIN}
       NODE_ENV: production
+      # Optional. Left unset these arrive empty, and the backend treats an
+      # empty value as unset and applies its default (config/env.ts,
+      # config/db-pool.ts). See docs/3. architecture/system/deployment.md.
+      # Public origin used in password-reset links (default http://localhost:3000).
+      APP_URL: ${APP_URL:-}
+      # Mail: SMTP_HOST, SMTP_USER and SMTP_PASS are all-or-nothing. Without
+      # them password-reset email cannot be sent.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      FROM_EMAIL: ${FROM_EMAIL:-}
+      # Postgres pool size and wait (defaults 10 connections, 10000 ms).
+      DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-}
+      DATABASE_POOL_TIMEOUT_MS: ${DATABASE_POOL_TIMEOUT_MS:-}
     healthcheck:
       # /health pings the DB, so this only reports healthy when the app can serve traffic.
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3001/health || exit 1"]

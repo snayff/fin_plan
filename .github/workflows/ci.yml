@@ -14,6 +14,12 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
+# Every job sets up through .github/actions/setup: Bun at the version in
+# package.json "packageManager", the cached frozen-lockfile install and the
+# Prisma client. Check Compile builds once and shares the frontend build with
+# the bundle-size and Lighthouse jobs as an artefact. The lint and build jobs
+# keep a Turbo cache, so packages a change didn't touch replay instead of
+# re-running.
 jobs:
   # ─────────────────────────────────────────
   # Lint & Type Check (PRs + branch pushes)
@@ -25,22 +31,9 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - uses: ./.github/actions/setup
         with:
-          bun-version: "1.4.3"
-
-      - name: Cache bun dependencies
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: ~/.bun/install/cache
-          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
-          restore-keys: bun-${{ runner.os }}-
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Generate Prisma Client
-        run: cd apps/backend && bunx prisma generate
+          turbo-cache: lint
 
       - name: Lint
         run: bun run lint
@@ -85,22 +78,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: "1.4.3"
-
-      - name: Cache bun dependencies
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: ~/.bun/install/cache
-          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
-          restore-keys: bun-${{ runner.os }}-
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Generate Prisma Client
-        run: cd apps/backend && bunx prisma generate
+      - uses: ./.github/actions/setup
 
       - name: Apply migrations to test database
         # Use migrate deploy (not db push) so CI exercises the exact migration
@@ -134,13 +112,14 @@ jobs:
           path: coverage-current.json
 
   # ─────────────────────────────────────────
-  # E2E (runs on PRs, after unit tests pass)
+  # E2E (PRs only)
   # ─────────────────────────────────────────
+  # Runs alongside the unit tests rather than after them: it builds its own
+  # Docker stack, so waiting only lengthened the run.
   e2e:
     name: E2E
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request'
-    needs: test
     timeout-minutes: 15
 
     env:
@@ -157,19 +136,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: "1.4.3"
-
-      - name: Cache bun dependencies
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: ~/.bun/install/cache
-          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
-          restore-keys: bun-${{ runner.os }}-
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
+      - uses: ./.github/actions/setup
 
       - name: Cache Playwright browsers
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
@@ -227,9 +194,11 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
+      # Only Bun is needed (the scan has no dependencies), at the same
+      # version as every other job.
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: "1.3.9"
+          bun-version-file: package.json
 
       - name: Scan tracked files for personal data
         # Fails on personal-provider emails or denylisted real values. The
@@ -241,7 +210,7 @@ jobs:
         run: bun scripts/check-privacy.ts
 
   # ─────────────────────────────────────────
-  # Compile Check (PRs + branch pushes)
+  # Compile Check (PRs + branch pushes) — the one build
   # ─────────────────────────────────────────
   check-compile:
     name: Check Compile
@@ -253,25 +222,24 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - uses: ./.github/actions/setup
         with:
-          bun-version: "1.4.3"
-
-      - name: Cache bun dependencies
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: ~/.bun/install/cache
-          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
-          restore-keys: bun-${{ runner.os }}-
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Generate Prisma Client
-        run: cd apps/backend && bunx prisma generate
+          turbo-cache: build
 
       - name: Build all packages
         run: bun run build
+
+      # The bundle-size and Lighthouse jobs measure this build rather than
+      # building again. The backend needs no artefact: Bun runs its source.
+      - name: Upload frontend build
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: frontend-dist
+          path: apps/frontend/dist/
+          retention-days: 1
+          if-no-files-found: error
+          # dist/.vite/manifest.json feeds the per-route size check.
+          include-hidden-files: true
 
   # ─────────────────────────────────────────
   # Frontend bundle size budget (PRs + branch pushes)
@@ -287,25 +255,13 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - uses: ./.github/actions/setup
+
+      - name: Download frontend build
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          bun-version: "1.4.3"
-
-      - name: Cache bun dependencies
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: ~/.bun/install/cache
-          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
-          restore-keys: bun-${{ runner.os }}-
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Generate Prisma Client
-        run: cd apps/backend && bunx prisma generate
-
-      - name: Build all packages
-        run: bun run build
+          name: frontend-dist
+          path: apps/frontend/dist/
 
       - name: Check bundle sizes
         run: cd apps/frontend && bun run size
@@ -345,22 +301,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: "1.4.3"
-
-      - name: Cache bun dependencies
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: ~/.bun/install/cache
-          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
-          restore-keys: bun-${{ runner.os }}-
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Generate Prisma Client
-        run: cd apps/backend && bunx prisma generate
+      - uses: ./.github/actions/setup
 
       - name: Apply migrations to test database
         # Use migrate deploy (not db push) so CI exercises the exact migration
@@ -378,8 +319,11 @@ jobs:
       - name: Export CHROME_PATH
         run: echo "CHROME_PATH=${{ steps.setup-chrome.outputs.chrome-path }}" >> $GITHUB_ENV
 
-      - name: Build all packages
-        run: bun run build
+      - name: Download frontend build
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: frontend-dist
+          path: apps/frontend/dist/
 
       - name: Start backend
         run: cd apps/backend && bun run start &

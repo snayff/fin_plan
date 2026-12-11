@@ -107,9 +107,24 @@ const validatedEnvSchema = envSchema.superRefine((env, ctx) => {
 
 export type Env = z.infer<typeof envSchema>;
 
+/**
+ * process.env without empty values. docker-compose.yml passes optional
+ * settings through as `${VAR:-}`, which yields "" when the deployment leaves
+ * them unset; treating "" as absent lets the schema defaults apply instead of
+ * failing validation (an empty FROM_EMAIL is not an email). A required value
+ * that is empty is still reported as missing.
+ */
+function definedEnv(): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(process.env).filter(
+      (entry): entry is [string, string] => entry[1] !== undefined && entry[1] !== ""
+    )
+  );
+}
+
 function validateEnv(): Env {
   try {
-    return validatedEnvSchema.parse(process.env);
+    return validatedEnvSchema.parse(definedEnv());
   } catch (error) {
     if (error instanceof z.ZodError) {
       const missingVars = error.errors.map((err) => err.path.join(".")).join(", ");
