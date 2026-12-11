@@ -151,7 +151,7 @@ function checks() {
   });
 
   it("rewrites the income frequency inside snapshot payloads and nothing else", async () => {
-    const list = await rows<{ id: string; data: typeof SUMMARY_PAYLOAD }>(
+    const list = await rows<{ id: string; data: unknown }>(
       `SELECT id, data FROM "Snapshot" ORDER BY id`
     );
     const byId = Object.fromEntries(list.map((r) => [r.id, r.data]));
