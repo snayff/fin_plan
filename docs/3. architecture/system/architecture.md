@@ -43,7 +43,7 @@ The project is a Bun + Turborepo monorepo:
    - business logic, household scoping and ownership checks
    - transaction boundaries (`prisma.$transaction`, or `audited()` for audited mutations)
    - multi-step request flows that span several services live in flow services: `auth-flow.service.ts` (register, login, refresh, logout, password change and reset, with their audit events) and `invite-flow.service.ts` (invite lookup and accept)
-   - waterfall: one implementation per operation. `/yearly` routes use the committed operations (create pins `spendType: "yearly"`), `/savings` routes use the discretionary ones; `waterfall.service.ts` exposes them under both names. Amount periods live in `waterfall/periods.ts`; deleting an item's last period deletes the item
+   - waterfall: one implementation per operation and tier (`waterfall/income.crud.ts`, `committed.crud.ts`, `discretionary.crud.ts`). Yearly bills are committed items with `spendType: "yearly"`; savings allocations are discretionary items in the Savings subcategory, and moving one out of Savings clears its `linkedAccountId`. Amount periods live in `waterfall/periods.ts`; deleting an item's last period deletes the item
 3. **Cross-cutting** (`src/middleware`, `src/lib`, `src/utils`, `src/config`)
    - `middleware/auth.middleware.ts` — `authMiddleware` and `userOnlyAuth`
    - `middleware/errorHandler.ts` — the global error handler
@@ -111,7 +111,7 @@ The Prisma schema (`apps/backend/prisma/schema.prisma`) holds these domains:
 
 - **Users and auth:** `User`, `RefreshToken`, `RevokedAccessToken`, `AuditLog`
 - **Households:** `Household`, `Member` (role `owner`, `admin` or `member`), `HouseholdInvite`, `HouseholdSettings`
-- **Waterfall:** `IncomeSource`, `CommittedItem`, `DiscretionaryItem`, `Subcategory`, and `ItemAmountPeriod` (dated amount periods for those items, which are also each item's amount history).
+- **Waterfall:** `IncomeSource`, `CommittedItem`, `DiscretionaryItem`, `Subcategory`, and `ItemAmountPeriod` (dated amount periods for those items, which are also each item's amount history). All three item types share one `Frequency` enum (`monthly`, `weekly`, `quarterly`, `yearly`, `one_off`): income carries it as `frequency`, committed and discretionary items as `spendType`. Once a year is always `yearly`; income said `annual` until migration `20261211000000_unify_frequency`.
 - **Assets and accounts:** `Asset` + `AssetBalance`, `Account` + `AccountBalance`
 - **Gift budgets:** `PlannerYearBudget` (the gift budget per year)
 - **Gifts:** `GiftPlannerSettings`, `GiftPerson`, `GiftEvent`, `GiftAllocation`, `GiftRolloverDismissal`
@@ -175,8 +175,10 @@ See [../patterns/form-validation.md](../patterns/form-validation.md). Forms chec
 - request schemas per domain in `src/schemas/*.schemas.ts` (auth, household, waterfall, assets, cashflow, forecast, gifts, settings, search, export-import, audit)
 - response schemas in `src/schemas/responses.ts`, which are strict allowlists of the fields a response may carry
 - schema-derived TypeScript types, exported for both apps. Update schemas are derived from the create schema's fields (`.omit()`, `.partial()`), never written out a second time
-- enums (`WaterfallTierEnum`, `HouseholdRoleEnum`, `assetTypeSchema` and so on) with their label maps and shared constants (length limits, `NEW_PASSWORD_MIN`, `SETTINGS_DEFAULTS`). Lists of values come from an enum's `.options`, not a literal array
+- enums (`WaterfallTierEnum`, `FrequencyEnum`, `HouseholdRoleEnum`, `assetTypeSchema` and so on) with their label maps (`FREQUENCY_LABELS`, `INCOME_TYPE_LABELS` …) and shared constants (length limits, `NEW_PASSWORD_MIN`, `SETTINGS_DEFAULTS`). Lists of values come from an enum's `.options`, not a literal array
 - pure helpers in `src/utils/` (`toGBP`, compound growth, frequency conversion, date stepping, and the waterfall totals: `sumMonthly`, `committedTotal`, `computeSurplus`). A waterfall total sums the items' unrounded monthly amounts and rounds once, so both apps show the same figure
+
+The household export is versioned (`schemaVersion`, currently 3). Exports are written and checked with `householdExportSchema`. Imports parse with `householdImportSchema`, which first upgrades a file from an older supported version (version 2: income `frequency: "annual"` becomes `"yearly"`), so old export files keep importing. Bump the version, and add an upgrade step, whenever an export written now would not parse as before.
 
 The backend validates requests with these schemas and does not re-check a rule a schema already enforces; the frontend validates forms with the same ones. The package declares `"sideEffects": false`, so a bundle keeps only the exports it uses: nothing in it may run code at import time.
 

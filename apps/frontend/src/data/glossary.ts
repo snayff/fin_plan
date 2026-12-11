@@ -20,8 +20,8 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
       "An annual amount spread evenly across 12 months. finplan uses this so your monthly waterfall reflects a fair share of bills or income that don't land every month. Quarterly amounts are divided by 3; weekly amounts are multiplied by 52 ÷ 12 (≈ 4.33).",
     tag: "financial",
     relatedConceptIds: ["amortisation"],
-    relatedTermIds: ["annual-income", "yearly-bill"],
-    appearsIn: ["Committed Spend waterfall", "Annual Income entries", "Cashflow calendar"],
+    relatedTermIds: ["yearly-income", "yearly-bill"],
+    appearsIn: ["Committed Spend waterfall", "Yearly Income entries", "Cashflow calendar"],
   },
   {
     id: "gifts-annual-budget",
@@ -32,16 +32,6 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
     relatedConceptIds: ["waterfall"],
     relatedTermIds: ["discretionary-spend", "surplus"],
     appearsIn: ["Gift planner left aside", "Budget summary"],
-  },
-  {
-    id: "annual-income",
-    term: "Annual Income",
-    definition:
-      "Income that recurs once a year — for example, an annual bonus. Shown in the waterfall divided by 12 so it contributes a fair monthly share to your plan.",
-    tag: "financial",
-    relatedConceptIds: ["waterfall"],
-    relatedTermIds: ["amortised", "net-income"],
-    appearsIn: ["Income page", "Overview waterfall"],
   },
   {
     id: "cashflow",
@@ -210,7 +200,7 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
       "Your take-home pay after tax, National Insurance, and any other deductions — what actually arrives in your account. finplan works with net figures only.",
     tag: "financial",
     relatedConceptIds: ["waterfall"],
-    relatedTermIds: ["annual-income", "one-off-income"],
+    relatedTermIds: ["yearly-income", "one-off-income"],
     appearsIn: ["Income page", "Overview waterfall"],
   },
   {
@@ -230,7 +220,7 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
       "A single, non-recurring payment — for example, a bonus, an inheritance, or the proceeds from selling an asset. Not included in your monthly waterfall total; shown separately with its expected month.",
     tag: "financial",
     relatedConceptIds: ["waterfall"],
-    relatedTermIds: ["net-income", "annual-income"],
+    relatedTermIds: ["net-income", "yearly-income"],
     appearsIn: ["Income page", "Overview waterfall"],
   },
   {
@@ -471,6 +461,16 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
     relatedConceptIds: ["cashflow-forecasting"],
     relatedTermIds: ["yearly-bill", "cashflow"],
     appearsIn: ["Committed Spend tier row (left panel)"],
+  },
+  {
+    id: "yearly-income",
+    term: "Yearly Income",
+    definition:
+      "Income that recurs once a year — for example, an annual bonus. Shown in the waterfall divided by 12 so it contributes a fair monthly share to your plan.",
+    tag: "financial",
+    relatedConceptIds: ["waterfall"],
+    relatedTermIds: ["amortised", "net-income"],
+    appearsIn: ["Income page", "Overview waterfall"],
   },
 ];
 
