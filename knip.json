@@ -2,8 +2,7 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "workspaces": {
     ".": {
-      "entry": ["scripts/*.ts"],
-      "ignoreDependencies": ["lint-staged"]
+      "entry": ["scripts/*.ts"]
     },
     "apps/backend": {
       "entry": ["src/setup-test-user.ts", "scripts/*.ts", "prisma/*.ts", "src/**/*.test.ts"],

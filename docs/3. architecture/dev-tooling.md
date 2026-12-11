@@ -69,7 +69,6 @@ bun scripts/run-tests.ts auth --watch         # files matching "auth"
 
 - `ignoreExportsUsedInFile`: an export that its own file uses is not reported.
 - `ignoreBinaries: docker-compose`: the root scripts call the system binary.
-- Root `ignoreDependencies: lint-staged`: the husky pre-commit hook runs it, and knip doesn't see that.
 - `apps/backend/src/setup-test-user.ts` is an entry: it is run by hand (see `testing/user-journey-testing.md`).
 - Deliberate aliases carry a `/** @alias */` JSDoc tag (for example `renameHouseholdSchema`), so they are not reported as duplicate exports.
 
