@@ -314,7 +314,7 @@ function* walk(dir: string): Generator<string> {
 const backendSources = [...walk(ROOT)];
 
 describe("audit taxonomy — action names", () => {
-  it("every `action: \"…\"` or `action: AuditAction.XXX` is a known AuditAction value", () => {
+  it('every `action: "…"` or `action: AuditAction.XXX` is a known AuditAction value', () => {
     const known = new Set(Object.values(AuditAction) as string[]);
     const stringLiteral = /action:\s*["'`]([A-Z_]+)["'`]/g;
     const bad: { file: string; action: string }[] = [];
@@ -330,7 +330,7 @@ describe("audit taxonomy — action names", () => {
 });
 
 describe("audit taxonomy — resource slugs", () => {
-  it("every `resource: \"slug\"` literal is a member of ResourceSlugEnum", () => {
+  it('every `resource: "slug"` literal is a member of ResourceSlugEnum', () => {
     const known = new Set(ResourceSlugEnum.options as string[]);
     const stringLiteral = /resource:\s*["'`]([a-z-]+)["'`]/g;
     const bad: { file: string; slug: string }[] = [];
@@ -393,18 +393,14 @@ describe("computeDiff — FLAT_JSON_ALLOWLIST descent", () => {
       otherField: "unchanged",
     };
     const changes = computeDiff(before, after, "household-settings");
-    expect(changes).toEqual([
-      { field: "stalenessThresholds.income", before: 30, after: 45 },
-    ]);
+    expect(changes).toEqual([{ field: "stalenessThresholds.income", before: 30, after: 45 }]);
   });
 
   it("emits an opaque change for non-allowlisted JSON fields", () => {
     const before = { metadata: { a: 1 } };
     const after = { metadata: { a: 2 } };
     const changes = computeDiff(before, after, "household-settings");
-    expect(changes).toEqual([
-      { field: "metadata", before: { a: 1 }, after: { a: 2 } },
-    ]);
+    expect(changes).toEqual([{ field: "metadata", before: { a: 1 }, after: { a: 2 } }]);
   });
 
   it("emits sub-field creates when before has no allowlisted JSON blob", () => {
@@ -472,11 +468,7 @@ function isRecord(v: unknown): v is Record<string, unknown> {
   return v !== null && typeof v === "object" && !Array.isArray(v);
 }
 
-function descendJson(
-  field: string,
-  before: unknown,
-  after: unknown
-): AuditChange[] {
+function descendJson(field: string, before: unknown, after: unknown): AuditChange[] {
   const b = isRecord(before) ? before : {};
   const a = isRecord(after) ? after : {};
   const keys = new Set([...Object.keys(b), ...Object.keys(a)]);
@@ -606,7 +598,7 @@ import { AuditAction } from "@finplan/shared";
 import { prisma } from "../config/database";
 
 export const snapshotService = {
-  async create(householdId: string, data: { label: string; /* … */ }, ctx: ActorCtx) {
+  async create(householdId: string, data: { label: string /* … */ }, ctx: ActorCtx) {
     // Move the current prisma.snapshot.create call inside audited().
     return audited({
       db: prisma,
@@ -828,10 +820,12 @@ it("emits exactly one UPSERT_GIFT_ALLOCATIONS row with counts metadata", async (
   const event = await giftsService.createEvent(householdId, { name: "Xmas", dueMonth: 12 }, ctx);
   await giftsService.bulkUpsertAllocations(
     householdId,
-    { allocations: [
-      { personId: p1.id, eventId: event.id, amount: 20 },
-      { personId: p2.id, eventId: event.id, amount: 15 },
-    ] },
+    {
+      allocations: [
+        { personId: p1.id, eventId: event.id, amount: 20 },
+        { personId: p2.id, eventId: event.id, amount: 15 },
+      ],
+    },
     ctx
   );
 
@@ -944,10 +938,17 @@ git commit -m "feat(audit): wrap member-profile CRUD in audited()"
 ```typescript
 it("emits one UPSERT_YEAR_BUDGET row per year with counts", async () => {
   const { householdId, ctx } = await seedHouseholdWithCtx(prisma);
-  await plannerService.upsertYearBudget(householdId, { year: 2026, allocations: [
-    { goalId: "g1", amount: 100 },
-    { goalId: "g2", amount: 200 },
-  ] }, ctx);
+  await plannerService.upsertYearBudget(
+    householdId,
+    {
+      year: 2026,
+      allocations: [
+        { goalId: "g1", amount: 100 },
+        { goalId: "g2", amount: 200 },
+      ],
+    },
+    ctx
+  );
   const rows = await prisma.auditLog.findMany({
     where: { householdId, action: "UPSERT_YEAR_BUDGET" },
   });
@@ -1185,7 +1186,7 @@ Expected: FAIL — `PATCH /me` currently writes no audit row.
 Edit `apps/backend/src/routes/auth.routes.ts` (the `PATCH /me` handler) to load the current name before the update, perform the update, then write:
 
 ```typescript
-fastify.patch('/me', { preHandler: authMiddleware }, async (request, reply) => {
+fastify.patch("/me", { preHandler: authMiddleware }, async (request, reply) => {
   const userId = request.user!.userId;
   const body = updateProfileSchema.parse(request.body);
   const before = await authService.getUser(userId); // returns { name }
@@ -1246,7 +1247,8 @@ import { waterfallService } from "./waterfall.service";
 describe("actorCtx is a required parameter", () => {
   it("calling createIncome without ctx is a compile error", () => {
     // @ts-expect-error — missing ctx argument must be a compile error
-    const thunk = () => waterfallService.createIncome("hh", { name: "x", amount: 1, frequency: "monthly" });
+    const thunk = () =>
+      waterfallService.createIncome("hh", { name: "x", amount: 1, frequency: "monthly" });
     expect(typeof thunk).toBe("function");
   });
 });
@@ -1396,7 +1398,9 @@ describe("buildApp retention wiring", () => {
   it("starts the retention job exactly once", async () => {
     let calls = 0;
     const spy = retention.startRetentionJob;
-    (retention as any).startRetentionJob = () => { calls++; };
+    (retention as any).startRetentionJob = () => {
+      calls++;
+    };
     try {
       await buildApp({ logger: false });
       await buildApp({ logger: false });
@@ -1589,7 +1593,8 @@ export async function querySecurityActivity(
   }));
   const last = entries[entries.length - 1];
   const lastRow = rows[entries.length - 1];
-  const nextCursor = hasNext && last && lastRow ? encodeCursor(lastRow.createdAt, lastRow.id) : null;
+  const nextCursor =
+    hasNext && last && lastRow ? encodeCursor(lastRow.createdAt, lastRow.id) : null;
 
   return { entries, nextCursor };
 }
@@ -1674,19 +1679,15 @@ import { querySecurityActivity } from "../services/security-activity.service";
 import { SecurityActivityQuerySchema } from "@finplan/shared";
 
 export async function securityActivityRoutes(app: FastifyInstance) {
-  app.get(
-    "/security-activity",
-    { preHandler: [authMiddleware] },
-    async (request, reply) => {
-      const userId = request.user!.userId;
-      const query = SecurityActivityQuerySchema.safeParse(request.query);
-      if (!query.success) {
-        return reply.status(400).send({ error: query.error.flatten() });
-      }
-      const result = await querySecurityActivity(prisma, { userId, ...query.data });
-      return reply.send(result);
+  app.get("/security-activity", { preHandler: [authMiddleware] }, async (request, reply) => {
+    const userId = request.user!.userId;
+    const query = SecurityActivityQuerySchema.safeParse(request.query);
+    if (!query.success) {
+      return reply.status(400).send({ error: query.error.flatten() });
     }
-  );
+    const result = await querySecurityActivity(prisma, { userId, ...query.data });
+    return reply.send(result);
+  });
 }
 ```
 
@@ -1735,12 +1736,19 @@ describe("useSecurityActivity", () => {
   it("fetches from /api/security-activity and paginates", async () => {
     server.use(
       rest.get("/api/security-activity", (req, res, ctx) => {
-        return res(ctx.json({
-          entries: [
-            { id: "1", action: "LOGIN_SUCCESS", createdAt: new Date().toISOString(), metadata: null },
-          ],
-          nextCursor: null,
-        }));
+        return res(
+          ctx.json({
+            entries: [
+              {
+                id: "1",
+                action: "LOGIN_SUCCESS",
+                createdAt: new Date().toISOString(),
+                metadata: null,
+              },
+            ],
+            nextCursor: null,
+          })
+        );
       })
     );
     const { result } = renderHook(() => useSecurityActivity(), { wrapper: createQueryWrapper() });
@@ -1824,14 +1832,31 @@ import { rest } from "msw";
 it("renders events with the correct detail copy", async () => {
   server.use(
     rest.get("/api/security-activity", (_, res, ctx) =>
-      res(ctx.json({
-        entries: [
-          { id: "1", action: "LOGIN_SUCCESS", createdAt: new Date().toISOString(), metadata: null },
-          { id: "2", action: "LOGIN_FAILED", createdAt: new Date().toISOString(), metadata: { email: "should-not-leak@x.com" } },
-          { id: "3", action: "UPDATE_PROFILE", createdAt: new Date().toISOString(), metadata: { before: { name: "Old" }, after: { name: "New" } } },
-        ],
-        nextCursor: null,
-      }))
+      res(
+        ctx.json({
+          entries: [
+            {
+              id: "1",
+              action: "LOGIN_SUCCESS",
+              createdAt: new Date().toISOString(),
+              metadata: null,
+            },
+            {
+              id: "2",
+              action: "LOGIN_FAILED",
+              createdAt: new Date().toISOString(),
+              metadata: { email: "should-not-leak@x.com" },
+            },
+            {
+              id: "3",
+              action: "UPDATE_PROFILE",
+              createdAt: new Date().toISOString(),
+              metadata: { before: { name: "Old" }, after: { name: "New" } },
+            },
+          ],
+          nextCursor: null,
+        })
+      )
     )
   );
   render(<SecurityActivitySection />, { wrapper: createQueryWrapper() });
@@ -1954,8 +1979,12 @@ export function SecurityActivityTable({
         <thead>
           <tr className="border-b border-border/60">
             <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">When</th>
-            <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">Action</th>
-            <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">Details</th>
+            <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">
+              Action
+            </th>
+            <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">
+              Details
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -2042,7 +2071,7 @@ const ITEMS: SettingsNavItem[] = [
   <ProfileSection />
   <DisplaySection />
   <SecurityActivitySection />
-</SettingsRightPanel>
+</SettingsRightPanel>;
 ```
 
 - [ ] **Step 4: Run test to verify it passes**

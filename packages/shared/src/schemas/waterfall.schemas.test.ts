@@ -5,6 +5,8 @@ import {
   createCommittedItemSchema,
   createDiscretionaryItemSchema,
   createIncomeSourceSchema,
+  batchSaveSubcategoriesSchema,
+  resetSubcategoriesSchema,
 } from "./waterfall.schemas";
 import { accountTypeSchema, updateAccountSchema } from "./assets.schemas";
 
@@ -85,7 +87,6 @@ describe("createDiscretionaryItemSchema", () => {
 
 describe("batchSaveSubcategoriesSchema", () => {
   it("accepts valid batch save payload", () => {
-    const { batchSaveSubcategoriesSchema } = require("./waterfall.schemas");
     const result = batchSaveSubcategoriesSchema.safeParse({
       subcategories: [
         { id: "sub-1", name: "Housing", sortOrder: 0 },
@@ -97,7 +98,6 @@ describe("batchSaveSubcategoriesSchema", () => {
   });
 
   it("rejects empty name", () => {
-    const { batchSaveSubcategoriesSchema } = require("./waterfall.schemas");
     const result = batchSaveSubcategoriesSchema.safeParse({
       subcategories: [{ name: "", sortOrder: 0 }],
       reassignments: [],
@@ -106,7 +106,6 @@ describe("batchSaveSubcategoriesSchema", () => {
   });
 
   it("rejects name over 24 characters", () => {
-    const { batchSaveSubcategoriesSchema } = require("./waterfall.schemas");
     const result = batchSaveSubcategoriesSchema.safeParse({
       subcategories: [{ name: "A".repeat(25), sortOrder: 0 }],
       reassignments: [],
@@ -117,7 +116,6 @@ describe("batchSaveSubcategoriesSchema", () => {
 
 describe("resetSubcategoriesSchema", () => {
   it("accepts valid reset payload", () => {
-    const { resetSubcategoriesSchema } = require("./waterfall.schemas");
     const result = resetSubcategoriesSchema.safeParse({
       reassignments: [{ fromSubcategoryId: "sub-custom", toSubcategoryId: "sub-other" }],
     });
@@ -125,7 +123,6 @@ describe("resetSubcategoriesSchema", () => {
   });
 
   it("accepts empty reassignments", () => {
-    const { resetSubcategoriesSchema } = require("./waterfall.schemas");
     const result = resetSubcategoriesSchema.safeParse({
       reassignments: [],
     });

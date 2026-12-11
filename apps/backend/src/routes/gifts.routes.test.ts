@@ -47,7 +47,9 @@ const giftsServiceMock = {
   dismissRolloverNotification: mock(() => Promise.resolve()),
   runRolloverIfNeeded: mock(() => Promise.resolve(false)),
   seedLockedEventsIfMissing: mock(() => Promise.resolve()),
-  getPlannerSettings: mock(() => Promise.resolve({ mode: "synced", syncedDiscretionaryItemId: null })),
+  getPlannerSettings: mock(() =>
+    Promise.resolve({ mode: "synced", syncedDiscretionaryItemId: null })
+  ),
   openPlannerState: mock(() => Promise.resolve({})),
   getOrCreateSettings: mock(() =>
     Promise.resolve({ mode: "synced", syncedDiscretionaryItemId: null })

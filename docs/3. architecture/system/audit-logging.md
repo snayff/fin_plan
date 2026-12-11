@@ -6,11 +6,11 @@ Every change to household data, and every security-relevant event that changes n
 
 ## Three Writers
 
-| Helper | Use |
-| --- | --- |
-| `audited()` | A mutation. Runs the mutation and the audit write in one transaction, with a before/after diff. |
-| `auditEventTx(tx, entry)` | A service that manages its own transaction. Writes the audit row on that transaction, so it commits with the change. |
-| `auditEvent(entry)` | A mutationless event (login attempts, logout, refresh, password-reset request). Retries once on a transient database error, then logs a redacted payload and rethrows. |
+| Helper                    | Use                                                                                                                                                                    |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `audited()`               | A mutation. Runs the mutation and the audit write in one transaction, with a before/after diff.                                                                        |
+| `auditEventTx(tx, entry)` | A service that manages its own transaction. Writes the audit row on that transaction, so it commits with the change.                                                   |
+| `auditEvent(entry)`       | A mutationless event (login attempts, logout, refresh, password-reset request). Retries once on a transient database error, then logs a redacted payload and rethrows. |
 
 Never call `auditLog.create` directly, on `prisma` or on a transaction client. An ESLint `no-restricted-syntax` rule in `apps/backend/eslint.config.js` blocks it everywhere except `audit.service.ts` (tests are exempt so they can mock it).
 
@@ -21,7 +21,12 @@ Routes build the audit context with `actorCtx(req)` and pass it to the service. 
 ```typescript
 import { audited, type ActorCtx } from "../audit.service";
 
-export async function updateCommittedItem(householdId: string, id: string, data: Update, ctx: ActorCtx) {
+export async function updateCommittedItem(
+  householdId: string,
+  id: string,
+  data: Update,
+  ctx: ActorCtx
+) {
   return audited({
     db: prisma,
     ctx,
@@ -56,11 +61,11 @@ A service operation that writes more than once runs every write, and its audit r
 
 **Source:** `apps/backend/src/lib/actor-ctx.ts`
 
-| Helper | Returns | Use |
-| --- | --- | --- |
-| `actorCtx(req)` | `ActorCtx` for the active household (`req.householdId`) | Routes behind `authMiddleware` |
-| `actorCtxFor(req, householdId)` | `ActorCtx` for a named household | Switch, rename, leave and join, after the caller's membership of that household is checked |
-| `actorIdentity(req)` | Actor without a household | Routes behind `userOnlyAuth` that act on the user |
+| Helper                          | Returns                                                 | Use                                                                                        |
+| ------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `actorCtx(req)`                 | `ActorCtx` for the active household (`req.householdId`) | Routes behind `authMiddleware`                                                             |
+| `actorCtxFor(req, householdId)` | `ActorCtx` for a named household                        | Switch, rename, leave and join, after the caller's membership of that household is checked |
+| `actorIdentity(req)`            | Actor without a household                               | Routes behind `userOnlyAuth` that act on the user                                          |
 
 An `ActorCtx` carries `householdId`, `actorId` (`req.user.userId`), `actorName` (`req.user.name`), `ipAddress` (`req.ip`) and `userAgent`. Each helper throws `AuthenticationError` if the auth middleware has not run.
 

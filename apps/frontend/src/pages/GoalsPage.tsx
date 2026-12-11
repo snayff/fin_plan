@@ -13,15 +13,18 @@ import { useIsMobile } from "@/hooks/useIsMobile";
 const PLANNED_CAPABILITIES: Array<{ title: string; description: string }> = [
   {
     title: "Set targets",
-    description: "Name a goal and the amount you want to reach — an emergency fund, a deposit, a trip.",
+    description:
+      "Name a goal and the amount you want to reach — an emergency fund, a deposit, a trip.",
   },
   {
     title: "Fund from surplus",
-    description: "Direct part of your monthly surplus toward each goal so progress follows the waterfall.",
+    description:
+      "Direct part of your monthly surplus toward each goal so progress follows the waterfall.",
   },
   {
     title: "Track progress",
-    description: "See how close each goal is and when, at your current rate, you can expect to reach it.",
+    description:
+      "See how close each goal is and when, at your current rate, you can expect to reach it.",
   },
 ];
 

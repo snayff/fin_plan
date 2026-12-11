@@ -11,7 +11,7 @@
     "test:coverage": "bun scripts/run-tests.ts --coverage",
     "test:file": "bun test --preload ./src/test/setup.ts",
     "lint": "eslint src/ --max-warnings 0",
-    "type-check": "tsc -p tsconfig.test.json",
+    "type-check": "tsc -p tsconfig.test.json && tsc -p tsconfig.tooling.json",
     "db:migrate": "prisma migrate dev",
     "db:seed": "bun src/db/seed.ts",
     "db:studio": "prisma studio",

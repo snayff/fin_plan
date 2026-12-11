@@ -34,10 +34,7 @@ function StaleCountBadge({ count }: { count: number }) {
       className="inline-flex items-center gap-1 text-xs text-attention"
       aria-label={`${count} item${count === 1 ? "" : "s"} need review`}
     >
-      <span
-        className="inline-block size-dot rounded-full shrink-0 bg-attention"
-        aria-hidden
-      />
+      <span className="inline-block size-dot rounded-full shrink-0 bg-attention" aria-hidden />
       {count} stale
     </span>
   );
@@ -67,10 +64,7 @@ function SectionHeader({
     <div className="flex items-center justify-between py-1.5 px-2">
       <div className="flex items-center gap-2">
         <h2
-          className={cn(
-            "text-ui font-heading font-semibold tracking-tier uppercase",
-            colorClass
-          )}
+          className={cn("text-ui font-heading font-semibold tracking-tier uppercase", colorClass)}
         >
           {label}
         </h2>
@@ -271,9 +265,7 @@ export function WaterfallLeftPanel({
               )}
             >
               <GlossaryTermMarker entryId="amortised">incl. yearly ÷12</GlossaryTermMarker>
-              <span className={AMOUNT_CLASS}>
-                {formatCurrency(committed.monthlyAvg12)}
-              </span>
+              <span className={AMOUNT_CLASS}>{formatCurrency(committed.monthlyAvg12)}</span>
             </div>
           )}
         </div>

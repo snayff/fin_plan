@@ -14,7 +14,12 @@ describe("TwoPanelLayout", () => {
 
   it("has no serious or critical a11y violations when right is null", async () => {
     const { container } = renderWithProviders(
-      <TwoPanelLayout label="Income" left={<div>Left panel</div>} right={null} rightPlaceholder="Select an item" />
+      <TwoPanelLayout
+        label="Income"
+        left={<div>Left panel</div>}
+        right={null}
+        rightPlaceholder="Select an item"
+      />
     );
     await expectNoA11yViolations(container);
   });

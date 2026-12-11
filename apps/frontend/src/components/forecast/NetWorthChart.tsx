@@ -62,12 +62,7 @@ export function NetWorthChart({
                   <stop offset="95%" stopColor={chartColours.netWorthReal} stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <XAxis
-                dataKey="year"
-                tick={chartAxisTick}
-                tickLine={false}
-                axisLine={false}
-              />
+              <XAxis dataKey="year" tick={chartAxisTick} tickLine={false} axisLine={false} />
               <YAxis
                 tickFormatter={(v: number) => `£${Math.round(v / 1000)}k`}
                 tick={chartAxisTick}

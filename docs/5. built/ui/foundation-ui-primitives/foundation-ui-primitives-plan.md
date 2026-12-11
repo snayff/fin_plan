@@ -122,7 +122,6 @@ No API.
 - Panel transitions apply to the right panel content area inside `TwoPanelLayout`, not to the layout shell itself
 - The curated logo library for EntityAvatar can start empty and be populated incrementally — the initials fallback ensures the component always renders
 
-
 ## Remaining Work
 
 - [ ] StaleDataBanner: auto-dismiss when a successful sync completes (currently only shows/hides on error state)

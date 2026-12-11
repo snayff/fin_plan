@@ -327,13 +327,7 @@ async function main() {
   // The goal is enough data to render non-empty UI, not full coverage.
   // ...insert seed rows here matching actual schema...
 
-  console.log(
-    JSON.stringify(
-      { email: LHCI_USER_EMAIL, householdId: household.id },
-      null,
-      2,
-    ),
-  );
+  console.log(JSON.stringify({ email: LHCI_USER_EMAIL, householdId: household.id }, null, 2));
 }
 
 main()
@@ -450,10 +444,7 @@ module.exports = async (browser, context) => {
   await page.goto("http://localhost:3000/login");
   await page.type('input[name="email"]', "lhci@test.local");
   await page.type('input[name="password"]', "LhciTestPassword123!");
-  await Promise.all([
-    page.waitForNavigation(),
-    page.click('button[type="submit"]'),
-  ]);
+  await Promise.all([page.waitForNavigation(), page.click('button[type="submit"]')]);
   await page.close();
 };
 ```

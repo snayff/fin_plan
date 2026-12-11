@@ -56,7 +56,10 @@ export function useUpdateLinkedAccount() {
         qc.setQueryData(queryKeys.cashflow.linkable, ctx.snapshot);
       }
     },
-    meta: { errorMessage: "Failed to update linked account", invalidates: [queryKeys.cashflow.all] },
+    meta: {
+      errorMessage: "Failed to update linked account",
+      invalidates: [queryKeys.cashflow.all],
+    },
   });
 }
 
@@ -83,6 +86,9 @@ export function useBulkUpdateLinkedAccounts() {
         qc.setQueryData(queryKeys.cashflow.linkable, ctx.snapshot);
       }
     },
-    meta: { errorMessage: "Failed to update linked accounts", invalidates: [queryKeys.cashflow.all] },
+    meta: {
+      errorMessage: "Failed to update linked accounts",
+      invalidates: [queryKeys.cashflow.all],
+    },
   });
 }

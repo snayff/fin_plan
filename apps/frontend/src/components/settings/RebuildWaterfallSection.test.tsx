@@ -2,11 +2,9 @@ import { describe, it, expect, mock, beforeEach } from "bun:test";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 
 const mockNavigate = mock(() => {});
-const mockMutate = mock(
-  (_: unknown, opts?: { onSuccess?: () => void; onError?: () => void }) => {
-    opts?.onSuccess?.();
-  }
-);
+const mockMutate = mock((_: unknown, opts?: { onSuccess?: () => void; onError?: () => void }) => {
+  opts?.onSuccess?.();
+});
 
 mock.module("react-router-dom", () => ({
   useNavigate: () => mockNavigate,

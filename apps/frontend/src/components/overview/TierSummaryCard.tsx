@@ -26,7 +26,12 @@ export function TierSummaryCard({ tier, amount, sparklineData }: TierSummaryCard
       >
         {formatCurrency(amount)}
       </p>
-      <SummarySparkline data={sparklineData} color={config.color} currentValue={amount} paddingX={14} />
+      <SummarySparkline
+        data={sparklineData}
+        color={config.color}
+        currentValue={amount}
+        paddingX={14}
+      />
     </div>
   );
 }

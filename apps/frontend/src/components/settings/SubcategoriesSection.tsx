@@ -435,8 +435,8 @@ export function SubcategoriesSection() {
           message={
             <>
               <strong>{pendingRemoval.sub.name}</strong> has{" "}
-              {countLabel(itemCounts[pendingRemoval.sub.id!] ?? 0, "item")}. Choose where to move them
-              before removing this subcategory.
+              {countLabel(itemCounts[pendingRemoval.sub.id!] ?? 0, "item")}. Choose where to move
+              them before removing this subcategory.
             </>
           }
           pickerLabel="Select destination..."

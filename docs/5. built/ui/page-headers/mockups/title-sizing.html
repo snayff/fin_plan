@@ -1,124 +1,324 @@
 <h2>Page Title — Typography Sizing</h2>
-<p class="subtitle">All use font-heading, weight 700, uppercase, 0.09em letter-spacing, solid tier colour. Which size?</p>
+<p class="subtitle">
+  All use font-heading, weight 700, uppercase, 0.09em letter-spacing, solid tier colour. Which size?
+</p>
 
-<div class="cards" style="grid-template-columns: 1fr 1fr 1fr;">
-
+<div class="cards" style="grid-template-columns: 1fr 1fr 1fr">
   <!-- Option A: 13px (design system spec) -->
   <div class="card" data-choice="a" onclick="toggleSelect(this)">
-    <div class="card-image" style="padding: 0;">
-      <div style="background: #080a14; border-radius: 6px; overflow: hidden; height: 300px; display: flex; flex-direction: column;">
+    <div class="card-image" style="padding: 0">
+      <div
+        style="
+          background: #080a14;
+          border-radius: 6px;
+          overflow: hidden;
+          height: 300px;
+          display: flex;
+          flex-direction: column;
+        "
+      >
         <!-- Nav bar -->
-        <div style="padding: 8px 12px; border-bottom: 1px solid rgba(255,255,255,0.06); display: flex; gap: 12px; align-items: center; font-size: 11px; flex-shrink: 0;">
-          <span style="font-weight: 700;">finplan</span>
-          <span style="color: rgba(255,255,255,0.4);">Overview</span>
-          <span style="color: #60a5fa; text-decoration: underline; text-underline-offset: 4px;">Income</span>
-          <span style="color: rgba(255,255,255,0.4);">Committed</span>
+        <div
+          style="
+            padding: 8px 12px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            font-size: 11px;
+            flex-shrink: 0;
+          "
+        >
+          <span style="font-weight: 700">finplan</span>
+          <span style="color: rgba(255, 255, 255, 0.4)">Overview</span>
+          <span style="color: #60a5fa; text-decoration: underline; text-underline-offset: 4px"
+            >Income</span
+          >
+          <span style="color: rgba(255, 255, 255, 0.4)">Committed</span>
         </div>
-        <div style="display: flex; flex: 1; min-height: 0;">
+        <div style="display: flex; flex: 1; min-height: 0">
           <!-- Left panel -->
-          <div style="width: 200px; border-right: 1px solid rgba(255,255,255,0.06); display: flex; flex-direction: column;">
+          <div
+            style="
+              width: 200px;
+              border-right: 1px solid rgba(255, 255, 255, 0.06);
+              display: flex;
+              flex-direction: column;
+            "
+          >
             <!-- Fixed header -->
-            <div style="padding: 14px 16px 18px; flex-shrink: 0;">
-              <div style="display: flex; align-items: baseline; justify-content: space-between;">
-                <div style="font-size: 13px; font-weight: 700; color: #60a5fa; text-transform: uppercase; letter-spacing: 0.09em;">Income</div>
-                <div style="font-size: 12px; font-family: 'JetBrains Mono', monospace; color: #60a5fa; opacity: 0.7;">£600</div>
+            <div style="padding: 14px 16px 18px; flex-shrink: 0">
+              <div style="display: flex; align-items: baseline; justify-content: space-between">
+                <div
+                  style="
+                    font-size: 13px;
+                    font-weight: 700;
+                    color: #60a5fa;
+                    text-transform: uppercase;
+                    letter-spacing: 0.09em;
+                  "
+                >
+                  Income
+                </div>
+                <div
+                  style="
+                    font-size: 12px;
+                    font-family: &quot;JetBrains Mono&quot;, monospace;
+                    color: #60a5fa;
+                    opacity: 0.7;
+                  "
+                >
+                  £600
+                </div>
               </div>
             </div>
             <!-- List -->
-            <div style="flex: 1; padding: 0;">
-              <div style="padding: 7px 16px; font-size: 12px; color: #60a5fa; border-left: 2px solid #60a5fa;">Salary</div>
-              <div style="padding: 7px 16px; font-size: 12px; color: rgba(255,255,255,0.6);">Dividends</div>
-              <div style="padding: 7px 16px; font-size: 12px; color: rgba(255,255,255,0.6);">Other</div>
+            <div style="flex: 1; padding: 0">
+              <div
+                style="
+                  padding: 7px 16px;
+                  font-size: 12px;
+                  color: #60a5fa;
+                  border-left: 2px solid #60a5fa;
+                "
+              >
+                Salary
+              </div>
+              <div style="padding: 7px 16px; font-size: 12px; color: rgba(255, 255, 255, 0.6)">
+                Dividends
+              </div>
+              <div style="padding: 7px 16px; font-size: 12px; color: rgba(255, 255, 255, 0.6)">
+                Other
+              </div>
             </div>
           </div>
-          <div style="flex: 1; background: #0a0e1a;"></div>
+          <div style="flex: 1; background: #0a0e1a"></div>
         </div>
       </div>
     </div>
     <div class="card-body">
       <h3>A — 13px (design system spec)</h3>
-      <p>Matches the tier heading size used on the Overview page. Compact and consistent, but may feel like a section label rather than a page title.</p>
+      <p>
+        Matches the tier heading size used on the Overview page. Compact and consistent, but may
+        feel like a section label rather than a page title.
+      </p>
     </div>
   </div>
 
   <!-- Option B: 15px -->
   <div class="card" data-choice="b" onclick="toggleSelect(this)">
-    <div class="card-image" style="padding: 0;">
-      <div style="background: #080a14; border-radius: 6px; overflow: hidden; height: 300px; display: flex; flex-direction: column;">
+    <div class="card-image" style="padding: 0">
+      <div
+        style="
+          background: #080a14;
+          border-radius: 6px;
+          overflow: hidden;
+          height: 300px;
+          display: flex;
+          flex-direction: column;
+        "
+      >
         <!-- Nav bar -->
-        <div style="padding: 8px 12px; border-bottom: 1px solid rgba(255,255,255,0.06); display: flex; gap: 12px; align-items: center; font-size: 11px; flex-shrink: 0;">
-          <span style="font-weight: 700;">finplan</span>
-          <span style="color: rgba(255,255,255,0.4);">Overview</span>
-          <span style="color: #60a5fa; text-decoration: underline; text-underline-offset: 4px;">Income</span>
-          <span style="color: rgba(255,255,255,0.4);">Committed</span>
+        <div
+          style="
+            padding: 8px 12px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            font-size: 11px;
+            flex-shrink: 0;
+          "
+        >
+          <span style="font-weight: 700">finplan</span>
+          <span style="color: rgba(255, 255, 255, 0.4)">Overview</span>
+          <span style="color: #60a5fa; text-decoration: underline; text-underline-offset: 4px"
+            >Income</span
+          >
+          <span style="color: rgba(255, 255, 255, 0.4)">Committed</span>
         </div>
-        <div style="display: flex; flex: 1; min-height: 0;">
+        <div style="display: flex; flex: 1; min-height: 0">
           <!-- Left panel -->
-          <div style="width: 200px; border-right: 1px solid rgba(255,255,255,0.06); display: flex; flex-direction: column;">
+          <div
+            style="
+              width: 200px;
+              border-right: 1px solid rgba(255, 255, 255, 0.06);
+              display: flex;
+              flex-direction: column;
+            "
+          >
             <!-- Fixed header -->
-            <div style="padding: 14px 16px 18px; flex-shrink: 0;">
-              <div style="display: flex; align-items: baseline; justify-content: space-between;">
-                <div style="font-size: 15px; font-weight: 700; color: #60a5fa; text-transform: uppercase; letter-spacing: 0.09em;">Income</div>
-                <div style="font-size: 13px; font-family: 'JetBrains Mono', monospace; color: #60a5fa; opacity: 0.7;">£600</div>
+            <div style="padding: 14px 16px 18px; flex-shrink: 0">
+              <div style="display: flex; align-items: baseline; justify-content: space-between">
+                <div
+                  style="
+                    font-size: 15px;
+                    font-weight: 700;
+                    color: #60a5fa;
+                    text-transform: uppercase;
+                    letter-spacing: 0.09em;
+                  "
+                >
+                  Income
+                </div>
+                <div
+                  style="
+                    font-size: 13px;
+                    font-family: &quot;JetBrains Mono&quot;, monospace;
+                    color: #60a5fa;
+                    opacity: 0.7;
+                  "
+                >
+                  £600
+                </div>
               </div>
             </div>
             <!-- List -->
-            <div style="flex: 1; padding: 0;">
-              <div style="padding: 7px 16px; font-size: 12px; color: #60a5fa; border-left: 2px solid #60a5fa;">Salary</div>
-              <div style="padding: 7px 16px; font-size: 12px; color: rgba(255,255,255,0.6);">Dividends</div>
-              <div style="padding: 7px 16px; font-size: 12px; color: rgba(255,255,255,0.6);">Other</div>
+            <div style="flex: 1; padding: 0">
+              <div
+                style="
+                  padding: 7px 16px;
+                  font-size: 12px;
+                  color: #60a5fa;
+                  border-left: 2px solid #60a5fa;
+                "
+              >
+                Salary
+              </div>
+              <div style="padding: 7px 16px; font-size: 12px; color: rgba(255, 255, 255, 0.6)">
+                Dividends
+              </div>
+              <div style="padding: 7px 16px; font-size: 12px; color: rgba(255, 255, 255, 0.6)">
+                Other
+              </div>
             </div>
           </div>
-          <div style="flex: 1; background: #0a0e1a;"></div>
+          <div style="flex: 1; background: #0a0e1a"></div>
         </div>
       </div>
     </div>
     <div class="card-body">
       <h3>B — 15px</h3>
-      <p>One step up. Reads clearly as a page title without dominating the panel. The total scales up proportionally to 13px.</p>
+      <p>
+        One step up. Reads clearly as a page title without dominating the panel. The total scales up
+        proportionally to 13px.
+      </p>
     </div>
   </div>
 
   <!-- Option C: 18px -->
   <div class="card" data-choice="c" onclick="toggleSelect(this)">
-    <div class="card-image" style="padding: 0;">
-      <div style="background: #080a14; border-radius: 6px; overflow: hidden; height: 300px; display: flex; flex-direction: column;">
+    <div class="card-image" style="padding: 0">
+      <div
+        style="
+          background: #080a14;
+          border-radius: 6px;
+          overflow: hidden;
+          height: 300px;
+          display: flex;
+          flex-direction: column;
+        "
+      >
         <!-- Nav bar -->
-        <div style="padding: 8px 12px; border-bottom: 1px solid rgba(255,255,255,0.06); display: flex; gap: 12px; align-items: center; font-size: 11px; flex-shrink: 0;">
-          <span style="font-weight: 700;">finplan</span>
-          <span style="color: rgba(255,255,255,0.4);">Overview</span>
-          <span style="color: #60a5fa; text-decoration: underline; text-underline-offset: 4px;">Income</span>
-          <span style="color: rgba(255,255,255,0.4);">Committed</span>
+        <div
+          style="
+            padding: 8px 12px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            font-size: 11px;
+            flex-shrink: 0;
+          "
+        >
+          <span style="font-weight: 700">finplan</span>
+          <span style="color: rgba(255, 255, 255, 0.4)">Overview</span>
+          <span style="color: #60a5fa; text-decoration: underline; text-underline-offset: 4px"
+            >Income</span
+          >
+          <span style="color: rgba(255, 255, 255, 0.4)">Committed</span>
         </div>
-        <div style="display: flex; flex: 1; min-height: 0;">
+        <div style="display: flex; flex: 1; min-height: 0">
           <!-- Left panel -->
-          <div style="width: 200px; border-right: 1px solid rgba(255,255,255,0.06); display: flex; flex-direction: column;">
+          <div
+            style="
+              width: 200px;
+              border-right: 1px solid rgba(255, 255, 255, 0.06);
+              display: flex;
+              flex-direction: column;
+            "
+          >
             <!-- Fixed header -->
-            <div style="padding: 14px 16px 18px; flex-shrink: 0;">
-              <div style="display: flex; align-items: baseline; justify-content: space-between;">
-                <div style="font-size: 18px; font-weight: 700; color: #60a5fa; text-transform: uppercase; letter-spacing: 0.09em;">Income</div>
-                <div style="font-size: 14px; font-family: 'JetBrains Mono', monospace; color: #60a5fa; opacity: 0.7;">£600</div>
+            <div style="padding: 14px 16px 18px; flex-shrink: 0">
+              <div style="display: flex; align-items: baseline; justify-content: space-between">
+                <div
+                  style="
+                    font-size: 18px;
+                    font-weight: 700;
+                    color: #60a5fa;
+                    text-transform: uppercase;
+                    letter-spacing: 0.09em;
+                  "
+                >
+                  Income
+                </div>
+                <div
+                  style="
+                    font-size: 14px;
+                    font-family: &quot;JetBrains Mono&quot;, monospace;
+                    color: #60a5fa;
+                    opacity: 0.7;
+                  "
+                >
+                  £600
+                </div>
               </div>
             </div>
             <!-- List -->
-            <div style="flex: 1; padding: 0;">
-              <div style="padding: 7px 16px; font-size: 12px; color: #60a5fa; border-left: 2px solid #60a5fa;">Salary</div>
-              <div style="padding: 7px 16px; font-size: 12px; color: rgba(255,255,255,0.6);">Dividends</div>
-              <div style="padding: 7px 16px; font-size: 12px; color: rgba(255,255,255,0.6);">Other</div>
+            <div style="flex: 1; padding: 0">
+              <div
+                style="
+                  padding: 7px 16px;
+                  font-size: 12px;
+                  color: #60a5fa;
+                  border-left: 2px solid #60a5fa;
+                "
+              >
+                Salary
+              </div>
+              <div style="padding: 7px 16px; font-size: 12px; color: rgba(255, 255, 255, 0.6)">
+                Dividends
+              </div>
+              <div style="padding: 7px 16px; font-size: 12px; color: rgba(255, 255, 255, 0.6)">
+                Other
+              </div>
             </div>
           </div>
-          <div style="flex: 1; background: #0a0e1a;"></div>
+          <div style="flex: 1; background: #0a0e1a"></div>
         </div>
       </div>
     </div>
     <div class="card-body">
       <h3>C — 18px</h3>
-      <p>Closer to the current Surplus h1 (24px) but reined in. Strong page-level presence. Risk: may feel heavy with the uppercase + letter-spacing at this size.</p>
+      <p>
+        Closer to the current Surplus h1 (24px) but reined in. Strong page-level presence. Risk: may
+        feel heavy with the uppercase + letter-spacing at this size.
+      </p>
     </div>
   </div>
-
 </div>
 
-<div style="margin-top: 20px; padding: 12px 16px; background: rgba(255,255,255,0.03); border-radius: 8px; font-size: 13px; color: rgba(255,255,255,0.5);">
-  <strong style="color: rgba(255,255,255,0.7);">All options:</strong> font-heading · weight 700 · uppercase · 0.09em letter-spacing · solid tier colour · whitespace separation · tier total right-aligned
+<div
+  style="
+    margin-top: 20px;
+    padding: 12px 16px;
+    background: rgba(255, 255, 255, 0.03);
+    border-radius: 8px;
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.5);
+  "
+>
+  <strong style="color: rgba(255, 255, 255, 0.7)">All options:</strong> font-heading · weight 700 ·
+  uppercase · 0.09em letter-spacing · solid tier colour · whitespace separation · tier total
+  right-aligned
 </div>

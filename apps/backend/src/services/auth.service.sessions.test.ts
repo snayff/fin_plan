@@ -160,5 +160,4 @@ describe("authService session revocation helpers", () => {
       data: { isRevoked: true },
     });
   });
-
 });

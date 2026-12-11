@@ -309,9 +309,7 @@ export function QuickAddPanel({ year, readOnly, onDirtyChange }: Props) {
                       personNameError ? "border-attention/60" : "border-foreground/10",
                     ].join(" ")}
                   />
-                  {personNameError && (
-                    <p className="text-2xs text-attention">{personNameError}</p>
-                  )}
+                  {personNameError && <p className="text-2xs text-attention">{personNameError}</p>}
                 </div>
                 <div className="flex items-center gap-2">
                   <button

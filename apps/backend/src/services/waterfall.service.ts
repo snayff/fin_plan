@@ -10,7 +10,6 @@ import * as discretionary from "./waterfall/discretionary.crud.js";
 import * as history from "./waterfall/history.js";
 import * as periods from "./waterfall/periods.js";
 
-
 export const waterfallService = {
   // ─── Summary ────────────────────────────────────────────────────────────────
   getWaterfallSummary: summary.getWaterfallSummary,

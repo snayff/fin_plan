@@ -4,17 +4,17 @@ Entry point for all architecture and pattern docs. Start here.
 
 ## System Docs — what exists and why
 
-| Doc                                                    | Read when                                                           |
-| ------------------------------------------------------ | ------------------------------------------------------------------- |
-| [architecture.md](architecture.md)                     | Understanding the stack, layering pattern, data model or contract   |
-| [auth-session-lifecycle.md](auth-session-lifecycle.md) | Working on auth, sessions, or token refresh behaviour               |
+| Doc                                                    | Read when                                                          |
+| ------------------------------------------------------ | ------------------------------------------------------------------ |
+| [architecture.md](architecture.md)                     | Understanding the stack, layering pattern, data model or contract  |
+| [auth-session-lifecycle.md](auth-session-lifecycle.md) | Working on auth, sessions, or token refresh behaviour              |
 | [authorisation-model.md](authorisation-model.md)       | Adding a route, or checking household membership, roles or scoping |
-| [audit-logging.md](audit-logging.md)                   | Adding a mutation or an auditable event                             |
-| [error-handling.md](error-handling.md)                 | Throwing or formatting API errors                                   |
-| [type-safety-policy.md](type-safety-policy.md)         | Typing shared contracts, or tempted to reach for `any`              |
-| [data-privacy.md](data-privacy.md)                     | Storing, logging or retaining personal data                         |
-| [backup-recovery.md](backup-recovery.md)               | Taking or restoring a database backup                               |
-| [deployment.md](deployment.md)                         | Working on CI/CD, or rotating deploy credentials                    |
+| [audit-logging.md](audit-logging.md)                   | Adding a mutation or an auditable event                            |
+| [error-handling.md](error-handling.md)                 | Throwing or formatting API errors                                  |
+| [type-safety-policy.md](type-safety-policy.md)         | Typing shared contracts, or tempted to reach for `any`             |
+| [data-privacy.md](data-privacy.md)                     | Storing, logging or retaining personal data                        |
+| [backup-recovery.md](backup-recovery.md)               | Taking or restoring a database backup                              |
+| [deployment.md](deployment.md)                         | Working on CI/CD, or rotating deploy credentials                   |
 
 ## Testing — adding or understanding tests
 

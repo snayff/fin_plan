@@ -65,7 +65,9 @@ describe("useUpdateLinkedAccount optimistic", () => {
     const qc = createQueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
-    qc.setQueryData(queryKeys.cashflow.linkable, [{ id: "a1", name: "Bank", isCashflowLinked: false }]);
+    qc.setQueryData(queryKeys.cashflow.linkable, [
+      { id: "a1", name: "Bank", isCashflowLinked: false },
+    ]);
 
     mockUpdateLinkedAccount.mockRejectedValueOnce(new Error("Server boom"));
     mockShowError.mockClear();

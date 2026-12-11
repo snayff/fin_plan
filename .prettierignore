@@ -1,0 +1,16 @@
+# Prettier already skips everything in .gitignore and node_modules.
+
+# Generated: the lockfile and Prisma's migration history.
+bun.lock
+apps/backend/prisma/migrations/
+
+# Pasted research notes: plain text with tab-aligned columns, not authored markdown.
+docs/1. research/
+
+# Vendored agent skills, installed from upstream (see .claude/skills/skills-lock.json).
+# Reformatting them would turn every upstream update into a conflict.
+.agents/
+.claude/skills/agent-browser/
+.claude/skills/dogfood/
+.claude/skills/shadcn/
+.claude/skills/skills-lock.json

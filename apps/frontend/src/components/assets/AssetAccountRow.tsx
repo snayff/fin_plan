@@ -266,10 +266,7 @@ export function AssetAccountRow({
                   <div>
                     <span className="block label-chart">Last Reviewed</span>
                     <span className="flex items-center gap-1.5 text-xs text-attention">
-                      <span
-                        className="size-dot rounded-full bg-attention shrink-0"
-                        aria-hidden
-                      />
+                      <span className="size-dot rounded-full bg-attention shrink-0" aria-hidden />
                       {formatMonthYear(item.lastReviewedAt)} · {monthsAgo} months ago
                     </span>
                   </div>
@@ -296,9 +293,7 @@ export function AssetAccountRow({
                           <span className="font-numeric text-text-secondary">
                             {formatCurrency(li.amount)}
                             {li.spendType !== "monthly" && (
-                              <span className="ml-1 text-3xs text-text-muted">
-                                /{li.spendType}
-                              </span>
+                              <span className="ml-1 text-3xs text-text-muted">/{li.spendType}</span>
                             )}
                           </span>
                         </div>
@@ -328,8 +323,7 @@ export function AssetAccountRow({
                                   a.isOverCap ? "text-attention" : "text-page-accent/80",
                                 ].join(" ")}
                               >
-                                {formatCurrency(used)} /{" "}
-                                {formatCurrency(limit)}
+                                {formatCurrency(used)} / {formatCurrency(limit)}
                               </span>
                             </div>
                             <div className="h-1 mt-1 rounded-sm bg-foreground/[0.05] overflow-hidden">

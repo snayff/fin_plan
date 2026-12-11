@@ -6,12 +6,7 @@
 // fails the test that uses it instead of passing against a shape the backend
 // never sends.
 import { http, HttpResponse, type HttpResponseResolver, type PathParams } from "msw";
-import {
-  apiContract,
-  errorResponseSchema,
-  type ApiResponse,
-  type ApiRoute,
-} from "@finplan/shared";
+import { apiContract, errorResponseSchema, type ApiResponse, type ApiRoute } from "@finplan/shared";
 
 /** The API origin the frontend's apiClient uses under test (see setup.ts). */
 export const API_BASE = "http://localhost:3001";
@@ -74,12 +69,7 @@ export function mockRoute<K extends ApiRoute>(
 }
 
 /** A handler that answers a contract route with an error body (validated too). */
-export function mockError(
-  key: ApiRoute,
-  status: number,
-  message: string,
-  code = "ERROR"
-) {
+export function mockError(key: ApiRoute, status: number, message: string, code = "ERROR") {
   const { method, path } = splitKey(key);
   const body = errorResponseSchema.parse({ error: { code, message } });
   return http[method](path, () => HttpResponse.json(body, { status }));

@@ -22,11 +22,7 @@ import type {
 // re-exported here for the components that import them from this module.
 // A list returns items with their balances; create, update and confirm
 // return the stored row.
-export type {
-  AssetItem,
-  AccountItem,
-  AssetsSummary,
-} from "@finplan/shared";
+export type { AssetItem, AccountItem, AssetsSummary } from "@finplan/shared";
 
 export const assetsApiService = {
   getSummary: () => apiClient.get<AssetsSummary>("/api/assets/summary"),

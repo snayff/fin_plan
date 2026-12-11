@@ -4,18 +4,18 @@
 
 Implementation committed on branch `feat/mobile-implementation` (7 commits, off `claude/review-finplan-mobile-plan-BcleC` to carry the planning docs). Runtime artefact: `docs/3. architecture/mobile.md`.
 
-| Phase                              | Status                  | Notes                                                                                       |
-| ---------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------- |
-| 1a — Lint + axe infra              | **Done**                | `eslint-plugin-jsx-a11y` at warn, `axe-core` + `expectNoA11yViolations` helper              |
-| 1b — Shared primitives             | **Done**                | `useIsMobile`, `ResponsiveDialog`, `MobileUnsupportedNotice`, Button 44px touch targets     |
-| 1c — Contrast + recharts spike     | **Done**                | `.label-chart` fixed; recharts code-split already in place via route-based splitting        |
-| 2 — Layout & URL state             | **Done**                | `useUrlSelection`, `TwoPanelLayout` responsive, `PageHeader` onBack, Tier/Assets/Overview   |
-| 3a — Soft-block + nav/search badge | **Done**                | 5 pages soft-block, `(desktop only)` badge in hamburger + search                            |
-| 3b/c/d — Page-by-page pass         | **Done**                | Sankey responsive, stat grids, auth padding+CTAs, search palette fullscreen on mobile       |
-| 4 — Defensive iOS + nav audit      | **Done**                | `h-dvh` audit, hamburger 44px, `inputMode="decimal"` on numeric forms, Input touch target   |
-| 5 — A11y completion                | **Partial**             | Smoke test green (9 tests). Manual TalkBack pass pending — needs a real Android device |
-| 6 — Verification                   | **Pending manual**      | Lighthouse mobile run, real-device walkthrough, screenshot sweep                            |
-| iOS verification                   | **Documented as a gap** | No iPhone available to project; defensive build shipped without empirical verification      |
+| Phase                              | Status                  | Notes                                                                                     |
+| ---------------------------------- | ----------------------- | ----------------------------------------------------------------------------------------- |
+| 1a — Lint + axe infra              | **Done**                | `eslint-plugin-jsx-a11y` at warn, `axe-core` + `expectNoA11yViolations` helper            |
+| 1b — Shared primitives             | **Done**                | `useIsMobile`, `ResponsiveDialog`, `MobileUnsupportedNotice`, Button 44px touch targets   |
+| 1c — Contrast + recharts spike     | **Done**                | `.label-chart` fixed; recharts code-split already in place via route-based splitting      |
+| 2 — Layout & URL state             | **Done**                | `useUrlSelection`, `TwoPanelLayout` responsive, `PageHeader` onBack, Tier/Assets/Overview |
+| 3a — Soft-block + nav/search badge | **Done**                | 5 pages soft-block, `(desktop only)` badge in hamburger + search                          |
+| 3b/c/d — Page-by-page pass         | **Done**                | Sankey responsive, stat grids, auth padding+CTAs, search palette fullscreen on mobile     |
+| 4 — Defensive iOS + nav audit      | **Done**                | `h-dvh` audit, hamburger 44px, `inputMode="decimal"` on numeric forms, Input touch target |
+| 5 — A11y completion                | **Partial**             | Smoke test green (9 tests). Manual TalkBack pass pending — needs a real Android device    |
+| 6 — Verification                   | **Pending manual**      | Lighthouse mobile run, real-device walkthrough, screenshot sweep                          |
+| iOS verification                   | **Documented as a gap** | No iPhone available to project; defensive build shipped without empirical verification    |
 
 **Lint:** 102 warnings remaining (down from 194). Off project-wide: `label-has-for` (deprecated), `no-autofocus` (modal focus-on-open is the correct WCAG behaviour). Remaining warnings are real `label-has-associated-control` / `control-has-associated-label` issues, mostly in soft-blocked pages — tracked as Phase 5 follow-up, none block mobile usability.
 

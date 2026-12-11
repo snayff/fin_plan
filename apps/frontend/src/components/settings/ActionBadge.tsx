@@ -16,9 +16,7 @@ function getVerb(action: string): {
 export function ActionBadge({ action }: Props) {
   const { label, Icon } = getVerb(action);
   return (
-    <span
-      className="inline-flex items-center gap-1 rounded bg-foreground/[0.06] px-2 py-0.5 text-2xs"
-    >
+    <span className="inline-flex items-center gap-1 rounded bg-foreground/[0.06] px-2 py-0.5 text-2xs">
       <Icon size={11} strokeWidth={2.5} className="text-page-accent" />
       <span className="text-page-accent">{label}</span>
     </span>

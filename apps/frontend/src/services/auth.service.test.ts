@@ -149,7 +149,12 @@ describe("authService.changePassword", () => {
 
   it("throws on 401 when the current password is wrong", async () => {
     server.use(
-      mockError("POST /api/auth/change-password", 401, "Current password is incorrect", "AUTH_ERROR")
+      mockError(
+        "POST /api/auth/change-password",
+        401,
+        "Current password is incorrect",
+        "AUTH_ERROR"
+      )
     );
     await expect(
       authService.changePassword("mock-access-token", {

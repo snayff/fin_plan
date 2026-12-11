@@ -149,10 +149,7 @@ export function TierRow({
           data-testid="cell-monthly"
           className="px-2 py-1.5 text-right font-numeric tabular-nums text-sm text-text-tertiary"
         >
-          {formatCurrency(
-            monthlyAmount ?? toMonthlyAmount(item.amount, item.spendType),
-            showPence
-          )}
+          {formatCurrency(monthlyAmount ?? toMonthlyAmount(item.amount, item.spendType), showPence)}
         </td>
 
         {/* Delete button */}

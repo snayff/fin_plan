@@ -56,7 +56,6 @@ export function formatItemAmount(
   };
 }
 
-
 export const SPEND_TYPE_LABELS: Record<SpendType, string> = {
   weekly: "Weekly",
   monthly: "Monthly",

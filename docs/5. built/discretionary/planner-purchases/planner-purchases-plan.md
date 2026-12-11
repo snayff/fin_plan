@@ -117,7 +117,6 @@ PUT    /api/planner/budget/:year        → upsert { purchaseBudget?, giftBudget
 - Year selector `‹ 2025  2026 ›` in page header; defaults to current year
 - Language: "budgeted / planned / allocated / expected" — never "spent / paid / charged"
 
-
 ## Remaining Work
 
 Purchase list, inline editing, backend routes, and year budget are implemented. Outstanding:

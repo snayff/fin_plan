@@ -31,9 +31,7 @@ export function NetWorthBar() {
         </div>
         <div>
           <p className="text-xs text-muted-foreground">Net Worth</p>
-          <p className="font-numeric text-sm font-semibold text-tier-surplus">
-            £70,000
-          </p>
+          <p className="font-numeric text-sm font-semibold text-tier-surplus">£70,000</p>
         </div>
       </div>
     </div>

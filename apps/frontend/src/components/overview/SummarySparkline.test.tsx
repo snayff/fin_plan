@@ -62,7 +62,9 @@ describe("SummarySparkline", () => {
   ];
 
   it("draws an SVG line without a chart library", () => {
-    const { container } = renderSparkline(<SummarySparkline data={data} color="hsl(var(--tier-income))" />);
+    const { container } = renderSparkline(
+      <SummarySparkline data={data} color="hsl(var(--tier-income))" />
+    );
     const paths = container.querySelectorAll("svg path");
     expect(paths.length).toBe(2);
     expect(paths[1]!.getAttribute("stroke")).toBe("hsl(var(--tier-income))");
@@ -72,7 +74,9 @@ describe("SummarySparkline", () => {
     const { container } = renderSparkline(
       <SummarySparkline data={[]} color="hsl(var(--tier-income))" currentValue={42} />
     );
-    expect(container.querySelectorAll("svg path")[1]!.getAttribute("d")).toBe("M0,20C33.33,20 66.67,20 100,20");
+    expect(container.querySelectorAll("svg path")[1]!.getAttribute("d")).toBe(
+      "M0,20C33.33,20 66.67,20 100,20"
+    );
   });
 
   it("shows the hovered point's date and value, and hides it on leave", () => {

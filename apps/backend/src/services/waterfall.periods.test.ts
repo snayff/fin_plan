@@ -30,13 +30,19 @@ beforeEach(() => {
 
 describe("waterfallService period operations check item ownership", () => {
   it("lists periods for an owned item, narrowing the item type", async () => {
-    prismaMock.incomeSource.findUnique.mockResolvedValue({ id: "inc-1", householdId: "hh-1" } as any);
+    prismaMock.incomeSource.findUnique.mockResolvedValue({
+      id: "inc-1",
+      householdId: "hh-1",
+    } as any);
     await waterfallService.listItemPeriods("hh-1", "income_source", "inc-1");
     expect(periodServiceMock.listPeriods).toHaveBeenCalledWith("hh-1", "income_source", "inc-1");
   });
 
   it("gives 404 for another household's item and never lists", async () => {
-    prismaMock.committedItem.findUnique.mockResolvedValue({ id: "ci-1", householdId: "hh-2" } as any);
+    prismaMock.committedItem.findUnique.mockResolvedValue({
+      id: "ci-1",
+      householdId: "hh-2",
+    } as any);
     await expect(
       waterfallService.listItemPeriods("hh-1", "committed_item", "ci-1")
     ).rejects.toThrow("Committed item not found");
@@ -84,7 +90,10 @@ describe("waterfallService period operations check item ownership", () => {
       itemType: "committed_item",
       itemId: "ci-1",
     } as any);
-    prismaMock.committedItem.findUnique.mockResolvedValue({ id: "ci-1", householdId: "hh-1" } as any);
+    prismaMock.committedItem.findUnique.mockResolvedValue({
+      id: "ci-1",
+      householdId: "hh-1",
+    } as any);
     periodServiceMock.deletePeriod.mockResolvedValueOnce({
       deleteItem: true,
       itemType: "committed_item",
@@ -104,7 +113,10 @@ describe("waterfallService period operations check item ownership", () => {
       itemType: "committed_item",
       itemId: "ci-1",
     } as any);
-    prismaMock.committedItem.findUnique.mockResolvedValue({ id: "ci-1", householdId: "hh-1" } as any);
+    prismaMock.committedItem.findUnique.mockResolvedValue({
+      id: "ci-1",
+      householdId: "hh-1",
+    } as any);
 
     await waterfallService.deleteItemPeriod("hh-1", "p-1", ctx);
 

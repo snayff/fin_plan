@@ -56,7 +56,6 @@ describe("waterfallService endpoints", () => {
     expect(api.delete).toHaveBeenCalledWith("/api/waterfall/committed/c1");
     waterfallService.confirmCommitted("c1");
     expect(api.post).toHaveBeenCalledWith("/api/waterfall/committed/c1/confirm");
-
   });
 
   it("discretionary endpoints", () => {
@@ -70,7 +69,6 @@ describe("waterfallService endpoints", () => {
     expect(api.delete).toHaveBeenCalledWith("/api/waterfall/discretionary/d1");
     waterfallService.confirmDiscretionary("d1");
     expect(api.post).toHaveBeenCalledWith("/api/waterfall/discretionary/d1/confirm");
-
   });
 
   it("subcategory and period endpoints", () => {

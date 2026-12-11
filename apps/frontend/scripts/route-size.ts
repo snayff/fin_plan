@@ -34,14 +34,20 @@ const BUDGETS: RouteBudget[] = [
   { route: "/login", page: "src/pages/auth/LoginPage.tsx", limitKb: 134, forbid: ["charts"] },
   { route: "/overview", page: "src/pages/OverviewPage.tsx", limitKb: 240, forbid: ["charts"] },
   { route: "/income", page: "src/pages/IncomePage.tsx", limitKb: 250, forbid: ["charts"] },
-  { route: "/waterfall", page: "src/pages/FullWaterfallPage.tsx", limitKb: 168, forbid: ["charts"] },
+  {
+    route: "/waterfall",
+    page: "src/pages/FullWaterfallPage.tsx",
+    limitKb: 168,
+    forbid: ["charts"],
+  },
   { route: "/forecast", page: "src/pages/ForecastPage.tsx", limitKb: 315 },
 ];
 
 const dist = join(import.meta.dir, "..", "dist");
-const manifest = JSON.parse(
-  readFileSync(join(dist, ".vite", "manifest.json"), "utf8")
-) as Record<string, ManifestChunk>;
+const manifest = JSON.parse(readFileSync(join(dist, ".vite", "manifest.json"), "utf8")) as Record<
+  string,
+  ManifestChunk
+>;
 
 const gzipKb = (file: string) => gzipSync(readFileSync(join(dist, file))).length / 1024;
 

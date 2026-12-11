@@ -92,4 +92,3 @@ export async function createTestHousehold(): Promise<{ id: string; name: string 
 
   return { id: household.id, name: household.name };
 }
-

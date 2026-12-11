@@ -1,0 +1,25 @@
+# Line endings: every text file is stored and checked out with LF, whatever a
+# contributor's core.autocrlf says. Prettier ("endOfLine": "lf") and the shell
+# scripts the Docker images run both depend on it.
+* text=auto eol=lf
+
+# Windows batch files need CRLF to run.
+*.bat text eol=crlf
+
+# Binary types: no line-ending conversion and no text diff.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.avif binary
+*.pdf binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.eot binary
+*.zip binary
+*.gz binary
+*.tgz binary

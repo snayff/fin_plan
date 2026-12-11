@@ -16,9 +16,7 @@ export function ConceptVisualExplainer({ visualType }: Props) {
       {visualType === "amortisation-comparison" && <AmortisationComparison />}
       {visualType === "net-worth-bar" && <NetWorthBar />}
       {visualType === "isa-progress" && <IsaProgress />}
-      {visualType === "compound-interest-calculator" && (
-        <CompoundInterestCalculator />
-      )}
+      {visualType === "compound-interest-calculator" && <CompoundInterestCalculator />}
     </div>
   );
 }

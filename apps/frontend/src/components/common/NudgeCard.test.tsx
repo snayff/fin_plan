@@ -3,7 +3,13 @@ import { render, screen } from "@testing-library/react";
 import { NudgeCard } from "./NudgeCard";
 
 vi.mock("framer-motion", () => ({
-  motion: { div: ({ children, ...props }: any) => <div data-animated {...props}>{children}</div> },
+  motion: {
+    div: ({ children, ...props }: any) => (
+      <div data-animated {...props}>
+        {children}
+      </div>
+    ),
+  },
 }));
 
 describe("NudgeCard", () => {

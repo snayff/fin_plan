@@ -2,51 +2,21 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "workspaces": {
     ".": {
-      "entry": [
-        "scripts/*.ts"
-      ],
-      "ignoreDependencies": [
-        "lint-staged",
-        "prettier"
-      ]
+      "entry": ["scripts/*.ts"]
     },
     "apps/backend": {
-      "entry": [
-        "src/setup-test-user.ts",
-        "scripts/*.ts",
-        "prisma/*.ts",
-        "src/**/*.test.ts"
-      ],
-      "project": [
-        "src/**/*.ts",
-        "scripts/**/*.ts",
-        "prisma/**/*.ts"
-      ]
+      "entry": ["src/setup-test-user.ts", "scripts/*.ts", "prisma/*.ts", "src/**/*.test.ts"],
+      "project": ["src/**/*.ts", "scripts/**/*.ts", "prisma/**/*.ts"]
     },
     "apps/frontend": {
-      "entry": [
-        "src/main.tsx",
-        "scripts/*.ts",
-        "e2e/**/*.ts",
-        "src/**/*.test.{ts,tsx}"
-      ],
-      "project": [
-        "src/**/*.{ts,tsx}",
-        "scripts/**/*.ts",
-        "e2e/**/*.ts"
-      ]
+      "entry": ["src/main.tsx", "scripts/*.ts", "e2e/**/*.ts", "src/**/*.test.{ts,tsx}"],
+      "project": ["src/**/*.{ts,tsx}", "scripts/**/*.ts", "e2e/**/*.ts"]
     },
     "packages/shared": {
-      "entry": [
-        "src/**/*.test.ts"
-      ],
-      "project": [
-        "src/**/*.ts"
-      ]
+      "entry": ["src/**/*.test.ts"],
+      "project": ["src/**/*.ts"]
     }
   },
   "ignoreExportsUsedInFile": true,
-  "ignoreBinaries": [
-    "docker-compose"
-  ]
+  "ignoreBinaries": ["docker-compose"]
 }

@@ -1,7 +1,7 @@
 ---
 feature: [slug]
 design_doc: # docs/4. planning/<feature-name>/<feature-name>-design.md
-creation_date: YYYY-MM-DD  # date created
+creation_date: YYYY-MM-DD # date created
 status: backlog # backlog | in-progress | implemented
 implemented_date: # filled when folder is moved to implemented/
 ---
