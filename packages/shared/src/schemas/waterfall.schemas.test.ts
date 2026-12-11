@@ -1,6 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import {
-  SpendTypeEnum,
+  FrequencyEnum,
   WaterfallTierEnum,
   createCommittedItemSchema,
   createDiscretionaryItemSchema,
@@ -10,17 +10,17 @@ import {
 } from "./waterfall.schemas";
 import { accountTypeSchema, updateAccountSchema } from "./assets.schemas";
 
-describe("SpendTypeEnum", () => {
-  it("accepts valid spend types", () => {
-    expect(SpendTypeEnum.safeParse("monthly").success).toBe(true);
-    expect(SpendTypeEnum.safeParse("yearly").success).toBe(true);
-    expect(SpendTypeEnum.safeParse("one_off").success).toBe(true);
-    expect(SpendTypeEnum.safeParse("weekly").success).toBe(true);
-    expect(SpendTypeEnum.safeParse("quarterly").success).toBe(true);
+describe("FrequencyEnum", () => {
+  it("accepts every frequency", () => {
+    expect(FrequencyEnum.safeParse("monthly").success).toBe(true);
+    expect(FrequencyEnum.safeParse("yearly").success).toBe(true);
+    expect(FrequencyEnum.safeParse("one_off").success).toBe(true);
+    expect(FrequencyEnum.safeParse("weekly").success).toBe(true);
+    expect(FrequencyEnum.safeParse("quarterly").success).toBe(true);
   });
 
-  it("accepts weekly as valid spend type", () => {
-    expect(SpendTypeEnum.safeParse("weekly").success).toBe(true);
+  it("rejects the retired 'annual' spelling", () => {
+    expect(FrequencyEnum.safeParse("annual").success).toBe(false);
   });
 });
 

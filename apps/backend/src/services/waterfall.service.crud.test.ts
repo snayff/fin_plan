@@ -327,14 +327,14 @@ describe("waterfallService update methods persist amount to the current period (
     await waterfallService.updateIncome(
       "hh-1",
       "inc-1",
-      { amount: 1500, frequency: "annual" } as any,
+      { amount: 1500, frequency: "yearly" } as any,
       ctx
     );
 
     // frequency is a real income column → forwarded to the item update
     expect(prismaMock.incomeSource.update).toHaveBeenCalledWith({
       where: { id: "inc-1" },
-      data: { frequency: "annual", lastReviewedAt: expect.any(Date) },
+      data: { frequency: "yearly", lastReviewedAt: expect.any(Date) },
     });
     // amount must NOT leak into the item update (no `amount` column on the row)
     const incomeUpdateArg = prismaMock.incomeSource.update.mock.calls[0]![0] as any;

@@ -342,11 +342,11 @@ describe("PATCH update schemas accept amount and forward it to the service", () 
       method: "PATCH",
       url: "/api/waterfall/income/inc-1",
       headers: { authorization: "Bearer valid-token" },
-      payload: { amount: 1500, frequency: "annual" },
+      payload: { amount: 1500, frequency: "yearly" },
     });
     expect(res.statusCode).toBe(200);
     const data = waterfallServiceMock.updateIncome.mock.calls.at(-1)![2] as Record<string, unknown>;
-    expect(data).toMatchObject({ amount: 1500, frequency: "annual" });
+    expect(data).toMatchObject({ amount: 1500, frequency: "yearly" });
   });
 
   it("PATCH /api/waterfall/committed forwards amount in data", async () => {

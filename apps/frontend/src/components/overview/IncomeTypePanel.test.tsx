@@ -51,7 +51,7 @@ describe("IncomeTypePanel", () => {
       <IncomeTypePanel
         label="All"
         sources={[
-          buildRow({ id: "a", name: "Annual bonus", frequency: "annual" }),
+          buildRow({ id: "a", name: "Annual bonus", frequency: "yearly" }),
           buildRow({ id: "q", name: "Quarterly", frequency: "quarterly" }),
           buildRow({ id: "w", name: "Weekly gig", frequency: "weekly" }),
         ]}

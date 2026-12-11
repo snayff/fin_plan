@@ -14,10 +14,6 @@ describe("toMonthlyAmount", () => {
     expect(toMonthlyAmount(300, "quarterly")).toBe(100);
   });
 
-  it("annual divides by 12", () => {
-    expect(toMonthlyAmount(1200, "annual")).toBe(100);
-  });
-
   it("yearly divides by 12", () => {
     expect(toMonthlyAmount(1200, "yearly")).toBe(100);
   });
@@ -40,10 +36,6 @@ describe("toYearlyAmount", () => {
     expect(toYearlyAmount(300, "quarterly")).toBe(1200);
   });
 
-  it("annual returns amount unchanged", () => {
-    expect(toYearlyAmount(1200, "annual")).toBe(1200);
-  });
-
   it("yearly returns amount unchanged", () => {
     expect(toYearlyAmount(1200, "yearly")).toBe(1200);
   });
@@ -64,10 +56,6 @@ describe("isRecurring", () => {
 
   it("returns true for quarterly", () => {
     expect(isRecurring("quarterly")).toBe(true);
-  });
-
-  it("returns true for annual", () => {
-    expect(isRecurring("annual")).toBe(true);
   });
 
   it("returns true for yearly", () => {

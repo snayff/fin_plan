@@ -138,10 +138,10 @@ describe("waterfallService.getWaterfallSummary — income.byType", () => {
     prismaMock.discretionaryItem.findMany.mockResolvedValue([]);
   });
 
-  it("groups monthly and annual sources by incomeType", async () => {
+  it("groups monthly and yearly sources by incomeType", async () => {
     prismaMock.incomeSource.findMany.mockResolvedValue([
       makeSource({ id: "s1", frequency: "monthly", incomeType: "salary" }),
-      makeSource({ id: "s2", frequency: "annual", incomeType: "dividends" }),
+      makeSource({ id: "s2", frequency: "yearly", incomeType: "dividends" }),
     ] as any);
     prismaMock.itemAmountPeriod.findMany.mockResolvedValue([
       makePeriod("income_source", "s1", 5000),
@@ -202,10 +202,10 @@ describe("waterfallService.getWaterfallSummary — totals and surplus", () => {
     ...overrides,
   });
 
-  it("counts monthly income at face value and annual income at amount/12", async () => {
+  it("counts monthly income at face value and yearly income at amount/12", async () => {
     prismaMock.incomeSource.findMany.mockResolvedValue([
       makeSource({ id: "s1", frequency: "monthly" }),
-      makeSource({ id: "s2", frequency: "annual" }),
+      makeSource({ id: "s2", frequency: "yearly" }),
     ] as any);
     prismaMock.committedItem.findMany.mockResolvedValue([]);
     prismaMock.discretionaryItem.findMany.mockResolvedValue([]);
@@ -216,7 +216,7 @@ describe("waterfallService.getWaterfallSummary — totals and surplus", () => {
 
     const summary = await waterfallService.getWaterfallSummary("hh-1");
 
-    // 3000 (monthly) + 24000/12 (annual) = 5000
+    // 3000 (monthly) + 24000/12 (yearly) = 5000
     expect(summary.income.total).toBe(5000);
   });
 
@@ -341,7 +341,7 @@ describe("waterfallService.getWaterfallSummary — toGBP rounding", () => {
   it("rounds surplus amount to 2dp", async () => {
     // 1000/3 = 333.333... per month — surplus should be rounded
     prismaMock.incomeSource.findMany.mockResolvedValue([
-      makeSource({ id: "s1", frequency: "annual" }),
+      makeSource({ id: "s1", frequency: "yearly" }),
     ] as any);
     prismaMock.committedItem.findMany.mockResolvedValue([]);
     prismaMock.discretionaryItem.findMany.mockResolvedValue([]);

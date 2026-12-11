@@ -1,4 +1,4 @@
-import { NOTES_MAX } from "@finplan/shared";
+import { FREQUENCY_LABELS, NOTES_MAX, type Frequency } from "@finplan/shared";
 import { useId, useState } from "react";
 import {
   Select,
@@ -9,7 +9,6 @@ import {
 } from "@/components/ui/select";
 import { useCreatePeriod, useDeletePeriod } from "@/hooks/useWaterfall";
 import type { TierConfig, TierKey } from "@/config/tiers";
-import type { SpendType } from "./formatAmount";
 import { LinkedAccountPicker } from "./LinkedAccountPicker";
 import { getItemNamePlaceholder } from "./itemNamePlaceholder";
 import GhostAddButton from "./GhostAddButton";
@@ -36,7 +35,7 @@ interface MemberOption {
 interface ItemData {
   name: string;
   amount: number;
-  spendType: SpendType;
+  spendType: Frequency;
   subcategoryId: string;
   notes: string | null;
   /** Required for income/committed; null for discretionary unless one_off. */
@@ -108,7 +107,7 @@ export default function ItemForm({
   const formatCurrency = useFormatCurrency();
   const [name, setName] = useState(item?.name ?? "");
   const [amount, setAmount] = useState(item?.amount?.toString() ?? "");
-  const [spendType, setSpendType] = useState<SpendType>(item?.spendType ?? "monthly");
+  const [spendType, setSpendType] = useState<Frequency>(item?.spendType ?? "monthly");
   const [subcategoryId, setSubcategoryId] = useState(item?.subcategoryId ?? initialSubcategoryId);
   const [notes, setNotes] = useState(item?.notes ?? "");
   const [dueDate, setDueDate] = useState<string>(() => {
@@ -290,7 +289,7 @@ export default function ItemForm({
           <label htmlFor={ids.frequency} className={labelClass}>
             Frequency
           </label>
-          <Select value={spendType} onValueChange={(v) => setSpendType(v as SpendType)}>
+          <Select value={spendType} onValueChange={(v) => setSpendType(v as Frequency)}>
             <SelectTrigger
               id={ids.frequency}
               className="h-auto rounded-md border-foreground/10 bg-foreground/[0.04] py-1.5 text-sm focus:ring-page-accent/40"
@@ -298,11 +297,11 @@ export default function ItemForm({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="weekly">Weekly</SelectItem>
-              <SelectItem value="monthly">Monthly</SelectItem>
-              <SelectItem value="quarterly">Quarterly</SelectItem>
-              <SelectItem value="yearly">Yearly</SelectItem>
-              <SelectItem value="one_off">One-off</SelectItem>
+              {Object.entries(FREQUENCY_LABELS).map(([value, label]) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>

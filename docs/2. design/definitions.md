@@ -62,17 +62,9 @@
 
 ---
 
-## Annual Income
-
-**Appears in**: Income source frequency selector, ÷12 indicator in the waterfall
-
-**Tooltip**: Income that recurs once a year — for example, an annual bonus. Shown in the waterfall divided by 12 so it contributes a fair monthly share to your plan.
-
----
-
 ## Amortised (÷12)
 
-**Appears in**: Yearly Bills row in the waterfall (÷12 label), Annual Income entries, cashflow calendar header
+**Appears in**: Yearly Bills row in the waterfall (÷12 label), Yearly Income entries, cashflow calendar header
 
 **Tooltip**: An annual amount spread evenly across 12 months. finplan uses this so your monthly waterfall reflects a fair share of bills or income that don't land every month. Quarterly amounts are divided by 3; weekly amounts are multiplied by 52 ÷ 12 (≈ 4.33).
 
@@ -179,6 +171,14 @@
 **Appears in**: Committed page (Yearly Bills grouping), Overview waterfall, Cashflow shortfall indicator
 
 **Tooltip**: A committed outgoing paid once per year — for example, annual insurance or a yearly subscription. Shown in the monthly waterfall as an amortised £/12 share, and flagged in cashflow if the full payment could push a month below zero.
+
+---
+
+## Yearly Income
+
+**Appears in**: Income source frequency selector, ÷12 indicator in the waterfall
+
+**Tooltip**: Income that recurs once a year — for example, an annual bonus. Shown in the waterfall divided by 12 so it contributes a fair monthly share to your plan.
 
 ---
 

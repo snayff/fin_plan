@@ -1,5 +1,6 @@
 import { describe, it, expect } from "bun:test";
-import { formatTwoLineAmount, SPEND_TYPE_LABELS } from "./formatAmount";
+import { FREQUENCY_LABELS } from "@finplan/shared";
+import { formatTwoLineAmount } from "./formatAmount";
 
 describe("formatTwoLineAmount", () => {
   it("monthly item: monthly is bright, yearly is muted", () => {
@@ -53,10 +54,10 @@ describe("formatTwoLineAmount with showPence = true", () => {
   });
 });
 
-describe("SPEND_TYPE_LABELS", () => {
+describe("FREQUENCY_LABELS", () => {
   it("provides human-readable labels", () => {
-    expect(SPEND_TYPE_LABELS.monthly).toBe("Monthly");
-    expect(SPEND_TYPE_LABELS.yearly).toBe("Yearly");
-    expect(SPEND_TYPE_LABELS.one_off).toBe("One-off");
+    expect(FREQUENCY_LABELS.monthly).toBe("Monthly");
+    expect(FREQUENCY_LABELS.yearly).toBe("Yearly");
+    expect(FREQUENCY_LABELS.one_off).toBe("One-off");
   });
 });

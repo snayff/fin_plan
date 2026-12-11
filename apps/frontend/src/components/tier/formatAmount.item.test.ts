@@ -1,6 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import { formatItemAmount } from "./formatAmount";
-import type { SpendType } from "./formatAmount";
+import type { Frequency } from "@finplan/shared";
 
 describe("formatItemAmount", () => {
   it("monthly has no secondary line or label", () => {
@@ -10,7 +10,7 @@ describe("formatItemAmount", () => {
     expect(r.label).toBeNull();
   });
 
-  it.each(["weekly", "quarterly", "yearly"] as SpendType[])(
+  it.each(["weekly", "quarterly", "yearly"] as Frequency[])(
     "%s shows a per-month secondary line and no label",
     (spendType) => {
       const r = formatItemAmount(1200, spendType, false);

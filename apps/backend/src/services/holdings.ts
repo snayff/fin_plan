@@ -4,7 +4,7 @@
  * balance is current, what rate a holding grows at, or what is paid into it.
  */
 import { Prisma } from "@prisma/client";
-import type { PrismaClient, SpendType } from "@prisma/client";
+import type { PrismaClient, Frequency } from "@prisma/client";
 import { toMonthlyAmount } from "@finplan/shared";
 
 type Db = Pick<PrismaClient, "itemAmountPeriod">;
@@ -104,7 +104,7 @@ export async function loadActiveItemAmounts(
   return amounts;
 }
 
-type LinkedAccount = { id: string; linkedItems: Array<{ id: string; spendType: SpendType }> };
+type LinkedAccount = { id: string; linkedItems: Array<{ id: string; spendType: Frequency }> };
 
 /**
  * Each account's monthly contribution: the monthly equivalent of what its

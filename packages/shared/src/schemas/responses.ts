@@ -26,9 +26,8 @@
 
 import { z } from "zod";
 import {
-  IncomeFrequencyEnum,
   IncomeTypeEnum,
-  SpendTypeEnum,
+  FrequencyEnum,
   ItemLifecycleStateEnum,
   PeriodItemTypeEnum,
   WaterfallTierEnum,
@@ -220,7 +219,7 @@ const incomeSourceRowSchema = z
     householdId: z.string(),
     subcategoryId: z.string(),
     name: z.string(),
-    frequency: IncomeFrequencyEnum,
+    frequency: FrequencyEnum,
     incomeType: IncomeTypeEnum,
     dueDate: isoDatetime,
     memberId: z.string().nullable(),
@@ -238,7 +237,7 @@ const committedItemRowSchema = z
     householdId: z.string(),
     subcategoryId: z.string(),
     name: z.string(),
-    spendType: SpendTypeEnum,
+    spendType: FrequencyEnum,
     notes: z.string().nullable(),
     memberId: z.string().nullable(),
     dueDate: isoDatetime,
@@ -255,7 +254,7 @@ const discretionaryItemRowSchema = z
     householdId: z.string(),
     subcategoryId: z.string(),
     name: z.string(),
-    spendType: SpendTypeEnum,
+    spendType: FrequencyEnum,
     notes: z.string().nullable(),
     memberId: z.string().nullable(),
     dueDate: isoDatetime.nullable(),
@@ -476,7 +475,7 @@ export const linkedContributionItemResponseSchema = z
   .object({
     id: z.string(),
     name: z.string(),
-    spendType: SpendTypeEnum,
+    spendType: FrequencyEnum,
     amount: z.number(),
     lumpSumExceedsCap: z.boolean(),
   })

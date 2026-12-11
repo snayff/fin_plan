@@ -591,7 +591,7 @@ describe("assetsService.listAccountsByType — derived limit fields", () => {
         growthRatePct: 3.5,
         monthlyContributionLimit: 200,
         balances: [],
-        linkedItems: [{ id: "li-yearly", name: "ISA top-up", spendType: "annual" }],
+        linkedItems: [{ id: "li-yearly", name: "ISA top-up", spendType: "yearly" }],
       },
     ] as any);
     prismaMock.itemAmountPeriod.findMany.mockResolvedValue([

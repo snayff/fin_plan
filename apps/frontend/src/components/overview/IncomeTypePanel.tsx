@@ -62,7 +62,7 @@ export function IncomeTypePanel({
             {sources.map((src, i) => {
               const displayAmount = monthlyShares[i]!;
               const amortisationMarker =
-                src.frequency === "annual"
+                src.frequency === "yearly"
                   ? "÷12"
                   : src.frequency === "quarterly"
                     ? "÷3"

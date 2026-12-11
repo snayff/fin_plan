@@ -100,7 +100,7 @@ describe("sumMonthly", () => {
   });
 
   it("rounds the sum to whole pence", () => {
-    expect(sumMonthly([{ amount: 100 }], () => "annual")).toBe(8.33);
+    expect(sumMonthly([{ amount: 100 }], () => "yearly")).toBe(8.33);
   });
 });
 

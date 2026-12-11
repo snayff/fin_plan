@@ -4,7 +4,7 @@
  * library with it.
  */
 import type { AccountType, AssetType } from "./schemas/assets.schemas";
-import type { IncomeType } from "./schemas/waterfall.schemas";
+import type { Frequency, IncomeType } from "./schemas/waterfall.schemas";
 
 // ─── String limits ───────────────────────────────────────────────────────────
 
@@ -54,6 +54,15 @@ export const SETTINGS_DEFAULTS = {
 } as const;
 
 // ─── Labels ──────────────────────────────────────────────────────────────────
+
+/** How each frequency reads in the app, for every tier. */
+export const FREQUENCY_LABELS: Record<Frequency, string> = {
+  weekly: "Weekly",
+  monthly: "Monthly",
+  quarterly: "Quarterly",
+  yearly: "Yearly",
+  one_off: "One-off",
+};
 
 export const INCOME_TYPE_LABELS: Record<IncomeType, string> = {
   salary: "Salary",

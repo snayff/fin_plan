@@ -1,11 +1,10 @@
 import { toGBP, toMonthlyAmount, toYearlyAmount } from "@finplan/shared";
-import type { SpendType } from "@finplan/shared";
-export type { SpendType };
+import type { Frequency } from "@finplan/shared";
 import { formatCurrency } from "@/utils/format";
 
 export function formatItemAmount(
   amount: number,
-  spendType: SpendType,
+  spendType: Frequency,
   showPence: boolean
 ): {
   primary: string;
@@ -56,14 +55,6 @@ export function formatItemAmount(
   };
 }
 
-export const SPEND_TYPE_LABELS: Record<SpendType, string> = {
-  weekly: "Weekly",
-  monthly: "Monthly",
-  quarterly: "Quarterly",
-  yearly: "Yearly",
-  one_off: "One-off",
-};
-
 interface AmountLine {
   value: string;
   bright: boolean;
@@ -76,7 +67,7 @@ export interface TwoLineAmount {
 
 export function formatTwoLineAmount(
   amount: number,
-  spendType: SpendType,
+  spendType: Frequency,
   showPence: boolean
 ): TwoLineAmount {
   if (spendType === "one_off") {
