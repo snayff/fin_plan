@@ -75,7 +75,8 @@ export function parseLcovInto(acc: Map<string, FileCoverage>, content: string): 
       continue;
     } else if (line.startsWith("DA:")) {
       const [lineNo, hits] = line.slice(3).split(",").map(Number);
-      if (Number.isNaN(lineNo) || Number.isNaN(hits)) continue;
+      if (lineNo === undefined || hits === undefined || Number.isNaN(lineNo) || Number.isNaN(hits))
+        continue;
       const prev = current.lineHits.get(lineNo) ?? 0;
       current.lineHits.set(lineNo, Math.max(prev, hits));
     } else if (line.startsWith("FNF:")) {

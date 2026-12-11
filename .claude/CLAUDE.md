@@ -27,7 +27,7 @@ Work is tracked on GitHub issues. Full reference: `docs/3. architecture/issue-wo
 
 ## Code Quality
 
-- After every edit, run `bun run lint && bun run type-check` before committing. (Never use npm — see Commands.)
+- After every edit, run `bun run lint && bun run type-check` before committing. (Never use npm — see Commands.) The pre-commit hook formats staged files with Prettier; CI fails on unformatted files (`bun run format:check`, fix with `bun run format`).
 - Fix **all** lint errors, including unused imports. No partial fixes left behind.
 - When investigating CI failures, read the **full** CI output — don't stop at the first error.
 - **Implement batch changes incrementally.** After each file or logical group of changes, run lint and type-check before continuing. If anything fails, fix it before moving on.
@@ -50,7 +50,7 @@ bun run dev            # all apps via Turbo watch mode
 bun run db:migrate / db:seed / db:studio
 
 # Quality — lint has zero warnings policy
-bun run lint / type-check / test / build
+bun run lint / type-check / format:check / test / build
 ```
 
 ---
@@ -78,7 +78,8 @@ docs/
 
 - **Package manager:** Bun — use `bun add`, `bun install`, `bun run`
 - **TypeScript:** Strict mode with `noUnusedLocals`, `noUnusedParameters`, `noUncheckedIndexedAccess`. Prefix intentionally unused vars with `_`
-- **Linting:** ESLint zero warnings — always run `bun run lint` before committing
+- **Linting:** ESLint zero warnings — always run `bun run lint` before committing. Each app's `src/` uses its own `eslint.config.js`; everything else (shared, e2e, scripts, tooling configs) uses the root `eslint.config.js`. Coverage map: `docs/3. architecture/dev-tooling.md`.
+- **Line endings:** LF everywhere, enforced by `.gitattributes`.
 - **Shared schemas:** Zod schemas live in `packages/shared/src/schemas/` — never duplicate between apps
 - **Database changes:** Always use `bun run db:migrate` (interactive Prisma migrations) — never edit schema without a migration
 - **No hardcoded colours:** Always use Tailwind design tokens — never hex values or `rgba()` in component code
@@ -173,12 +174,12 @@ Before implementing any feature, read the relevant specs in `docs/`:
 
 ## CI/CD
 
-GitHub Actions (`.github/workflows/ci.yml`) runs on PRs to `stage` and on pushes to `stage`/`production`: lint + type-check, test (real postgres service, plus the root `scripts/*.test.ts`), privacy scan, compile check, bundle size and Lighthouse; E2E runs on PRs only.
+GitHub Actions (`.github/workflows/ci.yml`) runs on PRs to `stage` and on pushes to `stage`/`production`: lint + format check + type-check + knip, test (real postgres service, plus the root `scripts/*.test.ts`), privacy scan, compile check, a Docker build of the production images (no push), bundle size and Lighthouse; E2E runs on PRs only.
 
 - **One setup, one build:** every job sets up through `.github/actions/setup` (Bun from `packageManager` in the root `package.json`, cached frozen-lockfile install, Prisma client). Check Compile is the only build; bundle size and Lighthouse download its `frontend-dist` artefact. Lint and build keep a Turbo cache. Never pin a literal `bun-version` — `scripts/bun-version.test.ts` fails on drift, including the Dockerfiles' `oven/bun` tags.
 
 - **Security audit** (`.github/workflows/security-audit.yml`) runs daily, on PRs and `stage` pushes that change a `package.json`, `bun.lock` or the audit gate, and from `ci.yml` on push to `production`. It deliberately does not run on every PR, so a new upstream advisory doesn't turn unrelated PRs red.
-- **Deploy is disabled** (`if: false`) until the self-hosted runner in `docs/4. planning/_future/ci-self-hosted-runner/plan.md` exists. When re-enabled it runs on push to `production` and `needs` all seven check jobs: lint-and-typecheck, test, check-compile, security-audit, privacy-scan, frontend-perf-size, frontend-perf-lhci.
+- **Deploy is disabled** (`if: false`) until the self-hosted runner in `docs/4. planning/_future/ci-self-hosted-runner/plan.md` exists. When re-enabled it runs on push to `production` and `needs` all eight check jobs: lint-and-typecheck, test, check-compile, docker-build, security-audit, privacy-scan, frontend-perf-size, frontend-perf-lhci.
 - **Release** (`.github/workflows/release.yml`) runs via `workflow_run` only after CI succeeds on a `production` push.
 - **Actions are pinned by commit SHA** with a `# vX.Y.Z` comment; Renovate keeps the digests current.
 

@@ -15,7 +15,8 @@ export default async function globalSetup() {
     );
   } catch (err) {
     throw new Error(
-      `E2E global setup failed — is the stack running? Try 'bun run start' first.\n${err}`
+      `E2E global setup failed — is the stack running? Try 'bun run start' first.\n${err}`,
+      { cause: err }
     );
   }
 }
