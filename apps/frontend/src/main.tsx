@@ -22,7 +22,5 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
 // than once auth resolves and the router mounts. Two frames in, so the first
 // paint (the start-up screen) isn't sharing bandwidth with it.
 if (!(import.meta.env.DEV && window.location.pathname === "/design-renew")) {
-  requestAnimationFrame(() =>
-    requestAnimationFrame(() => preloadRoute(window.location.pathname))
-  );
+  requestAnimationFrame(() => requestAnimationFrame(() => preloadRoute(window.location.pathname)));
 }

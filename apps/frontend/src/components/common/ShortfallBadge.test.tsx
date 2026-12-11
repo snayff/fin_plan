@@ -18,7 +18,8 @@ describe("ShortfallBadge", () => {
   it("renders countdown badge with aria-label and amber dot", () => {
     render(
       <MemoryRouter>
-        <ShortfallBadge showPence={false}
+        <ShortfallBadge
+          showPence={false}
           daysToFirst={12}
           count={1}
           items={items}
@@ -34,7 +35,8 @@ describe("ShortfallBadge", () => {
   it("uses plural 'items' in aria-label when count > 1", () => {
     render(
       <MemoryRouter>
-        <ShortfallBadge showPence={false}
+        <ShortfallBadge
+          showPence={false}
           daysToFirst={3}
           count={2}
           items={items}

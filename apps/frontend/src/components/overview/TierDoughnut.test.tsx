@@ -88,14 +88,7 @@ describe("TierDoughnut", () => {
   });
 
   it("shows 'No items' when subcategories is empty", () => {
-    render(
-      <TierDoughnut
-        tier="committed"
-        tierTotal={0}
-        subcategories={[]}
-        items={[]}
-      />
-    );
+    render(<TierDoughnut tier="committed" tierTotal={0} subcategories={[]} items={[]} />);
     expect(screen.getByText("No items")).toBeTruthy();
   });
 

@@ -25,10 +25,7 @@ export function CashflowEventList({ events }: CashflowEventListProps) {
               <span className="text-text-tertiary w-12">{format(new Date(e.date), "d MMM")}</span>
               <span className="flex items-center gap-1.5">
                 {isLiquidation && (
-                  <span
-                    className="h-1.5 w-1.5 rounded-full bg-attention shrink-0"
-                    aria-hidden
-                  />
+                  <span className="h-1.5 w-1.5 rounded-full bg-attention shrink-0" aria-hidden />
                 )}
                 <span className={isLiquidation ? "text-attention" : "text-foreground"}>
                   {e.label}

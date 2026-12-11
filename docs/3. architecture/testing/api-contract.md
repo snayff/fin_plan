@@ -27,10 +27,10 @@ The frontend's response types are inferred from these schemas (`UserResponse`, `
 
 ## Backend: every response is checked
 
-| File                                                     | What it does                                                                                                                                                                                                                       |
-| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/backend/src/test/helpers/contract.ts`              | `enforceContract(app)` wraps `app.inject`. It matches each request to its contract key and parses a 2xx body with that key's schema, and a 4xx/5xx body with `errorResponseSchema`. A violation, or a 2xx from a route the contract doesn't name, throws. |
-| `apps/backend/src/test/api-contract.test.ts`             | Coverage: builds the app with an `onRoute` hook (`buildAppWithRouteList()`) and asserts the registered routes and the contract keys are the same set.                                                                                 |
+| File                                                          | What it does                                                                                                                                                                                                                                                |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/backend/src/test/helpers/contract.ts`                   | `enforceContract(app)` wraps `app.inject`. It matches each request to its contract key and parses a 2xx body with that key's schema, and a 4xx/5xx body with `errorResponseSchema`. A violation, or a 2xx from a route the contract doesn't name, throws.   |
+| `apps/backend/src/test/api-contract.test.ts`                  | Coverage: builds the app with an `onRoute` hook (`buildAppWithRouteList()`) and asserts the registered routes and the contract keys are the same set.                                                                                                       |
 | `apps/backend/src/test/journeys/api-contract.journey.test.ts` | Calls every route, against the real test database, through `ApiTestClient` (`helpers/api-client.ts`: cookie jar, CSRF and bearer token). It ends by asserting that every key was called, apart from the short `NOT_CALLED` list (each entry with a reason). |
 
 Every journey test calls `enforceContract(app)` right after `buildApp()`, so each response a journey sees is checked too.
@@ -43,12 +43,12 @@ Every journey test calls `enforceContract(app)` right after `buildApp()`, so eac
 
 ## Frontend: MSW built from the contract
 
-| File                                     | What it does                                                                                                                                                                                       |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| File                                     | What it does                                                                                                                                                                                                                                           |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `apps/frontend/src/test/msw/contract.ts` | `mockRoute(key, body, { status? })` builds a handler for a contract key, and parses the body against the key's schema each time it is served. `mockError(key, status, message, code?)` serves the error shape. `parseFor(key, body)` validates a body. |
-| `apps/frontend/src/test/msw/fixtures.ts` | Wire-shaped fixtures: one household with one member and no data, and builders (`incomeSourceFixture`, `committedItemFixture`, `discretionaryItemFixture`, `reviewSessionFixture`, …). Each is parsed when the module loads. |
-| `apps/frontend/src/test/msw/handlers.ts` | Default handlers: every read route, answering for that empty household. Writes have no default.                                                                                                     |
-| `apps/frontend/src/test/msw/server.ts`   | The server, plus `mswProblems`, which collects unhandled requests and handlers that threw.                                                                                                          |
+| `apps/frontend/src/test/msw/fixtures.ts` | Wire-shaped fixtures: one household with one member and no data, and builders (`incomeSourceFixture`, `committedItemFixture`, `discretionaryItemFixture`, `reviewSessionFixture`, …). Each is parsed when the module loads.                            |
+| `apps/frontend/src/test/msw/handlers.ts` | Default handlers: every read route, answering for that empty household. Writes have no default.                                                                                                                                                        |
+| `apps/frontend/src/test/msw/server.ts`   | The server, plus `mswProblems`, which collects unhandled requests and handlers that threw.                                                                                                                                                             |
 
 **Unhandled requests fail the test.** `setup.ts` starts MSW with `onUnhandledRequest: "error"`, and its `afterEach` fails the test if a request reached no handler, or if a handler threw (for example a fixture that no longer matches its schema). A test that triggers a write declares it:
 

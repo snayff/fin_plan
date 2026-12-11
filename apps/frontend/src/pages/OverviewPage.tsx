@@ -2,11 +2,7 @@ import { useCallback } from "react";
 import type React from "react";
 import { useWaterfallSummary } from "@/hooks/useWaterfall";
 import type { IncomeType } from "@finplan/shared";
-import {
-  INCOME_TYPES,
-  resolveOverviewView,
-  encodeViewParam,
-} from "./OverviewPage.resolver";
+import { INCOME_TYPES, resolveOverviewView, encodeViewParam } from "./OverviewPage.resolver";
 import { SkeletonLoader } from "@/components/common/SkeletonLoader";
 import { PanelError } from "@/components/common/PanelError";
 import { PageHeader } from "@/components/common/PageHeader";
@@ -80,11 +76,7 @@ export default function OverviewPage() {
         {leftContent}
         {showInlineSummary && (
           <div className="mt-4 border-t border-foreground/10">
-            <FinancialSummaryPanel
-              waterfallSummary={summary}
-              onSelectItem={selectItem}
-              inline
-            />
+            <FinancialSummaryPanel waterfallSummary={summary} onSelectItem={selectItem} inline />
           </div>
         )}
       </div>
@@ -117,12 +109,7 @@ export default function OverviewPage() {
       />
     );
   } else {
-    right = (
-      <FinancialSummaryPanel
-        waterfallSummary={summary}
-        onSelectItem={selectItem}
-      />
-    );
+    right = <FinancialSummaryPanel waterfallSummary={summary} onSelectItem={selectItem} />;
   }
 
   // selectedKey drives mobile push-nav: null = show left, non-null = show right

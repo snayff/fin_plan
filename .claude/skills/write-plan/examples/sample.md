@@ -214,10 +214,7 @@ git commit -m "feat(schema): add waterfall tier models and history audit table"
 ```typescript
 // packages/shared/src/schemas/__tests__/waterfall.schemas.test.ts
 import { describe, it, expect } from "bun:test";
-import {
-  WaterfallSummarySchema,
-  IncomeSourceSchema,
-} from "../waterfall.schemas";
+import { WaterfallSummarySchema, IncomeSourceSchema } from "../waterfall.schemas";
 
 describe("IncomeSourceSchema", () => {
   it("accepts valid monthly income source", () => {

@@ -53,9 +53,9 @@ Secondary colours follow the waterfall spectrum: each tier's secondary is the ne
 
 Three elevation levels with wide steps (~8–10 lightness points) for clear visual hierarchy.
 
-| Level    | Background token (value)      | Border token (value)                 | Used for                                |
-| -------- | ----------------------------- | ------------------------------------ | --------------------------------------- |
-| Surface  | `card` (`#0d1121`)            | `border` (`#181f35`)                 | Cards, panels, sidebars                 |
+| Level    | Background token (value)       | Border token (value)                  | Used for                                |
+| -------- | ------------------------------ | ------------------------------------- | --------------------------------------- |
+| Surface  | `card` (`#0d1121`)             | `border` (`#181f35`)                  | Cards, panels, sidebars                 |
 | Elevated | `surface-elevated` (`#141b2e`) | `surface-elevated-border` (`#212c45`) | Modals, popovers, selected rows         |
 | Overlay  | `surface-overlay` (`#1c2540`)  | `surface-overlay-border` (`#283558`)  | Dropdowns, tooltips, top-layer elements |
 
@@ -123,10 +123,10 @@ One colour per waterfall tier, used exclusively for that tier's heading, accent 
 
 #### Accent & Action
 
-| Token         | Value     | Used for                                                       | Notes                                                                           |
-| ------------- | --------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Token         | Value     | Used for                                                       | Notes                                                                            |
+| ------------- | --------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | `primary`     | `#6d1eeb` | Buttons, focus rings, CTAs, primary interactive elements       | Electric violet — the app's action colour (the "action" role; `ring` matches it) |
-| `page-accent` | `#976ef7` | Breadcrumbs, section headers, nav indicators on non-tier pages | Soft violet — bluer and cooler than Discretionary, never reads as a tier signal |
+| `page-accent` | `#976ef7` | Breadcrumbs, section headers, nav indicators on non-tier pages | Soft violet — bluer and cooler than Discretionary, never reads as a tier signal  |
 
 `primary-foreground` is white, for text on `primary`. There is no `action` colour class — use `primary`.
 
@@ -145,8 +145,8 @@ Gradient text for engagement and special highlights. Applied via `background-cli
 
 Low-opacity gradient backgrounds used for hero cards and completion moments. Different from gradient text — these are card backgrounds, not typographic effects.
 
-| Gradient        | CSS                                                                                                    | Border                                     | Canonical locations                         |
-| --------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------ | ------------------------------------------- |
+| Gradient        | CSS                                                                                                         | Border                                          | Canonical locations                            |
+| --------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ---------------------------------------------- |
 | Indigo → Purple | `linear-gradient(135deg, hsl(var(--callout-card-from) / 0.08) 0%, hsl(var(--callout-card-to) / 0.05) 100%)` | `1px solid hsl(var(--callout-card-from) / 0.1)` | Empty state CTAs, Welcome hero, net worth card |
 
 Apply it with the `.callout-card` component class (`index.css`), never an inline style. `--callout-card-from` is indigo `#6467f2` and `--callout-card-to` purple `#a855f7`. A purple → teal card for build completion was specified but is not built.
@@ -169,10 +169,10 @@ One colour, one pattern. Amber is the universal "noteworthy" signal — stalenes
 
 The app is **non-judgemental**. Financial values are never colour-coded as good or bad. Whether you have money or no money, the app does not judge — it helps.
 
-| Token     | Value     | Used for                                                                              | Never for                                                   |
-| --------- | --------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Token         | Value     | Used for                                                                              | Never for                                                   |
+| ------------- | --------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
 | `destructive` | `#ef4343` | App errors only — validation failures, system errors, destructive action confirmation | Financial shortfalls, negative balances, over-budget states |
-| `success` | `#21c45d` | UI confirmations only — saved, completed, synced                                      | Positive balances, surplus amounts, financial "good" states |
+| `success`     | `#21c45d` | UI confirmations only — saved, completed, synced                                      | Positive balances, surplus amounts, financial "good" states |
 
 `destructive-subtle` (`hsl(0 40% 15%)`) is the background for error buttons such as Retry.
 
@@ -180,15 +180,15 @@ The app is **non-judgemental**. Financial values are never colour-coded as good 
 
 Charts read every colour through `src/config/chartColours.ts` — never a literal. Series that show a tier use that tier's colour (`TIERS[tier].color`); other series use the `chart-*` tokens:
 
-| Token     | Value     | Series                                                  |
-| --------- | --------- | ------------------------------------------------------- |
-| `chart-1` | `#11a4e8` | Stocks & shares                                         |
-| `chart-2` | `#6467f2` | Savings; real-terms net worth                           |
-| `chart-3` | `#a855f7` | (spare)                                                 |
-| `chart-4` | `#42e0d3` | (spare)                                                 |
-| `chart-5` | `#6d1eeb` | (spare)                                                 |
-| `chart-6` | `#8b5cf6` | Net worth; pensions; retirement markers                 |
-| `chart-7` | `#818cf8` | Net-worth sparkline                                     |
+| Token     | Value     | Series                                  |
+| --------- | --------- | --------------------------------------- |
+| `chart-1` | `#11a4e8` | Stocks & shares                         |
+| `chart-2` | `#6467f2` | Savings; real-terms net worth           |
+| `chart-3` | `#a855f7` | (spare)                                 |
+| `chart-4` | `#42e0d3` | (spare)                                 |
+| `chart-5` | `#6d1eeb` | (spare)                                 |
+| `chart-6` | `#8b5cf6` | Net worth; pensions; retirement markers |
+| `chart-7` | `#818cf8` | Net-worth sparkline                     |
 
 Shared chart chrome: axis ticks `foreground` at 0.4, hover cursor at 0.15, empty doughnut track at 0.1; tooltips on `surface-elevated` with a `surface-elevated-border` border (`chartTooltipStyle`). Breakdown doughnuts colour their segments with `tierShades(tier, n)`: the tier colour mixed towards the text colour and towards the page background, brightest first.
 
@@ -235,15 +235,15 @@ Gradient text is reserved for **callout words** — special engagement phrases, 
 
 Six levels in the left panel, each a clear visual step:
 
-| Level        | Size             | Weight                      | Font                                                                                                          | Colour                        | Context                                                                                                               |
-| ------------ | ---------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Level        | Size             | Weight                      | Font                                                                                                             | Colour                        | Context                                                                                                               |
+| ------------ | ---------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | Hero amount  | text-hero (30px) | font-numeric font-extrabold | Colour by context: text-foreground (waterfall items), text-foreground (wealth), text-tier-surplus (surplus page) |
-| Page title   | 18px             | 700                         | `font-heading`                                                                                                | `text-tier-*` / `page-accent` | Fixed at top of left panel (uppercase, 0.09em spacing). Tier pages use tier colour; non-tier pages use `page-accent`. |
-| Tier total   | 15px             | 600                         | `font-numeric`                                                                                                | `text-tier-*`                 | Sum next to each tier heading, in tier colour                                                                         |
-| Tier heading | 13px             | 600                         | `font-heading`                                                                                                | `text-tier-*`                 | `INCOME`, `COMMITTED`, etc. (uppercase, 0.09em spacing)                                                               |
-| Item name    | 13px             | 400                         | `font-body`                                                                                                   | `text-text-secondary`         | Label for each line item — dimmed to recede                                                                           |
-| Item amount  | 13px             | 400                         | `font-numeric`                                                                                                | `text-foreground`             | Value for each line item — subtle but readable                                                                        |
-| Metadata     | 12px             | 500                         | `font-body`                                                                                                   | varies                        | Staleness age, dates, helper text                                                                                     |
+| Page title   | 18px             | 700                         | `font-heading`                                                                                                   | `text-tier-*` / `page-accent` | Fixed at top of left panel (uppercase, 0.09em spacing). Tier pages use tier colour; non-tier pages use `page-accent`. |
+| Tier total   | 15px             | 600                         | `font-numeric`                                                                                                   | `text-tier-*`                 | Sum next to each tier heading, in tier colour                                                                         |
+| Tier heading | 13px             | 600                         | `font-heading`                                                                                                   | `text-tier-*`                 | `INCOME`, `COMMITTED`, etc. (uppercase, 0.09em spacing)                                                               |
+| Item name    | 13px             | 400                         | `font-body`                                                                                                      | `text-text-secondary`         | Label for each line item — dimmed to recede                                                                           |
+| Item amount  | 13px             | 400                         | `font-numeric`                                                                                                   | `text-foreground`             | Value for each line item — subtle but readable                                                                        |
+| Metadata     | 12px             | 500                         | `font-body`                                                                                                      | varies                        | Staleness age, dates, helper text                                                                                     |
 
 Tier headings and totals use the same colour as their tier (`text-tier-income`, `text-tier-committed`, `text-tier-discretionary`, `text-tier-surplus`). Surplus is treated identically to other tiers — same size, same weight, just teal.
 
@@ -265,17 +265,17 @@ Connectors render as: horizontal rule — text — horizontal rule. Text uses `f
 
 Tailwind's default sizes plus these steps (`theme.extend.fontSize` in `tailwind.config.js`):
 
-| Class            | Size   | Usage                                                            |
-| ---------------- | ------ | ---------------------------------------------------------------- |
-| `text-4xs`       | 9px    | Tiny uppercase tags and badges, small avatar initials            |
-| `text-3xs`       | 10px   | Chart labels (`.label-chart`), compact metadata                  |
-| `text-connector` | 10.5px | WaterfallConnector annotation text                               |
-| `text-2xs`       | 11px   | Section labels (`.label-section`), metadata, helper text         |
-| `text-xs`        | 12px   | Tailwind default                                                 |
-| `text-ui`        | 13px   | Tier headings, item rows and list rows in panels                 |
-| `text-sm`        | 14px   | Tailwind default                                                 |
-| `text-ui-lg`     | 15px   | Tier totals, larger inline amounts                               |
-| `text-hero`      | 30px   | Hero amount (income, surplus, net worth, etc)                    |
+| Class            | Size   | Usage                                                    |
+| ---------------- | ------ | -------------------------------------------------------- |
+| `text-4xs`       | 9px    | Tiny uppercase tags and badges, small avatar initials    |
+| `text-3xs`       | 10px   | Chart labels (`.label-chart`), compact metadata          |
+| `text-connector` | 10.5px | WaterfallConnector annotation text                       |
+| `text-2xs`       | 11px   | Section labels (`.label-section`), metadata, helper text |
+| `text-xs`        | 12px   | Tailwind default                                         |
+| `text-ui`        | 13px   | Tier headings, item rows and list rows in panels         |
+| `text-sm`        | 14px   | Tailwind default                                         |
+| `text-ui-lg`     | 15px   | Tier totals, larger inline amounts                       |
+| `text-hero`      | 30px   | Hero amount (income, surplus, net worth, etc)            |
 
 The custom steps except `text-hero` set only the font size: the line height is inherited (1.5 for body text, 1.15 inside headings), whereas Tailwind's defaults each set their own. Add `leading-*` where a specific line height matters.
 

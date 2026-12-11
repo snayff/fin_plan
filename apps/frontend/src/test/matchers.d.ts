@@ -4,6 +4,8 @@ import type { expect } from "bun:test";
 
 declare module "bun:test" {
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- declaration merging: the members come from the extended interface
-  interface Matchers<T>
-    extends TestingLibraryMatchers<ReturnType<typeof expect.stringContaining>, T> {}
+  interface Matchers<T> extends TestingLibraryMatchers<
+    ReturnType<typeof expect.stringContaining>,
+    T
+  > {}
 }

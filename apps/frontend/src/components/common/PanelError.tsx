@@ -8,7 +8,10 @@ interface PanelErrorProps {
 
 function GhostBlock({ className }: { className?: string }) {
   return (
-    <div className={`rounded ${className ?? ""}`} style={{ background: "hsl(var(--surface-elevated))", opacity: 0.3 }} />
+    <div
+      className={`rounded ${className ?? ""}`}
+      style={{ background: "hsl(var(--surface-elevated))", opacity: 0.3 }}
+    />
   );
 }
 

@@ -60,11 +60,11 @@ onError: (error: unknown) => {
 
 ## Toast messages
 
-| Trigger                        | Message                                         |
-| ------------------------------ | ----------------------------------------------- |
-| Validation failure (auth form) | `"Please fix the errors below."`                |
-| Validation failure (item form) | None — the inline message is enough             |
-| API error                      | `error.message`, or a specific fallback string  |
+| Trigger                        | Message                                        |
+| ------------------------------ | ---------------------------------------------- |
+| Validation failure (auth form) | `"Please fix the errors below."`               |
+| Validation failure (item form) | None — the inline message is enough            |
+| API error                      | `error.message`, or a specific fallback string |
 
 ## Direction (not yet adopted)
 

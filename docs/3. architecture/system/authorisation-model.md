@@ -33,13 +33,13 @@ The URL id is treated one of two ways:
 
 `apps/backend/src/services/authorisation.ts` is the one place that decides whether a user may act on a household. Routes and services call it rather than querying `member` and comparing roles inline:
 
-| Guard | Use |
-| --- | --- |
-| `assertActiveHousehold(urlId, req.householdId)` | URL id must be the active household; 404 otherwise |
-| `assertRole(role, roles)` / `assertOwnerOrAdmin(role)` | Role already resolved by `authMiddleware` |
-| `requireMembership(householdId, userId)` | Loads the membership; 404 for a non-member |
-| `requireRole(householdId, userId, roles)` | Membership (404) then role (403) |
-| `requireOwner` / `requireOwnerOrAdmin` | `requireRole` with `OWNER_ONLY` / `OWNER_OR_ADMIN` |
+| Guard                                                  | Use                                                |
+| ------------------------------------------------------ | -------------------------------------------------- |
+| `assertActiveHousehold(urlId, req.householdId)`        | URL id must be the active household; 404 otherwise |
+| `assertRole(role, roles)` / `assertOwnerOrAdmin(role)` | Role already resolved by `authMiddleware`          |
+| `requireMembership(householdId, userId)`               | Loads the membership; 404 for a non-member         |
+| `requireRole(householdId, userId, roles)`              | Membership (404) then role (403)                   |
+| `requireOwner` / `requireOwnerOrAdmin`                 | `requireRole` with `OWNER_ONLY` / `OWNER_OR_ADMIN` |
 
 Capability matrix: an admin may make every household-level change except deleting, exporting or overwriting (importing into) the household, which stay owner-only.
 

@@ -64,20 +64,14 @@ export function CashflowYearView({
           value={formatCurrency(latestKnownBalance)}
           sub={`as of ${todayLabel}`}
         />
-        <HeadlineCard
-          label="Projected end"
-          value={formatCurrency(projectedEndBalance)}
-        />
+        <HeadlineCard label="Projected end" value={formatCurrency(projectedEndBalance)} />
         <HeadlineCard
           label={<GlossaryTermMarker entryId="tightest-dip">Tightest dip</GlossaryTermMarker>}
           value={formatCurrency(tightestDip.value)}
           amber={tightestDip.value < 0}
           sub={format(new Date(tightestDip.date), "d MMM yyyy")}
         />
-        <HeadlineCard
-          label="Average monthly surplus"
-          value={formatCurrency(avgMonthlySurplus)}
-        />
+        <HeadlineCard label="Average monthly surplus" value={formatCurrency(avgMonthlySurplus)} />
       </div>
 
       <div className="flex items-center gap-2">

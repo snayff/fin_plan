@@ -9,7 +9,12 @@ import TierPage from "../TierPage";
 let _searchParams = new URLSearchParams();
 
 mock.module("react-router-dom", () => ({
-  useSearchParams: () => [_searchParams, (_next: URLSearchParams) => { _searchParams = _next; }],
+  useSearchParams: () => [
+    _searchParams,
+    (_next: URLSearchParams) => {
+      _searchParams = _next;
+    },
+  ],
   useNavigate: () => () => {},
   Link: ({
     to,

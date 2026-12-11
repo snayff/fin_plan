@@ -46,10 +46,7 @@ export const authService = {
    * backend answers 204 to a signed-out visit, so the browser logs no error.
    */
   async refreshToken(): Promise<AuthRefreshResponse> {
-    const session = await apiClient.post<AuthRefreshResponse | undefined>(
-      "/api/auth/refresh",
-      {}
-    );
+    const session = await apiClient.post<AuthRefreshResponse | undefined>("/api/auth/refresh", {});
     if (!session) {
       // Same shape as ApiError (code + statusCode), so callers handle it alike.
       throw Object.assign(new Error("No session"), { code: NO_SESSION, statusCode: 204 });

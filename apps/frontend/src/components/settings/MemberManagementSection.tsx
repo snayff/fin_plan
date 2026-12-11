@@ -336,8 +336,8 @@ export function MemberManagementSection() {
           message={
             <>
               <strong>{reassignFor.member.name}</strong> has{" "}
-              {countLabel(reassignFor.itemCount, "assigned item")}. Choose a member to reassign
-              them to before deleting.
+              {countLabel(reassignFor.itemCount, "assigned item")}. Choose a member to reassign them
+              to before deleting.
             </>
           }
           pickerLabel="Select a member..."

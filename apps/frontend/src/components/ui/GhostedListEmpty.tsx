@@ -40,9 +40,7 @@ export function GhostedListEmpty({
                 className="h-2.5 rounded-full bg-foreground/4"
                 style={{ width: GHOST_WIDTHS[i % GHOST_WIDTHS.length] }}
               />
-              <div
-                className="h-2.5 w-16 rounded-full bg-foreground/[0.03]"
-              />
+              <div className="h-2.5 w-16 rounded-full bg-foreground/[0.03]" />
             </div>
           ))}
         </div>

@@ -133,9 +133,7 @@ describe("extractDrillItems", () => {
         categories: [category({ id: "c1", name: "Dining Out", monthlyBudget: 500 })],
         savings: {
           total: 500,
-          allocations: [
-            allocation({ id: "sa1", name: "Emergency Fund", monthlyAmount: 500 }),
-          ],
+          allocations: [allocation({ id: "sa1", name: "Emergency Fund", monthlyAmount: 500 })],
         },
       },
     };

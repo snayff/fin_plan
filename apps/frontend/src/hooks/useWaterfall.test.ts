@@ -23,8 +23,7 @@ mock.module("@/lib/toast", () => ({
   showSuccess: mock(() => {}),
 }));
 
-const { useConfirmWaterfallItem, useTierUpdateItem } =
-  await import("./useWaterfall");
+const { useConfirmWaterfallItem, useTierUpdateItem } = await import("./useWaterfall");
 
 /** Build a QueryClient whose invalidateQueries records every invalidated key. */
 function makeSpyClient() {
@@ -96,7 +95,6 @@ describe("useConfirmWaterfallItem optimistic", () => {
 });
 
 describe("useWaterfall cache invalidation (PERF-3)", () => {
-
   it("tier edit mutation invalidates the full cashflow set", async () => {
     const { qc, keys } = makeSpyClient();
     const localWrapper = ({ children }: { children: any }) =>

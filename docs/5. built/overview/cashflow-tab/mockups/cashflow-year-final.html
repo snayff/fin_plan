@@ -7,7 +7,7 @@
     --border-strong: #222c45;
     --text-primary: rgba(238, 242, 255, 0.92);
     --text-secondary: rgba(238, 242, 255, 0.65);
-    --text-tertiary: rgba(238, 242, 255, 0.40);
+    --text-tertiary: rgba(238, 242, 255, 0.4);
     --text-muted: rgba(238, 242, 255, 0.25);
     --tier-income: #0ea5e9;
     --tier-committed: #6366f1;
@@ -16,25 +16,30 @@
     --page-accent: #8b5cf6;
     --attention: #f59e0b;
   }
-  * { box-sizing: border-box; }
+  * {
+    box-sizing: border-box;
+  }
   body {
-    font-family: 'Nunito Sans', system-ui, sans-serif;
+    font-family: "Nunito Sans", system-ui, sans-serif;
     background: var(--bg);
     color: var(--text-primary);
     padding: 32px;
     margin: 0;
   }
   body::before {
-    content: '';
+    content: "";
     position: fixed;
     inset: 0;
     background: radial-gradient(ellipse at 100% 0%, rgba(139, 92, 246, 0.09) 0%, transparent 25%);
     pointer-events: none;
     z-index: 0;
   }
-  body > * { position: relative; z-index: 1; }
+  body > * {
+    position: relative;
+    z-index: 1;
+  }
   h1 {
-    font-family: 'Outfit', system-ui, sans-serif;
+    font-family: "Outfit", system-ui, sans-serif;
     font-size: 22px;
     font-weight: 600;
     margin: 0 0 6px;
@@ -60,27 +65,58 @@
     padding: 0 20px;
     gap: 18px;
     font-size: 11px;
-    font-family: 'Outfit', system-ui, sans-serif;
+    font-family: "Outfit", system-ui, sans-serif;
   }
-  .topbar .brand { font-weight: 700; font-size: 14px; }
-  .topbar .nav-item { color: var(--text-tertiary); }
-  .topbar .nav-item.active { color: var(--text-primary); position: relative; }
+  .topbar .brand {
+    font-weight: 700;
+    font-size: 14px;
+  }
+  .topbar .nav-item {
+    color: var(--text-tertiary);
+  }
+  .topbar .nav-item.active {
+    color: var(--text-primary);
+    position: relative;
+  }
   .topbar .nav-item.active::after {
-    content: '';
+    content: "";
     position: absolute;
-    bottom: -15px; left: 0; right: 0;
+    bottom: -15px;
+    left: 0;
+    right: 0;
     height: 2px;
     background: var(--page-accent);
     border-radius: 1px;
   }
-  .topbar .income { color: var(--tier-income); opacity: 0.7; }
-  .topbar .committed { color: var(--tier-committed); opacity: 0.7; }
-  .topbar .discretionary { color: var(--tier-discretionary); opacity: 0.7; }
-  .topbar .surplus { color: var(--tier-surplus); opacity: 0.7; }
-  .separator { width: 1px; height: 14px; background: var(--border-strong); }
-  .topbar .spacer { flex: 1; }
+  .topbar .income {
+    color: var(--tier-income);
+    opacity: 0.7;
+  }
+  .topbar .committed {
+    color: var(--tier-committed);
+    opacity: 0.7;
+  }
+  .topbar .discretionary {
+    color: var(--tier-discretionary);
+    opacity: 0.7;
+  }
+  .topbar .surplus {
+    color: var(--tier-surplus);
+    opacity: 0.7;
+  }
+  .separator {
+    width: 1px;
+    height: 14px;
+    background: var(--border-strong);
+  }
+  .topbar .spacer {
+    flex: 1;
+  }
 
-  .panels { display: flex; min-height: 580px; }
+  .panels {
+    display: flex;
+    min-height: 580px;
+  }
   .left-panel {
     width: 280px;
     flex-shrink: 0;
@@ -91,14 +127,16 @@
     border-bottom: 1px solid var(--border);
   }
   .page-header-title {
-    font-family: 'Outfit', system-ui, sans-serif;
+    font-family: "Outfit", system-ui, sans-serif;
     font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.1em;
     text-transform: uppercase;
     color: var(--page-accent);
   }
-  .nav-list { padding: 12px; }
+  .nav-list {
+    padding: 12px;
+  }
   .nav-row {
     padding: 12px 14px;
     border-radius: 6px;
@@ -106,17 +144,20 @@
     border-left: 2px solid transparent;
   }
   .nav-row.active {
-    background: rgba(139, 92, 246, 0.10);
+    background: rgba(139, 92, 246, 0.1);
     border-left-color: var(--page-accent);
   }
   .nav-title {
-    font-family: 'Outfit', system-ui, sans-serif;
+    font-family: "Outfit", system-ui, sans-serif;
     font-size: 14px;
     font-weight: 600;
     color: var(--text-primary);
   }
 
-  .right-panel { flex: 1; padding: 22px 28px; }
+  .right-panel {
+    flex: 1;
+    padding: 22px 28px;
+  }
 
   /* Header row with chip */
   .rp-top {
@@ -126,7 +167,7 @@
     margin-bottom: 18px;
   }
   .rp-title {
-    font-family: 'Outfit', system-ui, sans-serif;
+    font-family: "Outfit", system-ui, sans-serif;
     font-size: 22px;
     font-weight: 600;
     color: var(--text-primary);
@@ -157,16 +198,20 @@
     border-color: rgba(139, 92, 246, 0.4);
     background: rgba(139, 92, 246, 0.06);
   }
-  .balance-button .bb-content { display: flex; flex-direction: column; gap: 1px; }
+  .balance-button .bb-content {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
   .balance-button .bb-label {
     text-transform: uppercase;
     letter-spacing: 0.08em;
     font-size: 9px;
     color: var(--text-muted);
-    font-family: 'Nunito Sans', sans-serif;
+    font-family: "Nunito Sans", sans-serif;
   }
   .balance-button .bb-value {
-    font-family: 'JetBrains Mono', monospace;
+    font-family: "JetBrains Mono", monospace;
     font-size: 14px;
     font-weight: 700;
     color: var(--text-primary);
@@ -176,7 +221,7 @@
   .balance-button .bb-meta {
     font-size: 9px;
     color: var(--text-tertiary);
-    font-family: 'JetBrains Mono', monospace;
+    font-family: "JetBrains Mono", monospace;
     margin-top: 1px;
   }
   .balance-button .bb-chevron {
@@ -187,7 +232,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    font-family: 'JetBrains Mono', monospace;
+    font-family: "JetBrains Mono", monospace;
     font-size: 12px;
     color: var(--text-secondary);
   }
@@ -195,7 +240,8 @@
     background: var(--surface-elev);
     border: 1px solid var(--border-strong);
     color: var(--text-secondary);
-    width: 22px; height: 22px;
+    width: 22px;
+    height: 22px;
     border-radius: 4px;
     font-size: 11px;
     cursor: pointer;
@@ -222,13 +268,15 @@
     margin-bottom: 6px;
   }
   .headline-value {
-    font-family: 'JetBrains Mono', monospace;
+    font-family: "JetBrains Mono", monospace;
     font-size: 17px;
     font-weight: 700;
     color: var(--text-primary);
     font-variant-numeric: tabular-nums;
   }
-  .headline-value.amber { color: var(--attention); }
+  .headline-value.amber {
+    color: var(--attention);
+  }
   .headline-meta {
     font-size: 10px;
     color: var(--text-tertiary);
@@ -249,9 +297,10 @@
     border-radius: 6px;
   }
   .bar-chart::before {
-    content: '';
+    content: "";
     position: absolute;
-    left: 12px; right: 12px;
+    left: 12px;
+    right: 12px;
     bottom: 28px;
     height: 1px;
     background: var(--border-strong);
@@ -265,23 +314,31 @@
     cursor: pointer;
     transition: opacity 150ms ease-out;
   }
-  .bar:hover { opacity: 1; }
-  .bar.tight { background: var(--attention); }
+  .bar:hover {
+    opacity: 1;
+  }
+  .bar.tight {
+    background: var(--attention);
+  }
   .bar-label {
     position: absolute;
-    bottom: -20px; left: 0; right: 0;
+    bottom: -20px;
+    left: 0;
+    right: 0;
     text-align: center;
     font-size: 10px;
     color: var(--text-tertiary);
-    font-family: 'JetBrains Mono', monospace;
+    font-family: "JetBrains Mono", monospace;
   }
   .bar-val {
     position: absolute;
-    top: -18px; left: 0; right: 0;
+    top: -18px;
+    left: 0;
+    right: 0;
     text-align: center;
     font-size: 9px;
     color: var(--text-tertiary);
-    font-family: 'JetBrains Mono', monospace;
+    font-family: "JetBrains Mono", monospace;
     font-variant-numeric: tabular-nums;
   }
   /* Today vertical indicator — positioned within first visible month at ~day-of-month proportion */
@@ -293,7 +350,7 @@
        For Oct, day 11 of 31 ≈ 35% into first column. */
     left: calc(12px + ((100% - 24px - 88px) / 12) * 0.35);
     width: 1px;
-    border-left: 1px dashed rgba(238, 242, 255, 0.30);
+    border-left: 1px dashed rgba(238, 242, 255, 0.3);
     pointer-events: none;
     z-index: 2;
   }
@@ -306,7 +363,7 @@
     text-transform: uppercase;
     letter-spacing: 0.08em;
     color: var(--text-muted);
-    font-family: 'JetBrains Mono', monospace;
+    font-family: "JetBrains Mono", monospace;
     pointer-events: none;
     z-index: 2;
   }
@@ -344,10 +401,12 @@
     padding: 4px 10px;
     border-radius: 4px;
     font-size: 10px;
-    font-family: 'JetBrains Mono', monospace;
+    font-family: "JetBrains Mono", monospace;
     cursor: pointer;
   }
-  .today-button:hover { color: var(--text-primary); }
+  .today-button:hover {
+    color: var(--text-primary);
+  }
   .year-nav .range {
     font-size: 10px;
     color: var(--text-tertiary);
@@ -357,7 +416,10 @@
 </style>
 
 <h1>Cashflow — Year View (final, with starting balance)</h1>
-<p class="lead">All Area 3 / 4 / 4b decisions baked in. Starting balance via linked accounts (low-prominence chip). Amber bars now mean "running balance dips below £0" — overdraft warning.</p>
+<p class="lead">
+  All Area 3 / 4 / 4b decisions baked in. Starting balance via linked accounts (low-prominence
+  chip). Amber bars now mean "running balance dips below £0" — overdraft warning.
+</p>
 
 <div class="shell">
   <div class="topbar">
@@ -386,7 +448,6 @@
       </div>
     </div>
     <div class="right-panel">
-
       <div class="rp-top">
         <div>
           <div class="rp-title">Cashflow</div>
@@ -441,21 +502,44 @@
         <div class="today-line"></div>
         <div class="today-label">today</div>
 
-        <div class="bar" style="height: 56%"><span class="bar-val">£700</span><span class="bar-label">Oct</span></div>
-        <div class="bar" style="height: 48%"><span class="bar-val">£590</span><span class="bar-label">Nov</span></div>
-        <div class="bar tight" style="height: 14%"><span class="bar-val">£180</span><span class="bar-label">Dec</span></div>
-        <div class="bar" style="height: 62%"><span class="bar-val">£780</span><span class="bar-label">Jan</span></div>
-        <div class="bar" style="height: 58%"><span class="bar-val">£720</span><span class="bar-label">Feb</span></div>
-        <div class="bar tight" style="height: 18%"><span class="bar-val">£220</span><span class="bar-label">Mar</span></div>
-        <div class="bar" style="height: 64%"><span class="bar-val">£800</span><span class="bar-label">Apr</span></div>
-        <div class="bar" style="height: 95%"><span class="bar-val">£1.2k</span><span class="bar-label">May</span></div>
-        <div class="bar" style="height: 60%"><span class="bar-val">£740</span><span class="bar-label">Jun</span></div>
-        <div class="bar" style="height: 55%"><span class="bar-val">£680</span><span class="bar-label">Jul</span></div>
-        <div class="bar" style="height: 52%"><span class="bar-val">£640</span><span class="bar-label">Aug</span></div>
-        <div class="bar" style="height: 56%"><span class="bar-val">£700</span><span class="bar-label">Sep</span></div>
+        <div class="bar" style="height: 56%">
+          <span class="bar-val">£700</span><span class="bar-label">Oct</span>
+        </div>
+        <div class="bar" style="height: 48%">
+          <span class="bar-val">£590</span><span class="bar-label">Nov</span>
+        </div>
+        <div class="bar tight" style="height: 14%">
+          <span class="bar-val">£180</span><span class="bar-label">Dec</span>
+        </div>
+        <div class="bar" style="height: 62%">
+          <span class="bar-val">£780</span><span class="bar-label">Jan</span>
+        </div>
+        <div class="bar" style="height: 58%">
+          <span class="bar-val">£720</span><span class="bar-label">Feb</span>
+        </div>
+        <div class="bar tight" style="height: 18%">
+          <span class="bar-val">£220</span><span class="bar-label">Mar</span>
+        </div>
+        <div class="bar" style="height: 64%">
+          <span class="bar-val">£800</span><span class="bar-label">Apr</span>
+        </div>
+        <div class="bar" style="height: 95%">
+          <span class="bar-val">£1.2k</span><span class="bar-label">May</span>
+        </div>
+        <div class="bar" style="height: 60%">
+          <span class="bar-val">£740</span><span class="bar-label">Jun</span>
+        </div>
+        <div class="bar" style="height: 55%">
+          <span class="bar-val">£680</span><span class="bar-label">Jul</span>
+        </div>
+        <div class="bar" style="height: 52%">
+          <span class="bar-val">£640</span><span class="bar-label">Aug</span>
+        </div>
+        <div class="bar" style="height: 56%">
+          <span class="bar-val">£700</span><span class="bar-label">Sep</span>
+        </div>
       </div>
       <div class="chart-help">Click a month to see day-level events</div>
-
     </div>
   </div>
 </div>

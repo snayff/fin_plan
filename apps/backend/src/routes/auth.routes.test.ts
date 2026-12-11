@@ -1106,5 +1106,4 @@ describe("user-scoped auth routes work without an active household", () => {
     });
     expect(response.statusCode).toBe(204);
   });
-
 });

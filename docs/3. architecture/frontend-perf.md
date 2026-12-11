@@ -12,14 +12,14 @@ Two CI gates run on every PR against `stage`, and on pushes to `stage` and `prod
 
 **`size-limit`** measures single files against the limits in `apps/frontend/package.json` (`"size-limit"` field):
 
-| Entry                | Files                                 | Measured (Dec 2026) | Limit  |
-| -------------------- | ------------------------------------- | ------------------- | ------ |
-| Entry JS             | `dist/assets/entry-*.js`, gzip        | 62.5 KB             | 66 KB  |
-| React vendor chunk   | `dist/assets/react-*.js`, gzip        | 60.3 KB             | 64 KB  |
-| Charts vendor chunk  | `dist/assets/charts-*.js`, gzip       | 84.9 KB             | 90 KB  |
-| Shared schemas (zod) | `dist/assets/schemas-*.js`, gzip | 14.2 KB           | 15 KB  |
-| CSS                  | `dist/assets/*.css`, gzip             | 13.6 KB             | 15 KB  |
-| Self-hosted fonts    | `dist/assets/*.woff2`, as served      | 84.6 KB             | 90 KB  |
+| Entry                | Files                            | Measured (Dec 2026) | Limit |
+| -------------------- | -------------------------------- | ------------------- | ----- |
+| Entry JS             | `dist/assets/entry-*.js`, gzip   | 62.5 KB             | 66 KB |
+| React vendor chunk   | `dist/assets/react-*.js`, gzip   | 60.3 KB             | 64 KB |
+| Charts vendor chunk  | `dist/assets/charts-*.js`, gzip  | 84.9 KB             | 90 KB |
+| Shared schemas (zod) | `dist/assets/schemas-*.js`, gzip | 14.2 KB             | 15 KB |
+| CSS                  | `dist/assets/*.css`, gzip        | 13.6 KB             | 15 KB |
+| Self-hosted fonts    | `dist/assets/*.woff2`, as served | 84.6 KB             | 90 KB |
 
 The entry chunk is named `entry-[hash].js` (`entryFileNames` in `vite.config.ts`), because Rollup names several shared chunks `index-*` too and a glob on `index-*` would sum them. `size-limit` reports kB of 1,000 bytes.
 
@@ -163,9 +163,9 @@ These are CI-scoped test credentials. They do not match any production environme
 
 ## Coordination with other test layers
 
-| Layer          | Tool                                     | What it catches                                       |
-| -------------- | ---------------------------------------- | ----------------------------------------------------- |
-| Component a11y | jest-axe via `expectNoA11yViolations`    | Missing ARIA in isolated component DOM (happy-dom)    |
-| Route a11y     | LHCI                                     | Contrast failures + full DOM cascade in real Chromium |
-| Bundle size    | size-limit + `scripts/route-size.ts`     | Heavy dependency imports, missing code-split          |
-| Runtime perf   | LHCI Performance                         | JS parse/execute time, render-blocking resources      |
+| Layer          | Tool                                  | What it catches                                       |
+| -------------- | ------------------------------------- | ----------------------------------------------------- |
+| Component a11y | jest-axe via `expectNoA11yViolations` | Missing ARIA in isolated component DOM (happy-dom)    |
+| Route a11y     | LHCI                                  | Contrast failures + full DOM cascade in real Chromium |
+| Bundle size    | size-limit + `scripts/route-size.ts`  | Heavy dependency imports, missing code-split          |
+| Runtime perf   | LHCI Performance                      | JS parse/execute time, render-blocking resources      |

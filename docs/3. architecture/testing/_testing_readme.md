@@ -4,16 +4,16 @@ FinPlan uses a layered testing strategy across backend, frontend, and full-stack
 
 ## Quick Decision Guide
 
-| What I'm testing             | Layer | Doc                                                |
-| ---------------------------- | ----- | -------------------------------------------------- |
-| Pure function / utility      | A     | [backend-testing.md](backend-testing.md)           |
-| Zod schema contract          | B     | [backend-testing.md](backend-testing.md)           |
-| Backend business logic       | C     | [backend-testing.md](backend-testing.md)           |
-| Backend HTTP endpoint        | D     | [backend-testing.md](backend-testing.md)           |
-| Response shape / API contract | B, D, E | [api-contract.md](api-contract.md)               |
-| Frontend component / page    | E     | [frontend-testing.md](frontend-testing.md)         |
-| Full user journey in browser | F     | [user-journey-testing.md](user-journey-testing.md) |
-| E2E run/debug/triage         | —     | [e2e-testing.md](e2e-testing.md)                   |
+| What I'm testing              | Layer   | Doc                                                |
+| ----------------------------- | ------- | -------------------------------------------------- |
+| Pure function / utility       | A       | [backend-testing.md](backend-testing.md)           |
+| Zod schema contract           | B       | [backend-testing.md](backend-testing.md)           |
+| Backend business logic        | C       | [backend-testing.md](backend-testing.md)           |
+| Backend HTTP endpoint         | D       | [backend-testing.md](backend-testing.md)           |
+| Response shape / API contract | B, D, E | [api-contract.md](api-contract.md)                 |
+| Frontend component / page     | E       | [frontend-testing.md](frontend-testing.md)         |
+| Full user journey in browser  | F       | [user-journey-testing.md](user-journey-testing.md) |
+| E2E run/debug/triage          | —       | [e2e-testing.md](e2e-testing.md)                   |
 
 ## Run Commands
 

@@ -160,7 +160,6 @@ One nudge maximum per panel — silence if all already optimised.
 
 **ytdChange calculation:** For each account, find the most recent `WealthAccountHistory` entry with `valuationDate <= Jan 1 of current year`. If no entry exists (new account), treat Jan 1 contribution as 0. ytdChange = 0 for brand-new households with no history.
 
-
 ## Remaining Work
 
 Core account CRUD, history tracking, projections, balance summaries, and backend routes are fully implemented. Outstanding:

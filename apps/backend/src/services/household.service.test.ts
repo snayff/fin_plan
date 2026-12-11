@@ -1343,7 +1343,7 @@ describe("householdService.delete", () => {
               committed: 5,
               discretionary: 6,
               snapshots: 7,
-                    }),
+            }),
           }),
         }),
       })

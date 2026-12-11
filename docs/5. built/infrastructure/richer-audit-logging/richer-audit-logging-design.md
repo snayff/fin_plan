@@ -23,10 +23,10 @@ The audit system has three compounding issues:
 
 **Two UI surfaces, one `AuditLog` table.** No schema change required.
 
-| Surface | Scope | Visible to | Mount point |
-|---|---|---|---|
-| **Security activity** (new) | Per-user (`householdId IS NULL`, `userId = caller`) | The user themselves only | `/settings/profile` |
-| **Audit log** (existing, extended) | Per-household | Household owner + admin | `/settings/household` |
+| Surface                            | Scope                                               | Visible to               | Mount point           |
+| ---------------------------------- | --------------------------------------------------- | ------------------------ | --------------------- |
+| **Security activity** (new)        | Per-user (`householdId IS NULL`, `userId = caller`) | The user themselves only | `/settings/profile`   |
+| **Audit log** (existing, extended) | Per-household                                       | Household owner + admin  | `/settings/household` |
 
 `ipAddress` and `userAgent` are stored in the DB for internal forensics but **never returned to either view**.
 
@@ -50,33 +50,33 @@ A `retentionService.purgeOldAuditLogs(db)` function issues a single indexed DELE
 
 Columns: **When / Action / Details**
 
-| Event | Details shown |
-|---|---|
-| `REGISTER` | "Account created" |
-| `LOGIN_SUCCESS` | "Signed in" |
-| `LOGIN_FAILED` | "Sign-in attempt failed" (no email) |
-| `LOGOUT` | "Signed out" |
-| `SESSION_REVOKED` | "Session revoked" |
-| `ALL_SESSIONS_REVOKED` | "All sessions revoked" |
-| `UPDATE_PROFILE` | "Name changed from X to Y" (from metadata) |
-| `TOKEN_REFRESH` | **Hidden from view** (kept in DB, excluded from query) |
+| Event                  | Details shown                                          |
+| ---------------------- | ------------------------------------------------------ |
+| `REGISTER`             | "Account created"                                      |
+| `LOGIN_SUCCESS`        | "Signed in"                                            |
+| `LOGIN_FAILED`         | "Sign-in attempt failed" (no email)                    |
+| `LOGOUT`               | "Signed out"                                           |
+| `SESSION_REVOKED`      | "Session revoked"                                      |
+| `ALL_SESSIONS_REVOKED` | "All sessions revoked"                                 |
+| `UPDATE_PROFILE`       | "Name changed from X to Y" (from metadata)             |
+| `TOKEN_REFRESH`        | **Hidden from view** (kept in DB, excluded from query) |
 
 ## Key Decisions
 
-| Decision | Choice | Rationale |
-|---|---|---|
-| Scope split | Two surfaces, same table | Prevents login-event duplication across multi-household users; no schema change needed |
-| IP/UA display | Never surfaced in UI | Matches existing household audit log stance; retained internally for forensics |
-| Coverage scope | All ~10 unaudited routes | Avoids shipping "richer audit logs" half-done |
-| `actorCtx` optionality | Required (compiler-enforced) | Optional context silently disabled auditing on any forgotten call |
-| Action name format | Centralised `AuditAction` const, SCREAMING_SNAKE_CASE | Prevents drift; enables a taxonomy test; matches existing `ResourceSlugEnum` pattern |
-| Bulk operations | Summary row with `metadata.counts` | Prevents imports producing hundreds of rows; still surfaces the operation |
-| Cascade deletes | Single `DELETE_HOUSEHOLD` row with child-count metadata | Meaningful snapshot at delete time; proportional to user's expectation |
-| JSON blob diff | One-level descent for allowlisted flat blobs only | Solves the one real case (`stalenessThresholds`) without over-engineering |
-| Retention period | 180 days, all rows | Matches the user-stated requirement; longer than the previously-documented 90-day target |
-| Retention mechanism | In-process `setInterval` + startup run | Zero deployment config; matches existing `tokenBlacklist` pattern |
-| TOKEN_REFRESH visibility | Hidden from Security activity view | 15-minute heartbeat has no user-actionable value; drowns meaningful events |
-| LOGIN_FAILED detail | "Sign-in attempt failed" (no email shown) | Preserves security awareness; avoids surfacing form-field PII |
+| Decision                 | Choice                                                  | Rationale                                                                                |
+| ------------------------ | ------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Scope split              | Two surfaces, same table                                | Prevents login-event duplication across multi-household users; no schema change needed   |
+| IP/UA display            | Never surfaced in UI                                    | Matches existing household audit log stance; retained internally for forensics           |
+| Coverage scope           | All ~10 unaudited routes                                | Avoids shipping "richer audit logs" half-done                                            |
+| `actorCtx` optionality   | Required (compiler-enforced)                            | Optional context silently disabled auditing on any forgotten call                        |
+| Action name format       | Centralised `AuditAction` const, SCREAMING_SNAKE_CASE   | Prevents drift; enables a taxonomy test; matches existing `ResourceSlugEnum` pattern     |
+| Bulk operations          | Summary row with `metadata.counts`                      | Prevents imports producing hundreds of rows; still surfaces the operation                |
+| Cascade deletes          | Single `DELETE_HOUSEHOLD` row with child-count metadata | Meaningful snapshot at delete time; proportional to user's expectation                   |
+| JSON blob diff           | One-level descent for allowlisted flat blobs only       | Solves the one real case (`stalenessThresholds`) without over-engineering                |
+| Retention period         | 180 days, all rows                                      | Matches the user-stated requirement; longer than the previously-documented 90-day target |
+| Retention mechanism      | In-process `setInterval` + startup run                  | Zero deployment config; matches existing `tokenBlacklist` pattern                        |
+| TOKEN_REFRESH visibility | Hidden from Security activity view                      | 15-minute heartbeat has no user-actionable value; drowns meaningful events               |
+| LOGIN_FAILED detail      | "Sign-in attempt failed" (no email shown)               | Preserves security awareness; avoids surfacing form-field PII                            |
 
 ## Out of Scope
 

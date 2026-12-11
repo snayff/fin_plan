@@ -134,10 +134,7 @@ export const householdService = {
   },
 
   async validateImport(data: unknown): Promise<ImportValidationResponse> {
-    return apiClient.post<ImportValidationResponse>(
-      "/api/households/validate-import",
-      data
-    );
+    return apiClient.post<ImportValidationResponse>("/api/households/validate-import", data);
   },
 
   async importHousehold(data: unknown, mode: ImportOptions["mode"]): Promise<ImportResult> {

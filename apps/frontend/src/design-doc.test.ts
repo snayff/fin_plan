@@ -13,7 +13,10 @@ const designDoc = readFileSync(
   "utf8"
 );
 
-const rootBlock = indexCss.slice(indexCss.indexOf(":root"), indexCss.indexOf("}", indexCss.indexOf(":root")));
+const rootBlock = indexCss.slice(
+  indexCss.indexOf(":root"),
+  indexCss.indexOf("}", indexCss.indexOf(":root"))
+);
 const tokens = new Map(
   [...rootBlock.matchAll(/--([\w-]+):\s*([^;]+);/g)].map((m) => [m[1]!, m[2]!.trim()])
 );
@@ -31,7 +34,11 @@ function hslToRgb(h: number, s: number, l: number): [number, number, number] {
 function rendered(token: string): string | null {
   const channels = /^([\d.]+)\s+([\d.]+)%\s+([\d.]+)%$/.exec(tokens.get(token) ?? "");
   if (!channels) return null;
-  const [r, g, b] = hslToRgb(Number(channels[1]), Number(channels[2]) / 100, Number(channels[3]) / 100);
+  const [r, g, b] = hslToRgb(
+    Number(channels[1]),
+    Number(channels[2]) / 100,
+    Number(channels[3]) / 100
+  );
   const alpha = tokens.get(`${token}-alpha`);
   if (alpha) return `rgba(${r}, ${g}, ${b}, ${alpha})`;
   return `#${[r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("")}`;

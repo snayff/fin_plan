@@ -27,5 +27,4 @@ describe("RetirementSummary", () => {
     expect(screen.getByText("Alice")).toBeTruthy();
     expect(screen.getByText("Bob")).toBeTruthy();
   });
-
 });

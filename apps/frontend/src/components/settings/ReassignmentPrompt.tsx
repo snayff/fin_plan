@@ -70,4 +70,3 @@ export function ReassignmentPrompt({
     </ConfirmDialog>
   );
 }
-

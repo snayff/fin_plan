@@ -1,7 +1,7 @@
 ---
 feature: [slug]
 status: approved # draft | approved
-creation_date: YYYY-MM-DD  # date created
+creation_date: YYYY-MM-DD # date created
 status: backlog # backlog | in-progress | implemented
 implemented_date: # filled when folder is moved to implemented/
 ---

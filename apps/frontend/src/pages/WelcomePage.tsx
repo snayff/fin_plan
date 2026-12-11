@@ -67,10 +67,7 @@ export default function WelcomePage() {
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <div className="max-w-md w-full text-center space-y-8">
         {phase === "welcome" && (
-          <div
-            data-testid="welcome-hero-card"
-            className="callout-card rounded-xl p-6 space-y-6"
-          >
+          <div data-testid="welcome-hero-card" className="callout-card rounded-xl p-6 space-y-6">
             <div className="space-y-3">
               <h1 className="text-3xl font-bold tracking-tight">Welcome to finplan</h1>
               <p className="text-muted-foreground leading-relaxed">

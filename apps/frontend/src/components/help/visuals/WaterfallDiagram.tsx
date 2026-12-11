@@ -8,14 +8,12 @@ export function WaterfallDiagram() {
     {
       label: "Committed Spend",
       amount: "−£2,000",
-      color:
-        "bg-tier-committed/20 border-tier-committed/40 text-tier-committed",
+      color: "bg-tier-committed/20 border-tier-committed/40 text-tier-committed",
     },
     {
       label: "Discretionary Spend",
       amount: "−£1,500",
-      color:
-        "bg-tier-discretionary/20 border-tier-discretionary/40 text-tier-discretionary",
+      color: "bg-tier-discretionary/20 border-tier-discretionary/40 text-tier-discretionary",
     },
     {
       label: "Surplus",

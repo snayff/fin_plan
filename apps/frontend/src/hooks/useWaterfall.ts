@@ -320,7 +320,10 @@ export function useCreatePeriod(itemType: string, itemId: string) {
   return useMutation({
     mutationFn: (data: Omit<CreatePeriodInput, "itemType" | "itemId">) =>
       waterfallService.createPeriod({ ...data, itemType, itemId } as CreatePeriodInput),
-    meta: { errorMessage: "Failed to create period", invalidates: periodDependents(itemType, itemId) },
+    meta: {
+      errorMessage: "Failed to create period",
+      invalidates: periodDependents(itemType, itemId),
+    },
   });
 }
 
@@ -328,14 +331,20 @@ export function useUpdatePeriod(itemType: string, itemId: string) {
   return useMutation({
     mutationFn: ({ id, data }: { id: string; data: UpdatePeriodInput }) =>
       waterfallService.updatePeriod(id, data),
-    meta: { errorMessage: "Failed to update period", invalidates: periodDependents(itemType, itemId) },
+    meta: {
+      errorMessage: "Failed to update period",
+      invalidates: periodDependents(itemType, itemId),
+    },
   });
 }
 
 export function useDeletePeriod(itemType: string, itemId: string) {
   return useMutation({
     mutationFn: (periodId: string) => waterfallService.deletePeriod(periodId),
-    meta: { errorMessage: "Failed to delete period", invalidates: periodDependents(itemType, itemId) },
+    meta: {
+      errorMessage: "Failed to delete period",
+      invalidates: periodDependents(itemType, itemId),
+    },
   });
 }
 

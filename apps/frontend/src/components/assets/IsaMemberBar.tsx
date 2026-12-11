@@ -30,7 +30,9 @@ export function IsaMemberBar({ pos, annualLimit, showName, showPence }: Props) {
         {showName ? (
           <span className="text-xs leading-normal font-semibold text-foreground">{name}</span>
         ) : (
-          <span className="text-xs leading-normal font-semibold text-foreground">ISA allowance</span>
+          <span className="text-xs leading-normal font-semibold text-foreground">
+            ISA allowance
+          </span>
         )}
         <span className="font-numeric text-2xs text-text-secondary">
           <strong className="text-foreground">{formatCurrency(used, showPence)}</strong> of{" "}

@@ -7,7 +7,7 @@
     --border-strong: #222c45;
     --text-primary: rgba(238, 242, 255, 0.92);
     --text-secondary: rgba(238, 242, 255, 0.65);
-    --text-tertiary: rgba(238, 242, 255, 0.40);
+    --text-tertiary: rgba(238, 242, 255, 0.4);
     --text-muted: rgba(238, 242, 255, 0.25);
     --tier-income: #0ea5e9;
     --tier-committed: #6366f1;
@@ -16,25 +16,30 @@
     --page-accent: #8b5cf6;
     --attention: #f59e0b;
   }
-  * { box-sizing: border-box; }
+  * {
+    box-sizing: border-box;
+  }
   body {
-    font-family: 'Nunito Sans', system-ui, sans-serif;
+    font-family: "Nunito Sans", system-ui, sans-serif;
     background: var(--bg);
     color: var(--text-primary);
     padding: 32px;
     margin: 0;
   }
   body::before {
-    content: '';
+    content: "";
     position: fixed;
     inset: 0;
     background: radial-gradient(ellipse at 100% 0%, rgba(139, 92, 246, 0.09) 0%, transparent 25%);
     pointer-events: none;
     z-index: 0;
   }
-  body > * { position: relative; z-index: 1; }
+  body > * {
+    position: relative;
+    z-index: 1;
+  }
   h1 {
-    font-family: 'Outfit', system-ui, sans-serif;
+    font-family: "Outfit", system-ui, sans-serif;
     font-size: 22px;
     font-weight: 600;
     margin: 0 0 6px;
@@ -60,27 +65,58 @@
     padding: 0 20px;
     gap: 18px;
     font-size: 11px;
-    font-family: 'Outfit', system-ui, sans-serif;
+    font-family: "Outfit", system-ui, sans-serif;
   }
-  .topbar .brand { font-weight: 700; font-size: 14px; }
-  .topbar .nav-item { color: var(--text-tertiary); }
-  .topbar .nav-item.active { color: var(--text-primary); position: relative; }
+  .topbar .brand {
+    font-weight: 700;
+    font-size: 14px;
+  }
+  .topbar .nav-item {
+    color: var(--text-tertiary);
+  }
+  .topbar .nav-item.active {
+    color: var(--text-primary);
+    position: relative;
+  }
   .topbar .nav-item.active::after {
-    content: '';
+    content: "";
     position: absolute;
-    bottom: -15px; left: 0; right: 0;
+    bottom: -15px;
+    left: 0;
+    right: 0;
     height: 2px;
     background: var(--page-accent);
     border-radius: 1px;
   }
-  .topbar .income { color: var(--tier-income); opacity: 0.7; }
-  .topbar .committed { color: var(--tier-committed); opacity: 0.7; }
-  .topbar .discretionary { color: var(--tier-discretionary); opacity: 0.7; }
-  .topbar .surplus { color: var(--tier-surplus); opacity: 0.7; }
-  .separator { width: 1px; height: 14px; background: var(--border-strong); }
-  .topbar .spacer { flex: 1; }
+  .topbar .income {
+    color: var(--tier-income);
+    opacity: 0.7;
+  }
+  .topbar .committed {
+    color: var(--tier-committed);
+    opacity: 0.7;
+  }
+  .topbar .discretionary {
+    color: var(--tier-discretionary);
+    opacity: 0.7;
+  }
+  .topbar .surplus {
+    color: var(--tier-surplus);
+    opacity: 0.7;
+  }
+  .separator {
+    width: 1px;
+    height: 14px;
+    background: var(--border-strong);
+  }
+  .topbar .spacer {
+    flex: 1;
+  }
 
-  .panels { display: flex; min-height: 700px; }
+  .panels {
+    display: flex;
+    min-height: 700px;
+  }
   .left-panel {
     width: 280px;
     flex-shrink: 0;
@@ -91,14 +127,16 @@
     border-bottom: 1px solid var(--border);
   }
   .page-header-title {
-    font-family: 'Outfit', system-ui, sans-serif;
+    font-family: "Outfit", system-ui, sans-serif;
     font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.1em;
     text-transform: uppercase;
     color: var(--page-accent);
   }
-  .nav-list { padding: 12px; }
+  .nav-list {
+    padding: 12px;
+  }
   .nav-row {
     padding: 12px 14px;
     border-radius: 6px;
@@ -106,21 +144,24 @@
     border-left: 2px solid transparent;
   }
   .nav-row.active {
-    background: rgba(139, 92, 246, 0.10);
+    background: rgba(139, 92, 246, 0.1);
     border-left-color: var(--page-accent);
   }
   .nav-title {
-    font-family: 'Outfit', system-ui, sans-serif;
+    font-family: "Outfit", system-ui, sans-serif;
     font-size: 14px;
     font-weight: 600;
     color: var(--text-primary);
   }
 
-  .right-panel { flex: 1; padding: 22px 28px; }
+  .right-panel {
+    flex: 1;
+    padding: 22px 28px;
+  }
 
   /* Breadcrumb */
   .breadcrumb {
-    font-family: 'Nunito Sans', sans-serif;
+    font-family: "Nunito Sans", sans-serif;
     font-size: 9px;
     font-weight: 600;
     text-transform: uppercase;
@@ -129,9 +170,16 @@
     margin-bottom: 14px;
     cursor: pointer;
   }
-  .breadcrumb .arrow { margin-right: 4px; }
-  .breadcrumb .sep { color: var(--text-tertiary); margin: 0 6px; }
-  .breadcrumb .current { color: var(--text-primary); }
+  .breadcrumb .arrow {
+    margin-right: 4px;
+  }
+  .breadcrumb .sep {
+    color: var(--text-tertiary);
+    margin: 0 6px;
+  }
+  .breadcrumb .current {
+    color: var(--text-primary);
+  }
 
   /* Month strip */
   .month-strip {
@@ -147,19 +195,24 @@
   .month-chip {
     text-align: center;
     padding: 8px 0;
-    font-family: 'JetBrains Mono', monospace;
+    font-family: "JetBrains Mono", monospace;
     font-size: 11px;
     color: var(--text-tertiary);
     border-radius: 4px;
     cursor: pointer;
   }
-  .month-chip:hover { color: var(--text-secondary); background: rgba(139, 92, 246, 0.05); }
+  .month-chip:hover {
+    color: var(--text-secondary);
+    background: rgba(139, 92, 246, 0.05);
+  }
   .month-chip.active {
     background: rgba(139, 92, 246, 0.15);
     color: var(--text-primary);
     font-weight: 600;
   }
-  .month-chip.tight { color: var(--attention); }
+  .month-chip.tight {
+    color: var(--attention);
+  }
   .month-chip.tight.active {
     background: rgba(245, 158, 11, 0.12);
     color: var(--attention);
@@ -173,7 +226,7 @@
     margin-bottom: 18px;
   }
   .detail-title {
-    font-family: 'Outfit', system-ui, sans-serif;
+    font-family: "Outfit", system-ui, sans-serif;
     font-size: 22px;
     font-weight: 600;
     color: var(--text-primary);
@@ -195,14 +248,16 @@
     color: var(--text-muted);
   }
   .stat-value {
-    font-family: 'JetBrains Mono', monospace;
+    font-family: "JetBrains Mono", monospace;
     font-size: 16px;
     font-weight: 700;
     color: var(--text-primary);
     font-variant-numeric: tabular-nums;
     margin-top: 2px;
   }
-  .stat-value.amber { color: var(--attention); }
+  .stat-value.amber {
+    color: var(--attention);
+  }
 
   /* Chart */
   .chart-card {
@@ -223,7 +278,8 @@
   }
   .y-labels {
     position: absolute;
-    left: -8px; top: 0;
+    left: -8px;
+    top: 0;
     height: 100%;
     display: flex;
     flex-direction: column;
@@ -231,7 +287,7 @@
     padding-bottom: 18px;
     font-size: 9px;
     color: var(--text-muted);
-    font-family: 'JetBrains Mono', monospace;
+    font-family: "JetBrains Mono", monospace;
     transform: translateX(-100%);
   }
   .x-labels {
@@ -239,7 +295,7 @@
     justify-content: space-between;
     font-size: 9px;
     color: var(--text-muted);
-    font-family: 'JetBrains Mono', monospace;
+    font-family: "JetBrains Mono", monospace;
     margin-top: 8px;
     padding: 0 2px;
   }
@@ -263,7 +319,10 @@
     border-radius: 50%;
     background: var(--tier-discretionary);
   }
-  .info-chip strong { color: var(--text-secondary); font-weight: 600; }
+  .info-chip strong {
+    color: var(--text-secondary);
+    font-weight: 600;
+  }
 
   /* Event list */
   .events-card {
@@ -273,7 +332,7 @@
     padding: 16px 20px;
   }
   .events-title {
-    font-family: 'Outfit', system-ui, sans-serif;
+    font-family: "Outfit", system-ui, sans-serif;
     font-size: 10px;
     font-weight: 600;
     letter-spacing: 0.08em;
@@ -288,13 +347,18 @@
     align-items: center;
     padding: 8px 0;
     border-bottom: 1px solid var(--border);
-    font-family: 'JetBrains Mono', monospace;
+    font-family: "JetBrains Mono", monospace;
     font-size: 12px;
   }
-  .event-row:last-child { border-bottom: none; }
-  .event-day { color: var(--text-tertiary); font-size: 11px; }
+  .event-row:last-child {
+    border-bottom: none;
+  }
+  .event-day {
+    color: var(--text-tertiary);
+    font-size: 11px;
+  }
   .event-name {
-    font-family: 'Nunito Sans', sans-serif;
+    font-family: "Nunito Sans", sans-serif;
     font-size: 12px;
     color: var(--text-secondary);
     display: flex;
@@ -307,14 +371,22 @@
     height: 6px;
     border-radius: 50%;
   }
-  .event-name .badge.income { background: var(--tier-income); }
-  .event-name .badge.committed { background: var(--tier-committed); }
-  .event-name .badge.discretionary { background: var(--tier-discretionary); }
+  .event-name .badge.income {
+    background: var(--tier-income);
+  }
+  .event-name .badge.committed {
+    background: var(--tier-committed);
+  }
+  .event-name .badge.discretionary {
+    background: var(--tier-discretionary);
+  }
   .event-amount {
     font-variant-numeric: tabular-nums;
     color: var(--text-primary);
   }
-  .event-amount.in { color: var(--tier-surplus); }
+  .event-amount.in {
+    color: var(--tier-surplus);
+  }
   .event-running {
     font-variant-numeric: tabular-nums;
     color: var(--text-tertiary);
@@ -322,7 +394,9 @@
     min-width: 70px;
     text-align: right;
   }
-  .event-running.dip { color: var(--attention); }
+  .event-running.dip {
+    color: var(--attention);
+  }
   .events-footer {
     margin-top: 14px;
     padding-top: 12px;
@@ -333,7 +407,7 @@
     color: var(--text-tertiary);
   }
   .events-footer strong {
-    font-family: 'JetBrains Mono', monospace;
+    font-family: "JetBrains Mono", monospace;
     font-weight: 700;
     color: var(--text-primary);
     font-variant-numeric: tabular-nums;
@@ -341,7 +415,10 @@
 </style>
 
 <h1>Cashflow — Month Detail (March 2026)</h1>
-<p class="lead">State after clicking the March bar in the year view. Step-line trace + event list. Discretionary budgets amortised across days, with explicit visual annotation.</p>
+<p class="lead">
+  State after clicking the March bar in the year view. Step-line trace + event list. Discretionary
+  budgets amortised across days, with explicit visual annotation.
+</p>
 
 <div class="shell">
   <div class="topbar">
@@ -372,10 +449,10 @@
       </div>
     </div>
     <div class="right-panel">
-
       <!-- Breadcrumb -->
       <div class="breadcrumb">
-        <span class="arrow">←</span>Cashflow<span class="sep">/</span><span class="current">March 2026</span>
+        <span class="arrow">←</span>Cashflow<span class="sep">/</span
+        ><span class="current">March 2026</span>
       </div>
 
       <!-- Month strip -->
@@ -415,7 +492,10 @@
       <!-- Annotation chip -->
       <div class="info-chip">
         <span class="dot"></span>
-        <span><strong>Discretionary budgets are spread evenly across the month</strong> — £933/mo ÷ 31 days ≈ £30/day. Real spend timing will vary.</span>
+        <span
+          ><strong>Discretionary budgets are spread evenly across the month</strong> — £933/mo ÷ 31
+          days ≈ £30/day. Real spend timing will vary.</span
+        >
       </div>
 
       <!-- Chart -->
@@ -429,38 +509,80 @@
           </div>
           <svg viewBox="0 0 600 200" preserveAspectRatio="none">
             <!-- Zero baseline -->
-            <line x1="0" y1="100" x2="600" y2="100" stroke="#222c45" stroke-width="1" stroke-dasharray="3,3"/>
+            <line
+              x1="0"
+              y1="100"
+              x2="600"
+              y2="100"
+              stroke="#222c45"
+              stroke-width="1"
+              stroke-dasharray="3,3"
+            />
 
             <!-- Step line: starts at 0, drops on rent (1st), drops more on insurance (5th), continues amortised down, recovers on salary (28th) -->
             <!-- Path: 0→0 (day 1 start), drop to -60 (rent £1200), continues sloping down (discretionary) to day 5, drop to -100 (insurance £400), continues down to day 28, jumps up to +20 (salary £2800), continues to day 31 -->
-            <path d="M0,100
+            <path
+              d="M0,100
                      L20,100 L20,160
                      L80,168
                      L80,180
                      L540,196
                      L540,46
                      L600,50"
-                  stroke="#4adcd0" stroke-width="2" fill="none"/>
+              stroke="#4adcd0"
+              stroke-width="2"
+              fill="none"
+            />
 
             <!-- Filled area for negative -->
-            <path d="M0,100
+            <path
+              d="M0,100
                      L20,100 L20,160
                      L80,168
                      L80,180
                      L540,196
                      L540,100
                      L0,100 Z"
-                  fill="#f59e0b" fill-opacity="0.06"/>
+              fill="#f59e0b"
+              fill-opacity="0.06"
+            />
 
             <!-- Event markers -->
-            <circle cx="20" cy="160" r="3" fill="#6366f1"/>
-            <circle cx="80" cy="180" r="3" fill="#6366f1"/>
-            <circle cx="540" cy="46" r="3" fill="#0ea5e9"/>
+            <circle cx="20" cy="160" r="3" fill="#6366f1" />
+            <circle cx="80" cy="180" r="3" fill="#6366f1" />
+            <circle cx="540" cy="46" r="3" fill="#0ea5e9" />
 
             <!-- Event labels -->
-            <text x="20" y="148" fill="rgba(238,242,255,0.4)" font-size="9" font-family="JetBrains Mono" text-anchor="middle">Rent</text>
-            <text x="80" y="200" fill="rgba(238,242,255,0.4)" font-size="9" font-family="JetBrains Mono" text-anchor="middle">Insurance</text>
-            <text x="540" y="36" fill="rgba(238,242,255,0.4)" font-size="9" font-family="JetBrains Mono" text-anchor="middle">Salary</text>
+            <text
+              x="20"
+              y="148"
+              fill="rgba(238,242,255,0.4)"
+              font-size="9"
+              font-family="JetBrains Mono"
+              text-anchor="middle"
+            >
+              Rent
+            </text>
+            <text
+              x="80"
+              y="200"
+              fill="rgba(238,242,255,0.4)"
+              font-size="9"
+              font-family="JetBrains Mono"
+              text-anchor="middle"
+            >
+              Insurance
+            </text>
+            <text
+              x="540"
+              y="36"
+              fill="rgba(238,242,255,0.4)"
+              font-size="9"
+              font-family="JetBrains Mono"
+              text-anchor="middle"
+            >
+              Salary
+            </text>
           </svg>
         </div>
         <div class="x-labels">
@@ -501,7 +623,6 @@
           <span>End-of-month: <strong>+£180</strong></span>
         </div>
       </div>
-
     </div>
   </div>
 </div>

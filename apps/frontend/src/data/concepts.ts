@@ -36,7 +36,13 @@ export const CONCEPT_ENTRIES: ConceptEntry[] = [
     whyItMatters:
       "finplan uses ÷12 automatically for annual bills in the Committed Spend tier. This prevents the false impression of a healthy surplus most months and a deficit in the month the big bill lands. Your waterfall reflects what you actually need to set aside each month. finplan also amortises quarterly amounts (÷3) and weekly amounts (× 52/12) so that any frequency of income or spend is converted to a consistent monthly figure in your waterfall.",
     visualType: "amortisation-comparison",
-    relatedTermIds: ["amortised", "amortised_quarterly", "amortised_weekly", "committed-spend", "annual-income"],
+    relatedTermIds: [
+      "amortised",
+      "amortised_quarterly",
+      "amortised_weekly",
+      "committed-spend",
+      "annual-income",
+    ],
     seeThisInFinplan: "/committed",
   },
   {

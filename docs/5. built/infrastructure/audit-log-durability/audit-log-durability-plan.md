@@ -86,9 +86,7 @@ describe("auditEvent", () => {
     const transient = Object.assign(new Error("connection refused"), {
       code: "P1001",
     });
-    prismaMock.auditLog.create
-      .mockRejectedValueOnce(transient)
-      .mockResolvedValueOnce({} as any);
+    prismaMock.auditLog.create.mockRejectedValueOnce(transient).mockResolvedValueOnce({} as any);
 
     await auditEvent({ action: "LOGIN_FAILED", resource: "session" });
 
@@ -119,7 +117,7 @@ describe("auditEvent", () => {
           action: "LOGIN_FAILED",
           resource: "session",
           metadata: { email: "alice@example.com" },
-        }),
+        })
       ).rejects.toBe(transient);
 
       expect(prismaMock.auditLog.create).toHaveBeenCalledTimes(2);
@@ -165,12 +163,7 @@ function isTransientAuditError(err: unknown): boolean {
 
 /** Redact PII-ish fields before logging an audit payload to stderr. */
 function redactAuditEntry(entry: AuditLogEntry): Record<string, unknown> {
-  const {
-    metadata: _metadata,
-    userAgent: _ua,
-    ipAddress: _ip,
-    ...safe
-  } = entry;
+  const { metadata: _metadata, userAgent: _ua, ipAddress: _ip, ...safe } = entry;
   return {
     ...safe,
     metadataKeys: entry.metadata ? Object.keys(entry.metadata as object) : [],
@@ -465,10 +458,7 @@ export default tseslint.config(
   },
   {
     files: ["src/**/*.ts"],
-    ignores: [
-      "src/services/audit.service.ts",
-      "src/services/audit.service.test.ts",
-    ],
+    ignores: ["src/services/audit.service.ts", "src/services/audit.service.test.ts"],
     rules: {
       "no-restricted-syntax": [
         "error",
@@ -491,7 +481,7 @@ export default tseslint.config(
   },
   {
     ignores: ["dist/", "node_modules/", "prisma/"],
-  },
+  }
 );
 ```
 

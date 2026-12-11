@@ -231,7 +231,13 @@ function CashflowMonthChart({
               label={({ viewBox }) => {
                 const { x } = viewBox as { x: number };
                 return (
-                  <text x={x} y={12} textAnchor="middle" fill={chartColours.attention} fontSize={11}>
+                  <text
+                    x={x}
+                    y={12}
+                    textAnchor="middle"
+                    fill={chartColours.attention}
+                    fontSize={11}
+                  >
                     today
                   </text>
                 );
@@ -306,9 +312,7 @@ function CashflowChartTooltip({ point, year, month, eventsByDay }: CashflowChart
   return (
     <div className="rounded-md border border-border bg-card px-3 py-2 text-xs shadow-lg min-w-[140px]">
       <div className="label-chart">{label}</div>
-      <div className="font-numeric text-foreground mt-1">
-        {formatCurrency(point.balance)}
-      </div>
+      <div className="font-numeric text-foreground mt-1">{formatCurrency(point.balance)}</div>
       {dayEvents.length > 0 && (
         <div className="mt-2 space-y-0.5 border-t border-border pt-2">
           {dayEvents.map((ev, i) => (

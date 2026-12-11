@@ -2,11 +2,7 @@ import { randomUUID } from "crypto";
 import type { Prisma, WaterfallItemType } from "@prisma/client";
 import type { WaterfallTier } from "@finplan/shared";
 import { prisma } from "../config/database.js";
-import {
-  ConflictError,
-  ValidationError,
-  isUniqueConstraintError,
-} from "../utils/errors.js";
+import { ConflictError, ValidationError, isUniqueConstraintError } from "../utils/errors.js";
 import { requireOwner } from "./authorisation.js";
 import { auditEventTx, type ActorCtx } from "./audit.service.js";
 import { AuditAction } from "@finplan/shared";

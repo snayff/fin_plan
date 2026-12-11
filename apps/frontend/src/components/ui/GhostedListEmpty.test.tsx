@@ -29,11 +29,7 @@ describe("GhostedListEmpty addable variant", () => {
 
   it("still renders skeleton rows in informational variant (showCta=false)", () => {
     const { container } = render(
-      <GhostedListEmpty
-        ctaText="No upcoming events"
-        showCta={false}
-        rowCount={3}
-      />
+      <GhostedListEmpty ctaText="No upcoming events" showCta={false} rowCount={3} />
     );
     const ghostRows = container.querySelectorAll('[style*="opacity"]');
     expect(ghostRows.length).toBeGreaterThan(0);

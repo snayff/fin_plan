@@ -212,7 +212,8 @@ const COLOUR_UTILITIES = [
   [
     "text",
     (v) =>
-      FONT_SIZES.has(v) || /^(left|center|right|justify|start|end|wrap|nowrap|balance|pretty|ellipsis|clip)$/.test(v),
+      FONT_SIZES.has(v) ||
+      /^(left|center|right|justify|start|end|wrap|nowrap|balance|pretty|ellipsis|clip)$/.test(v),
   ],
   [
     "bg",
@@ -224,7 +225,9 @@ const COLOUR_UTILITIES = [
   [
     "border(?:-[xytrblse])?",
     (v) =>
-      /^(\d+|[xytrblse](-\d+)?|solid|dashed|dotted|double|hidden|none|collapse|separate|spacing(-.+)?)$/.test(v),
+      /^(\d+|[xytrblse](-\d+)?|solid|dashed|dotted|double|hidden|none|collapse|separate|spacing(-.+)?)$/.test(
+        v
+      ),
   ],
   ["divide", (v) => /^([xy](-\d+|-reverse)?|solid|dashed|dotted|double|none)$/.test(v)],
   ["ring-offset", (v) => /^\d+$/.test(v)],
@@ -232,14 +235,19 @@ const COLOUR_UTILITIES = [
   ["outline", (v) => /^(none|solid|dashed|dotted|double|\d+|offset-\d+)$/.test(v)],
   ["(?:fill|stroke)", (v) => /^(none|\d+)$/.test(v)],
   ["(?:from|via|to)", (v) => /^\d+%$/.test(v)],
-  ["decoration", (v) => /^(solid|double|dotted|dashed|wavy|auto|from-font|clone|slice|\d+)$/.test(v)],
+  [
+    "decoration",
+    (v) => /^(solid|double|dotted|dashed|wavy|auto|from-font|clone|slice|\d+)$/.test(v),
+  ],
   ["(?:placeholder|caret|accent)", (v) => v === "auto"],
 ].map(([prefix, nonColour]) => [new RegExp(`^${prefix}-(.+)$`), nonColour]);
 // Utility classes src/index.css defines itself (`.text-body-secondary`).
 const CSS_UTILITIES = new Set(
-  [...readFileSync(new URL("./src/index.css", import.meta.url), "utf8").matchAll(/^\s*\.([\w-]+)\s*[{,]/gm)].map(
-    (m) => m[1]
-  )
+  [
+    ...readFileSync(new URL("./src/index.css", import.meta.url), "utf8").matchAll(
+      /^\s*\.([\w-]+)\s*[{,]/gm
+    ),
+  ].map((m) => m[1])
 );
 const ARBITRARY_TEXT_SIZE = /^text-\[[\d.]+(px|r?em)\]$/;
 

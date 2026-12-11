@@ -33,9 +33,7 @@ export function RetirementMemberCard({ member, horizonEndYear }: RetirementMembe
   return (
     <div className="border border-surface-elevated rounded-xl p-5 flex flex-col gap-3">
       <div className="flex items-baseline justify-between gap-2">
-        <h3 className="font-heading text-sm font-semibold text-foreground">
-          {member.memberName}
-        </h3>
+        <h3 className="font-heading text-sm font-semibold text-foreground">{member.memberName}</h3>
         {member.retirementYear != null && (
           <span className="text-xs text-text-tertiary">{retirementLabel}</span>
         )}

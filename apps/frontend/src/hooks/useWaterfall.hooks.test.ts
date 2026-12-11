@@ -141,7 +141,6 @@ async function runMutation(
 }
 
 describe("useWaterfall mutation hooks", () => {
-
   it("useCreateItem maps income spendType to frequency and routes committed/discretionary", async () => {
     const inc = renderHook(() => hooks.useCreateItem("income"), { wrapper: makeWrapper() });
     await runMutation(inc.result, { spendType: "monthly", name: "Pay", amount: 1 });

@@ -26,7 +26,10 @@ export async function updateMemberRole(
   role: AssignableRole,
   householdId: string
 ): Promise<MemberResponse> {
-  return apiClient.patch<MemberResponse>(`/api/households/${householdId}/members/${targetUserId}/role`, {
-    role,
-  });
+  return apiClient.patch<MemberResponse>(
+    `/api/households/${householdId}/members/${targetUserId}/role`,
+    {
+      role,
+    }
+  );
 }
