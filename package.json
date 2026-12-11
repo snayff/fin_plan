@@ -57,7 +57,7 @@
     "cross-spawn": "^7.1.2",
     "effect": "^3.22.6",
     "flatted": "^3.4.4",
-    "brace-expansion": "^1.1.21",
+    "brace-expansion": "^1.1.22",
     "picomatch": "^2.3.2",
     "@babel/runtime": "^7.29.10",
     "qs": "^6.16.1",
