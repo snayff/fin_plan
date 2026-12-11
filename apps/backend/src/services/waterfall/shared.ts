@@ -1,7 +1,7 @@
 import { prisma } from "../../config/database.js";
 import { NotFoundError, ValidationError } from "../../utils/errors.js";
 import { allocatePence, toMonthlyAmount } from "@finplan/shared";
-import type { WaterfallTier, SpendType, IncomeFrequency } from "@finplan/shared";
+import type { WaterfallTier, Frequency } from "@finplan/shared";
 import { computeLifecycleState, periodService } from "../period.service.js";
 import { assertMemberInHousehold, assertOwned } from "../ownership.js";
 import type { PrismaClient, ItemAmountPeriod, WaterfallItemType } from "@prisma/client";
@@ -129,8 +129,8 @@ export function buildSubcategoryTotals(
   items: Array<{
     subcategoryId: string | null;
     amount: number;
-    spendType?: SpendType;
-    frequency?: IncomeFrequency;
+    spendType?: Frequency;
+    frequency?: Frequency;
     lastReviewedAt: Date;
   }>,
   otherSubcategoryId: string | null

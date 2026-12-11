@@ -1,9 +1,9 @@
 import type { WaterfallTier } from "@finplan/shared";
 import { useState, useRef } from "react";
-import { toMonthlyAmount } from "@finplan/shared";
+import { FREQUENCY_LABELS, toMonthlyAmount } from "@finplan/shared";
 import { formatCurrency } from "@/utils/format";
 import type { TierItemRow } from "@/hooks/useWaterfall";
-import { CADENCE_LABELS, columnCount, formatDueDate, formatIncomeType } from "./tierRowFormat";
+import { columnCount, formatDueDate, formatIncomeType } from "./tierRowFormat";
 
 interface Member {
   id: string;
@@ -119,7 +119,7 @@ export function TierRow({
 
         {/* Cadence */}
         <td data-testid="cell-cadence" className="px-2 py-1.5 text-sm text-text-tertiary">
-          {CADENCE_LABELS[item.spendType]}
+          {FREQUENCY_LABELS[item.spendType]}
         </td>
 
         {/* Due */}

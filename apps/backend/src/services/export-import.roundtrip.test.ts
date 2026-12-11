@@ -450,7 +450,7 @@ describe("export → import round-trip", () => {
     expect(parseResult.success).toBe(true);
 
     // Quick structural sanity checks on the export
-    expect(envelope.schemaVersion).toBe(2);
+    expect(envelope.schemaVersion).toBe(3);
     expect(envelope.household.name).toBe("Test Household");
     expect(envelope.members).toHaveLength(2);
     expect(envelope.subcategories).toHaveLength(2);

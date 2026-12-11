@@ -5,8 +5,7 @@ import { periodDependents, tierItemDependents, allWaterfallDependents } from "./
 import type {
   CreatePeriodInput,
   UpdatePeriodInput,
-  SpendType,
-  IncomeFrequency,
+  Frequency,
   CreateIncomeSourceInput,
   UpdateIncomeSourceInput,
   CreateCommittedItemInput,
@@ -23,8 +22,7 @@ import type {
  * Union of tier item response shapes. The waterfall mutation hooks below switch
  * across tiers, so React Query cannot infer a single `TData`. None of them
  * consume the mutation result (they only invalidate queries), so `TData` is
- * pinned to this union. Yearly maps to the committed shape and savings to the
- * discretionary shape server-side, so no extra members are needed.
+ * pinned to this union.
  */
 type WaterfallItemResponse =
   IncomeSourceResponse | CommittedItemResponse | DiscretionaryItemResponse;
@@ -51,22 +49,16 @@ export function useSubcategories(tier: WaterfallTier) {
   });
 }
 
-const spendTypeToFrequency: Record<string, IncomeFrequency> = {
-  monthly: "monthly",
-  yearly: "annual",
-  weekly: "weekly",
-  quarterly: "quarterly",
-  one_off: "one_off",
-};
-
 export function useCreateItem(tier: WaterfallTier) {
   return useMutation<WaterfallItemResponse, Error, Record<string, unknown>>({
     mutationFn: (data) => {
       if (tier === "income") {
+        // The shared item form emits `spendType`; income stores the same
+        // frequency values under `frequency`.
         const { spendType, ...rest } = data;
         return waterfallService.createIncome({
           ...rest,
-          frequency: spendTypeToFrequency[spendType as string] ?? "monthly",
+          frequency: (spendType as Frequency | undefined) ?? "monthly",
         } as CreateIncomeSourceInput);
       }
       if (tier === "committed")
@@ -129,15 +121,13 @@ export function useTierUpdateItem(tier: WaterfallTier, id: string) {
   return useMutation<WaterfallItemResponse, Error, Record<string, unknown>>({
     mutationFn: (data) => {
       if (tier === "income") {
-        // Income is modelled with `frequency`, but the shared item form emits
-        // `spendType`. Translate it so the change is not silently dropped by the
-        // income update schema (which has no `spendType` field).
+        // Income stores the frequency as `frequency`, but the shared item form
+        // emits `spendType`. Rename it so the change is not silently dropped by
+        // the income update schema (which has no `spendType` field).
         const { spendType, ...rest } = data;
         return waterfallService.updateIncome(id, {
           ...rest,
-          ...(spendType !== undefined
-            ? { frequency: spendTypeToFrequency[spendType as string] ?? "monthly" }
-            : {}),
+          ...(spendType !== undefined ? { frequency: spendType as Frequency } : {}),
         } as UpdateIncomeSourceInput);
       }
       if (tier === "committed")
@@ -152,7 +142,7 @@ export interface TierItemRow {
   id: string;
   name: string;
   amount: number;
-  spendType: SpendType;
+  spendType: Frequency;
   subcategoryId: string;
   notes: string | null;
   /** Required for income/committed; nullable for discretionary (only set on one_off). */
@@ -181,18 +171,10 @@ export interface TierItemRow {
   incomeType?: string;
 }
 
-function normaliseIncomeFrequency(frequency: string): SpendType {
-  if (frequency === "annual") return "yearly";
-  if (frequency === "one_off") return "one_off";
-  if (frequency === "weekly") return "weekly";
-  if (frequency === "quarterly") return "quarterly";
-  return "monthly";
-}
-
 /** A tier item as the API sends it (dates are ISO strings). */
 type TierItemSource = IncomeSourceResponse | CommittedItemResponse | DiscretionaryItemResponse;
 
-function mapTierItem(r: TierItemSource, spendType: SpendType): TierItemRow {
+function mapTierItem(r: TierItemSource, spendType: Frequency): TierItemRow {
   const periods = r.periods.map((p) => ({
     id: p.id,
     startDate: new Date(p.startDate),
@@ -238,7 +220,7 @@ function mapTierItem(r: TierItemSource, spendType: SpendType): TierItemRow {
 async function fetchTierItems(tier: WaterfallTier): Promise<TierItemRow[]> {
   if (tier === "income") {
     const rows = await waterfallService.listIncome();
-    return rows.map((r) => mapTierItem(r, normaliseIncomeFrequency(r.frequency)));
+    return rows.map((r) => mapTierItem(r, r.frequency));
   }
   if (tier === "committed") {
     const rows = await waterfallService.listCommitted();

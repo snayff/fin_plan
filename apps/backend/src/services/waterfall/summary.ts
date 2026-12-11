@@ -99,7 +99,7 @@ export async function getWaterfallSummary(householdId: string) {
     (s) => s.frequency === "monthly" || s.frequency === "weekly"
   );
   const nonMonthlyIncome = activeIncome.filter(
-    (s) => s.frequency === "annual" || s.frequency === "quarterly"
+    (s) => s.frequency === "yearly" || s.frequency === "quarterly"
   );
   const oneOffIncome = activeIncome.filter((s) => s.frequency === "one_off");
 

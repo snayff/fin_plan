@@ -9,8 +9,12 @@ import {
   subcategoryNameSchema,
 } from "./common.schemas";
 
-export const IncomeFrequencyEnum = z.enum(["monthly", "annual", "one_off", "weekly", "quarterly"]);
-export type IncomeFrequency = z.infer<typeof IncomeFrequencyEnum>;
+/**
+ * How often an item's amount recurs. Income items carry it as `frequency`;
+ * committed and discretionary items as `spendType`. Once a year is `yearly`.
+ */
+export const FrequencyEnum = z.enum(["monthly", "yearly", "one_off", "weekly", "quarterly"]);
+export type Frequency = z.infer<typeof FrequencyEnum>;
 
 export const IncomeTypeEnum = z.enum([
   "salary",
@@ -21,11 +25,6 @@ export const IncomeTypeEnum = z.enum([
   "other",
 ]);
 export type IncomeType = z.infer<typeof IncomeTypeEnum>;
-
-// ─── New enums ───────────────────────────────────────────────────────────────
-
-export const SpendTypeEnum = z.enum(["monthly", "yearly", "one_off", "weekly", "quarterly"]);
-export type SpendType = z.infer<typeof SpendTypeEnum>;
 
 export const WaterfallTierEnum = z.enum(["income", "committed", "discretionary"]);
 export type WaterfallTier = z.infer<typeof WaterfallTierEnum>;
@@ -56,7 +55,7 @@ const committedItemFields = z.object({
   name: nameSchema,
   amount: positiveMoneySchema,
   subcategoryId: idSchema,
-  spendType: SpendTypeEnum.default("monthly"),
+  spendType: FrequencyEnum.default("monthly"),
   notes: notesSchema.nullable().optional(),
   memberId: idSchema.nullable().optional(),
   dueDate: boundedDate,
@@ -81,7 +80,7 @@ const discretionaryItemFields = z.object({
   name: nameSchema,
   amount: positiveMoneySchema,
   subcategoryId: idSchema,
-  spendType: SpendTypeEnum.default("monthly"),
+  spendType: FrequencyEnum.default("monthly"),
   notes: notesSchema.nullable().optional(),
   memberId: idSchema.nullable().optional(),
   dueDate: boundedDate.nullable().optional(),
@@ -106,7 +105,7 @@ export type UpdateDiscretionaryItemInput = z.infer<typeof updateDiscretionaryIte
 const incomeSourceFields = z.object({
   name: nameSchema,
   amount: positiveMoneySchema,
-  frequency: IncomeFrequencyEnum,
+  frequency: FrequencyEnum,
   incomeType: IncomeTypeEnum.default("other"),
   dueDate: boundedDate,
   memberId: idSchema.nullable().optional(),

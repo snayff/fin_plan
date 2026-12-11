@@ -465,13 +465,13 @@ describe("cashflowService.getProjection", () => {
     expect(result.latestKnownBalance).toBe(3000);
   });
 
-  it("ignores annual bills whose first occurrence is in a future year", async () => {
-    // Annual bill scheduled to start in 2030 must not emit phantom 2026/2027/2028/2029 occurrences.
+  it("ignores yearly bills whose first occurrence is in a future year", async () => {
+    // Yearly bill scheduled to start in 2030 must not emit phantom 2026/2027/2028/2029 occurrences.
     prismaMock.incomeSource.findMany.mockResolvedValue([
       {
         id: "i1",
         name: "Future Bonus",
-        frequency: "annual",
+        frequency: "yearly",
         dueDate: new Date("2030-02-15"),
         householdId: "hh-1",
       },

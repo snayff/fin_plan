@@ -10,7 +10,11 @@ const TEST_CTX = { householdId: "household-1", actorId: "u1", actorName: "Tester
 
 const ISO = "2026-01-01T00:00:00.000Z";
 
-/** A fully-populated export envelope exercising every restore section. */
+/**
+ * A fully-populated export envelope exercising every restore section. It is a
+ * version 2 file, with the sections older exports carry (waterfallHistory,
+ * purchaseItems, purchaseBudget), which import ignores.
+ */
 function fullExport() {
   return {
     schemaVersion: 2 as const,
@@ -257,6 +261,47 @@ describe("importService.importHousehold — full create_new restore", () => {
     await expect(
       importService.importHousehold("ignored", "u1", envelope, "create_new", TEST_CTX)
     ).resolves.toEqual({ householdId: "hh-new" });
+  });
+
+  it("imports a version 2 file, writing its 'annual' income frequency as 'yearly'", async () => {
+    wireCreateMocks();
+    const envelope = fullExport();
+    const v2 = {
+      ...envelope,
+      incomeSources: envelope.incomeSources.map((s) => ({ ...s, frequency: "annual" })),
+    };
+    await importService.importHousehold("ignored", "u1", v2, "create_new", TEST_CTX);
+    expect(batch(prismaMock.incomeSource.createMany)).toEqual([
+      expect.objectContaining({ name: "Day job", frequency: "yearly" }),
+    ]);
+  });
+
+  it("imports a version 3 file as it is", async () => {
+    wireCreateMocks();
+    const envelope = fullExport();
+    const v3 = {
+      ...envelope,
+      schemaVersion: 3,
+      incomeSources: envelope.incomeSources.map((s) => ({ ...s, frequency: "yearly" })),
+    };
+    await importService.importHousehold("ignored", "u1", v3, "create_new", TEST_CTX);
+    expect(batch(prismaMock.incomeSource.createMany)).toEqual([
+      expect.objectContaining({ name: "Day job", frequency: "yearly" }),
+    ]);
+  });
+
+  it("rejects 'annual' in a version 3 file", async () => {
+    wireCreateMocks();
+    const envelope = fullExport();
+    const v3 = {
+      ...envelope,
+      schemaVersion: 3,
+      incomeSources: envelope.incomeSources.map((s) => ({ ...s, frequency: "annual" })),
+    };
+    await expect(
+      importService.importHousehold("ignored", "u1", v3, "create_new", TEST_CTX)
+    ).rejects.toThrow(/incomeSources\.0\.frequency/);
+    expect(prismaMock.incomeSource.createMany).not.toHaveBeenCalled();
   });
 
   it("throws when a gift allocation references an unknown person", async () => {

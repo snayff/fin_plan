@@ -1,4 +1,5 @@
-import { formatTwoLineAmount, SPEND_TYPE_LABELS, type SpendType } from "./formatAmount";
+import { FREQUENCY_LABELS, type Frequency } from "@finplan/shared";
+import { formatTwoLineAmount } from "./formatAmount";
 import type { TierConfig } from "@/config/tiers";
 import type { ItemLifecycleState } from "@finplan/shared";
 import { isStale } from "@/utils/dates";
@@ -15,7 +16,7 @@ interface WaterfallItem {
   id: string;
   name: string;
   amount: number;
-  spendType: SpendType;
+  spendType: Frequency;
   subcategoryId: string;
   subcategoryName: string;
   notes: string | null;
@@ -110,7 +111,7 @@ export default function ItemRow({
             )}
           </span>
           <span className="text-2xs text-text-tertiary">
-            {SPEND_TYPE_LABELS[item.spendType]} · {item.subcategoryName} · {memberLabel}
+            {FREQUENCY_LABELS[item.spendType]} · {item.subcategoryName} · {memberLabel}
           </span>
         </span>
 

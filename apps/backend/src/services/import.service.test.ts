@@ -13,7 +13,7 @@ import { AuthorizationError, NotFoundError, ValidationError } from "../utils/err
 beforeEach(() => resetPrismaMocks());
 
 const minimalExport = {
-  schemaVersion: 2,
+  schemaVersion: 3,
   exportedAt: "2026-01-01T00:00:00.000Z",
   household: { name: "Imported Household" },
   settings: {},
@@ -48,8 +48,18 @@ describe("importService.validateImportData", () => {
     expect(result.errors).toBeDefined();
   });
 
+  it("accepts a minimal version 2 export", () => {
+    const result = importService.validateImportData({ ...minimalExport, schemaVersion: 2 });
+    expect(result.valid).toBe(true);
+  });
+
+  it("rejects a version 1 export", () => {
+    const result = importService.validateImportData({ ...minimalExport, schemaVersion: 1 });
+    expect(result.valid).toBe(false);
+  });
+
   it("rejects unsupported future schema version", () => {
-    const result = importService.validateImportData({ ...minimalExport, schemaVersion: 3 });
+    const result = importService.validateImportData({ ...minimalExport, schemaVersion: 4 });
     expect(result.valid).toBe(false);
     expect(result.errors?.join(" ")).toMatch(/schema version/i);
   });
@@ -67,7 +77,7 @@ describe("importService.importHousehold", () => {
       importService.importHousehold(
         "h1",
         "u1",
-        { ...minimalExport, schemaVersion: 3 },
+        { ...minimalExport, schemaVersion: 4 },
         "create_new",
         TEST_CTX
       )

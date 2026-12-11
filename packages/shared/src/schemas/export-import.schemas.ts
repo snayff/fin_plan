@@ -1,9 +1,8 @@
 import { z } from "zod";
 import {
-  IncomeFrequencyEnum,
   IncomeTypeEnum,
   PeriodItemTypeEnum,
-  SpendTypeEnum,
+  FrequencyEnum,
   WaterfallTierEnum,
 } from "./waterfall.schemas";
 import { HouseholdRoleEnum } from "./household.schemas";
@@ -11,7 +10,12 @@ import { accountTypeSchema, assetTypeSchema } from "./assets.schemas";
 import { GiftAllocationStatusEnum, GiftDateTypeEnum, GiftPlannerModeEnum } from "./gifts.schemas";
 import { MONEY_MAX, boundedDate } from "./common.schemas";
 
-const CURRENT_SCHEMA_VERSION = 2;
+// Version history (bump when an export written now would not parse as before):
+//   2 — gifts section in its matrix form.
+//   3 — one frequency vocabulary: income `frequency` says "yearly", as committed
+//       and discretionary `spendType` always did (version 2 said "annual").
+// Older files still import: `householdImportSchema` upgrades them first.
+const CURRENT_SCHEMA_VERSION = 3;
 
 // Import files are user input. Bounds are deliberately more generous than the
 // live create/update schemas so older exports remain importable, but still
@@ -41,7 +45,7 @@ const exportSubcategorySchema = z.object({
 const exportIncomeSourceSchema = z.object({
   subcategoryName: importName,
   name: importName,
-  frequency: IncomeFrequencyEnum,
+  frequency: FrequencyEnum,
   incomeType: IncomeTypeEnum,
   dueDate: boundedDate,
   ownerName: importName.nullable().optional(),
@@ -61,7 +65,7 @@ const exportIncomeSourceSchema = z.object({
 const exportCommittedItemSchema = z.object({
   subcategoryName: importName,
   name: importName,
-  spendType: SpendTypeEnum,
+  spendType: FrequencyEnum,
   notes: importNotes.nullable().optional(),
   ownerName: importName.nullable().optional(),
   dueDate: boundedDate,
@@ -80,7 +84,7 @@ const exportCommittedItemSchema = z.object({
 const exportDiscretionaryItemSchema = z.object({
   subcategoryName: importName,
   name: importName,
-  spendType: SpendTypeEnum,
+  spendType: FrequencyEnum,
   notes: importNotes.nullable().optional(),
   ownerName: importName.nullable().optional(),
   dueDate: boundedDate.nullable(),
@@ -227,6 +231,38 @@ export const householdExportSchema = z.object({
   plannerYearBudgets: z.array(exportPlannerYearBudgetSchema),
   gifts: exportGiftsSectionSchema,
 });
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * Brings a version 2 export up to version 3 by renaming each income source's
+ * "annual" frequency to "yearly". Any other input is returned unchanged for
+ * the schema to judge, so a file that is not a version 2 envelope fails or
+ * passes exactly as it would without this step.
+ */
+function upgradeFromVersion2(data: unknown): unknown {
+  if (!isRecord(data) || data.schemaVersion !== 2) return data;
+  const { incomeSources } = data;
+  return {
+    ...data,
+    schemaVersion: 3,
+    incomeSources: Array.isArray(incomeSources)
+      ? incomeSources.map((source) =>
+          isRecord(source) && source.frequency === "annual"
+            ? { ...source, frequency: "yearly" }
+            : source
+        )
+      : incomeSources,
+  };
+}
+
+/**
+ * What an import accepts: a current export, or one from an older version that
+ * is still supported (version 2), upgraded to the current shape before it is
+ * validated. New exports are written, and checked, with `householdExportSchema`.
+ */
+export const householdImportSchema = z.preprocess(upgradeFromVersion2, householdExportSchema);
 
 export const importOptionsSchema = z.object({
   mode: z.enum(["overwrite", "create_new"]),

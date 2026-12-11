@@ -1,4 +1,4 @@
-import type { IncomeFrequency, SpendType } from "../schemas/waterfall.schemas";
+import type { Frequency } from "../schemas/waterfall.schemas";
 import { toMonthlyAmount } from "./frequency";
 import { toGBP } from "./toGBP";
 
@@ -15,14 +15,14 @@ import { toGBP } from "./toGBP";
  */
 export function sumMonthly<T extends { amount: number }>(
   items: readonly T[],
-  freqOf: (item: T) => SpendType | IncomeFrequency
+  freqOf: (item: T) => Frequency
 ): number {
   return toGBP(rawMonthly(items, freqOf));
 }
 
 function rawMonthly<T extends { amount: number }>(
   items: readonly T[],
-  freqOf: (item: T) => SpendType | IncomeFrequency
+  freqOf: (item: T) => Frequency
 ): number {
   return items.reduce((sum, item) => sum + toMonthlyAmount(item.amount, freqOf(item)), 0);
 }
@@ -71,7 +71,7 @@ export function allocatePence(values: readonly number[], total?: number): number
  */
 export function splitMonthly<T extends { amount: number }>(
   groups: readonly (readonly T[])[],
-  freqOf: (item: T) => SpendType | IncomeFrequency,
+  freqOf: (item: T) => Frequency,
   /** The total to split, when it was rounded as a part of a bigger total. */
   total?: number
 ): { total: number; parts: number[] } {

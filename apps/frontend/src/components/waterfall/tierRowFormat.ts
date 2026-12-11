@@ -1,14 +1,6 @@
 import type { WaterfallTier } from "@finplan/shared";
 import type { TierItemRow } from "@/hooks/useWaterfall";
 
-export const CADENCE_LABELS: Record<TierItemRow["spendType"], string> = {
-  weekly: "Weekly",
-  monthly: "Monthly",
-  quarterly: "Quarterly",
-  yearly: "Yearly",
-  one_off: "One-off",
-};
-
 function ordinal(n: number): string {
   const rem100 = n % 100;
   if (rem100 >= 11 && rem100 <= 13) return `${n}th`;

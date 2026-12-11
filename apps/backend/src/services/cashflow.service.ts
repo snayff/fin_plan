@@ -27,8 +27,7 @@ import type {
   CashflowShortfall,
   CashflowShortfallQuery,
   ShortfallItem,
-  IncomeFrequency,
-  SpendType,
+  Frequency,
 } from "@finplan/shared";
 
 const LINKABLE_TYPES = ["Current", "Savings"] as const;
@@ -158,13 +157,11 @@ function buildEvents(
 ): ProjectionEvent[] {
   const events: ProjectionEvent[] = [];
 
-  type FrequencyKey = IncomeFrequency | SpendType;
-
   function expandRecurring(
     item: IncomeSource | CommittedItem,
     itemType: "income_source" | "committed_item",
     sign: 1 | -1,
-    frequencyKey: FrequencyKey
+    frequencyKey: Frequency
   ) {
     const periods = periodsByKey.get(`${itemType}:${item.id}`) ?? [];
     // A period can move the payment date as well as the amount. With no such
@@ -189,7 +186,7 @@ function buildEvents(
     item: IncomeSource | CommittedItem,
     itemType: "income_source" | "committed_item",
     sign: 1 | -1,
-    frequencyKey: FrequencyKey,
+    frequencyKey: Frequency,
     periods: ItemAmountPeriod[],
     due: Date,
     from: Date,
@@ -238,11 +235,11 @@ function buildEvents(
           });
         cursor.setUTCDate(cursor.getUTCDate() + 7);
       }
-    } else if (frequencyKey === "annual" || frequencyKey === "yearly") {
+    } else if (frequencyKey === "yearly") {
       const month = due.getUTCMonth();
       const day = due.getUTCDate();
       // Anchor at the later of (visible window start year, item's first occurrence year)
-      // so a future-dated annual bill never emits phantom past occurrences.
+      // so a future-dated yearly bill never emits phantom past occurrences.
       let year = Math.max(from.getUTCFullYear(), due.getUTCFullYear());
       while (true) {
         // Clamp Feb 29 anchors to Feb 28 in non-leap years (never roll to Mar 1).

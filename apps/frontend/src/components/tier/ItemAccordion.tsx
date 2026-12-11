@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { type SpendType } from "./formatAmount";
+import type { Frequency } from "@finplan/shared";
 import { isStale, monthsElapsed, formatMonthYear } from "@/utils/dates";
 import ValueSparkline from "./ValueSparkline";
 import type { TierConfig } from "@/config/tiers";
@@ -15,7 +15,7 @@ interface Item {
   id: string;
   name: string;
   amount: number;
-  spendType: SpendType;
+  spendType: Frequency;
   subcategoryId: string;
   subcategoryName: string;
   notes: string | null;

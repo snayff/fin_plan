@@ -8,7 +8,7 @@ import { auditEventTx, type ActorCtx } from "./audit.service.js";
 import { AuditAction } from "@finplan/shared";
 import {
   CURRENT_EXPORT_SCHEMA_VERSION,
-  householdExportSchema,
+  householdImportSchema,
   type HouseholdExport,
   type ImportOptions,
   type ImportResult,
@@ -88,6 +88,8 @@ export const importService = {
   /**
    * Synchronous validation — runs the Zod schema and also verifies the
    * schema version is not greater than the current supported version.
+   * Files from an older supported version are upgraded before validation
+   * (see `householdImportSchema`).
    * Does not touch the database.
    */
   validateImportData(data: unknown): { valid: boolean; errors?: string[] } {
@@ -122,7 +124,7 @@ export const importService = {
       }
     }
 
-    const parsed = householdExportSchema.safeParse(data);
+    const parsed = householdImportSchema.safeParse(data);
     if (!parsed.success) {
       return {
         valid: false,
@@ -154,7 +156,7 @@ export const importService = {
         `Invalid import data: ${validation.errors?.join("; ") ?? "unknown error"}`
       );
     }
-    const data = householdExportSchema.parse(rawData);
+    const data = householdImportSchema.parse(rawData);
 
     // For overwrite mode, caller must be owner of the target household.
     // For create_new mode, caller is free to create a fresh household.

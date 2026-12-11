@@ -198,21 +198,15 @@ model HouseholdSettings {
 
 // ─── Waterfall ────────────────────────────────────────────────────────────────
 
-enum IncomeFrequency {
-  monthly
-  annual
-  one_off
-  weekly
-  quarterly
-}
-
 enum WaterfallTier {
   income
   committed
   discretionary
 }
 
-enum SpendType {
+// How often an item's amount recurs. Shared by income (`frequency`) and by
+// committed and discretionary items (`spendType`).
+enum Frequency {
   monthly
   yearly
   one_off
@@ -250,22 +244,22 @@ model Subcategory {
 }
 
 model IncomeSource {
-  id             String          @id @default(cuid())
+  id             String      @id @default(cuid())
   householdId    String
   subcategoryId  String
   name           String
-  frequency      IncomeFrequency
-  incomeType     IncomeType      @default(other)
-  dueDate        DateTime        @db.Date
+  frequency      Frequency
+  incomeType     IncomeType  @default(other)
+  dueDate        DateTime    @db.Date
   memberId       String?
-  sortOrder      Int             @default(0)
-  lastReviewedAt DateTime        @default(now())
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
+  sortOrder      Int         @default(0)
+  lastReviewedAt DateTime    @default(now())
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
   notes          String?
-  subcategory    Subcategory     @relation(fields: [subcategoryId], references: [id])
-  member         Member?         @relation(fields: [memberId], references: [id], onDelete: SetNull)
-  household      Household       @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  subcategory    Subcategory @relation(fields: [subcategoryId], references: [id])
+  member         Member?     @relation(fields: [memberId], references: [id], onDelete: SetNull)
+  household      Household   @relation(fields: [householdId], references: [id], onDelete: Cascade)
 
   @@index([householdId])
   @@index([memberId])
@@ -277,7 +271,7 @@ model CommittedItem {
   householdId    String
   subcategoryId  String
   name           String
-  spendType      SpendType   @default(monthly)
+  spendType      Frequency   @default(monthly)
   notes          String?
   memberId       String?
   dueDate        DateTime    @db.Date
@@ -299,7 +293,7 @@ model DiscretionaryItem {
   householdId     String
   subcategoryId   String
   name            String
-  spendType       SpendType   @default(monthly)
+  spendType       Frequency   @default(monthly)
   notes           String?
   memberId        String?
   dueDate         DateTime?   @db.Date

@@ -44,7 +44,7 @@ describe("exportService.exportHousehold", () => {
 
     const result = await exportService.buildExport("household-1", "user-1");
 
-    expect(result.schemaVersion).toBe(2);
+    expect(result.schemaVersion).toBe(3);
     expect(result.household.name).toBe("Test Household");
     expect(result.members).toEqual([]);
     expect(result.subcategories).toEqual([]);

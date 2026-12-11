@@ -278,7 +278,7 @@ export const complexHousehold = {
       subcategoryId: "sub-salary-complex",
       name: "Dave Dividends",
       amount: 6000,
-      frequency: "annual" as const,
+      frequency: "yearly" as const,
       incomeType: "dividends" as const,
       dueDate: new Date("2026-04-01"),
       memberId: "user-dave",
