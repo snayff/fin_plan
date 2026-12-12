@@ -1,5 +1,10 @@
 import { apiClient } from "@/lib/api";
-import type { AuditLogQuery, AuditLogResponse } from "@finplan/shared";
+import type {
+  AuditLogQuery,
+  AuditLogResponse,
+  AssignableRole,
+  MemberResponse,
+} from "@finplan/shared";
 
 export async function fetchAuditLog(
   params: Omit<AuditLogQuery, "limit"> & { cursor?: string; limit?: number }
@@ -18,11 +23,13 @@ export async function fetchAuditLog(
 
 export async function updateMemberRole(
   targetUserId: string,
-  role: "member" | "admin",
+  role: AssignableRole,
   householdId: string
-): Promise<{ success: boolean }> {
-  return apiClient.patch<{ success: boolean }>(
+): Promise<MemberResponse> {
+  return apiClient.patch<MemberResponse>(
     `/api/households/${householdId}/members/${targetUserId}/role`,
-    { role }
+    {
+      role,
+    }
   );
 }

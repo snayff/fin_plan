@@ -2,8 +2,6 @@ import { useState } from "react";
 import { useConfigEvents, useCreateGiftEvent, useDeleteGiftEvent } from "@/hooks/useGifts";
 import GhostAddButton from "@/components/tier/GhostAddButton";
 import { useFocusParam } from "@/features/search/useFocusParam";
-import { SkeletonLoader } from "@/components/common/SkeletonLoader";
-import { PanelError } from "@/components/common/PanelError";
 import {
   Select,
   SelectContent,
@@ -14,6 +12,7 @@ import {
 import { GlossaryTermMarker } from "@/components/help/GlossaryTermMarker";
 import type { GiftDateType, CreateGiftEventInput } from "@finplan/shared";
 import { MONTHS, daysForMonth } from "./giftDates";
+import { PanelState } from "@/components/common/PanelState";
 
 type Props = {
   readOnly: boolean;
@@ -69,11 +68,15 @@ export function ConfigEventsPanel({ readOnly, initialAdding = false }: Props) {
     setShowForm(false);
   };
 
-  if (isError)
+  if (!data) {
     return (
-      <PanelError variant="detail" onRetry={() => void refetch()} message="Couldn't load events." />
+      <PanelState
+        query={{ data, isLoading, isError, refetch }}
+        variant="detail"
+        errorMessage="Couldn't load events."
+      />
     );
-  if (isLoading || !data) return <SkeletonLoader variant="right-panel" />;
+  }
   const locked = (data as ConfigEvent[]).filter((e) => e.isLocked);
   const custom = (data as ConfigEvent[]).filter((e) => !e.isLocked);
 
@@ -89,7 +92,7 @@ export function ConfigEventsPanel({ readOnly, initialAdding = false }: Props) {
       <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/5">
         <div className="flex items-center gap-3">
           <h2 className="font-heading text-base font-bold text-foreground">Events</h2>
-          <span className="text-xs text-foreground/40">
+          <span className="text-xs text-text-tertiary">
             {data.length} {data.length === 1 ? "event" : "events"}
           </span>
         </div>
@@ -114,7 +117,7 @@ export function ConfigEventsPanel({ readOnly, initialAdding = false }: Props) {
                   </span>
                   {e.name}
                 </span>
-                <span className="text-[11px] text-text-muted">
+                <span className="text-2xs text-text-muted">
                   {e.dateType === "shared" ? (
                     <GlossaryTermMarker entryId="gifts-shared-date">{`${e.dateMonth}/${e.dateDay}`}</GlossaryTermMarker>
                   ) : (
@@ -142,7 +145,7 @@ export function ConfigEventsPanel({ readOnly, initialAdding = false }: Props) {
                   <button
                     type="button"
                     onClick={() => remove.mutate(e.id)}
-                    className="text-xs text-text-muted hover:text-red-400 transition-colors"
+                    className="text-xs text-text-muted hover:text-destructive transition-colors"
                   >
                     Delete
                   </button>
@@ -159,7 +162,7 @@ export function ConfigEventsPanel({ readOnly, initialAdding = false }: Props) {
           )}
 
           {!readOnly && showForm && (
-            <div className="mt-3 border-t border-foreground/5 bg-foreground/[0.02] py-3 pr-4 flex flex-col gap-3 border-l-2 border-tier-discretionary pl-[30px]">
+            <div className="mt-3 border-t border-foreground/5 bg-foreground/[0.02] py-3 pr-4 flex flex-col gap-3 border-l-2 border-tier-discretionary pl-indent">
               <div className="grid grid-cols-2 gap-3">
                 {/* Event name */}
                 <div className="col-span-2 flex flex-col gap-1">

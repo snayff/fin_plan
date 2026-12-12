@@ -69,8 +69,10 @@ describe("SettingsLeftPanel", () => {
     const active = screen.getByRole("button", { name: "Display" });
     expect(active.getAttribute("aria-current")).toBe("true");
     expect(active.className).toContain("text-page-accent");
-    expect(active.className).toContain("border-l-2");
-    expect(active.className).toContain("border-page-accent");
+    // The accent indicator is the shared LeftNavButton's inner bar.
+    const indicator = active.querySelector(".border-l-2");
+    expect(indicator?.className).toContain("border-page-accent");
+    expect(indicator?.className).toContain("bg-page-accent/14");
   });
 
   it("calls onNavClick with the clicked id", () => {

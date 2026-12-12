@@ -1,14 +1,16 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach } from "bun:test";
+import { createQueryClient } from "@/lib/queryClient";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { http, HttpResponse } from "msw";
+import { QueryClientProvider } from "@tanstack/react-query";
+import type { SearchResult } from "@finplan/shared";
 import { server } from "@/test/msw/server";
+import { mockError, mockRoute } from "@/test/msw/contract";
 import { SearchPalette } from "../SearchPalette";
 
 function renderPalette(open = true, onOpenChange = () => {}) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const qc = createQueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={["/overview"]}>
@@ -24,7 +26,7 @@ function LocationProbe() {
 }
 
 function renderRoutedPalette() {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const qc = createQueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={["/overview"]}>
@@ -37,7 +39,7 @@ function renderRoutedPalette() {
   );
 }
 
-const result = (over: Record<string, string>) => ({
+const result = (over: Partial<SearchResult>): SearchResult => ({
   id: "x1",
   name: "Holiday fund",
   subtitle: "Discretionary · Item",
@@ -49,11 +51,7 @@ const result = (over: Record<string, string>) => ({
 
 describe("SearchPalette — destination scoping", () => {
   it("selects the result's subcategory alongside the focus param", async () => {
-    server.use(
-      http.get("http://localhost:3001/api/search", () =>
-        HttpResponse.json({ results: [result({ subcategoryId: "sub-hols" })] })
-      )
-    );
+    server.use(mockRoute("GET /api/search", { results: [result({ subcategoryId: "sub-hols" })] }));
     const user = userEvent.setup();
     renderRoutedPalette();
     await user.type(screen.getByRole("combobox"), "holiday");
@@ -66,13 +64,11 @@ describe("SearchPalette — destination scoping", () => {
 
   it("selects the asset/account type alongside the focus param", async () => {
     server.use(
-      http.get("http://localhost:3001/api/search", () =>
-        HttpResponse.json({
-          results: [
-            result({ kind: "account", route: "/assets", name: "Rainy day pot", type: "Savings" }),
-          ],
-        })
-      )
+      mockRoute("GET /api/search", {
+        results: [
+          result({ kind: "account", route: "/assets", name: "Rainy day pot", type: "Savings" }),
+        ],
+      })
     );
     const user = userEvent.setup();
     renderRoutedPalette();
@@ -86,11 +82,7 @@ describe("SearchPalette — destination scoping", () => {
 
   it("re-opens a recent data result with the same scoping params", async () => {
     localStorage.clear();
-    server.use(
-      http.get("http://localhost:3001/api/search", () =>
-        HttpResponse.json({ results: [result({ subcategoryId: "sub-hols" })] })
-      )
-    );
+    server.use(mockRoute("GET /api/search", { results: [result({ subcategoryId: "sub-hols" })] }));
     const user = userEvent.setup();
     const first = renderRoutedPalette();
     await user.type(screen.getByRole("combobox"), "holiday");
@@ -107,18 +99,14 @@ describe("SearchPalette — destination scoping", () => {
 
 describe("SearchPalette", () => {
   it("renders the input when open", () => {
-    server.use(
-      http.get("http://localhost:3001/api/search", () => HttpResponse.json({ results: [] }))
-    );
+    server.use(mockRoute("GET /api/search", { results: [] }));
     renderPalette(true);
     // cmdk renders Command.Input as role="combobox"
     expect(screen.getByRole("combobox")).toBeInTheDocument();
   });
 
   it("shows 'No results' when a non-empty query yields nothing", async () => {
-    server.use(
-      http.get("http://localhost:3001/api/search", () => HttpResponse.json({ results: [] }))
-    );
+    server.use(mockRoute("GET /api/search", { results: [] }));
     const user = userEvent.setup();
     renderPalette(true);
     await user.type(screen.getByRole("combobox"), "zzz-no-match");
@@ -128,11 +116,7 @@ describe("SearchPalette", () => {
 
 describe("SearchPalette — error and loading states", () => {
   it("shows an error row (not 'No results') when search fails, keeping other matches", async () => {
-    server.use(
-      http.get("http://localhost:3001/api/search", () =>
-        HttpResponse.json({ error: { message: "boom" } }, { status: 500 })
-      )
-    );
+    server.use(mockError("GET /api/search", 500, "boom"));
     const user = userEvent.setup();
     renderPalette(true);
     // "income" also matches the "Go to Income" action, which must still show.
@@ -143,30 +127,27 @@ describe("SearchPalette — error and loading states", () => {
   });
 
   it("retries from the error row", async () => {
-    let calls = 0;
-    server.use(
-      http.get("http://localhost:3001/api/search", () => {
-        calls += 1;
-        return calls === 1
-          ? HttpResponse.json({ error: { message: "boom" } }, { status: 500 })
-          : HttpResponse.json({
-              results: [
-                {
-                  kind: "income_source",
-                  id: "i1",
-                  name: "Salary",
-                  subtitle: "Income · Source",
-                  route: "/income",
-                  focusId: "i1",
-                },
-              ],
-            });
-      })
-    );
+    server.use(mockError("GET /api/search", 500, "boom"));
     const user = userEvent.setup();
     renderPalette(true);
     await user.type(screen.getByRole("combobox"), "salary");
-    await user.click(await screen.findByText(/search unavailable/i));
+    const errorRow = await screen.findByText(/search unavailable/i);
+    // The search recovers; the retry must fetch again rather than reuse the error.
+    server.use(
+      mockRoute("GET /api/search", {
+        results: [
+          {
+            kind: "income_source",
+            id: "i1",
+            name: "Salary",
+            subtitle: "Income · Source",
+            route: "/income",
+            focusId: "i1",
+          },
+        ],
+      })
+    );
+    await user.click(errorRow);
     expect(await screen.findByText("Salary")).toBeInTheDocument();
     expect(screen.queryByText(/search unavailable/i)).toBeNull();
   });
@@ -175,9 +156,9 @@ describe("SearchPalette — error and loading states", () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
     server.use(
-      http.get("http://localhost:3001/api/search", async () => {
+      mockRoute("GET /api/search", async () => {
         await gate;
-        return HttpResponse.json({ results: [] });
+        return { results: [] };
       })
     );
     const user = userEvent.setup();
@@ -190,9 +171,7 @@ describe("SearchPalette — error and loading states", () => {
   });
 
   it("announces status text to screen readers", async () => {
-    server.use(
-      http.get("http://localhost:3001/api/search", () => HttpResponse.json({ results: [] }))
-    );
+    server.use(mockRoute("GET /api/search", { results: [] }));
     const user = userEvent.setup();
     renderPalette(true);
     await user.type(screen.getByRole("combobox"), "zzz-no-match");
@@ -256,11 +235,7 @@ describe("SearchPalette — desktop-only badges on mobile", () => {
 
   it("badges gift results and gift actions, but not mobile-ready results", async () => {
     setViewport(true);
-    server.use(
-      http.get("http://localhost:3001/api/search", () =>
-        HttpResponse.json({ results: giftResults })
-      )
-    );
+    server.use(mockRoute("GET /api/search", { results: giftResults }));
     const user = userEvent.setup();
     renderPalette(true);
     await user.type(screen.getByRole("combobox"), "gift");
@@ -279,11 +254,7 @@ describe("SearchPalette — desktop-only badges on mobile", () => {
 
   it("does not badge gift destinations on desktop", async () => {
     setViewport(false);
-    server.use(
-      http.get("http://localhost:3001/api/search", () =>
-        HttpResponse.json({ results: giftResults })
-      )
-    );
+    server.use(mockRoute("GET /api/search", { results: giftResults }));
     const user = userEvent.setup();
     renderPalette(true);
     await user.type(screen.getByRole("combobox"), "gift");

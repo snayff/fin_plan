@@ -1,3 +1,4 @@
+import { SUBCATEGORY_NAME_MAX } from "@finplan/shared";
 import { useState } from "react";
 
 interface Props {
@@ -51,7 +52,7 @@ export function AddSubcategoryButton({ onCreate }: Props) {
           type="text"
           aria-label="New subcategory name"
           placeholder="New subcategory name"
-          maxLength={24}
+          maxLength={SUBCATEGORY_NAME_MAX}
           value={value}
           disabled={saving}
           onChange={(e) => {
@@ -72,7 +73,7 @@ export function AddSubcategoryButton({ onCreate }: Props) {
           Cancel
         </button>
       </div>
-      {error && <p className="text-[11px] text-attention">{error}</p>}
+      {error && <p className="text-2xs text-attention">{error}</p>}
     </div>
   );
 }

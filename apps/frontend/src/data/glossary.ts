@@ -20,8 +20,8 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
       "An annual amount spread evenly across 12 months. finplan uses this so your monthly waterfall reflects a fair share of bills or income that don't land every month. Quarterly amounts are divided by 3; weekly amounts are multiplied by 52 ÷ 12 (≈ 4.33).",
     tag: "financial",
     relatedConceptIds: ["amortisation"],
-    relatedTermIds: ["annual-income", "yearly-bill"],
-    appearsIn: ["Committed Spend waterfall", "Annual Income entries", "Cashflow calendar"],
+    relatedTermIds: ["yearly-income", "yearly-bill"],
+    appearsIn: ["Committed Spend waterfall", "Yearly Income entries", "Cashflow calendar"],
   },
   {
     id: "gifts-annual-budget",
@@ -32,16 +32,6 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
     relatedConceptIds: ["waterfall"],
     relatedTermIds: ["discretionary-spend", "surplus"],
     appearsIn: ["Gift planner left aside", "Budget summary"],
-  },
-  {
-    id: "annual-income",
-    term: "Annual Income",
-    definition:
-      "Income that recurs once a year — for example, an annual bonus. Shown in the waterfall divided by 12 so it contributes a fair monthly share to your plan.",
-    tag: "financial",
-    relatedConceptIds: ["waterfall"],
-    relatedTermIds: ["amortised", "net-income"],
-    appearsIn: ["Income page", "Overview waterfall"],
   },
   {
     id: "cashflow",
@@ -210,18 +200,18 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
       "Your take-home pay after tax, National Insurance, and any other deductions — what actually arrives in your account. finplan works with net figures only.",
     tag: "financial",
     relatedConceptIds: ["waterfall"],
-    relatedTermIds: ["annual-income", "one-off-income"],
+    relatedTermIds: ["yearly-income", "one-off-income"],
     appearsIn: ["Income page", "Overview waterfall"],
   },
   {
     id: "net-worth",
     term: "Net Worth",
     definition:
-      "The total value of everything you own (your assets) minus everything you owe (your liabilities). finplan calculates this from the assets recorded on the Wealth page, and excludes pensions — they're illiquid, retirement-restricted wealth shown separately in the Forecast.",
+      "The combined value of what you've recorded in finplan: the latest balances of your assets and accounts, added together. Pensions are left out — they're illiquid, retirement-restricted wealth shown separately in the Forecast. finplan doesn't track debts, so nothing is taken off for what you owe.",
     tag: "financial",
     relatedConceptIds: [],
     relatedTermIds: ["equity-value", "liquidity"],
-    appearsIn: ["Wealth page"],
+    appearsIn: ["Overview net worth card", "Assets page total", "Forecast net worth chart"],
   },
   {
     id: "one-off-income",
@@ -230,7 +220,7 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
       "A single, non-recurring payment — for example, a bonus, an inheritance, or the proceeds from selling an asset. Not included in your monthly waterfall total; shown separately with its expected month.",
     tag: "financial",
     relatedConceptIds: ["waterfall"],
-    relatedTermIds: ["net-income", "annual-income"],
+    relatedTermIds: ["net-income", "yearly-income"],
     appearsIn: ["Income page", "Overview waterfall"],
   },
   {
@@ -287,11 +277,11 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
     id: "review",
     term: "Review",
     definition:
-      "A periodic prompt that walks you through confirming whether each item's recorded value is still correct. Completing a Review refreshes an item's staleness and optionally saves a snapshot of your waterfall at that point in time.",
+      "Confirming that an item's recorded value is still correct, with the Still correct button in its detail view. Reviewing an item refreshes its staleness.",
     tag: "finplan",
     relatedConceptIds: [],
-    relatedTermIds: ["staleness", "snapshot"],
-    appearsIn: ["Review Wizard", "Item rows"],
+    relatedTermIds: ["staleness"],
+    appearsIn: ["Item rows", "Right panel detail view"],
   },
   {
     id: "savings-waterfall-link",
@@ -317,21 +307,11 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
     id: "snapshot",
     term: "Snapshot",
     definition:
-      "A saved, read-only record of your waterfall at a specific point in time. Snapshots let you compare how your plan has changed over months or years.",
+      "A saved record of your waterfall's totals at a point in time. finplan saves one automatically at the start of each year, and the Overview trend lines are drawn from them.",
     tag: "finplan",
     relatedConceptIds: ["waterfall"],
     relatedTermIds: ["period"],
-    appearsIn: ["Overview timeline", "Snapshot banner"],
-  },
-  {
-    id: "snapshot-dot",
-    term: "Snapshot Dot (timeline navigator)",
-    definition:
-      "[snapshot name] — [date]. Click to view your waterfall as it was on this date (read-only).",
-    tag: "finplan",
-    relatedConceptIds: ["waterfall"],
-    relatedTermIds: ["snapshot"],
-    appearsIn: ["Timeline navigator above the Overview waterfall"],
+    appearsIn: ["Overview trend lines"],
   },
   {
     id: "gifts-spent",
@@ -350,7 +330,7 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
     tag: "finplan",
     relatedConceptIds: [],
     relatedTermIds: ["period"],
-    appearsIn: ["Item rows", "Review Wizard", "Right panel detail view"],
+    appearsIn: ["Item rows", "Right panel detail view"],
   },
   {
     id: "staleness-indicator",
@@ -370,7 +350,7 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
     tag: "finplan",
     relatedConceptIds: [],
     relatedTermIds: ["review", "staleness"],
-    appearsIn: ["Right panel detail view", "Review Wizard item card"],
+    appearsIn: ["Right panel detail view"],
   },
   {
     id: "subcategory",
@@ -481,6 +461,16 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
     relatedConceptIds: ["cashflow-forecasting"],
     relatedTermIds: ["yearly-bill", "cashflow"],
     appearsIn: ["Committed Spend tier row (left panel)"],
+  },
+  {
+    id: "yearly-income",
+    term: "Yearly Income",
+    definition:
+      "Income that recurs once a year — for example, an annual bonus. Shown in the waterfall divided by 12 so it contributes a fair monthly share to your plan.",
+    tag: "financial",
+    relatedConceptIds: ["waterfall"],
+    relatedTermIds: ["amortised", "net-income"],
+    appearsIn: ["Income page", "Overview waterfall"],
   },
 ];
 

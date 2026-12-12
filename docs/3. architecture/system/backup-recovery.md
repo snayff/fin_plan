@@ -52,11 +52,17 @@ or external SaaS is involved.
 
 The `backup` service in `docker-compose.yml`:
 
-- Uses `postgres:16-alpine` purely for the `pg_dump`/`pg_restore` client tools.
+- Is built from `apps/backend/scripts/backup/Dockerfile`, which extends
+  `postgres:16-alpine` purely for the `pg_dump`/`pg_restore` client tools.
 - **Exposes no ports** and opens no listener.
-- `depends_on: migrate` so it starts after the schema is in place.
-- Mounts the `finplan_backups` named volume at `/backups` and the repo's
-  backup scripts read-only at `/opt/backup`.
+- `depends_on: migrate`, which orders its start after the migrate container. It
+  does not wait for migrations to finish, so the on-start dump may run before them.
+- Bakes the backup scripts into the image at `/opt/backup` (read-only), and
+  mounts the `finplan_backups` named volume at `/backups`. The scripts are
+  deliberately **not** bind-mounted from the repo: Coolify builds from a clone
+  inside its helper container, so a repo-relative bind mount resolves to an
+  empty host directory and the container crash-loops. Script changes therefore
+  need a rebuild (any redeploy does this).
 - Reads the app's `DATABASE_URL`; `backup.sh` decomposes it into `PG*` vars.
 - Runs `entrypoint.sh`, which takes **one backup immediately on start** (so a
   fresh deploy has a recovery point right away), then loops:
@@ -182,9 +188,9 @@ migrations**. A bad migration therefore **cannot** be reversed by "migrating
 down".
 
 **The rollback mechanism for a bad schema/data migration is: restore the
-pre-migration backup.** Because the scheduled backup runs before app traffic and
-the immediate-on-start backup gives a recovery point at deploy time, take an
-**on-demand backup immediately before deploying any risky migration**, then use
+pre-migration backup.** The on-start backup is not guaranteed to run before
+migrations, so take an **on-demand backup immediately before deploying any risky
+migration**, then use
 the restore procedure above if the migration goes wrong. Note that restoring an
 older dump also reverts the schema to that dump's migration state, so re-run
 `prisma migrate deploy` afterwards if you intend to move forward again.

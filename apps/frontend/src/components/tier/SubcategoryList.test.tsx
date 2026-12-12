@@ -3,7 +3,8 @@ import { describe, it, expect, mock } from "bun:test";
 import { screen, fireEvent } from "@testing-library/react";
 import { renderWithProviders } from "@/test/helpers/render";
 import SubcategoryList from "./SubcategoryList";
-import { TIER_CONFIGS } from "./tierConfig";
+import { TIERS } from "@/config/tiers";
+import type { TierItemRow } from "@/hooks/useWaterfall";
 
 mock.module("@/hooks/useAnimatedValue", () => ({
   useAnimatedValue: (target: number) => target,
@@ -52,7 +53,7 @@ function renderList(selectedId = "sub-housing", onSelect = mock(() => {})) {
   return renderWithProviders(
     <SubcategoryList
       tier="committed"
-      config={TIER_CONFIGS.committed}
+      config={TIERS.committed}
       subcategories={subcategories}
       subcategoryTotals={subcategoryTotals}
       selectedId={selectedId}
@@ -99,13 +100,17 @@ describe("SubcategoryList", () => {
   });
 
   it("shows amber stale dot when any item in the subcategory is stale", () => {
-    const staleItem = {
+    const staleItem: TierItemRow = {
       id: "item-stale",
+      name: "Rent",
       lastReviewedAt: new Date("2024-01-01"),
+      createdAt: new Date("2024-01-01"),
+      dueDate: new Date("2024-01-01"),
       amount: 100,
-      spendType: "monthly" as const,
+      spendType: "monthly",
       subcategoryId: "sub-housing",
       notes: null,
+      memberId: null,
       sortOrder: 0,
     };
     const totalsWithStaleItem = {
@@ -125,7 +130,7 @@ describe("SubcategoryList", () => {
     renderWithProviders(
       <SubcategoryList
         tier="committed"
-        config={TIER_CONFIGS.committed}
+        config={TIERS.committed}
         subcategories={subcategories}
         subcategoryTotals={totalsWithStaleItem}
         selectedId="sub-housing"

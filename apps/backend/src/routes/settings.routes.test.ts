@@ -42,8 +42,6 @@ const mockSettings = {
   householdId: "hh-1",
   surplusBenchmarkPct: 10,
   isaAnnualLimit: 20000,
-  isaYearStartMonth: 4,
-  isaYearStartDay: 6,
   stalenessThresholds: {},
 };
 

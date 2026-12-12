@@ -6,6 +6,8 @@ mock.module("./audit.service.js", () => ({
   audited: mock(({ mutation }: { mutation: (tx: typeof prismaMock) => unknown }) =>
     mutation(prismaMock)
   ),
+  actorFields: (ctx: object) => ctx,
+  computeDiff: () => [],
 }));
 
 const { assetsService } = await import("./assets.service.js");
@@ -589,7 +591,7 @@ describe("assetsService.listAccountsByType — derived limit fields", () => {
         growthRatePct: 3.5,
         monthlyContributionLimit: 200,
         balances: [],
-        linkedItems: [{ id: "li-yearly", name: "ISA top-up", spendType: "annual" }],
+        linkedItems: [{ id: "li-yearly", name: "ISA top-up", spendType: "yearly" }],
       },
     ] as any);
     prismaMock.itemAmountPeriod.findMany.mockResolvedValue([

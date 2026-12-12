@@ -19,10 +19,17 @@
  * emit per-function `FN`/`FNDA` detail (only aggregate `FNF`/`FNH` per file),
  * so for a file exercised by multiple test files we take the best single run's
  * hit count — a slight underestimate, never an overestimate.
+ *
+ * Bun's lcov only lists files some test loaded, so a source file no test
+ * imports would be missing from the denominator and coverage overstated.
+ * {@link addUnloadedSources} adds every such file at 0%, so the figure is over
+ * the package's whole source tree. Test files and test helpers are not source
+ * and are left out of the totals either way.
  */
 
 import { Glob } from "bun";
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 export interface FileCoverage {
   /** line number -> max hits observed across all merged runs */
@@ -31,6 +38,8 @@ export interface FileCoverage {
   fnFound: number;
   /** best (max) functions-hit count observed across runs */
   fnHit: number;
+  /** true when no test loaded the file, so its counts are estimated */
+  unloaded?: boolean;
 }
 
 export interface CoverageSummary {
@@ -58,14 +67,16 @@ export function parseLcovInto(acc: Map<string, FileCoverage>, content: string): 
     const line = raw.trim();
 
     if (line.startsWith("SF:")) {
-      const name = line.slice(3);
+      // Windows runs write `src\foo.ts`; key every file as `src/foo.ts`.
+      const name = line.slice(3).replaceAll("\\", "/");
       current = acc.get(name) ?? { lineHits: new Map(), fnFound: 0, fnHit: 0 };
       acc.set(name, current);
     } else if (!current) {
       continue;
     } else if (line.startsWith("DA:")) {
       const [lineNo, hits] = line.slice(3).split(",").map(Number);
-      if (Number.isNaN(lineNo) || Number.isNaN(hits)) continue;
+      if (lineNo === undefined || hits === undefined || Number.isNaN(lineNo) || Number.isNaN(hits))
+        continue;
       const prev = current.lineHits.get(lineNo) ?? 0;
       current.lineHits.set(lineNo, Math.max(prev, hits));
     } else if (line.startsWith("FNF:")) {
@@ -117,6 +128,67 @@ export function mergeGlob(globPattern: string): Map<string, FileCoverage> {
 /** Merge every lcov file matching `globPattern` and summarise it. */
 export function coverageFromGlob(globPattern: string): CoverageSummary {
   return summarize(mergeGlob(globPattern));
+}
+
+/** Test files, test helpers and type declarations: not source to be covered. */
+export function isTestOrTooling(path: string): boolean {
+  return (
+    /\.test\.tsx?$/.test(path) || /(^|\/)(test|__tests__)\//.test(path) || path.endsWith(".d.ts")
+  );
+}
+
+/**
+ * Estimate the executable lines and functions of a file no test loaded, so it
+ * can count as 0% covered. Types are stripped first (they are not executable),
+ * then every remaining non-blank, non-comment line counts, and every `function`
+ * or `=>` counts as a function. Checked against files bun did measure: lines are
+ * within about 2% of bun's own count for `.ts` and about 12% over for `.tsx`,
+ * and functions are over, so an estimate errs towards lower coverage.
+ */
+export function estimateExecutable(
+  path: string,
+  code: string
+): { lines: number; functions: number } {
+  const loader = path.endsWith(".tsx") ? "tsx" : "ts";
+  const js = new Bun.Transpiler({ loader, trimUnusedImports: false }).transformSync(code);
+  const lines = js
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l !== "" && !l.startsWith("//") && !l.startsWith("/*") && !l.startsWith("*"));
+  return {
+    lines: lines.length,
+    functions: (js.match(/\bfunction\b|=>/g) ?? []).length,
+  };
+}
+
+/**
+ * Make merged coverage honest for one package: drop test files and helpers,
+ * then add every source file under `packageDir` matching `sourceGlob` that no
+ * test loaded, at 0%. Keys are package-relative (`src/foo.ts`), as bun writes
+ * them.
+ */
+export function addUnloadedSources(
+  acc: Map<string, FileCoverage>,
+  packageDir: string,
+  sourceGlob: string,
+  readSource: (path: string) => string = (path) => readFileSync(path, "utf8")
+): Map<string, FileCoverage> {
+  for (const name of [...acc.keys()]) {
+    if (isTestOrTooling(name)) acc.delete(name);
+  }
+  for (const raw of new Glob(sourceGlob).scanSync(packageDir)) {
+    const name = raw.replaceAll("\\", "/");
+    if (isTestOrTooling(name) || acc.has(name)) continue;
+    const { lines, functions } = estimateExecutable(name, readSource(join(packageDir, raw)));
+    if (lines === 0) continue;
+    acc.set(name, {
+      lineHits: new Map(Array.from({ length: lines }, (_, i) => [i + 1, 0])),
+      fnFound: functions,
+      fnHit: 0,
+      unloaded: true,
+    });
+  }
+  return acc;
 }
 
 export interface FileGap {

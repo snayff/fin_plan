@@ -1,5 +1,5 @@
 // Empty state copy per subcategory, keyed by normalised name.
-import type { TierKey } from "./tierConfig";
+import type { TierKey } from "@/config/tiers";
 
 interface EmptyStateCopy {
   header: string;

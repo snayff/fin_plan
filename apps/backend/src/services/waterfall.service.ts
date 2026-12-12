@@ -8,8 +8,7 @@ import * as income from "./waterfall/income.crud.js";
 import * as committed from "./waterfall/committed.crud.js";
 import * as discretionary from "./waterfall/discretionary.crud.js";
 import * as history from "./waterfall/history.js";
-
-export type { InitialPeriodInput } from "./waterfall/shared.js";
+import * as periods from "./waterfall/periods.js";
 
 export const waterfallService = {
   // ─── Summary ────────────────────────────────────────────────────────────────
@@ -17,6 +16,7 @@ export const waterfallService = {
 
   // ─── Income sources ───────────────────────────────────────────────────────────
   listIncome: income.listIncome,
+  getIncome: income.getIncome,
   createIncome: income.createIncome,
   updateIncome: income.updateIncome,
   deleteIncome: income.deleteIncome,
@@ -24,39 +24,27 @@ export const waterfallService = {
 
   // ─── Committed items ──────────────────────────────────────────────────────────
   listCommitted: committed.listCommitted,
+  getCommitted: committed.getCommitted,
   createCommitted: committed.createCommitted,
   updateCommitted: committed.updateCommitted,
   deleteCommitted: committed.deleteCommitted,
   confirmCommitted: committed.confirmCommitted,
 
-  // ─── Yearly items (CommittedItem with spendType=yearly) ─────────────────────
-  listYearly: committed.listYearly,
-  createYearly: committed.createYearly,
-  updateYearly: committed.updateYearly,
-  deleteYearly: committed.deleteYearly,
-  confirmYearly: committed.confirmYearly,
-
   // ─── Discretionary items ─────────────────────────────────────────────────────
   listDiscretionary: discretionary.listDiscretionary,
+  getDiscretionary: discretionary.getDiscretionary,
   listDiscretionaryStale: discretionary.listDiscretionaryStale,
   createDiscretionary: discretionary.createDiscretionary,
   updateDiscretionary: discretionary.updateDiscretionary,
   deleteDiscretionary: discretionary.deleteDiscretionary,
   confirmDiscretionary: discretionary.confirmDiscretionary,
 
-  // ─── Savings (DiscretionaryItem in Savings subcategory) ─────────────────────
-  listSavings: discretionary.listSavings,
-  createSavings: discretionary.createSavings,
-  updateSavings: discretionary.updateSavings,
-  deleteSavings: discretionary.deleteSavings,
-  confirmSavings: discretionary.confirmSavings,
-
-  // ─── History ──────────────────────────────────────────────────────────────────
-  getHistory: history.getHistory,
-
-  // ─── Batch confirm ────────────────────────────────────────────────────────────
-  confirmBatch: history.confirmBatch,
-
   // ─── Delete all ───────────────────────────────────────────────────────────────
   deleteAll: history.deleteAll,
+
+  // ─── Item amount periods (ownership-checked) ─────────────────────────────────
+  listItemPeriods: periods.listItemPeriods,
+  createItemPeriod: periods.createItemPeriod,
+  updateItemPeriod: periods.updateItemPeriod,
+  deleteItemPeriod: periods.deleteItemPeriod,
 };

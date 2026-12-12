@@ -1,13 +1,14 @@
 import { describe, it, expect } from "bun:test";
+import { createQueryClient } from "@/lib/queryClient";
 import { renderHook, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { http, HttpResponse } from "msw";
+import { QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { server } from "@/test/msw/server";
+import { mockRoute } from "@/test/msw/contract";
 import { useCashflowProjection, useCashflowMonth, useLinkableAccounts } from "./useCashflow";
 
 function createWrapper() {
-  const client = new QueryClient({
+  const client = createQueryClient({
     defaultOptions: {
       queries: { retry: false, gcTime: 0 },
       mutations: { retry: false },
@@ -21,19 +22,18 @@ function createWrapper() {
 describe("useCashflowProjection", () => {
   it("fetches projection from /api/cashflow/projection", async () => {
     server.use(
-      http.get("/api/cashflow/projection", () =>
-        HttpResponse.json({
-          startingBalance: 1000,
-          windowStart: { year: 2026, month: 4 },
-          months: [],
-          projectedEndBalance: 1000,
-          tightestDip: { value: 1000, date: "2026-04-01" },
-          avgMonthlySurplus: 0,
-          oldestLinkedBalanceDate: "2026-04-01",
-          youngestLinkedBalanceDate: "2026-04-01",
-          linkedAccountCount: 1,
-        })
-      )
+      mockRoute("GET /api/cashflow/projection", {
+        startingBalance: 1000,
+        latestKnownBalance: 1000,
+        windowStart: { year: 2026, month: 4 },
+        months: [],
+        projectedEndBalance: 1000,
+        tightestDip: { value: 1000, date: "2026-04-01" },
+        avgMonthlySurplus: 0,
+        oldestLinkedBalanceDate: "2026-04-01",
+        youngestLinkedBalanceDate: "2026-04-01",
+        linkedAccountCount: 1,
+      })
     );
 
     const { result } = renderHook(() => useCashflowProjection(), {
@@ -49,20 +49,18 @@ describe("useCashflowProjection", () => {
 describe("useCashflowMonth", () => {
   it("fetches month detail from /api/cashflow/month", async () => {
     server.use(
-      http.get("/api/cashflow/month", () =>
-        HttpResponse.json({
-          year: 2026,
-          month: 4,
-          startingBalance: 1000,
-          endBalance: 1500,
-          netChange: 500,
-          tightestPoint: { value: 950, day: 15 },
-          amortisedDailyDiscretionary: 10,
-          monthlyDiscretionaryTotal: 300,
-          dailyTrace: [],
-          events: [],
-        })
-      )
+      mockRoute("GET /api/cashflow/month", {
+        year: 2026,
+        month: 4,
+        startingBalance: 1000,
+        endBalance: 1500,
+        netChange: 500,
+        tightestPoint: { value: 950, day: 15 },
+        amortisedDailyDiscretionary: 10,
+        monthlyDiscretionaryTotal: 300,
+        dailyTrace: [],
+        events: [],
+      })
     );
 
     const { result } = renderHook(() => useCashflowMonth(2026, 4), {
@@ -79,18 +77,16 @@ describe("useCashflowMonth", () => {
 describe("useLinkableAccounts", () => {
   it("fetches linkable accounts from /api/cashflow/linkable-accounts", async () => {
     server.use(
-      http.get("/api/cashflow/linkable-accounts", () =>
-        HttpResponse.json([
-          {
-            id: "acc-1",
-            name: "Main Current",
-            type: "Current",
-            isCashflowLinked: true,
-            latestBalance: 1234.56,
-            latestBalanceDate: "2026-04-01",
-          },
-        ])
-      )
+      mockRoute("GET /api/cashflow/linkable-accounts", [
+        {
+          id: "acc-1",
+          name: "Main Current",
+          type: "Current",
+          isCashflowLinked: true,
+          latestBalance: 1234.56,
+          latestBalanceDate: "2026-04-01",
+        },
+      ])
     );
 
     const { result } = renderHook(() => useLinkableAccounts(), {

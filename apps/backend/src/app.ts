@@ -1,4 +1,4 @@
-import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
+import Fastify, { type FastifyInstance, type FastifyRequest, type RouteOptions } from "fastify";
 import cors from "@fastify/cors";
 import cookie from "@fastify/cookie";
 import csrf from "@fastify/csrf-protection";
@@ -6,15 +6,12 @@ import helmet from "@fastify/helmet";
 import compress from "@fastify/compress";
 import rateLimit from "@fastify/rate-limit";
 import { config } from "./config/env";
-import { verifyAccessToken } from "./utils/jwt";
+import { verifiedAccessTokenPayload } from "./middleware/auth.middleware";
 import { authRoutes } from "./routes/auth.routes";
 import { householdRoutes } from "./routes/households";
 import { inviteRoutes } from "./routes/invite";
 import { waterfallRoutes } from "./routes/waterfall.routes";
-import { plannerRoutes } from "./routes/planner.routes";
 import { settingsRoutes } from "./routes/settings.routes";
-import { snapshotRoutes } from "./routes/snapshots.routes";
-import { reviewRoutes } from "./routes/review-session.routes";
 import { auditLogRoutes } from "./routes/audit-log.routes";
 import { assetsRoutes } from "./routes/assets.routes";
 import { forecastRoutes } from "./routes/forecast.routes";
@@ -28,10 +25,18 @@ import { startRetentionJob } from "./services/retention.service";
 import { startRevocationCleanup } from "./utils/tokenBlacklist";
 import { resolveRateLimitStore } from "./config/rate-limit-store";
 
-export async function buildApp(opts?: { logger?: boolean | object }): Promise<FastifyInstance> {
+export interface BuildAppOptions {
+  logger?: boolean | object;
+  /** Called for every route as it is registered (the API contract test lists routes with it). */
+  onRoute?: (route: RouteOptions) => void;
+}
+
+export async function buildApp(opts?: BuildAppOptions): Promise<FastifyInstance> {
   const server = Fastify({
     logger: opts?.logger ?? false,
   });
+
+  if (opts?.onRoute) server.addHook("onRoute", opts.onRoute);
 
   // Register global error handler
   server.setErrorHandler(errorHandler);
@@ -93,9 +98,9 @@ export async function buildApp(opts?: { logger?: boolean | object }): Promise<Fa
       // Rate-limit per authenticated user so household members on the same IP don't share a bucket
       keyGenerator: (req: FastifyRequest) => {
         try {
-          const auth = req.headers.authorization;
-          if (auth?.startsWith("Bearer ")) {
-            const payload = verifyAccessToken(auth.slice(7));
+          if (req.headers.authorization?.startsWith("Bearer ")) {
+            // Cached on the request, so authMiddleware does not verify it again.
+            const payload = verifiedAccessTokenPayload(req);
             if (payload.userId) return `user:${payload.userId}`;
           }
         } catch {
@@ -131,10 +136,7 @@ export async function buildApp(opts?: { logger?: boolean | object }): Promise<Fa
   server.register(householdRoutes, { prefix: "/api" });
   server.register(inviteRoutes, { prefix: "/api/auth" });
   server.register(waterfallRoutes, { prefix: "/api/waterfall" });
-  server.register(plannerRoutes, { prefix: "/api/planner" });
   server.register(settingsRoutes, { prefix: "/api/settings" });
-  server.register(snapshotRoutes, { prefix: "/api/snapshots" });
-  server.register(reviewRoutes, { prefix: "/api/review-session" });
   server.register(auditLogRoutes, { prefix: "/api" });
   server.register(assetsRoutes, { prefix: "/api/assets" });
   server.register(forecastRoutes, { prefix: "/api/forecast" });

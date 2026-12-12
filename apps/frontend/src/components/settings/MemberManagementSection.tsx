@@ -1,3 +1,4 @@
+import type { AssignableRole } from "@finplan/shared";
 import { useState } from "react";
 import { Plus, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -16,7 +17,8 @@ import {
 } from "@/hooks/useSettings";
 import type { Member } from "@/services/household.service";
 import type { ApiError } from "@/lib/api";
-import { MemberReassignmentPrompt } from "./MemberReassignmentPrompt";
+import { ReassignmentPrompt } from "./ReassignmentPrompt";
+import { countLabel } from "@/utils/format";
 
 interface MemberFormState {
   name: string;
@@ -31,7 +33,7 @@ export function MemberManagementSection() {
   const householdId = user?.activeHouseholdId ?? "";
   const { data } = useHouseholdDetails(householdId);
 
-  const members: Member[] = data?.household?.memberProfiles ?? [];
+  const members: Member[] = data?.memberProfiles ?? [];
   const currentMember = members.find((m) => m.userId === user?.id);
   // Member management is a household-level change: owners and admins may do it.
   // Fine-grained guards (e.g. an admin cannot remove the owner) live in the API.
@@ -139,7 +141,7 @@ export function MemberManagementSection() {
     );
   }
 
-  function handleChangeRole(member: Member, nextRole: "member" | "admin") {
+  function handleChangeRole(member: Member, nextRole: AssignableRole) {
     if (!member.userId) return;
     updateRoleMutation.mutate(
       { targetUserId: member.userId, role: nextRole },
@@ -263,11 +265,11 @@ export function MemberManagementSection() {
           >
             <div className="flex items-center gap-2">
               <span className="text-sm font-medium">{member.name}</span>
-              <Badge variant="outline" className="text-[10px] px-1.5 py-0">
+              <Badge variant="outline" className="text-3xs px-1.5 py-0">
                 {member.role}
               </Badge>
               {!member.userId && (
-                <Badge variant="outline" className="text-[10px] px-1.5 py-0 text-muted-foreground">
+                <Badge variant="outline" className="text-3xs px-1.5 py-0 text-muted-foreground">
                   Not yet linked
                 </Badge>
               )}
@@ -329,10 +331,18 @@ export function MemberManagementSection() {
       </ul>
 
       {reassignFor && (
-        <MemberReassignmentPrompt
+        <ReassignmentPrompt
           isOpen={true}
-          memberName={reassignFor.member.name}
-          itemCount={reassignFor.itemCount}
+          message={
+            <>
+              <strong>{reassignFor.member.name}</strong> has{" "}
+              {countLabel(reassignFor.itemCount, "assigned item")}. Choose a member to reassign them
+              to before deleting.
+            </>
+          }
+          pickerLabel="Select a member..."
+          confirmText="Reassign & delete"
+          isLoading={deleteMutation.isPending}
           destinations={members
             .filter((m) => m.id !== reassignFor.member.id)
             .map((m) => ({ id: m.id, name: m.name }))}

@@ -2,16 +2,8 @@ import { useState } from "react";
 import type { AccountType } from "@finplan/shared";
 import { useHouseholdMembers, useSettings } from "../../hooks/useSettings.js";
 import { useAllAccounts } from "../../hooks/useAssets.js";
-import { formatCurrency } from "@/utils/format";
-
-function isoDateOnly(value: string | null | undefined): string {
-  if (!value) return "";
-  return value.length >= 10 ? value.slice(0, 10) : value;
-}
-
-function todayISO(): string {
-  return new Date().toISOString().split("T")[0]!;
-}
+import { isoDateOnly, todayISO } from "@/utils/dates";
+import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 
 const GROWTH_RATE_SETTING_KEY: Partial<
   Record<AccountType, "currentRatePct" | "savingsRatePct" | "investmentRatePct" | "pensionRatePct">
@@ -120,14 +112,14 @@ export function AccountForm({
   const { data: members } = useHouseholdMembers();
   const { data: settings } = useSettings();
   const { data: allAccounts } = useAllAccounts();
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
   const targetAccounts = allAccounts.filter((a) => a.id !== accountId);
 
   const displayValue =
     !valueFocused && initialValue
       ? (() => {
           const n = parseFloat(initialValue.replace(/[£,\s]/g, ""));
-          return isNaN(n) ? initialValue : formatCurrency(n, showPence);
+          return isNaN(n) ? initialValue : formatCurrency(n);
         })()
       : initialValue;
 
@@ -233,7 +225,7 @@ export function AccountForm({
   }
 
   return (
-    <div className="border-t border-foreground/5 bg-foreground/[0.02] py-3 pr-4 flex flex-col gap-3 border-l-2 border-page-accent pl-[30px]">
+    <div className="border-t border-foreground/5 bg-foreground/[0.02] py-3 pr-4 flex flex-col gap-3 border-l-2 border-page-accent pl-indent">
       <div className="grid grid-cols-2 gap-3">
         {/* Name */}
         <div className="col-span-2 flex flex-col gap-1">
@@ -286,7 +278,7 @@ export function AccountForm({
               />
               {dateError && <p className="-mt-0.5 text-xs text-attention">{dateError}</p>}
             </div>
-            <p className="col-span-2 -mt-1 text-[11px] text-text-muted">
+            <p className="col-span-2 -mt-1 text-2xs text-text-muted">
               Optional — leave blank to record later.
             </p>
           </>
@@ -343,7 +335,7 @@ export function AccountForm({
             {rateError ? (
               <p className="-mt-0.5 text-xs text-attention">{rateError}</p>
             ) : (
-              <p className="text-[11px] text-text-muted">
+              <p className="text-2xs text-text-muted">
                 Leave blank to use household default ({rateLabel})
               </p>
             )}
@@ -375,7 +367,7 @@ export function AccountForm({
               {limitError ? (
                 <p className="-mt-0.5 text-xs text-attention">{limitError}</p>
               ) : (
-                <p className="text-[11px] text-text-muted">
+                <p className="text-2xs text-text-muted">
                   The most this account lets you pay in each month. finplan uses this to flag spare
                   capacity and surface higher-rate alternatives.
                 </p>
@@ -397,6 +389,11 @@ export function AccountForm({
               </label>
               {isaError && <span className="ml-2 text-xs text-attention">{isaError}</span>}
             </div>
+            {/* The one contribution figure entered on an account form, by design: it is
+                what was already paid in this tax year, a starting point for the ISA
+                allowance bar, not a recurring contribution. Ongoing contributions still
+                come only from Discretionary items linked to the account, which the
+                allowance bar forecasts on top of this figure. */}
             {isISA && (
               <div className="col-span-2 flex flex-col gap-1">
                 <label htmlFor="isaYearContribution" className={labelClass}>
@@ -414,7 +411,7 @@ export function AccountForm({
                   aria-label="ISA contribution this tax year"
                   className={[inputClass, "font-numeric"].join(" ")}
                 />
-                <p className="text-[11px] text-text-muted">
+                <p className="text-2xs text-text-muted">
                   How much you've already paid into this ISA in the current UK tax year (6 April → 5
                   April).
                 </p>
@@ -500,7 +497,7 @@ export function AccountForm({
           <button
             type="button"
             onClick={onDeleteRequest}
-            className="text-xs text-text-muted hover:text-red-400 transition-colors"
+            className="text-xs text-text-muted hover:text-destructive transition-colors"
           >
             Delete
           </button>
@@ -510,7 +507,7 @@ export function AccountForm({
             type="button"
             onClick={onConfirm}
             disabled={isSavingConfirm}
-            className="rounded-md border border-teal-500/30 bg-teal-500/10 px-3 py-1 text-xs font-medium text-teal-400 hover:bg-teal-500/20 transition-colors disabled:opacity-40"
+            className="rounded-md border border-page-accent/40 bg-page-accent/15 px-3 py-1 text-xs font-medium text-page-accent hover:bg-page-accent/25 transition-colors disabled:opacity-40"
           >
             Still correct ✓
           </button>

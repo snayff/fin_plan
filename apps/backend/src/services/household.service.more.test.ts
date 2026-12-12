@@ -1,4 +1,5 @@
 import { describe, it, expect, mock, beforeEach } from "bun:test";
+import type { Prisma } from "@prisma/client";
 import { prismaMock, resetPrismaMocks } from "../test/mocks/prisma";
 
 mock.module("../config/database.js", () => ({ prisma: prismaMock }));
@@ -6,15 +7,18 @@ mock.module("./audit.service.js", () => ({
   audited: mock(({ mutation }: { mutation: (tx: typeof prismaMock) => unknown }) =>
     mutation(prismaMock)
   ),
-  auditEventTx: mock(async (tx: typeof prismaMock, entry: Record<string, unknown>) => {
+  auditEventTx: mock(async (tx: typeof prismaMock, entry: Prisma.AuditLogUncheckedCreateInput) => {
     await tx.auditLog.create({ data: entry });
   }),
+  actorFields: (ctx: object) => ctx,
+  computeDiff: () => [],
 }));
 mock.module("./subcategory.service.js", () => ({
   subcategoryService: { seedDefaults: mock(async () => {}) },
 }));
 
 const { householdService } = await import("./household.service.js");
+const { audited } = await import("./audit.service.js");
 
 const ctx = {
   householdId: "hh-1",
@@ -87,7 +91,7 @@ describe("householdService.joinViaInvite", () => {
     expect(result).toMatchObject({ id: "hh-invited" });
   });
 
-  it("joins via the plain transaction branch when no ctx is provided", async () => {
+  it("audits the join under the invited household, not the caller's active one", async () => {
     prismaMock.householdInvite.findUnique.mockResolvedValue(validInvite() as any);
     prismaMock.user.findUnique.mockResolvedValue({
       id: "u-2",
@@ -98,16 +102,15 @@ describe("householdService.joinViaInvite", () => {
     prismaMock.member.create.mockResolvedValue({ id: "mem-1" } as any);
     prismaMock.user.update.mockResolvedValue({} as any);
     prismaMock.householdInvite.update.mockResolvedValue({} as any);
-    // joinViaInvite (no ctx) calls prisma.$transaction([...]) with an array of promises
-    prismaMock.$transaction.mockImplementation((arg: unknown) =>
-      Array.isArray(arg)
-        ? Promise.all(arg)
-        : (arg as (tx: typeof prismaMock) => unknown)(prismaMock)
-    );
 
-    const result = await householdService.joinViaInvite("tok", "u-2");
-    expect(result).toMatchObject({ id: "hh-invited" });
-    expect(prismaMock.member.create).toHaveBeenCalled();
+    await householdService.joinViaInvite("tok", "u-2", ctx);
+
+    expect(audited).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        action: "JOIN_VIA_INVITE",
+        ctx: expect.objectContaining({ householdId: "hh-invited", actorId: "u-1" }),
+      })
+    );
   });
 
   it("rejects when the existing user cannot be found", async () => {
@@ -159,38 +162,27 @@ describe("householdService.joinViaInvite", () => {
 });
 
 describe("householdService.acceptInvite — validation branches", () => {
-  it("rejects a password shorter than 12 characters", async () => {
-    prismaMock.householdInvite.findUnique.mockResolvedValue(validInvite() as any);
-    await expect(
-      householdService.acceptInvite("tok", {
-        name: "Bob",
-        email: "bob@example.com",
-        password: "short",
-      })
-    ).rejects.toMatchObject({ name: "ValidationError" });
-  });
-
   it("rejects when the email does not match the invite", async () => {
     prismaMock.householdInvite.findUnique.mockResolvedValue(validInvite() as any);
     await expect(
-      householdService.acceptInvite("tok", {
-        name: "Bob",
-        email: "wrong@example.com",
-        password: "a-very-long-password",
-      })
+      householdService.acceptInvite(
+        "tok",
+        { name: "Bob", email: "wrong@example.com", password: "a-very-long-password" },
+        {}
+      )
     ).rejects.toMatchObject({ name: "ValidationError" });
   });
 
-  it("rejects when an account with the email already exists", async () => {
+  it("rejects an existing account's email with the generic registration error", async () => {
     prismaMock.householdInvite.findUnique.mockResolvedValue(validInvite() as any);
     prismaMock.user.findUnique.mockResolvedValue({ id: "existing" } as any);
-    await expect(
-      householdService.acceptInvite("tok", {
-        name: "Bob",
-        email: "bob@example.com",
-        password: "a-very-long-password",
-      })
-    ).rejects.toMatchObject({ name: "ConflictError" });
+    const rejection = householdService.acceptInvite(
+      "tok",
+      { name: "Bob", email: "bob@example.com", password: "a-very-long-password" },
+      {}
+    );
+    await expect(rejection).rejects.toMatchObject({ name: "ValidationError" });
+    await expect(rejection).rejects.toThrow(/^Registration failed/);
   });
 });
 
@@ -242,6 +234,41 @@ describe("householdService.removeMember — active household reassignment", () =
       where: { id: "u-target" },
       data: { activeHouseholdId: "hh-2" },
     });
+  });
+
+  it("repoints the active household inside the delete's transaction", async () => {
+    // audited() is mocked here; it runs the mutation inside its transaction.
+    let inTx = false;
+    (audited as any).mockImplementationOnce(
+      async ({ mutation }: { mutation: (tx: typeof prismaMock) => unknown }) => {
+        inTx = true;
+        try {
+          return await mutation(prismaMock);
+        } finally {
+          inTx = false;
+        }
+      }
+    );
+    prismaMock.member.findFirst
+      .mockResolvedValueOnce({ id: "owner", role: "owner", householdId: "hh-1" } as any)
+      .mockResolvedValueOnce({ id: "other-mem", householdId: "hh-2" } as any);
+    prismaMock.member.findUnique.mockResolvedValue({
+      id: "mem-target",
+      householdId: "hh-1",
+      userId: "u-target",
+    } as any);
+    prismaMock.member.delete.mockResolvedValue({} as any);
+    prismaMock.auditLog.create.mockResolvedValue({} as any);
+    prismaMock.user.findUnique.mockResolvedValue({ activeHouseholdId: "hh-1" } as any);
+    let updatedInTx: boolean | undefined;
+    prismaMock.user.update.mockImplementation((async () => {
+      updatedInTx = inTx;
+      return {};
+    }) as any);
+
+    await householdService.removeMember("hh-1", "u-1", "mem-target", ctx);
+
+    expect(updatedInTx).toBe(true);
   });
 
   it("refuses to let an owner remove themselves", async () => {

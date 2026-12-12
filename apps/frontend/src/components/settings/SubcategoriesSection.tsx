@@ -26,13 +26,13 @@ import {
 } from "@/hooks/useSubcategorySettings";
 import { SubcategoryRow } from "./SubcategoryRow";
 import { ReassignmentPrompt } from "./ReassignmentPrompt";
+import { countLabel } from "@/utils/format";
 import { ResetConfirmationModal } from "./ResetConfirmationModal";
 import { SettingsSection } from "./SettingsSection";
 import { GlossaryTermMarker } from "@/components/help/GlossaryTermMarker";
-import { TIER_CONFIGS, type TierKey } from "@/components/tier/tierConfig";
+import { ITEM_TIERS, TIERS, type TierKey } from "@/config/tiers";
 import type { SubcategoryRow as SubcategoryRowType, WaterfallTier } from "@finplan/shared";
 
-const TIERS: TierKey[] = ["income", "committed", "discretionary"];
 const MAX_PER_TIER = 7;
 
 const DEFAULT_NAMES: Record<TierKey, string[]> = {
@@ -115,7 +115,7 @@ export function SubcategoriesSection() {
   const otherItem = currentDraft.find((s) => s.isOther);
 
   const hasChanges = useMemo(() => {
-    for (const tier of TIERS) {
+    for (const tier of ITEM_TIERS) {
       if (drafts[tier] !== null) return true;
       if (reassignments[tier].length > 0) return true;
     }
@@ -221,7 +221,7 @@ export function SubcategoriesSection() {
   }
 
   async function handleSave() {
-    for (const tier of TIERS) {
+    for (const tier of ITEM_TIERS) {
       const draft = drafts[tier];
       if (!draft && reassignments[tier].length === 0) continue;
 
@@ -269,7 +269,7 @@ export function SubcategoriesSection() {
       name: string;
       itemCount: number;
     }> = [];
-    for (const tier of TIERS) {
+    for (const tier of ITEM_TIERS) {
       const subs = queries[tier].data ?? [];
       const defaults = DEFAULT_NAMES[tier];
       for (const sub of subs) {
@@ -292,7 +292,7 @@ export function SubcategoriesSection() {
       committed: [],
       discretionary: [],
     };
-    for (const tier of TIERS) {
+    for (const tier of ITEM_TIERS) {
       const subs = queries[tier].data ?? [];
       const defaults = DEFAULT_NAMES[tier];
       for (const sub of subs) {
@@ -334,14 +334,14 @@ export function SubcategoriesSection() {
     >
       <Tabs value={activeTier} onValueChange={(v) => setActiveTier(v as TierKey)}>
         <TabsList>
-          {TIERS.map((tier) => (
-            <TabsTrigger key={tier} value={tier} className={TIER_CONFIGS[tier].textClass}>
-              {TIER_CONFIGS[tier].label}
+          {ITEM_TIERS.map((tier) => (
+            <TabsTrigger key={tier} value={tier} className={TIERS[tier].textClass}>
+              {TIERS[tier].label}
             </TabsTrigger>
           ))}
         </TabsList>
 
-        {TIERS.map((tier) => (
+        {ITEM_TIERS.map((tier) => (
           <TabsContent key={tier} value={tier}>
             {isLoading ? (
               <SkeletonLoader variant="right-panel" />
@@ -432,8 +432,14 @@ export function SubcategoriesSection() {
       {pendingRemoval && (
         <ReassignmentPrompt
           isOpen={true}
-          subcategoryName={pendingRemoval.sub.name}
-          itemCount={itemCounts[pendingRemoval.sub.id!] ?? 0}
+          message={
+            <>
+              <strong>{pendingRemoval.sub.name}</strong> has{" "}
+              {countLabel(itemCounts[pendingRemoval.sub.id!] ?? 0, "item")}. Choose where to move
+              them before removing this subcategory.
+            </>
+          }
+          pickerLabel="Select destination..."
           destinations={reassignmentDestinations}
           onConfirm={handleReassignmentConfirm}
           onCancel={() => setPendingRemoval(null)}

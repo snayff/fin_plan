@@ -104,7 +104,6 @@ No API — all nudge logic runs client-side using data already fetched for the p
 - Design system reference: `design-system.md` section "NudgeCard"
 - Design anchor #12: "Nudges are one at a time, arithmetic-only, never stacked"
 
-
 ## Remaining Work
 
 The NudgeCard shell component is complete. The following contextual hooks and page-level integrations are outstanding:

@@ -1,5 +1,47 @@
-/* Three-font system: Outfit (headings), Nunito Sans (body), JetBrains Mono (numbers) */
-@import url("https://fonts.googleapis.com/css2?family=Outfit:wght@700;800&family=Nunito+Sans:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500;600&display=swap");
+/* Three-font system: Outfit (headings), Nunito Sans (body), JetBrains Mono (numbers).
+   Self-hosted, subset variable fonts (src/assets/fonts/README.md). The weight
+   ranges match the weights the app has always loaded; the browser clamps any
+   other weight into the range. index.html preloads the three normal faces. */
+@font-face {
+  font-family: "Outfit";
+  font-style: normal;
+  font-weight: 700 800;
+  font-display: swap;
+  src: url("./assets/fonts/outfit-latin-wght.woff2") format("woff2");
+  unicode-range:
+    U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+2122, U+2190-2193, U+2212,
+    U+2215, U+FFFD;
+}
+@font-face {
+  font-family: "Nunito Sans";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("./assets/fonts/nunito-sans-latin-wght.woff2") format("woff2");
+  unicode-range:
+    U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+2122, U+2190-2193, U+2212,
+    U+2215, U+FFFD;
+}
+@font-face {
+  font-family: "Nunito Sans";
+  font-style: italic;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("./assets/fonts/nunito-sans-latin-wght-italic.woff2") format("woff2");
+  unicode-range:
+    U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+2122, U+2190-2193, U+2212,
+    U+2215, U+FFFD;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("./assets/fonts/jetbrains-mono-latin-wght.woff2") format("woff2");
+  unicode-range:
+    U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+2122, U+2190-2193, U+2212,
+    U+2215, U+FFFD;
+}
 
 @tailwind base;
 @tailwind components;
@@ -9,16 +51,26 @@
   :root {
     /* =====================================================================
        Renew design system — dark theme only
-       Source of truth: docs/renew-finplan/design/design-system.md
+       Source of truth: docs/2. design/design-system.md
+
+       Colour tokens are channel-only (`H S% L%`) so Tailwind opacity
+       modifiers compose: `border-foreground/10` → hsl(var(--foreground) / 0.1).
+       Never bake an alpha into a colour token — `hsl(H S L / a / 0.1)` is
+       invalid CSS and the browser silently drops it. A token whose design
+       default is translucent gets a sibling `--<name>-alpha`, which
+       tailwind.config.js applies when no modifier is given. Asserted by
+       src/design-system.test.tsx.
        ===================================================================== */
 
     /* Background & Depth */
     --background: 221 49% 5%; /* #080a14 — deep navy, almost black with blue undertone */
-    --foreground: 230 100% 97% / 0.92; /* rgba(238,242,255,0.92) — blue-white tint */
+    --foreground: 230 100% 97%; /* rgba(238,242,255,0.92) — blue-white tint */
+    --foreground-alpha: 0.92;
 
     /* Surfaces — three elevation levels with wide steps */
     --card: 226 45% 9%; /* #0d1120 — cards, panels, sidebars */
-    --card-foreground: 230 100% 97% / 0.92;
+    --card-foreground: 230 100% 97%;
+    --card-foreground-alpha: 0.92;
     --surface-elevated: 223 40% 13%; /* #141b2e — modals, popovers, selected rows */
     --surface-elevated-border: 221 35% 20%; /* #222c45 */
     --surface-overlay: 224 40% 18%; /* #1c2540 — dropdowns, tooltips, top-layer */
@@ -26,33 +78,40 @@
 
     /* Popovers & Overlays — use surface-elevated */
     --popover: 224 36% 13%;
-    --popover-foreground: 230 100% 97% / 0.92;
+    --popover-foreground: 230 100% 97%;
+    --popover-foreground-alpha: 0.92;
 
     /* Text Hierarchy — blue-white tint at varying opacities */
-    --text-secondary: 230 100% 97% / 0.65; /* Item names, descriptions, body text */
-    --text-tertiary: 230 100% 97% / 0.55; /* Metadata, helper text, timestamps. Alpha raised 0.4→0.55 for WCAG AA on small text (≥4.5:1 across card/elevated/overlay surfaces); see issue #71 */
-    --text-muted: 230 100% 97% / 0.55; /* Placeholders, divider labels. Alpha raised 0.25→0.55 for WCAG AA on perceivable text (audit F2); disabled-control text is AA-exempt but shares this token. */
+    --text-secondary: 230 100% 97%; /* Item names, descriptions, body text */
+    --text-secondary-alpha: 0.65;
+    --text-tertiary: 230 100% 97%; /* Metadata, helper text, timestamps. Alpha raised 0.4→0.55 for WCAG AA on small text (≥4.5:1 across card/elevated/overlay surfaces); see issue #71 */
+    --text-tertiary-alpha: 0.55;
+    --text-muted: 230 100% 97%; /* Placeholders, divider labels. Alpha raised 0.25→0.55 for WCAG AA on perceivable text (audit F2); disabled-control text is AA-exempt but shares this token. */
+    --text-muted-alpha: 0.55;
 
     /* Action — electric violet */
-    --primary: 263 84% 52%; /* #7c3aed — buttons, focus rings, CTAs */
+    --primary: 263 84% 52%; /* #6d1eeb — buttons, focus rings, CTAs */
     --primary-foreground: 0 0% 100%; /* white text on action */
     --primary-hover: 263 84% 45%; /* ~#6928d4 */
     --primary-subtle: 263 40% 15%; /* subtle violet background */
 
     /* Page Accent — soft violet for non-tier pages */
-    --page-accent: 258 90% 70%; /* #a17ef9 — breadcrumbs, section headers, nav indicators. L raised 66→70 for WCAG AA (5.04:1 on --card); see wcag-contrast-audit-2026-04-21.md F5 */
+    --page-accent: 258 90% 70%; /* #976ef7 — breadcrumbs, section headers, nav indicators. L raised 66→70 for WCAG AA (5.04:1 on --card); see wcag-contrast-audit-2026-04-21.md F5 */
 
     /* Secondary Actions (Muted) */
     --secondary: 225 32% 16%;
-    --secondary-foreground: 230 100% 97% / 0.92;
+    --secondary-foreground: 230 100% 97%;
+    --secondary-foreground-alpha: 0.92;
 
     /* Muted/Disabled */
     --muted: 225 32% 16%;
-    --muted-foreground: 230 100% 97% / 0.55;
+    --muted-foreground: 230 100% 97%;
+    --muted-foreground-alpha: 0.55;
 
     /* Accent (kept for shadcn compat — maps to page-accent) */
     --accent: 258 90% 70%;
-    --accent-foreground: 230 100% 97% / 0.92;
+    --accent-foreground: 230 100% 97%;
+    --accent-foreground-alpha: 0.92;
 
     /* Status — non-judgemental */
     --success: 142 71% 45%; /* #22c55e — UI confirmations only (saved, synced) */
@@ -63,8 +122,10 @@
 
     /* Attention — amber, the only "noteworthy" signal */
     --attention: 38 92% 50%; /* #f59e0b — staleness, cashflow attention, nudge dots */
-    --attention-bg: 38 92% 50% / 0.04; /* nudge card background tint */
-    --attention-border: 38 92% 50% / 0.08; /* nudge card border */
+    --attention-bg: 38 92% 50%; /* nudge card background tint */
+    --attention-bg-alpha: 0.04;
+    --attention-border: 38 92% 50%; /* nudge card border */
+    --attention-border-alpha: 0.08;
 
     /* Waterfall tier colours — semantically protected */
     --tier-income: 199 86% 49%; /* #0ea5e9 — energetic electric blue */
@@ -96,12 +157,18 @@
     /* Border Radius */
     --radius: 0.5rem; /* 8px */
 
-    /* Chart Colors (updated for new palette) */
-    --chart-1: 199 86% 49%; /* tier-income blue */
-    --chart-2: 239 84% 67%; /* tier-committed indigo */
-    --chart-3: 271 91% 65%; /* tier-discretionary purple */
-    --chart-4: 175 72% 57%; /* tier-surplus teal-mint */
-    --chart-5: 263 84% 52%; /* action violet */
+    /* Chart series colours — read through src/config/chartColours.ts.
+       Series that show a tier use the --tier-* token instead. */
+    --chart-1: 199 86% 49%; /* #0ea5e9 blue — stocks & shares */
+    --chart-2: 239 84% 67%; /* #6366f1 indigo — savings, real-terms net worth */
+    --chart-3: 271 91% 65%; /* #a855f7 purple */
+    --chart-4: 175 72% 57%; /* #4adcd0 teal-mint */
+    --chart-5: 263 84% 52%; /* #7c3aed action violet */
+    --chart-6: 258.3 89.5% 66.3%; /* #8b5cf6 violet — net worth, pensions, retirement markers */
+    --chart-7: 234.5 89.5% 73.9%; /* #818cf8 light indigo — net-worth sparkline */
+
+    /* Scrim — dims the page behind modal dialogs and sheets */
+    --scrim: 0 0% 0%;
 
     /* Z-Index Scale (10-point increments) */
     --z-base: 0;
@@ -216,7 +283,7 @@
 
 @layer components {
   /* Subheading label system — three semantic roles for uppercase section labels.
-     See design-tokens.md § Typography > Subheading Labels.
+     See design-system.md § 1.3 Typography.
 
      All three use --text-secondary (0.65 α) — the dedicated token that clears
      WCAG AA on every surface (7.59:1 on --card). Previously .label-section and
@@ -225,24 +292,35 @@
      is pinned to a single passing token instead.
      Re-audit if --card or --text-secondary changes. */
   .label-section {
-    @apply text-[11px] font-heading font-semibold uppercase tracking-wider text-body-secondary;
+    @apply text-2xs font-heading font-semibold uppercase tracking-wider text-body-secondary;
   }
   .label-detail {
     @apply text-xs font-heading font-semibold uppercase tracking-wider text-body-secondary;
   }
   .label-chart {
-    @apply text-[10px] font-heading font-semibold uppercase tracking-widest text-body-secondary;
+    @apply text-3xs font-heading font-semibold uppercase tracking-widest text-body-secondary;
+  }
+
+  /* Callout gradient card — indigo→purple at low opacity (design-system.md
+     § 1.2 "Callout Gradient Cards"). One class so the recipe lives in one place. */
+  .callout-card {
+    background: linear-gradient(
+      135deg,
+      hsl(var(--callout-card-from) / 0.08) 0%,
+      hsl(var(--callout-card-to) / 0.05) 100%
+    );
+    border: 1px solid hsl(var(--callout-card-from) / 0.1);
   }
 }
 
 @layer utilities {
   /* Custom utility classes for design system */
   .text-body-secondary {
-    color: hsl(var(--text-secondary));
+    color: hsl(var(--text-secondary) / var(--text-secondary-alpha));
   }
 
   .text-tertiary {
-    color: hsl(var(--text-tertiary));
+    color: hsl(var(--text-tertiary) / var(--text-tertiary-alpha));
   }
 
   /* Success utilities */

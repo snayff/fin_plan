@@ -59,7 +59,7 @@ A dedicated `/gifts` page organised around a People × Events matrix. The left p
 
 - [ ] Right panel renders a chronological timeline grouped by month for the selected year.
 - [ ] Top of the timeline shows four non-clickable callout cards: This month, Next 3 months, Rest of year, Dateless. Each shows count and amount totals only — no interaction.
-- [ ] Shared-date events collapse into one row per event with recipients listed inline (e.g. "Christmas: Josh, Mum, Dad +19 more").
+- [ ] Shared-date events collapse into one row per event with recipients listed inline (e.g. "Christmas: Jane, Mum, Dad +19 more").
 - [ ] Personal-date events render one row per (person, event) pair, sorted within their month.
 - [ ] A "Dateless" section at the end of the timeline lists allocations missing a date.
 

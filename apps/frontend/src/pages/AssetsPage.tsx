@@ -1,8 +1,7 @@
 import { useCallback, useEffect } from "react";
 import { TwoPanelLayout } from "../components/layout/TwoPanelLayout.js";
 import { AssetsLeftPanel } from "../components/assets/AssetsLeftPanel.js";
-import { AssetItemArea } from "../components/assets/AssetItemArea.js";
-import { AccountItemArea } from "../components/assets/AccountItemArea.js";
+import { HoldingItemArea } from "../components/assets/HoldingItemArea.js";
 import { useAssetsSummary } from "../hooks/useAssets.js";
 import { useUrlSelection } from "@/hooks/useUrlSelection";
 import { useFocusParam } from "@/features/search/useFocusParam";
@@ -40,17 +39,20 @@ export default function AssetsPage() {
 
   return (
     <TwoPanelLayout
+      label="Assets"
       selectedKey={urlSelected}
       left={<AssetsLeftPanel summary={summary} selected={selected} onSelect={setSelected} />}
       right={
-        selected.kind === "asset" ? (
-          <AssetItemArea
-            type={selected.type}
-            initialIsAdding={addKind === "asset" || addKind === "1"}
-          />
-        ) : (
-          <AccountItemArea type={selected.type} initialIsAdding={addKind === "account"} />
-        )
+        // Keyed by selection, so a switch of kind or type starts the panel afresh.
+        <HoldingItemArea
+          key={selectionToKey(selected)}
+          {...selected}
+          initialIsAdding={
+            selected.kind === "asset"
+              ? addKind === "asset" || addKind === "1"
+              : addKind === "account"
+          }
+        />
       }
     />
   );

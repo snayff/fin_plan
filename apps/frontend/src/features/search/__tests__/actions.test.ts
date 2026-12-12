@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect } from "bun:test";
 import { NAV_ACTIONS, CREATE_ACTIONS, ALL_ACTIONS, isDesktopOnlyRoute } from "../actions";
 
 describe("action registry", () => {
@@ -42,5 +42,11 @@ describe("desktop-only flags", () => {
   it("treats Gifts as desktop-only and Assets as mobile-ready", () => {
     expect(isDesktopOnlyRoute("/gifts")).toBe(true);
     expect(isDesktopOnlyRoute("/assets")).toBe(false);
+  });
+
+  // Household Settings has its own mobile layout (list → section drill-down),
+  // so search must not badge it as desktop-only.
+  it("treats Household Settings as mobile-ready", () => {
+    expect(isDesktopOnlyRoute("/settings/household")).toBe(false);
   });
 });

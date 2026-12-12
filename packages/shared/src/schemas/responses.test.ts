@@ -1,421 +1,197 @@
 import { describe, it, expect } from "bun:test";
 import {
   userResponseSchema,
-  authLoginResponseSchema,
-  householdWithCountResponseSchema,
-  successResponseSchema,
+  authSessionResponseSchema,
+  householdDetailResponseSchema,
+  membershipResponseSchema,
+  inviteDetailResponseSchema,
   errorResponseSchema,
-  messageResponseSchema,
-  assetItemResponseSchema,
-  accountItemResponseSchema,
-  assetsSummaryResponseSchema,
-  purchaseItemResponseSchema,
-  yearBudgetResponseSchema,
-  householdSettingsResponseSchema,
-  snapshotListItemResponseSchema,
-  snapshotDetailResponseSchema,
-  giftPersonResponseSchema,
-  giftEventResponseSchema,
-  giftConfigPersonResponseSchema,
-  giftAllocationResponseSchema,
-  waterfallHistoryResponseSchema,
+  financialSummaryResponseSchema,
+  isaAllowanceResponseSchema,
 } from "./responses";
+import { apiContract, noContent } from "./api-contract";
+
+// The backend journey tests check these schemas against real responses
+// (apps/backend/src/test/journeys/api-contract.journey.test.ts). The tests here
+// pin the guarantees that a passing journey cannot show on its own: that a
+// leaked field is rejected, and the drift points that were fixed stay fixed.
 
 const ISO = "2026-01-01T00:00:00.000Z";
 
 const validUser = {
   id: "u1",
-  email: "ann@example.com",
-  name: "Ann",
+  email: "jane@example.com",
+  name: "Jane Smith",
   activeHouseholdId: null,
+  createdAt: ISO,
+  updatedAt: ISO,
+  preferences: {
+    currency: "GBP",
+    dateFormat: "DD/MM/YYYY",
+    theme: "dark",
+    defaultInflationRate: 2.5,
+  },
+};
+
+const member = {
+  id: "m1",
+  householdId: "h1",
+  userId: "u1",
+  name: "Jane Smith",
+  role: "owner" as const,
+  dateOfBirth: null,
+  retirementYear: null,
+  joinedAt: ISO,
   createdAt: ISO,
   updatedAt: ISO,
 };
 
-describe("userResponseSchema", () => {
-  it("parses a valid user (preferences optional)", () => {
+const household = { id: "h1", name: "Smith household", createdAt: ISO, updatedAt: ISO };
+
+describe("user and session allowlists", () => {
+  it("parses a user", () => {
     expect(userResponseSchema.parse(validUser)).toEqual(validUser);
   });
 
-  it("requires ISO 8601 datetimes with offset", () => {
+  it("requires ISO 8601 datetimes", () => {
     expect(() => userResponseSchema.parse({ ...validUser, createdAt: "2026-01-01" })).toThrow();
   });
 
-  // The security promise: .strict() rejects unexpected fields so a leaked
-  // sensitive column (passwordHash, twoFactorSecret) never validates as a
-  // response shape.
-  it("rejects a leaked passwordHash field (strict allowlist)", () => {
-    expect(() => userResponseSchema.parse({ ...validUser, passwordHash: "$2b$10$leak" })).toThrow();
+  it.each(["passwordHash", "twoFactorSecret", "twoFactorBackupCodes"])(
+    "rejects a leaked %s",
+    (field) => {
+      expect(() => userResponseSchema.parse({ ...validUser, [field]: "x" })).toThrow();
+    }
+  );
+
+  it("a session carries the user and access token, never a refresh token", () => {
+    const session = { user: validUser, accessToken: "a" };
+    expect(authSessionResponseSchema.parse(session)).toEqual(session);
+    expect(() => authSessionResponseSchema.parse({ ...session, refreshToken: "r" })).toThrow();
   });
 
-  it("rejects a leaked twoFactorSecret field (strict allowlist)", () => {
-    expect(() => userResponseSchema.parse({ ...validUser, twoFactorSecret: "JBSWY3DP" })).toThrow();
-  });
-});
-
-describe("authLoginResponseSchema", () => {
-  const valid = { user: validUser, accessToken: "a", refreshToken: "r" };
-
-  it("parses a valid login response", () => {
-    expect(authLoginResponseSchema.parse(valid)).toEqual(valid);
-  });
-
-  it("rejects an unexpected top-level field", () => {
-    expect(() => authLoginResponseSchema.parse({ ...valid, sessionId: "s" })).toThrow();
-  });
-
-  it("rejects a sensitive field leaked on the nested user (nested strict)", () => {
+  it("rejects a field leaked on the nested user", () => {
     expect(() =>
-      authLoginResponseSchema.parse({
-        ...valid,
-        user: { ...validUser, twoFactorBackupCodes: ["x"] },
+      authSessionResponseSchema.parse({
+        user: { ...validUser, passwordHash: "x" },
+        accessToken: "a",
       })
     ).toThrow();
   });
 });
 
-describe("nested + generic response schemas are strict", () => {
-  it("householdWithCountResponseSchema rejects extras on the _count object", () => {
-    const base = {
-      id: "h1",
-      name: "Home",
-      createdAt: ISO,
-      updatedAt: ISO,
-      _count: { members: 2 },
+describe("household responses", () => {
+  it("household details list member profiles and pending invites", () => {
+    const details = {
+      ...household,
+      memberProfiles: [
+        { ...member, user: { id: "u1", name: "Jane Smith", email: "jane@example.com" } },
+      ],
+      invites: [
+        {
+          id: "i1",
+          email: "john@example.com",
+          intendedRole: "member" as const,
+          expiresAt: ISO,
+          createdAt: ISO,
+        },
+      ],
     };
-    expect(householdWithCountResponseSchema.parse(base)).toEqual(base);
+    expect(householdDetailResponseSchema.parse(details)).toEqual(details);
+    expect(() => householdDetailResponseSchema.parse({ ...details, members: [] })).toThrow();
+  });
+
+  it("a pending invite never carries its token hash", () => {
+    const invite = {
+      id: "i1",
+      email: "j@example.com",
+      intendedRole: null,
+      expiresAt: ISO,
+      createdAt: ISO,
+    };
     expect(() =>
-      householdWithCountResponseSchema.parse({ ...base, _count: { members: 2, invites: 1 } })
+      householdDetailResponseSchema.parse({
+        ...household,
+        memberProfiles: [],
+        invites: [{ ...invite, tokenHash: "abc" }],
+      })
     ).toThrow();
   });
 
-  it("successResponseSchema only accepts { success: true }", () => {
-    expect(successResponseSchema.parse({ success: true })).toEqual({ success: true });
-    expect(() => successResponseSchema.parse({ success: false })).toThrow();
-    expect(() => successResponseSchema.parse({ success: true, extra: 1 })).toThrow();
+  it("a membership counts member profiles", () => {
+    const membership = { ...member, household: { ...household, _count: { memberProfiles: 2 } } };
+    expect(membershipResponseSchema.parse(membership)).toEqual(membership);
+    expect(() =>
+      membershipResponseSchema.parse({
+        ...membership,
+        household: { ...household, _count: { members: 2 } },
+      })
+    ).toThrow();
   });
 
-  it("messageResponseSchema rejects extra fields", () => {
-    expect(messageResponseSchema.parse({ message: "ok" })).toEqual({ message: "ok" });
-    expect(() => messageResponseSchema.parse({ message: "ok", code: 1 })).toThrow();
+  it("an invite with no email has a null masked email", () => {
+    const info = {
+      householdId: "h1",
+      householdName: "Home",
+      emailRequired: false,
+      maskedInvitedEmail: null,
+    };
+    expect(inviteDetailResponseSchema.parse(info)).toEqual(info);
   });
+});
 
-  it("errorResponseSchema enforces the strict error envelope", () => {
+describe("other response schemas", () => {
+  it("the error envelope is strict", () => {
     const err = { error: { code: "NOT_FOUND", message: "missing", statusCode: 404 } };
     expect(errorResponseSchema.parse(err)).toEqual(err);
     expect(() =>
       errorResponseSchema.parse({ error: { code: "X", message: "m", stack: "trace" } })
     ).toThrow();
   });
-});
 
-// ─── Newly-added domain response contracts ──────────────────────────────────
-
-describe("assetItemResponseSchema", () => {
-  const validAsset = {
-    id: "a1",
-    name: "Flat",
-    type: "Property",
-    householdId: "h1",
-    memberId: null,
-    growthRatePct: 3.5,
-    lastReviewedAt: ISO,
-    disposedAt: null,
-    disposalAccountId: null,
-    createdAt: ISO,
-    updatedAt: ISO,
-    currentBalance: 250000,
-    currentBalanceDate: "2026-01-01",
-    balances: [{ id: "b1", value: 250000, date: "2026-01-01", note: null, createdAt: ISO }],
-  };
-
-  it("parses a valid asset item", () => {
-    expect(assetItemResponseSchema.parse(validAsset)).toEqual(validAsset);
+  it("the financial summary allows a null net worth and requires sparklines", () => {
+    const current = {
+      netWorth: null,
+      income: 5000,
+      committed: 1200,
+      discretionary: 800,
+      surplus: 3000,
+    };
+    const sparklines = {
+      netWorth: [],
+      income: [{ date: "2026-01-01", value: 4800 }],
+      committed: [],
+      discretionary: [],
+      surplus: [],
+    };
+    expect(financialSummaryResponseSchema.safeParse({ current, sparklines }).success).toBe(true);
+    expect(financialSummaryResponseSchema.safeParse({ current }).success).toBe(false);
   });
 
-  it("rejects an invalid asset type", () => {
-    expect(() => assetItemResponseSchema.parse({ ...validAsset, type: "Crypto" })).toThrow();
-  });
-
-  it("rejects a missing required field", () => {
-    const { currentBalance: _omit, ...rest } = validAsset;
-    expect(() => assetItemResponseSchema.parse(rest)).toThrow();
-  });
-});
-
-describe("accountItemResponseSchema", () => {
-  const validAccount = {
-    id: "ac1",
-    name: "ISA",
-    type: "Savings",
-    householdId: "h1",
-    memberId: "m1",
-    growthRatePct: 4,
-    lastReviewedAt: null,
-    disposedAt: null,
-    disposalAccountId: null,
-    createdAt: ISO,
-    updatedAt: ISO,
-    currentBalance: 5000,
-    currentBalanceDate: null,
-    monthlyContribution: 200,
-    monthlyContributionLimit: 500,
-    isISA: true,
-    isaYearContribution: 1200,
-    spareMonthly: 300,
-    isOverCap: false,
-    hasSpareCapacityNudge: false,
-    higherRateTarget: null,
-    effectiveGrowthRatePct: 4,
-    linkedItems: [
-      { id: "d1", name: "ISA saving", spendType: "monthly", amount: 200, lumpSumExceedsCap: false },
-    ],
-    balances: [],
-  };
-
-  it("parses a valid account item (extra backend-only fields allowed)", () => {
-    // list handlers spread the full Prisma row, e.g. isCashflowLinked — not
-    // strict, so unknown extras must not cause a parse failure.
-    expect(() =>
-      accountItemResponseSchema.parse({ ...validAccount, isCashflowLinked: true })
-    ).not.toThrow();
-  });
-
-  it("rejects a non-boolean isISA", () => {
-    expect(() => accountItemResponseSchema.parse({ ...validAccount, isISA: "yes" })).toThrow();
-  });
-});
-
-describe("assetsSummaryResponseSchema", () => {
-  it("parses a valid summary", () => {
+  it("the ISA allowance uses calendar dates", () => {
     const summary = {
-      assetTotals: { Property: 250000, Vehicle: 8000, Other: 0 },
-      accountTotals: { Current: 1000, Savings: 5000, Pension: 0, StocksAndShares: 0, Other: 0 },
-      grandTotal: 264000,
+      taxYearStart: "2026-04-06",
+      taxYearEnd: "2027-04-05",
+      daysRemaining: 200,
+      annualLimit: 20000,
+      byMember: [],
+      memberlessIsaCount: 0,
     };
-    expect(assetsSummaryResponseSchema.parse(summary)).toEqual(summary);
-  });
-
-  it("rejects a non-numeric total", () => {
-    expect(() =>
-      assetsSummaryResponseSchema.parse({
-        assetTotals: { Property: "lots" },
-        accountTotals: {},
-        grandTotal: 1,
-      })
-    ).toThrow();
+    expect(isaAllowanceResponseSchema.parse(summary)).toEqual(summary);
+    expect(() => isaAllowanceResponseSchema.parse({ ...summary, taxYearStart: ISO })).toThrow();
   });
 });
 
-describe("planner responses", () => {
-  const validPurchase = {
-    id: "p1",
-    householdId: "h1",
-    yearAdded: 2026,
-    name: "Sofa",
-    estimatedCost: 900,
-    priority: "medium",
-    scheduledThisYear: true,
-    fundingSources: ["surplus"],
-    fundingAccountId: null,
-    status: "not_started",
-    reason: null,
-    comment: null,
-    addedAt: ISO,
-    createdAt: ISO,
-    updatedAt: ISO,
-  };
-
-  it("purchaseItemResponseSchema parses a valid purchase", () => {
-    expect(purchaseItemResponseSchema.parse(validPurchase)).toEqual(validPurchase);
+describe("apiContract", () => {
+  it("keys are a method and an absolute path", () => {
+    for (const key of Object.keys(apiContract)) {
+      expect(key).toMatch(/^(GET|POST|PUT|PATCH|DELETE) \/[A-Za-z0-9/:_-]*$/);
+    }
   });
 
-  it("purchaseItemResponseSchema rejects an invalid priority", () => {
-    expect(() =>
-      purchaseItemResponseSchema.parse({ ...validPurchase, priority: "urgent" })
-    ).toThrow();
-  });
-
-  it("yearBudgetResponseSchema allows the transient default (null id/timestamps)", () => {
-    const transient = {
-      id: null,
-      householdId: "h1",
-      year: 2026,
-      purchaseBudget: 0,
-      giftBudget: 0,
-      createdAt: null,
-      updatedAt: null,
-    };
-    expect(yearBudgetResponseSchema.parse(transient)).toEqual(transient);
-  });
-});
-
-describe("householdSettingsResponseSchema", () => {
-  const validSettings = {
-    id: "s1",
-    householdId: "h1",
-    surplusBenchmarkPct: 10,
-    isaAnnualLimit: 20000,
-    isaYearStartMonth: 4,
-    isaYearStartDay: 6,
-    stalenessThresholds: {
-      income_source: 12,
-      committed_item: 6,
-      discretionary_item: 12,
-      asset_item: 12,
-      account_item: 3,
-    },
-    currentRatePct: 0,
-    savingsRatePct: 4,
-    investmentRatePct: 7,
-    pensionRatePct: 6,
-    inflationRatePct: 2.5,
-    showPence: false,
-    waterfallTipDismissed: false,
-    propertyRatePct: 3.5,
-    vehicleRatePct: -15,
-    otherAssetRatePct: 0,
-    createdAt: ISO,
-    updatedAt: ISO,
-  };
-
-  it("parses a valid settings row", () => {
-    expect(householdSettingsResponseSchema.parse(validSettings)).toEqual(validSettings);
-  });
-
-  it("rejects a malformed stalenessThresholds blob", () => {
-    expect(() =>
-      householdSettingsResponseSchema.parse({
-        ...validSettings,
-        stalenessThresholds: { income_source: "soon" },
-      })
-    ).toThrow();
-  });
-});
-
-describe("snapshot responses", () => {
-  it("snapshotListItemResponseSchema parses a list projection", () => {
-    const row = { id: "sn1", name: "Jan 2026", isAuto: true, createdAt: ISO };
-    expect(snapshotListItemResponseSchema.parse(row)).toEqual(row);
-  });
-
-  it("snapshotDetailResponseSchema parses a detail row with a data blob", () => {
-    const detail = {
-      id: "sn1",
-      householdId: "h1",
-      name: "Jan 2026",
-      isAuto: false,
-      data: { income: { total: 5000 }, assetsTotal: 264000 },
-      createdAt: ISO,
-    };
-    expect(snapshotDetailResponseSchema.parse(detail)).toEqual(detail);
-  });
-
-  it("snapshotDetailResponseSchema rejects a non-object data blob", () => {
-    expect(() =>
-      snapshotDetailResponseSchema.parse({
-        id: "sn1",
-        householdId: "h1",
-        name: "x",
-        isAuto: false,
-        data: "not-an-object",
-        createdAt: ISO,
-      })
-    ).toThrow();
-  });
-});
-
-describe("gift config responses", () => {
-  it("giftPersonResponseSchema parses a valid person", () => {
-    const person = {
-      id: "gp1",
-      householdId: "h1",
-      name: "Alex",
-      notes: null,
-      sortOrder: 0,
-      memberId: null,
-      createdAt: ISO,
-      updatedAt: ISO,
-    };
-    expect(giftPersonResponseSchema.parse(person)).toEqual(person);
-  });
-
-  it("giftEventResponseSchema rejects an invalid dateType", () => {
-    expect(() =>
-      giftEventResponseSchema.parse({
-        id: "ge1",
-        householdId: "h1",
-        name: "Birthday",
-        dateType: "annual",
-        dateMonth: null,
-        dateDay: null,
-        isLocked: true,
-        sortOrder: 0,
-        createdAt: ISO,
-        updatedAt: ISO,
-      })
-    ).toThrow();
-  });
-
-  it("giftConfigPersonResponseSchema parses a merged config person", () => {
-    const row = {
-      id: "member:m1",
-      name: "Sam",
-      notes: null,
-      sortOrder: 999,
-      memberId: "m1",
-      plannedCount: 0,
-      boughtCount: 0,
-    };
-    expect(giftConfigPersonResponseSchema.parse(row)).toEqual(row);
-  });
-
-  it("giftAllocationResponseSchema rejects an invalid status", () => {
-    expect(() =>
-      giftAllocationResponseSchema.parse({
-        id: "al1",
-        householdId: "h1",
-        giftPersonId: "gp1",
-        giftEventId: "ge1",
-        year: 2026,
-        planned: 25,
-        spent: null,
-        status: "pending",
-        notes: null,
-        dateMonth: null,
-        dateDay: null,
-        createdAt: ISO,
-        updatedAt: ISO,
-      })
-    ).toThrow();
-  });
-});
-
-describe("waterfallHistoryResponseSchema", () => {
-  it("parses a valid history point", () => {
-    const point = {
-      id: "wh1",
-      householdId: "h1",
-      itemType: "income_source",
-      itemId: "i1",
-      value: 5000,
-      recordedAt: ISO,
-      createdAt: ISO,
-    };
-    expect(waterfallHistoryResponseSchema.parse(point)).toEqual(point);
-  });
-
-  it("rejects a non-numeric value", () => {
-    expect(() =>
-      waterfallHistoryResponseSchema.parse({
-        id: "wh1",
-        householdId: "h1",
-        itemType: "income_source",
-        itemId: "i1",
-        value: "lots",
-        recordedAt: ISO,
-        createdAt: ISO,
-      })
-    ).toThrow();
+  it("result-less routes are 204s with no body", () => {
+    expect(apiContract["POST /api/auth/logout"]).toBe(noContent);
+    expect(noContent.safeParse(undefined).success).toBe(true);
+    expect(noContent.safeParse({}).success).toBe(false);
   });
 });

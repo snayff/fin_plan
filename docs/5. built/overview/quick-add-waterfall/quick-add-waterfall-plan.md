@@ -732,8 +732,7 @@ export function useCreateSubcategory(tier: "income" | "committed" | "discretiona
       void qc.invalidateQueries({ queryKey: WATERFALL_KEYS.summary });
     },
     onError: (error: unknown) => {
-      const message =
-        error instanceof Error ? error.message : "Failed to create subcategory";
+      const message = error instanceof Error ? error.message : "Failed to create subcategory";
       showError(message);
     },
   });
@@ -935,10 +934,7 @@ import { useCallback, useEffect, useRef } from "react";
 
 type Saver<T extends Record<string, unknown>> = (data: T) => Promise<unknown>;
 
-export function useDebouncedSave<T extends Record<string, unknown>>(
-  save: Saver<T>,
-  delayMs = 300
-) {
+export function useDebouncedSave<T extends Record<string, unknown>>(save: Saver<T>, delayMs = 300) {
   const pendingRef = useRef<T>({} as T);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -1055,15 +1051,11 @@ export function SurplusStrip({ income, committed, discretionary }: Props) {
       className="flex items-baseline justify-between rounded-md border border-tier-surplus/20 bg-tier-surplus/5 px-5 py-3 text-tier-surplus"
       data-testid="surplus-strip"
     >
-      <span className="font-heading text-xs font-bold uppercase tracking-tier">
-        = SURPLUS
-      </span>
+      <span className="font-heading text-xs font-bold uppercase tracking-tier">= SURPLUS</span>
       <span className="font-numeric text-base font-semibold tabular-nums">
         {toGBP(surplus)}
         {pct !== null && (
-          <span className="ml-2 text-xs text-tier-surplus/70">
-            · {pct.toFixed(1)}%
-          </span>
+          <span className="ml-2 text-xs text-tier-surplus/70">· {pct.toFixed(1)}%</span>
         )}
       </span>
     </div>
@@ -1534,10 +1526,9 @@ export function TierRow({ tier, item, members, onDelete }: Props) {
     300
   );
 
-  const ownerName =
-    item.ownerId
-      ? (members.find((m) => m.id === item.ownerId)?.displayName ?? "—")
-      : "Joint";
+  const ownerName = item.ownerId
+    ? (members.find((m) => m.id === item.ownerId)?.displayName ?? "—")
+    : "Joint";
 
   const monthlyVal = monthlyEquivalent(item.amount, item.spendType);
   const valid = isRowValid(item, tier);
@@ -1566,10 +1557,7 @@ export function TierRow({ tier, item, members, onDelete }: Props) {
   };
 
   return (
-    <tr
-      className="group relative hover:bg-foreground/[0.02]"
-      data-testid={`tier-row-${item.id}`}
-    >
+    <tr className="group relative hover:bg-foreground/[0.02]" data-testid={`tier-row-${item.id}`}>
       <td className="px-3 py-1.5">
         <input
           type="text"
@@ -1587,7 +1575,11 @@ export function TierRow({ tier, item, members, onDelete }: Props) {
         </td>
       )}
       <td className="px-3 py-1.5 text-xs text-text-secondary" data-testid="cell-cadence">
-        {item.spendType === "monthly" ? "Monthly" : item.spendType === "yearly" ? "Yearly" : "One-off"}
+        {item.spendType === "monthly"
+          ? "Monthly"
+          : item.spendType === "yearly"
+            ? "Yearly"
+            : "One-off"}
       </td>
       {tier === "income" && (
         <td className="px-3 py-1.5 text-xs text-text-secondary">{ownerName}</td>
@@ -1783,10 +1775,7 @@ export function SubcategoryGroup({
         />
       ))}
       <tr>
-        <td
-          colSpan={tier === "income" ? 7 : 6}
-          className="px-3 py-1.5 text-left"
-        >
+        <td colSpan={tier === "income" ? 7 : 6} className="px-3 py-1.5 text-left">
           <button
             type="button"
             onClick={() => onAddDraft(subcategory.id)}
@@ -1925,9 +1914,7 @@ export function WaterfallTierTable({ tier, subcategories, items, members, total 
     }));
   };
 
-  const orphanItems = items.filter(
-    (i) => !subcategories.some((s) => s.id === i.subcategoryId)
-  );
+  const orphanItems = items.filter((i) => !subcategories.some((s) => s.id === i.subcategoryId));
 
   const groupedKnown = subcategories.map((s) => ({
     subcategory: { id: s.id, name: s.name, sortOrder: s.sortOrder },
@@ -1946,7 +1933,9 @@ export function WaterfallTierTable({ tier, subcategories, items, members, total 
       <div className="flex items-baseline justify-between px-4 py-3 border-b border-foreground/5">
         <div className="flex items-center gap-2">
           <span className={`inline-block h-2 w-2 rounded-full bg-tier-${tier}`} />
-          <h3 className={`font-heading text-sm font-bold uppercase tracking-tier ${meta.colorClass}`}>
+          <h3
+            className={`font-heading text-sm font-bold uppercase tracking-tier ${meta.colorClass}`}
+          >
             {meta.label}
           </h3>
         </div>
@@ -1971,7 +1960,9 @@ export function WaterfallTierTable({ tier, subcategories, items, members, total 
           <thead className="text-[10px] uppercase tracking-wider text-text-tertiary">
             <tr className="border-b border-foreground/5">
               <th className="px-3 py-2 text-left font-heading font-semibold">Name</th>
-              {tier === "income" && <th className="px-3 py-2 text-left font-heading font-semibold">Type</th>}
+              {tier === "income" && (
+                <th className="px-3 py-2 text-left font-heading font-semibold">Type</th>
+              )}
               <th className="px-3 py-2 text-left font-heading font-semibold">Cadence</th>
               {tier === "income" ? (
                 <th className="px-3 py-2 text-left font-heading font-semibold">Owner</th>
@@ -2143,11 +2134,11 @@ export default function FullWaterfallPage() {
 
   const income = summary.data?.income?.total ?? 0;
   const committed =
-    (summary.data?.committed?.monthlyTotal ?? 0) +
-    (summary.data?.committed?.monthlyAvg12 ?? 0);
+    (summary.data?.committed?.monthlyTotal ?? 0) + (summary.data?.committed?.monthlyAvg12 ?? 0);
   const discretionary = summary.data?.discretionary?.total ?? 0;
 
-  const isEmpty = items.income.length === 0 && items.committed.length === 0 && items.discretionary.length === 0;
+  const isEmpty =
+    items.income.length === 0 && items.committed.length === 0 && items.discretionary.length === 0;
   const showTip = isEmpty && settings.data?.waterfallTipDismissed === false;
 
   const onClose = () => {
@@ -2282,7 +2273,7 @@ import { Link } from "react-router-dom";
   className="rounded-md border border-foreground/20 px-3 py-1 text-xs font-medium text-foreground/60 hover:border-page-accent/40 hover:bg-page-accent/8 hover:text-foreground/80 transition-all duration-150"
 >
   View all
-</Link>
+</Link>;
 ```
 
 Place it before the existing `GhostAddButton` (if one exists) so it reads left-to-right as `[View all] [+ Add]`.
@@ -2481,24 +2472,24 @@ git commit -m "feat(settings): rebuild-from-scratch routes to /waterfall on succ
 
 ## Breaking Change Impact Analysis
 
-| Change | Consumers identified | Task covering |
-|---|---|---|
-| Remove `WaterfallSetupSession` model | `import.service.ts:185` (deleteMany) | A5 |
-| | `apps/backend/src/test/mocks/prisma.ts:49` | A5 |
-| | `apps/backend/src/test/helpers/test-db.ts:176` | A5 |
-| | `apps/backend/src/services/setup-session.service.ts` | A2 (delete) |
-| Remove `/api/setup-session` endpoints | `apps/backend/src/app.ts:17,102` | A3 |
-| | `apps/backend/src/routes/setup-session.routes*.ts` | A3 (delete) |
-| Remove `updateSetupSessionSchema` from `@finplan/shared` | Re-exported in `packages/shared/src/schemas/index.ts` | A1 |
-| | `apps/backend/src/routes/setup-session.routes.ts` import | A3 (file deleted) |
-| Remove frontend `setupSessionService` | `apps/frontend/src/pages/SettingsPage.test.tsx` | A4 |
-| Add `HouseholdSettings.waterfallTipDismissed` | Read by `FullWaterfallPage` (new) | B1/B2/D8 |
-| | `updateSettingsSchema` — additive, no break | B2 |
-| Add `POST /api/waterfall/subcategories/:tier` | Called by new `useCreateSubcategory` | B3/C1 |
-| New `useCreateSubcategory` / `useFullWaterfall` / `useDebouncedSave` hooks | Only consumed by Full Waterfall page and `AddSubcategoryButton` | D4–D8 |
-| Change Overview empty-state CTA target | `OverviewEmptyState.tsx` | E2 |
-| | `DataDisplayRenewPatterns.tsx` (design demo) | E2 |
-| Change Settings rebuild target | `ResetConfirmationModal.tsx` | E3 |
+| Change                                                                     | Consumers identified                                            | Task covering     |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------- | ----------------- |
+| Remove `WaterfallSetupSession` model                                       | `import.service.ts:185` (deleteMany)                            | A5                |
+|                                                                            | `apps/backend/src/test/mocks/prisma.ts:49`                      | A5                |
+|                                                                            | `apps/backend/src/test/helpers/test-db.ts:176`                  | A5                |
+|                                                                            | `apps/backend/src/services/setup-session.service.ts`            | A2 (delete)       |
+| Remove `/api/setup-session` endpoints                                      | `apps/backend/src/app.ts:17,102`                                | A3                |
+|                                                                            | `apps/backend/src/routes/setup-session.routes*.ts`              | A3 (delete)       |
+| Remove `updateSetupSessionSchema` from `@finplan/shared`                   | Re-exported in `packages/shared/src/schemas/index.ts`           | A1                |
+|                                                                            | `apps/backend/src/routes/setup-session.routes.ts` import        | A3 (file deleted) |
+| Remove frontend `setupSessionService`                                      | `apps/frontend/src/pages/SettingsPage.test.tsx`                 | A4                |
+| Add `HouseholdSettings.waterfallTipDismissed`                              | Read by `FullWaterfallPage` (new)                               | B1/B2/D8          |
+|                                                                            | `updateSettingsSchema` — additive, no break                     | B2                |
+| Add `POST /api/waterfall/subcategories/:tier`                              | Called by new `useCreateSubcategory`                            | B3/C1             |
+| New `useCreateSubcategory` / `useFullWaterfall` / `useDebouncedSave` hooks | Only consumed by Full Waterfall page and `AddSubcategoryButton` | D4–D8             |
+| Change Overview empty-state CTA target                                     | `OverviewEmptyState.tsx`                                        | E2                |
+|                                                                            | `DataDisplayRenewPatterns.tsx` (design demo)                    | E2                |
+| Change Settings rebuild target                                             | `ResetConfirmationModal.tsx`                                    | E3                |
 
 **No known silent-drop risk.** The only removed fields (`WaterfallSetupSession`) are deleted from every consumer; the only additive field (`waterfallTipDismissed`) is optional and defaulted. No existing summary/tier-item response shapes change, so tier-page rendering and Overview rendering remain byte-identical.
 

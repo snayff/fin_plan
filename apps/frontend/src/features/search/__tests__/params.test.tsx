@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, jest } from "bun:test";
 import { useEffect, useState } from "react";
 import { MemoryRouter, Routes, Route, useLocation, useNavigate } from "react-router-dom";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -63,7 +63,9 @@ describe("useFocusParam", () => {
     await waitFor(() =>
       expect(screen.getByTestId("target").classList.contains("search-focus-pulse")).toBe(true)
     );
-    expect(location()).toBe("/x");
+    // The param is stripped just after the pulse starts; under load that can
+    // be a tick later, so wait for it rather than assert straight away.
+    await waitFor(() => expect(location()).toBe("/x"));
   });
 
   it("keeps waiting on a cold load until the row renders, then focuses it", async () => {
@@ -75,10 +77,20 @@ describe("useFocusParam", () => {
     expect(location()).toBe("/x");
   });
 
-  it("gives up and strips the param when the row never appears", async () => {
-    renderAt(<FocusPage ready showAfterMs={60_000} />);
-    await waitFor(() => expect(location()).toBe("/x"), { timeout: 1500 });
-    expect(screen.queryByTestId("target")).toBeNull();
+  it("gives up and strips the param when the row never appears", () => {
+    jest.useFakeTimers();
+    try {
+      renderAt(<FocusPage ready showAfterMs={60_000} />);
+      expect(location()).toBe("/x?focus=abc");
+      // useFocusParam retries until its 500ms deadline, then strips the param.
+      act(() => {
+        jest.advanceTimersByTime(600);
+      });
+      expect(location()).toBe("/x");
+      expect(screen.queryByTestId("target")).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("strips with replace, so browser-back does not re-trigger the focus", async () => {
@@ -92,9 +104,8 @@ describe("useFocusParam", () => {
     const scrollSpy = vi.fn();
     Element.prototype.scrollIntoView = scrollSpy;
     renderAt(<FocusPage ready />, ['/x?focus="]),body']);
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 20));
-    });
+    // An invalid id is stripped straight away, with no retry loop.
+    await act(async () => {});
     expect(location()).toBe("/x");
     expect(scrollSpy).not.toHaveBeenCalled();
   });

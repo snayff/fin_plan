@@ -1,7 +1,6 @@
 import { GhostedListEmpty } from "@/components/ui/GhostedListEmpty";
 import type { GiftPersonRow } from "@finplan/shared";
-import { formatCurrency } from "@/utils/format";
-import { useSettings } from "@/hooks/useSettings";
+import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 
 type Props = {
   people: GiftPersonRow[];
@@ -9,8 +8,7 @@ type Props = {
 };
 
 export function GiftPersonList({ people, onSelect }: Props) {
-  const { data: settings } = useSettings();
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
   const plannedTotal = people.reduce((sum, p) => sum + p.plannedTotal, 0);
 
   if (people.length === 0) {
@@ -33,11 +31,11 @@ export function GiftPersonList({ people, onSelect }: Props) {
       <div className="px-4 py-3 flex items-center justify-between border-b border-foreground/5">
         <div className="flex items-center gap-3">
           <h2 className="font-heading text-base font-bold text-foreground">Gifts</h2>
-          <span className="text-xs text-foreground/40">
+          <span className="text-xs text-text-tertiary">
             {people.length} {people.length === 1 ? "person" : "people"}
           </span>
           <span className="font-numeric text-sm text-page-accent">
-            {formatCurrency(plannedTotal, showPence)}
+            {formatCurrency(plannedTotal)}
           </span>
         </div>
       </div>
@@ -55,7 +53,7 @@ export function GiftPersonList({ people, onSelect }: Props) {
                 <div className="flex items-center gap-2">
                   <span className="text-sm text-foreground">{p.name}</span>
                   {p.isHouseholdMember && (
-                    <span className="rounded bg-foreground/10 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-foreground/50">
+                    <span className="rounded bg-foreground/10 px-1.5 py-0.5 text-3xs uppercase tracking-wide text-foreground/50">
                       Household
                     </span>
                   )}
@@ -67,17 +65,17 @@ export function GiftPersonList({ people, onSelect }: Props) {
                     />
                   )}
                 </div>
-                <div className="mt-1 flex gap-3 text-[11px]">
-                  <span className="text-foreground/40">{p.plannedCount} planned</span>
+                <div className="mt-1 flex gap-3 text-2xs">
+                  <span className="text-text-tertiary">{p.plannedCount} planned</span>
                   <span className="text-foreground/65">{p.boughtCount} bought</span>
                 </div>
               </div>
               <div className="text-right">
                 <div className="font-mono text-sm tabular-nums text-foreground">
-                  {formatCurrency(p.plannedTotal, showPence)}
+                  {formatCurrency(p.plannedTotal)}
                 </div>
-                <div className="font-mono text-[11px] tabular-nums text-foreground/40">
-                  {formatCurrency(p.spentTotal, showPence)} spent
+                <div className="font-mono text-2xs tabular-nums text-text-tertiary">
+                  {formatCurrency(p.spentTotal)} spent
                 </div>
               </div>
             </button>

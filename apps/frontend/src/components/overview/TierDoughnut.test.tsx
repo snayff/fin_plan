@@ -51,7 +51,6 @@ describe("TierDoughnut", () => {
         tierTotal={1650}
         subcategories={mockSubcategories}
         items={mockItems}
-        isSnapshot={false}
       />
     );
     expect(screen.getByText("£1,650")).toBeTruthy();
@@ -64,7 +63,6 @@ describe("TierDoughnut", () => {
         tierTotal={1650}
         subcategories={mockSubcategories}
         items={mockItems}
-        isSnapshot={true}
       />
     );
     // One <path> per subcategory, each with real arc path data from arc()/pie().
@@ -82,7 +80,6 @@ describe("TierDoughnut", () => {
         tierTotal={1650}
         subcategories={mockSubcategories}
         items={mockItems}
-        isSnapshot={false}
       />
     );
     expect(screen.getByText("Mortgage")).toBeTruthy();
@@ -91,15 +88,7 @@ describe("TierDoughnut", () => {
   });
 
   it("shows 'No items' when subcategories is empty", () => {
-    render(
-      <TierDoughnut
-        tier="committed"
-        tierTotal={0}
-        subcategories={[]}
-        items={[]}
-        isSnapshot={false}
-      />
-    );
+    render(<TierDoughnut tier="committed" tierTotal={0} subcategories={[]} items={[]} />);
     expect(screen.getByText("No items")).toBeTruthy();
   });
 
@@ -110,7 +99,6 @@ describe("TierDoughnut", () => {
         tierTotal={1650}
         subcategories={mockSubcategories}
         items={mockItems}
-        isSnapshot={false}
       />
     );
 
@@ -136,7 +124,6 @@ describe("TierDoughnut", () => {
         tierTotal={1650}
         subcategories={mockSubcategories}
         items={mockItems}
-        isSnapshot={false}
       />
     );
 
@@ -156,19 +143,40 @@ describe("TierDoughnut", () => {
     expect(screen.queryByText("Back")).toBeNull();
   });
 
-  it("disables drill-down in snapshot mode", () => {
+  it("opens an item from its drill-down row", () => {
+    const onSelectItem = mock((_id: string) => {});
     render(
       <TierDoughnut
         tier="committed"
         tierTotal={1650}
         subcategories={mockSubcategories}
         items={mockItems}
-        isSnapshot={true}
+        onSelectItem={onSelectItem}
       />
     );
 
-    // Segments should not be clickable
-    const buttons = screen.queryAllByRole("button");
-    expect(buttons).toHaveLength(0);
+    const insurance = screen
+      .getAllByRole("button")
+      .find((s) => s.getAttribute("aria-label")?.includes("Insurance"))!;
+    fireEvent.click(insurance);
+    fireEvent.click(screen.getByRole("button", { name: /Car Insurance/ }));
+
+    expect(onSelectItem).toHaveBeenCalledWith("i2");
+  });
+
+  it("leaves drill-down rows as plain text without an item handler", () => {
+    render(
+      <TierDoughnut
+        tier="committed"
+        tierTotal={1650}
+        subcategories={mockSubcategories}
+        items={mockItems}
+      />
+    );
+    const insurance = screen
+      .getAllByRole("button")
+      .find((s) => s.getAttribute("aria-label")?.includes("Insurance"))!;
+    fireEvent.click(insurance);
+    expect(screen.queryByRole("button", { name: /Car Insurance/ })).toBeNull();
   });
 });

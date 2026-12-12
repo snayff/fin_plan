@@ -9,11 +9,11 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import { cn } from "@/lib/utils";
-import { formatCurrency } from "@/utils/format";
-import { useSettings } from "@/hooks/useSettings";
 import { usePrefersReducedMotion } from "@/utils/motion";
 import type { CashflowEvent, CashflowMonthDetail } from "@finplan/shared";
 import { CashflowEventList } from "./CashflowEventList";
+import { useFormatCurrency } from "@/hooks/useFormatCurrency";
+import { chartAxisTick, chartColours } from "@/config/chartColours";
 
 interface CashflowMonthViewProps {
   detail: CashflowMonthDetail;
@@ -39,8 +39,7 @@ export function CashflowMonthView({
   onBack,
   onSelectMonth,
 }: CashflowMonthViewProps) {
-  const { data: settings } = useSettings();
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
   const monthLabel = format(new Date(detail.year, detail.month - 1, 1), "MMMM yyyy");
   const openingDateLabel = format(new Date(detail.year, detail.month - 1, 1), "d MMM yyyy");
   const startKey = monthKey(windowStart.year, windowStart.month);
@@ -79,7 +78,7 @@ export function CashflowMonthView({
               aria-current={active ? "true" : undefined}
               title={inWindow ? undefined : "Outside the 24-month projection window"}
               className={cn(
-                "w-7 h-7 rounded text-[10px] font-heading uppercase focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-page-accent",
+                "w-7 h-7 rounded text-3xs font-heading uppercase focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-page-accent",
                 !inWindow && "opacity-30 cursor-not-allowed",
                 inWindow && active && "bg-page-accent text-background",
                 inWindow && !active && amber && "bg-attention/20 text-attention",
@@ -95,16 +94,16 @@ export function CashflowMonthView({
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatCard
           label="Opening balance"
-          value={formatCurrency(detail.startingBalance, showPence)}
+          value={formatCurrency(detail.startingBalance)}
           sub={openingDateLabel}
         />
-        <StatCard label="End balance" value={formatCurrency(detail.endBalance, showPence)} />
+        <StatCard label="End balance" value={formatCurrency(detail.endBalance)} />
         <StatCard
           label="Tightest point"
-          value={formatCurrency(detail.tightestPoint.value, showPence)}
+          value={formatCurrency(detail.tightestPoint.value)}
           amber={detail.tightestPoint.value < 0}
         />
-        <StatCard label="Net change" value={formatCurrency(detail.netChange, showPence)} />
+        <StatCard label="Net change" value={formatCurrency(detail.netChange)} />
       </div>
 
       <CashflowMonthChart detail={detail} todayDay={todayDay} />
@@ -112,7 +111,7 @@ export function CashflowMonthView({
       <div className="flex items-center justify-between px-2 py-2 text-xs border-b border-border">
         <span className="text-text-tertiary">Discretionary · amortised evenly across month</span>
         <span className="font-numeric text-text-secondary">
-          {formatCurrency(detail.monthlyDiscretionaryTotal, showPence)}/mo
+          {formatCurrency(detail.monthlyDiscretionaryTotal)}/mo
         </span>
       </div>
 
@@ -140,7 +139,7 @@ function StatCard({
       >
         {value}
       </div>
-      {sub && <div className="text-[10px] text-text-tertiary mt-0.5">{sub}</div>}
+      {sub && <div className="text-3xs text-text-tertiary mt-0.5">{sub}</div>}
     </div>
   );
 }
@@ -159,8 +158,7 @@ function CashflowMonthChart({
   todayDay: number | null;
 }) {
   const prefersReducedMotion = usePrefersReducedMotion();
-  const { data: settings } = useSettings();
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
 
   if (detail.dailyTrace.length === 0) return null;
 
@@ -200,13 +198,13 @@ function CashflowMonthChart({
             type="number"
             domain={[0, lastDay]}
             ticks={ticks}
-            tick={{ fontSize: 11, fill: "rgba(238,242,255,0.4)" }}
+            tick={chartAxisTick}
             tickLine={false}
             axisLine={false}
           />
           <YAxis
-            tickFormatter={(v: number) => formatCurrency(v, showPence)}
-            tick={{ fontSize: 11, fill: "rgba(238,242,255,0.4)" }}
+            tickFormatter={(v: number) => formatCurrency(v)}
+            tick={chartAxisTick}
             tickLine={false}
             axisLine={false}
             width={64}
@@ -219,7 +217,7 @@ function CashflowMonthChart({
           {showZeroBaseline && (
             <ReferenceLine
               y={0}
-              stroke="hsl(var(--attention))"
+              stroke={chartColours.attention}
               strokeOpacity={0.4}
               strokeDasharray="2 2"
             />
@@ -227,13 +225,19 @@ function CashflowMonthChart({
           {todayDay !== null && (
             <ReferenceLine
               x={todayDay}
-              stroke="hsl(var(--attention))"
+              stroke={chartColours.attention}
               strokeDasharray="4 4"
               strokeWidth={1.5}
               label={({ viewBox }) => {
                 const { x } = viewBox as { x: number };
                 return (
-                  <text x={x} y={12} textAnchor="middle" fill="hsl(var(--attention))" fontSize={11}>
+                  <text
+                    x={x}
+                    y={12}
+                    textAnchor="middle"
+                    fill={chartColours.attention}
+                    fontSize={11}
+                  >
                     today
                   </text>
                 );
@@ -241,7 +245,7 @@ function CashflowMonthChart({
             />
           )}
           <Tooltip
-            cursor={{ stroke: "rgba(238,242,255,0.15)", strokeWidth: 1 }}
+            cursor={{ stroke: chartColours.cursor, strokeWidth: 1 }}
             content={(props) => {
               if (!props.active || !props.payload || props.payload.length === 0) return null;
               const point = props.payload[0]?.payload as ChartPoint | undefined;
@@ -259,13 +263,13 @@ function CashflowMonthChart({
           <Line
             type="stepAfter"
             dataKey="balance"
-            stroke="hsl(var(--page-accent))"
+            stroke={chartColours.accent}
             strokeWidth={2}
             dot={false}
             activeDot={{
               r: 4,
-              fill: "hsl(var(--page-accent))",
-              stroke: "hsl(var(--background))",
+              fill: chartColours.accent,
+              stroke: chartColours.background,
               strokeWidth: 2,
             }}
             isAnimationActive={!prefersReducedMotion}
@@ -277,8 +281,8 @@ function CashflowMonthChart({
             connectNulls={false}
             dot={{
               r: 3,
-              fill: "hsl(var(--page-accent))",
-              stroke: "hsl(var(--background))",
+              fill: chartColours.accent,
+              stroke: chartColours.background,
               strokeWidth: 1,
             }}
             activeDot={false}
@@ -298,8 +302,7 @@ interface CashflowChartTooltipProps {
 }
 
 function CashflowChartTooltip({ point, year, month, eventsByDay }: CashflowChartTooltipProps) {
-  const { data: settings } = useSettings();
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
   const label =
     point.day === 0
       ? `${format(new Date(year, month - 1, 1), "d MMM")} · start`
@@ -309,9 +312,7 @@ function CashflowChartTooltip({ point, year, month, eventsByDay }: CashflowChart
   return (
     <div className="rounded-md border border-border bg-card px-3 py-2 text-xs shadow-lg min-w-[140px]">
       <div className="label-chart">{label}</div>
-      <div className="font-numeric text-foreground mt-1">
-        {formatCurrency(point.balance, showPence)}
-      </div>
+      <div className="font-numeric text-foreground mt-1">{formatCurrency(point.balance)}</div>
       {dayEvents.length > 0 && (
         <div className="mt-2 space-y-0.5 border-t border-border pt-2">
           {dayEvents.map((ev, i) => (
@@ -319,7 +320,7 @@ function CashflowChartTooltip({ point, year, month, eventsByDay }: CashflowChart
               <span className="text-text-tertiary">{ev.label}</span>
               <span className="font-numeric text-foreground">
                 {ev.amount >= 0 ? "+" : ""}
-                {formatCurrency(ev.amount, showPence)}
+                {formatCurrency(ev.amount)}
               </span>
             </div>
           ))}

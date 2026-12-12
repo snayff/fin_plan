@@ -34,9 +34,15 @@ export const CONCEPT_ENTRIES: ConceptEntry[] = [
     summary:
       "Some costs land once a year — car insurance, a TV licence, an annual subscription. Amortisation spreads that yearly cost evenly across 12 months, so each month's waterfall reflects a fair share of the bill, not just the month it arrives.\n\nFor example: a £1,200 yearly insurance bill becomes £100/month in your committed spend tier.",
     whyItMatters:
-      "finplan uses ÷12 automatically for annual bills in the Committed Spend tier. This prevents the false impression of a healthy surplus most months and a deficit in the month the big bill lands. Your waterfall reflects what you actually need to set aside each month. finplan also amortises quarterly amounts (÷3) and weekly amounts (× 52/12) so that any frequency of income or spend is converted to a consistent monthly figure in your waterfall.",
+      "finplan uses ÷12 automatically for yearly bills in the Committed Spend tier. This prevents the false impression of a healthy surplus most months and a deficit in the month the big bill lands. Your waterfall reflects what you actually need to set aside each month. finplan also amortises quarterly amounts (÷3) and weekly amounts (× 52/12) so that any frequency of income or spend is converted to a consistent monthly figure in your waterfall.",
     visualType: "amortisation-comparison",
-    relatedTermIds: ["amortised", "amortised_quarterly", "amortised_weekly", "committed-spend", "annual-income"],
+    relatedTermIds: [
+      "amortised",
+      "amortised_quarterly",
+      "amortised_weekly",
+      "committed-spend",
+      "yearly-income",
+    ],
     seeThisInFinplan: "/committed",
   },
   {
@@ -45,7 +51,7 @@ export const CONCEPT_ENTRIES: ConceptEntry[] = [
     summary:
       "Net worth is what you own minus what you owe. Assets include savings, investments, property equity, and vehicles. Liabilities include mortgages, loans, and credit balances. The difference is your net worth.\n\nFor example: £250,000 in assets − £180,000 in liabilities = £70,000 net worth.",
     whyItMatters:
-      "Net worth gives you a snapshot of overall financial health that goes beyond monthly cashflow. finplan calculates it from the assets and liabilities recorded on the Wealth page. Held-on-behalf-of accounts are excluded — they belong to someone else.",
+      "Net worth gives you a snapshot of overall financial health that goes beyond monthly cashflow. finplan adds up the latest balances of the assets and accounts you record on the Assets page. It leaves out pensions (shown separately in the Forecast) and doesn't track debts, so its figure is what you own rather than what you own minus what you owe.",
     visualType: "net-worth-bar",
     relatedTermIds: ["equity-value", "liquidity", "held-on-behalf-of"],
   },

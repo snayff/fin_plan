@@ -1,7 +1,8 @@
 import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { cashflowService } from "@/services/cashflow.service";
 import { queryKeys } from "./queryKeys";
+import { utcDaysUntil } from "@/utils/dates";
 import type {
   CashflowShortfall,
   CashflowShortfallQuery,
@@ -9,12 +10,11 @@ import type {
   ShortfallTierKey,
 } from "@finplan/shared";
 
-const SHORTFALL_KEY = queryKeys.cashflow.shortfallQuery;
-
 export function useShortfall(query: CashflowShortfallQuery = { windowDays: 30 }) {
   return useQuery({
-    queryKey: SHORTFALL_KEY(query),
+    queryKey: queryKeys.cashflow.shortfallQuery(query),
     queryFn: () => cashflowService.getShortfall(query),
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -41,7 +41,7 @@ export function useTierShortfall(
   const enabled = !isSnapshot;
 
   const query = useQuery({
-    queryKey: SHORTFALL_KEY({ windowDays }),
+    queryKey: queryKeys.cashflow.shortfallQuery({ windowDays }),
     queryFn: () => cashflowService.getShortfall({ windowDays }),
     enabled,
   });
@@ -58,16 +58,7 @@ export function useTierShortfall(
       };
     }
     const items = query.data.items.filter((i) => i.tierKey === tierKey);
-    let daysToFirst: number | null = null;
-    if (items.length > 0) {
-      const today = new Date();
-      today.setUTCHours(0, 0, 0, 0);
-      const due = new Date(items[0]!.dueDate + "T00:00:00.000Z");
-      daysToFirst = Math.max(
-        0,
-        Math.floor((due.getTime() - today.getTime()) / (24 * 60 * 60 * 1000))
-      );
-    }
+    const daysToFirst = items[0] ? utcDaysUntil(items[0].dueDate) : null;
     return {
       items,
       count: items.length,

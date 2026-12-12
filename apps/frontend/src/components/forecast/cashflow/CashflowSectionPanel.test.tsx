@@ -1,6 +1,6 @@
 import React from "react";
+import type { CashflowProjection } from "@finplan/shared";
 import { describe, it, expect, mock } from "bun:test";
-import { http, HttpResponse } from "msw";
 
 mock.module("@/hooks/useSettings", () => ({
   useSettings: () => ({ data: undefined }),
@@ -27,10 +27,11 @@ mock.module("@/utils/motion", () => ({
 }));
 import { renderWithProviders } from "@/test/helpers/render";
 import { server } from "@/test/msw/server";
+import { mockError, mockRoute } from "@/test/msw/contract";
 import { CashflowSectionPanel } from "./CashflowSectionPanel";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 
-const projection = {
+const projection: CashflowProjection = {
   startingBalance: 1000,
   latestKnownBalance: 1000,
   windowStart: { year: 2026, month: 4 },
@@ -54,8 +55,8 @@ const projection = {
 describe("CashflowSectionPanel", () => {
   it("renders year view by default", async () => {
     server.use(
-      http.get("/api/cashflow/projection", () => HttpResponse.json(projection)),
-      http.get("/api/cashflow/linkable-accounts", () => HttpResponse.json([]))
+      mockRoute("GET /api/cashflow/projection", projection),
+      mockRoute("GET /api/cashflow/linkable-accounts", [])
     );
     renderWithProviders(<CashflowSectionPanel />);
     await waitFor(() => expect(screen.getAllByText(/starting balance/i).length).toBeGreaterThan(0));
@@ -63,37 +64,53 @@ describe("CashflowSectionPanel", () => {
 
   it("transitions to month detail when a bar is clicked", async () => {
     server.use(
-      http.get("/api/cashflow/projection", () => HttpResponse.json(projection)),
-      http.get("/api/cashflow/linkable-accounts", () => HttpResponse.json([])),
-      http.get("/api/cashflow/month", () =>
-        HttpResponse.json({
-          year: 2026,
-          month: 4,
-          startingBalance: 1000,
-          endBalance: 1500,
-          netChange: 500,
-          tightestPoint: { value: 800, day: 5 },
-          amortisedDailyDiscretionary: 20,
-          monthlyDiscretionaryTotal: 600,
-          dailyTrace: [],
-          events: [],
-        })
-      )
+      mockRoute("GET /api/cashflow/projection", projection),
+      mockRoute("GET /api/cashflow/linkable-accounts", []),
+      mockRoute("GET /api/cashflow/month", {
+        year: 2026,
+        month: 4,
+        startingBalance: 1000,
+        endBalance: 1500,
+        netChange: 500,
+        tightestPoint: { value: 800, day: 5 },
+        amortisedDailyDiscretionary: 20,
+        monthlyDiscretionaryTotal: 600,
+        dailyTrace: [],
+        events: [],
+      })
     );
     renderWithProviders(<CashflowSectionPanel />);
     const bar = await screen.findAllByRole("button", { name: /^[A-Z][a-z]{2} 2026/ });
     fireEvent.click(bar[0]!);
-    await waitFor(() => expect(screen.getByText(/← cashflow/i)).toBeTruthy(), { timeout: 8000 });
-  }, 10000);
+    expect(await screen.findByText(/← cashflow/i)).toBeTruthy();
+  });
 
   it("renders no-accounts callout when household has no linked accounts", async () => {
     server.use(
-      http.get("/api/cashflow/projection", () =>
-        HttpResponse.json({ ...projection, linkedAccountCount: 0, startingBalance: 0 })
-      ),
-      http.get("/api/cashflow/linkable-accounts", () => HttpResponse.json([]))
+      mockRoute("GET /api/cashflow/projection", {
+        ...projection,
+        linkedAccountCount: 0,
+        startingBalance: 0,
+      }),
+      mockRoute("GET /api/cashflow/linkable-accounts", [])
     );
     renderWithProviders(<CashflowSectionPanel />);
     await waitFor(() => expect(screen.getByText(/£0 starting balance/i)).toBeTruthy());
+  });
+
+  it("shows an error with Retry when the projection fails to load", async () => {
+    // Used to show the loading skeleton forever: the panel never read isError.
+    server.use(
+      mockError("GET /api/cashflow/projection", 500, "boom"),
+      mockRoute("GET /api/cashflow/linkable-accounts", [])
+    );
+    renderWithProviders(<CashflowSectionPanel />);
+    expect(await screen.findByText("Failed to load")).toBeTruthy();
+    expect(screen.getByText("Couldn't load the cashflow projection.")).toBeTruthy();
+
+    server.use(mockRoute("GET /api/cashflow/projection", projection));
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(screen.getAllByText(/starting balance/i).length).toBeGreaterThan(0));
+    expect(screen.queryByText("Failed to load")).toBeNull();
   });
 });

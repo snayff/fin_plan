@@ -6,11 +6,18 @@ import type {
   ItemAmountPeriod,
 } from "@prisma/client";
 import { NotFoundError, ValidationError } from "../utils/errors.js";
-import { audited, auditEventTx, computeDiff } from "./audit.service.js";
+import { audited, auditEventsTx, computeDiff } from "./audit.service.js";
 import type { ActorCtx } from "./audit.service.js";
 import { findEffectivePeriod } from "./period.service.js";
 import { computeDisposalProceeds } from "./forecast.service.js";
-import { toMonthlyAmount, clampedUTCDate } from "@finplan/shared";
+import {
+  accountEffectiveRate,
+  assetEffectiveRate,
+  latestBalanceInclude,
+  loadMonthlyContributions,
+  resolveGrowthRates,
+} from "./holdings.js";
+import { toMonthlyAmount, clampedUTCDate, toGBP } from "@finplan/shared";
 import type {
   LinkableAccountRow,
   BulkUpdateLinkedAccountsInput,
@@ -20,6 +27,7 @@ import type {
   CashflowShortfall,
   CashflowShortfallQuery,
   ShortfallItem,
+  Frequency,
 } from "@finplan/shared";
 
 const LINKABLE_TYPES = ["Current", "Savings"] as const;
@@ -46,6 +54,17 @@ function toIsoDate(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
+/**
+ * The start (00:00 UTC) of the day containing `d`. The projection walks whole
+ * UTC days and matches events to a day by exact timestamp, so every date it
+ * reads is normalised to its day first. Without this an item created mid-day
+ * (its opening period starts at the moment of creation) missed a payment due
+ * that same day, and an event carrying a time of day matched no day at all.
+ */
+function utcDay(d: Date): Date {
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+}
+
 interface ProjectionEvent {
   date: Date;
   amount: number; // signed
@@ -69,29 +88,6 @@ interface DisposalSource {
   monthlyContribution: number;
 }
 
-const DEFAULT_RATES = {
-  currentRatePct: 0,
-  savingsRatePct: 4,
-  investmentRatePct: 7,
-  pensionRatePct: 6,
-};
-
-function defaultAccountRate(type: string, override: number | null): number {
-  if (override != null) return override / 100;
-  switch (type) {
-    case "Current":
-      return DEFAULT_RATES.currentRatePct / 100;
-    case "Savings":
-      return DEFAULT_RATES.savingsRatePct / 100;
-    case "StocksAndShares":
-      return DEFAULT_RATES.investmentRatePct / 100;
-    case "Pension":
-      return DEFAULT_RATES.pensionRatePct / 100;
-    default:
-      return 0;
-  }
-}
-
 /**
  * Compute a liquidation event for a disposal source whose date falls inside the
  * visible window AND whose target account is cashflow-linked. Returns null if
@@ -105,7 +101,8 @@ function buildLiquidationEvent(
   now: Date
 ): ProjectionEvent | null {
   if (!linkedAccountIds.has(source.disposalAccountId)) return null;
-  if (source.disposedAt < from || source.disposedAt >= to) return null;
+  const disposalDay = utcDay(source.disposedAt);
+  if (disposalDay < from || disposalDay >= to) return null;
   // No balance recorded → skip (we can't project from nothing).
   if (source.startBalanceDate == null) return null;
   // Shared with the forecast service so the two never disagree (#128): date-precise
@@ -120,8 +117,8 @@ function buildLiquidationEvent(
   });
   if (projectedValue == null) return null;
   return {
-    date: source.disposedAt,
-    amount: Math.round(projectedValue * 100) / 100,
+    date: disposalDay,
+    amount: toGBP(projectedValue),
     itemType: source.kind === "asset" ? "asset_liquidation" : "account_liquidation",
     label: `Sell ${source.name}`,
     itemId: source.id,
@@ -160,13 +157,11 @@ function buildEvents(
 ): ProjectionEvent[] {
   const events: ProjectionEvent[] = [];
 
-  type FrequencyKey = "monthly" | "annual" | "yearly" | "one_off" | "weekly" | "quarterly";
-
   function expandRecurring(
     item: IncomeSource | CommittedItem,
     itemType: "income_source" | "committed_item",
     sign: 1 | -1,
-    frequencyKey: FrequencyKey
+    frequencyKey: Frequency
   ) {
     const periods = periodsByKey.get(`${itemType}:${item.id}`) ?? [];
     // A period can move the payment date as well as the amount. With no such
@@ -191,7 +186,7 @@ function buildEvents(
     item: IncomeSource | CommittedItem,
     itemType: "income_source" | "committed_item",
     sign: 1 | -1,
-    frequencyKey: FrequencyKey,
+    frequencyKey: Frequency,
     periods: ItemAmountPeriod[],
     due: Date,
     from: Date,
@@ -240,11 +235,11 @@ function buildEvents(
           });
         cursor.setUTCDate(cursor.getUTCDate() + 7);
       }
-    } else if (frequencyKey === "annual" || frequencyKey === "yearly") {
+    } else if (frequencyKey === "yearly") {
       const month = due.getUTCMonth();
       const day = due.getUTCDate();
       // Anchor at the later of (visible window start year, item's first occurrence year)
-      // so a future-dated annual bill never emits phantom past occurrences.
+      // so a future-dated yearly bill never emits phantom past occurrences.
       let year = Math.max(from.getUTCFullYear(), due.getUTCFullYear());
       while (true) {
         // Clamp Feb 29 anchors to Feb 28 in non-leap years (never roll to Mar 1).
@@ -346,59 +341,35 @@ function buildEvents(
 
 /**
  * Load disposal sources (assets + accounts with `disposedAt` set) for the
- * household, joined with their latest balance and effective annual rate.
+ * household, joined with their latest balance and effective annual rate. The
+ * rates are the shared ones the forecast uses, so a disposal's proceeds are
+ * the same figure in both views.
  */
-async function loadDisposalSources(householdId: string): Promise<DisposalSource[]> {
+async function loadDisposalSources(householdId: string, now: Date): Promise<DisposalSource[]> {
   const [assets, accounts, settingsRow] = await Promise.all([
     prisma.asset.findMany({
       where: { householdId, disposedAt: { not: null }, disposalAccountId: { not: null } },
-      include: { balances: { orderBy: [{ date: "desc" }, { createdAt: "desc" }], take: 1 } },
+      include: latestBalanceInclude,
     }),
     prisma.account.findMany({
       where: { householdId, disposedAt: { not: null }, disposalAccountId: { not: null } },
       include: {
-        balances: { orderBy: [{ date: "desc" }, { createdAt: "desc" }], take: 1 },
+        ...latestBalanceInclude,
         linkedItems: { select: { id: true, spendType: true } },
       },
     }),
     prisma.householdSettings.findUnique({ where: { householdId } }),
   ]);
 
-  // Derive each disposing account's monthly contribution from its linked
-  // discretionary items' active amount periods (mirrors the forecast service),
-  // so proceeds include contribution accrual up to the disposal date (#128).
-  const now = new Date();
-  const linkedItemIds = accounts.flatMap((a) => (a.linkedItems ?? []).map((i) => i.id));
-  const activePeriods =
-    linkedItemIds.length > 0
-      ? await prisma.itemAmountPeriod.findMany({
-          where: {
-            householdId,
-            itemType: "discretionary_item",
-            itemId: { in: linkedItemIds },
-            startDate: { lte: now },
-            OR: [{ endDate: null }, { endDate: { gt: now } }],
-          },
-        })
-      : [];
-  const amountByItemId = new Map<string, number>();
-  for (const period of activePeriods) amountByItemId.set(period.itemId, period.amount);
-  const contributionByAccountId = new Map<string, number>();
-  for (const acc of accounts) {
-    const total = (acc.linkedItems ?? []).reduce(
-      (sum, item) => sum + toMonthlyAmount(amountByItemId.get(item.id) ?? 0, item.spendType),
-      0
-    );
-    contributionByAccountId.set(acc.id, total);
-  }
-
-  const overrides = {
-    currentRatePct: settingsRow?.currentRatePct ?? DEFAULT_RATES.currentRatePct,
-    savingsRatePct: settingsRow?.savingsRatePct ?? DEFAULT_RATES.savingsRatePct,
-    investmentRatePct: settingsRow?.investmentRatePct ?? DEFAULT_RATES.investmentRatePct,
-    pensionRatePct: settingsRow?.pensionRatePct ?? DEFAULT_RATES.pensionRatePct,
-  };
-  void overrides; // reserved for future per-type override hooks
+  // Disposing accounts accrue their monthly contributions up to the disposal
+  // date (#128), from the same helper the forecast uses.
+  const contributionByAccountId = await loadMonthlyContributions(
+    prisma,
+    householdId,
+    accounts.map((acc) => ({ id: acc.id, linkedItems: acc.linkedItems ?? [] })),
+    now
+  );
+  const rates = resolveGrowthRates(settingsRow);
 
   const sources: DisposalSource[] = [];
 
@@ -413,7 +384,7 @@ async function loadDisposalSources(householdId: string): Promise<DisposalSource[
       disposalAccountId: a.disposalAccountId,
       startBalance: latest?.value ?? 0,
       startBalanceDate: latest?.date ?? null,
-      annualRate: a.growthRatePct != null ? a.growthRatePct / 100 : 0,
+      annualRate: assetEffectiveRate(a),
       monthlyContribution: 0,
     });
   }
@@ -429,7 +400,7 @@ async function loadDisposalSources(householdId: string): Promise<DisposalSource[
       disposalAccountId: acc.disposalAccountId,
       startBalance: latest?.value ?? 0,
       startBalanceDate: latest?.date ?? null,
-      annualRate: defaultAccountRate(acc.type, acc.growthRatePct),
+      annualRate: accountEffectiveRate(acc, rates),
       monthlyContribution: contributionByAccountId.get(acc.id) ?? 0,
     });
   }
@@ -452,13 +423,31 @@ function computeMonthlyDiscretionaryBaseline(
   return total;
 }
 
-async function loadPlanContext(householdId: string) {
-  const [income, committed, discretionary, disposalSources] = await Promise.all([
-    prisma.incomeSource.findMany({ where: { householdId } }),
-    prisma.committedItem.findMany({ where: { householdId } }),
-    prisma.discretionaryItem.findMany({ where: { householdId } }),
-    loadDisposalSources(householdId),
-  ]);
+/**
+ * Everything a cashflow calculation reads, loaded once per request and passed
+ * down: the cashflow-linked accounts with their latest balances, the waterfall
+ * items with their amount periods, and the disposal sources.
+ */
+async function loadCashflowContext(householdId: string) {
+  const [linked, incomeRows, committedRows, discretionaryRows, disposalSources] = await Promise.all(
+    [
+      prisma.account.findMany({
+        where: { householdId, isCashflowLinked: true, type: { in: [...LINKABLE_TYPES] } },
+        include: latestBalanceInclude,
+      }),
+      prisma.incomeSource.findMany({ where: { householdId } }),
+      prisma.committedItem.findMany({ where: { householdId } }),
+      prisma.discretionaryItem.findMany({ where: { householdId } }),
+      loadDisposalSources(householdId, new Date()),
+    ]
+  );
+  // Normalise every date the day-walk compares to its UTC day (see utcDay).
+  const income = incomeRows.map((i) => ({ ...i, dueDate: utcDay(i.dueDate) }));
+  const committed = committedRows.map((c) => ({ ...c, dueDate: utcDay(c.dueDate) }));
+  const discretionary = discretionaryRows.map((d) => ({
+    ...d,
+    dueDate: d.dueDate ? utcDay(d.dueDate) : null,
+  }));
   const allRefs = [
     ...income.map((i) => ({ type: "income_source" as const, id: i.id })),
     ...committed.map((c) => ({ type: "committed_item" as const, id: c.id })),
@@ -475,22 +464,270 @@ async function loadPlanContext(householdId: string) {
         })
       : [];
   const periodsByKey = new Map<string, ItemAmountPeriod[]>();
-  for (const p of periods) {
+  for (const row of periods) {
+    const p = {
+      ...row,
+      startDate: utcDay(row.startDate),
+      endDate: row.endDate ? utcDay(row.endDate) : null,
+      dueDate: row.dueDate ? utcDay(row.dueDate) : null,
+    };
     const k = `${p.itemType}:${p.itemId}`;
     const arr = periodsByKey.get(k) ?? [];
     arr.push(p);
     periodsByKey.set(k, arr);
   }
-  return { income, committed, discretionary, periodsByKey, disposalSources };
+  const latestBalances = linked
+    .map((a) => a.balances[0])
+    .filter((b): b is NonNullable<typeof b> => b != null);
+  return {
+    linkedAccountIds: new Set(linked.map((a) => a.id)),
+    linkedAccountCount: linked.length,
+    latestBalances,
+    income,
+    committed,
+    discretionary,
+    periodsByKey,
+    disposalSources,
+  };
+}
+
+type CashflowContext = Awaited<ReturnType<typeof loadCashflowContext>>;
+
+/**
+ * The projection with full-precision money values. Callers round once, at the
+ * output (see roundProjection), so intermediate balances never accumulate
+ * rounding error.
+ */
+/**
+ * The linked balance on `target`, replayed from `balance` recorded on `anchor`.
+ * Shared by the projection (target: the first day of the visible window) and
+ * the shortfall check (target: today). Two symmetric branches:
+ *   - anchor < target: walk forward, applying each day's events and the daily
+ *     discretionary baseline.
+ *   - anchor > target: walk backward, inverting them. The user updated their
+ *     balance after the target day, so derive what it was on that day.
+ * `now` is passed through to buildEvents (it dates disposal proceeds).
+ */
+function replayBalance(
+  ctx: CashflowContext,
+  balance: number,
+  anchor: Date,
+  target: Date,
+  now?: Date
+): number {
+  const { income, committed, discretionary, periodsByKey, disposalSources, linkedAccountIds } = ctx;
+  const dailyBaseline = (day: Date) =>
+    computeMonthlyDiscretionaryBaseline(discretionary, periodsByKey, day) /
+    daysInMonth(day.getUTCFullYear(), day.getUTCMonth() + 1);
+
+  if (anchor < target) {
+    const events = buildEvents(
+      anchor,
+      target,
+      income,
+      committed,
+      discretionary,
+      periodsByKey,
+      disposalSources,
+      linkedAccountIds,
+      now
+    );
+    const cursor = new Date(anchor);
+    for (const e of events) {
+      while (cursor < e.date) {
+        balance -= dailyBaseline(cursor);
+        cursor.setUTCDate(cursor.getUTCDate() + 1);
+      }
+      balance += e.amount;
+    }
+    while (cursor < target) {
+      balance -= dailyBaseline(cursor);
+      cursor.setUTCDate(cursor.getUTCDate() + 1);
+    }
+  } else if (anchor > target) {
+    const events = buildEvents(
+      target,
+      anchor,
+      income,
+      committed,
+      discretionary,
+      periodsByKey,
+      disposalSources,
+      linkedAccountIds,
+      now
+    );
+    const eventsByDay = new Map<number, number>();
+    for (const e of events) {
+      const key = e.date.getTime();
+      eventsByDay.set(key, (eventsByDay.get(key) ?? 0) + e.amount);
+    }
+    const cursor = new Date(anchor);
+    while (cursor > target) {
+      cursor.setUTCDate(cursor.getUTCDate() - 1);
+      balance += dailyBaseline(cursor);
+      const evAmount = eventsByDay.get(cursor.getTime());
+      if (evAmount !== undefined) balance -= evAmount;
+    }
+  }
+  return balance;
+}
+
+function computeProjection(ctx: CashflowContext, input: ProjectionInput): CashflowProjection {
+  const {
+    latestBalances,
+    linkedAccountIds,
+    income,
+    committed,
+    discretionary,
+    periodsByKey,
+    disposalSources,
+  } = ctx;
+  const startingBalance = latestBalances.reduce((s, b) => s + b.value, 0);
+
+  const youngest =
+    latestBalances.length > 0 ? latestBalances.reduce((y, b) => (b.date > y.date ? b : y)) : null;
+  const oldest =
+    latestBalances.length > 0 ? latestBalances.reduce((o, b) => (b.date < o.date ? b : o)) : null;
+
+  const today = utcDay(new Date());
+  const anchor = youngest ? utcDay(youngest.date) : today;
+
+  const startYear = input.startYear ?? today.getUTCFullYear();
+  const startMonth = input.startMonth ?? today.getUTCMonth() + 1;
+  const monthCount = input.monthCount;
+
+  // Replay anchor → start of visible window so month 1 always opens at the
+  // start-of-month balance (see replayBalance).
+  const visibleWindowStart = startOfMonth(startYear, startMonth);
+  const balance = replayBalance(ctx, startingBalance, anchor, visibleWindowStart, today);
+
+  const months: CashflowProjection["months"] = [];
+  let tightestDipValue = Infinity;
+  let tightestDipDate: Date | null = null;
+  let cursorYear = startYear;
+  let cursorMonth = startMonth;
+  let runningOpening = balance;
+
+  for (let i = 0; i < monthCount; i++) {
+    const monthStart = startOfMonth(cursorYear, cursorMonth);
+    const monthEnd = new Date(Date.UTC(cursorYear, cursorMonth, 1));
+    const monthEvents = buildEvents(
+      monthStart,
+      monthEnd,
+      income,
+      committed,
+      discretionary,
+      periodsByKey,
+      disposalSources,
+      linkedAccountIds,
+      today
+    );
+
+    const dailyBaseline =
+      computeMonthlyDiscretionaryBaseline(discretionary, periodsByKey, monthStart) /
+      daysInMonth(cursorYear, cursorMonth);
+
+    let intra = runningOpening;
+    let monthLow = intra;
+    let monthLowDay = 1;
+    let eIdx = 0;
+    const days = daysInMonth(cursorYear, cursorMonth);
+    for (let day = 1; day <= days; day++) {
+      const dayDate = new Date(Date.UTC(cursorYear, cursorMonth - 1, day));
+      intra -= dailyBaseline;
+      while (eIdx < monthEvents.length && monthEvents[eIdx]!.date.getTime() === dayDate.getTime()) {
+        intra += monthEvents[eIdx]!.amount;
+        eIdx++;
+      }
+      if (intra < monthLow) {
+        monthLow = intra;
+        monthLowDay = day;
+      }
+      if (intra < tightestDipValue) {
+        tightestDipValue = intra;
+        tightestDipDate = new Date(dayDate);
+      }
+    }
+    const closingBalance = intra;
+    const netChange = closingBalance - runningOpening;
+    months.push({
+      year: cursorYear,
+      month: cursorMonth,
+      netChange,
+      openingBalance: runningOpening,
+      closingBalance,
+      dipBelowZero: monthLow < 0,
+      tightestPoint: { value: monthLow, day: monthLowDay },
+    });
+    runningOpening = closingBalance;
+    cursorMonth++;
+    if (cursorMonth > 12) {
+      cursorMonth = 1;
+      cursorYear++;
+    }
+  }
+
+  const projectedEndBalance = months[months.length - 1]?.closingBalance ?? balance;
+
+  // Average monthly surplus must reflect a *typical* full month. When the
+  // window opens on the real-time current month, month[0] is only partially
+  // elapsed — including it skews the average (#117). Drop it from the average
+  // (but keep it in `months` and in projectedEndBalance). Guard against a
+  // single-month window, where there is nothing left to average over.
+  const firstIsCurrentMonth =
+    startYear === today.getUTCFullYear() && startMonth === today.getUTCMonth() + 1;
+  const averagedMonths = firstIsCurrentMonth && months.length > 1 ? months.slice(1) : months;
+  const avgMonthlySurplus =
+    averagedMonths.length > 0
+      ? averagedMonths.reduce((s, m) => s + m.netChange, 0) / averagedMonths.length
+      : 0;
+
+  return {
+    startingBalance: balance,
+    latestKnownBalance: startingBalance,
+    windowStart: { year: startYear, month: startMonth },
+    months,
+    projectedEndBalance,
+    tightestDip: {
+      value: tightestDipValue === Infinity ? balance : tightestDipValue,
+      date: tightestDipDate ? toIsoDate(tightestDipDate) : toIsoDate(today),
+    },
+    avgMonthlySurplus,
+    oldestLinkedBalanceDate: oldest ? toIsoDate(oldest.date) : null,
+    youngestLinkedBalanceDate: youngest ? toIsoDate(youngest.date) : null,
+    linkedAccountCount: ctx.linkedAccountCount,
+  };
+}
+
+/** Round every money value of a projection with toGBP, once, at the output. */
+function roundProjection(p: CashflowProjection): CashflowProjection {
+  return {
+    ...p,
+    startingBalance: toGBP(p.startingBalance),
+    latestKnownBalance: toGBP(p.latestKnownBalance),
+    months: p.months.map((m) => {
+      const openingBalance = toGBP(m.openingBalance);
+      const closingBalance = toGBP(m.closingBalance);
+      return {
+        ...m,
+        openingBalance,
+        closingBalance,
+        // From the rounded ends, so opening + netChange always equals closing.
+        netChange: toGBP(closingBalance - openingBalance),
+        tightestPoint: { ...m.tightestPoint, value: toGBP(m.tightestPoint.value) },
+      };
+    }),
+    projectedEndBalance: toGBP(p.projectedEndBalance),
+    tightestDip: { ...p.tightestDip, value: toGBP(p.tightestDip.value) },
+    avgMonthlySurplus: toGBP(p.avgMonthlySurplus),
+  };
 }
 
 export const cashflowService = {
   async listLinkableAccounts(householdId: string): Promise<LinkableAccountRow[]> {
     const accounts = await prisma.account.findMany({
-      where: { householdId, type: { in: ["Current", "Savings"] } },
-      include: {
-        balances: { orderBy: [{ date: "desc" }, { createdAt: "desc" }], take: 1 },
-      },
+      where: { householdId, type: { in: [...LINKABLE_TYPES] } },
+      include: latestBalanceInclude,
       orderBy: { name: "asc" },
     });
 
@@ -561,25 +798,46 @@ export const cashflowService = {
       }
     }
 
+    // A fixed number of queries whatever the batch size: read the current
+    // states, one updateMany per target value, read the rows back, and write
+    // the audit rows (one per update, as before) in one insert.
     return prisma.$transaction(async (tx) => {
-      const results: Array<Omit<LinkableAccountRow, "latestBalance" | "latestBalanceDate">> = [];
-      for (const update of input.updates) {
-        const beforeState = (await tx.account.findUnique({
-          where: { id: update.accountId },
-          select: { isCashflowLinked: true },
-        })) as Record<string, unknown> | null;
+      const before = await tx.account.findMany({
+        where: { id: { in: ids }, householdId },
+        select: { id: true, isCashflowLinked: true },
+      });
+      const beforeById = new Map(
+        before.map((a) => [a.id, { isCashflowLinked: a.isCashflowLinked }])
+      );
 
-        const updated = await tx.account.update({
-          where: { id: update.accountId },
-          data: { isCashflowLinked: update.isCashflowLinked },
-        });
+      for (const value of [true, false]) {
+        const target = input.updates
+          .filter((u) => u.isCashflowLinked === value)
+          .map((u) => u.accountId);
+        if (target.length > 0) {
+          await tx.account.updateMany({
+            where: { id: { in: target }, householdId },
+            data: { isCashflowLinked: value },
+          });
+        }
+      }
 
-        const changes = computeDiff(beforeState, {
-          isCashflowLinked: updated.isCashflowLinked,
-        });
+      const after = await tx.account.findMany({
+        where: { id: { in: ids }, householdId },
+        select: { id: true, name: true, type: true, isCashflowLinked: true },
+      });
+      const afterById = new Map(after.map((a) => [a.id, a]));
 
-        // durable: committed atomically with the surrounding $transaction
-        await auditEventTx(tx, {
+      const results = input.updates.map((update) => {
+        const row = afterById.get(update.accountId);
+        if (!row) throw new NotFoundError("One or more accounts not found");
+        return row;
+      });
+
+      // durable: committed atomically with the surrounding $transaction
+      await auditEventsTx(
+        tx,
+        results.map((row) => ({
           householdId,
           actorId: ctx.actorId,
           actorName: ctx.actorName,
@@ -587,208 +845,19 @@ export const cashflowService = {
           userAgent: ctx.userAgent,
           action: "UPDATE_ACCOUNT_CASHFLOW_LINK",
           resource: "account",
-          resourceId: update.accountId,
-          changes,
-        });
+          resourceId: row.id,
+          changes: computeDiff(beforeById.get(row.id) ?? null, {
+            isCashflowLinked: row.isCashflowLinked,
+          }),
+        }))
+      );
 
-        results.push(toLinkableRow(updated));
-      }
-      return results;
+      return results.map(toLinkableRow);
     });
   },
 
   async getProjection(householdId: string, input: ProjectionInput): Promise<CashflowProjection> {
-    const linked = await prisma.account.findMany({
-      where: { householdId, isCashflowLinked: true, type: { in: ["Current", "Savings"] } },
-      include: {
-        balances: { orderBy: [{ date: "desc" }, { createdAt: "desc" }], take: 1 },
-      },
-    });
-    const latestBalances = linked
-      .map((a) => a.balances[0])
-      .filter((b): b is NonNullable<typeof b> => b != null);
-    const startingBalance = latestBalances.reduce((s, b) => s + b.value, 0);
-
-    const youngest =
-      latestBalances.length > 0 ? latestBalances.reduce((y, b) => (b.date > y.date ? b : y)) : null;
-    const oldest =
-      latestBalances.length > 0 ? latestBalances.reduce((o, b) => (b.date < o.date ? b : o)) : null;
-
-    const today = new Date();
-    today.setUTCHours(0, 0, 0, 0);
-    const anchor = youngest?.date ?? today;
-
-    const { income, committed, discretionary, periodsByKey, disposalSources } =
-      await loadPlanContext(householdId);
-    const linkedAccountIds = new Set(linked.map((a) => a.id));
-
-    const startYear = input.startYear ?? today.getUTCFullYear();
-    const startMonth = input.startMonth ?? today.getUTCMonth() + 1;
-    const monthCount = input.monthCount;
-
-    // Replay anchor → start of visible window so month 1 always opens at the
-    // start-of-month balance. Two symmetric branches:
-    //   - anchor < window start: walk forward, applying events.
-    //   - anchor > window start: walk backward, inverting events. The user
-    //     just updated their balance mid-month, and we need to derive the
-    //     hypothetical 1st-of-month figure so the current month renders
-    //     identically to every other month.
-    const visibleWindowStart = startOfMonth(startYear, startMonth);
-    let balance = startingBalance;
-    if (anchor < visibleWindowStart) {
-      const replayEvents = buildEvents(
-        anchor,
-        visibleWindowStart,
-        income,
-        committed,
-        discretionary,
-        periodsByKey,
-        disposalSources,
-        linkedAccountIds,
-        today
-      );
-      const cursor = new Date(anchor);
-      for (const e of replayEvents) {
-        while (cursor < e.date) {
-          const baseline = computeMonthlyDiscretionaryBaseline(discretionary, periodsByKey, cursor);
-          balance -= baseline / daysInMonth(cursor.getUTCFullYear(), cursor.getUTCMonth() + 1);
-          cursor.setUTCDate(cursor.getUTCDate() + 1);
-        }
-        balance += e.amount;
-      }
-      while (cursor < visibleWindowStart) {
-        const baseline = computeMonthlyDiscretionaryBaseline(discretionary, periodsByKey, cursor);
-        balance -= baseline / daysInMonth(cursor.getUTCFullYear(), cursor.getUTCMonth() + 1);
-        cursor.setUTCDate(cursor.getUTCDate() + 1);
-      }
-    } else if (anchor > visibleWindowStart) {
-      const replayEvents = buildEvents(
-        visibleWindowStart,
-        anchor,
-        income,
-        committed,
-        discretionary,
-        periodsByKey,
-        disposalSources,
-        linkedAccountIds,
-        today
-      );
-      const eventsByDay = new Map<number, number>();
-      for (const e of replayEvents) {
-        const key = e.date.getTime();
-        eventsByDay.set(key, (eventsByDay.get(key) ?? 0) + e.amount);
-      }
-      const cursor = new Date(anchor);
-      while (cursor > visibleWindowStart) {
-        cursor.setUTCDate(cursor.getUTCDate() - 1);
-        const baseline = computeMonthlyDiscretionaryBaseline(discretionary, periodsByKey, cursor);
-        balance += baseline / daysInMonth(cursor.getUTCFullYear(), cursor.getUTCMonth() + 1);
-        const evAmount = eventsByDay.get(cursor.getTime());
-        if (evAmount !== undefined) {
-          balance -= evAmount;
-        }
-      }
-    }
-
-    const months: CashflowProjection["months"] = [];
-    let tightestDipValue = Infinity;
-    let tightestDipDate: Date | null = null;
-    let cursorYear = startYear;
-    let cursorMonth = startMonth;
-    let runningOpening = balance;
-
-    for (let i = 0; i < monthCount; i++) {
-      const monthStart = startOfMonth(cursorYear, cursorMonth);
-      const monthEnd = new Date(Date.UTC(cursorYear, cursorMonth, 1));
-      const monthEvents = buildEvents(
-        monthStart,
-        monthEnd,
-        income,
-        committed,
-        discretionary,
-        periodsByKey,
-        disposalSources,
-        linkedAccountIds,
-        today
-      );
-
-      const dailyBaseline =
-        computeMonthlyDiscretionaryBaseline(discretionary, periodsByKey, monthStart) /
-        daysInMonth(cursorYear, cursorMonth);
-
-      let intra = runningOpening;
-      let monthLow = intra;
-      let monthLowDay = 1;
-      let eIdx = 0;
-      const days = daysInMonth(cursorYear, cursorMonth);
-      for (let day = 1; day <= days; day++) {
-        const dayDate = new Date(Date.UTC(cursorYear, cursorMonth - 1, day));
-        intra -= dailyBaseline;
-        while (
-          eIdx < monthEvents.length &&
-          monthEvents[eIdx]!.date.getTime() === dayDate.getTime()
-        ) {
-          intra += monthEvents[eIdx]!.amount;
-          eIdx++;
-        }
-        if (intra < monthLow) {
-          monthLow = intra;
-          monthLowDay = day;
-        }
-        if (intra < tightestDipValue) {
-          tightestDipValue = intra;
-          tightestDipDate = new Date(dayDate);
-        }
-      }
-      const closingBalance = intra;
-      const netChange = closingBalance - runningOpening;
-      months.push({
-        year: cursorYear,
-        month: cursorMonth,
-        netChange,
-        openingBalance: runningOpening,
-        closingBalance,
-        dipBelowZero: monthLow < 0,
-        tightestPoint: { value: monthLow, day: monthLowDay },
-      });
-      runningOpening = closingBalance;
-      cursorMonth++;
-      if (cursorMonth > 12) {
-        cursorMonth = 1;
-        cursorYear++;
-      }
-    }
-
-    const projectedEndBalance = months[months.length - 1]?.closingBalance ?? balance;
-
-    // Average monthly surplus must reflect a *typical* full month. When the
-    // window opens on the real-time current month, month[0] is only partially
-    // elapsed — including it skews the average (#117). Drop it from the average
-    // (but keep it in `months` and in projectedEndBalance). Guard against a
-    // single-month window, where there is nothing left to average over.
-    const firstIsCurrentMonth =
-      startYear === today.getUTCFullYear() && startMonth === today.getUTCMonth() + 1;
-    const averagedMonths = firstIsCurrentMonth && months.length > 1 ? months.slice(1) : months;
-    const avgMonthlySurplus =
-      averagedMonths.length > 0
-        ? averagedMonths.reduce((s, m) => s + m.netChange, 0) / averagedMonths.length
-        : 0;
-
-    return {
-      startingBalance: balance,
-      latestKnownBalance: startingBalance,
-      windowStart: { year: startYear, month: startMonth },
-      months,
-      projectedEndBalance,
-      tightestDip: {
-        value: tightestDipValue === Infinity ? balance : tightestDipValue,
-        date: tightestDipDate ? toIsoDate(tightestDipDate) : toIsoDate(today),
-      },
-      avgMonthlySurplus,
-      oldestLinkedBalanceDate: oldest ? toIsoDate(oldest.date) : null,
-      youngestLinkedBalanceDate: youngest ? toIsoDate(youngest.date) : null,
-      linkedAccountCount: linked.length,
-    };
+    return roundProjection(computeProjection(await loadCashflowContext(householdId), input));
   },
 
   async getMonthDetail(
@@ -796,8 +865,7 @@ export const cashflowService = {
     targetYear: number,
     targetMonth: number
   ): Promise<CashflowMonthDetail> {
-    const today = new Date();
-    today.setUTCHours(0, 0, 0, 0);
+    const today = utcDay(new Date());
     const startYear = today.getUTCFullYear();
     const startMonth = today.getUTCMonth() + 1;
     const monthOffset = (targetYear - startYear) * 12 + (targetMonth - startMonth);
@@ -806,23 +874,17 @@ export const cashflowService = {
     }
     const monthCount = monthOffset + 1;
 
-    const projection = await this.getProjection(householdId, {
-      startYear,
-      startMonth,
-      monthCount,
-    });
+    // One context serves both the projection (for the month's opening
+    // balance) and the month's own events.
+    const ctx = await loadCashflowContext(householdId);
+    const projection = computeProjection(ctx, { startYear, startMonth, monthCount });
     const month = projection.months.find((m) => m.year === targetYear && m.month === targetMonth);
     if (!month) {
       throw new NotFoundError("Month is outside the projection window");
     }
 
-    const { income, committed, discretionary, periodsByKey, disposalSources } =
-      await loadPlanContext(householdId);
-    const linkedAccounts = await prisma.account.findMany({
-      where: { householdId, isCashflowLinked: true, type: { in: ["Current", "Savings"] } },
-      select: { id: true },
-    });
-    const linkedAccountIds = new Set(linkedAccounts.map((a) => a.id));
+    const { income, committed, discretionary, periodsByKey, disposalSources, linkedAccountIds } =
+      ctx;
 
     const monthStart = startOfMonth(targetYear, targetMonth);
     const monthEnd = new Date(Date.UTC(targetYear, targetMonth, 1));
@@ -859,24 +921,24 @@ export const cashflowService = {
         eventRows.push({
           date: toIsoDate(ev.date),
           label: ev.label,
-          amount: ev.amount,
+          amount: toGBP(ev.amount),
           itemType: ev.itemType,
-          runningBalanceAfter: intra,
+          runningBalanceAfter: toGBP(intra),
         });
         eIdx++;
       }
-      dailyTrace.push({ day, balance: intra });
+      dailyTrace.push({ day, balance: toGBP(intra) });
     }
 
     return {
       year: targetYear,
       month: targetMonth,
-      startingBalance: month.openingBalance,
-      endBalance: month.closingBalance,
-      netChange: month.netChange,
-      tightestPoint: month.tightestPoint,
-      amortisedDailyDiscretionary,
-      monthlyDiscretionaryTotal,
+      startingBalance: toGBP(month.openingBalance),
+      endBalance: toGBP(month.closingBalance),
+      netChange: toGBP(toGBP(month.closingBalance) - toGBP(month.openingBalance)),
+      tightestPoint: { ...month.tightestPoint, value: toGBP(month.tightestPoint.value) },
+      amortisedDailyDiscretionary: toGBP(amortisedDailyDiscretionary),
+      monthlyDiscretionaryTotal: toGBP(monthlyDiscretionaryTotal),
       dailyTrace,
       events: eventRows,
     };
@@ -888,82 +950,28 @@ export const cashflowService = {
   ): Promise<CashflowShortfall> {
     const windowDays = query.windowDays;
 
-    const linked = await prisma.account.findMany({
-      where: { householdId, isCashflowLinked: true, type: { in: ["Current", "Savings"] } },
-      include: {
-        balances: { orderBy: [{ date: "desc" }, { createdAt: "desc" }], take: 1 },
-      },
-    });
-    const latestBalances = linked
-      .map((a) => a.balances[0])
-      .filter((b): b is NonNullable<typeof b> => b != null);
+    const ctx = await loadCashflowContext(householdId);
+    const {
+      latestBalances,
+      linkedAccountIds,
+      income,
+      committed,
+      discretionary,
+      periodsByKey,
+      disposalSources,
+    } = ctx;
     const startingBalance = latestBalances.reduce((s, b) => s + b.value, 0);
 
-    const today = new Date();
-    today.setUTCHours(0, 0, 0, 0);
+    const today = utcDay(new Date());
     const windowEnd = new Date(today);
     windowEnd.setUTCDate(windowEnd.getUTCDate() + windowDays);
-
-    const { income, committed, discretionary, periodsByKey, disposalSources } =
-      await loadPlanContext(householdId);
-    const linkedAccountIds = new Set(linked.map((a) => a.id));
 
     // Anchor-replay to compute today's projected balance
     const youngest =
       latestBalances.length > 0 ? latestBalances.reduce((y, b) => (b.date > y.date ? b : y)) : null;
-    const anchor = youngest?.date ?? today;
+    const anchor = youngest ? utcDay(youngest.date) : today;
 
-    let balanceToday = startingBalance;
-    if (anchor < today) {
-      const replay = buildEvents(
-        anchor,
-        today,
-        income,
-        committed,
-        discretionary,
-        periodsByKey,
-        disposalSources,
-        linkedAccountIds
-      );
-      const cursor = new Date(anchor);
-      for (const e of replay) {
-        while (cursor < e.date) {
-          const baseline = computeMonthlyDiscretionaryBaseline(discretionary, periodsByKey, cursor);
-          balanceToday -= baseline / daysInMonth(cursor.getUTCFullYear(), cursor.getUTCMonth() + 1);
-          cursor.setUTCDate(cursor.getUTCDate() + 1);
-        }
-        balanceToday += e.amount;
-      }
-      while (cursor < today) {
-        const baseline = computeMonthlyDiscretionaryBaseline(discretionary, periodsByKey, cursor);
-        balanceToday -= baseline / daysInMonth(cursor.getUTCFullYear(), cursor.getUTCMonth() + 1);
-        cursor.setUTCDate(cursor.getUTCDate() + 1);
-      }
-    } else if (anchor > today) {
-      const replay = buildEvents(
-        today,
-        anchor,
-        income,
-        committed,
-        discretionary,
-        periodsByKey,
-        disposalSources,
-        linkedAccountIds
-      );
-      const eventsByDay = new Map<number, number>();
-      for (const e of replay) {
-        const key = e.date.getTime();
-        eventsByDay.set(key, (eventsByDay.get(key) ?? 0) + e.amount);
-      }
-      const cursor = new Date(anchor);
-      while (cursor > today) {
-        cursor.setUTCDate(cursor.getUTCDate() - 1);
-        const baseline = computeMonthlyDiscretionaryBaseline(discretionary, periodsByKey, cursor);
-        balanceToday += baseline / daysInMonth(cursor.getUTCFullYear(), cursor.getUTCMonth() + 1);
-        const evAmount = eventsByDay.get(cursor.getTime());
-        if (evAmount !== undefined) balanceToday -= evAmount;
-      }
-    }
+    const balanceToday = replayBalance(ctx, startingBalance, anchor, today);
 
     // Walk events within the window
     const events = buildEvents(
@@ -1003,7 +1011,7 @@ export const cashflowService = {
             itemName: ev.label,
             tierKey,
             dueDate: toIsoDate(ev.date),
-            amount: -ev.amount,
+            amount: toGBP(-ev.amount),
           });
         }
         running = newBalance;
@@ -1023,9 +1031,9 @@ export const cashflowService = {
 
     return {
       items: uncovered,
-      balanceToday,
-      lowest: { value: lowestValue, date: toIsoDate(lowestDate) },
-      linkedAccountCount: linked.length,
+      balanceToday: toGBP(balanceToday),
+      lowest: { value: toGBP(lowestValue), date: toIsoDate(lowestDate) },
+      linkedAccountCount: ctx.linkedAccountCount,
     };
   },
 };

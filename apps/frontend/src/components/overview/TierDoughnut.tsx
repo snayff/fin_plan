@@ -2,10 +2,10 @@ import { useState, useMemo } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { arc as d3Arc, pie as d3Pie, type PieArcDatum } from "d3-shape";
 import type { SubcategoryTotal } from "@finplan/shared";
-import { formatCurrency } from "@/utils/format";
-import { useSettings } from "@/hooks/useSettings";
-import { generateTierColours } from "@/utils/tierColours";
+import { chartColours, tierShades } from "@/config/chartColours";
 import { DoughnutLegend } from "./DoughnutLegend";
+import { useFormatCurrency } from "@/hooks/useFormatCurrency";
+import { TIERS } from "@/config/tiers";
 
 interface DrillItem {
   id: string;
@@ -19,7 +19,8 @@ interface TierDoughnutProps {
   tierTotal: number;
   subcategories: SubcategoryTotal[];
   items: DrillItem[];
-  isSnapshot: boolean;
+  /** Opens an item's detail from its row in the drill-down legend. */
+  onSelectItem?: (id: string) => void;
 }
 
 const SIZE = 160;
@@ -36,11 +37,10 @@ export function TierDoughnut({
   tierTotal,
   subcategories,
   items,
-  isSnapshot,
+  onSelectItem,
 }: TierDoughnutProps) {
   const shouldReduce = useReducedMotion();
-  const { data: settings } = useSettings();
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
   const [view, setView] = useState<ViewState>({ mode: "subcategory" });
 
   const sorted = useMemo(
@@ -48,7 +48,7 @@ export function TierDoughnut({
     [subcategories]
   );
 
-  const colours = useMemo(() => generateTierColours(tier, sorted.length), [tier, sorted.length]);
+  const colours = useMemo(() => tierShades(tier, sorted.length), [tier, sorted.length]);
 
   const arc = useMemo(
     () =>
@@ -70,7 +70,7 @@ export function TierDoughnut({
             cy={CENTRE}
             r={(OUTER_R + INNER_R) / 2}
             fill="none"
-            stroke="rgba(238,242,255,0.1)"
+            stroke={chartColours.track}
             strokeWidth={OUTER_R - INNER_R}
           />
           <text
@@ -78,7 +78,7 @@ export function TierDoughnut({
             y={CENTRE}
             textAnchor="middle"
             dominantBaseline="central"
-            fill="rgba(238,242,255,0.4)"
+            fill={chartColours.axis}
             fontSize="13"
             fontFamily="var(--font-body, 'Nunito Sans', sans-serif)"
           >
@@ -94,14 +94,15 @@ export function TierDoughnut({
       .filter((it) => it.subcategoryId === view.subcategoryId)
       .sort((a, b) => b.amount - a.amount);
 
-    const drillColours = generateTierColours(tier, subItems.length);
+    const drillColours = tierShades(tier, subItems.length);
     const pieData = d3Pie<{ value: number }>()
       .sort(null)
       .value((d) => d.value)(subItems.map((it) => ({ value: it.amount })));
 
     const legendEntries = subItems.map((it, i) => ({
-      colour: drillColours[i] ?? "#818cf8",
+      colour: drillColours[i] ?? TIERS[tier].color,
       label: it.name,
+      onSelect: onSelectItem ? () => onSelectItem(it.id) : undefined,
     }));
 
     return (
@@ -110,7 +111,7 @@ export function TierDoughnut({
           <g transform={`translate(${CENTRE},${CENTRE})`}>
             {pieData.map((d, i) => {
               const item = subItems[i]!;
-              const colour = drillColours[i] ?? "#818cf8";
+              const colour = drillColours[i] ?? TIERS[tier].color;
               return (
                 <motion.path
                   key={item.id}
@@ -128,12 +129,12 @@ export function TierDoughnut({
             y={CENTRE}
             textAnchor="middle"
             dominantBaseline="central"
-            fill="rgba(238,242,255,0.92)"
+            fill={chartColours.text}
             fontSize="16"
             fontFamily="'JetBrains Mono', monospace"
             fontWeight={500}
           >
-            {formatCurrency(view.subcategoryTotal, showPence)}
+            {formatCurrency(view.subcategoryTotal)}
           </text>
         </svg>
         <div className="flex flex-col gap-2">
@@ -141,8 +142,7 @@ export function TierDoughnut({
           <button
             type="button"
             onClick={() => setView({ mode: "subcategory" })}
-            className="text-xs mt-1 self-start rounded focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            style={{ color: "rgba(238,242,255,0.5)" }}
+            className="text-xs mt-1 self-start rounded text-foreground/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           >
             Back
           </button>
@@ -157,7 +157,7 @@ export function TierDoughnut({
     .value((d) => d.value)(sorted.map((s) => ({ value: s.monthlyTotal })));
 
   const legendEntries = sorted.map((s, i) => ({
-    colour: colours[i] ?? "#818cf8",
+    colour: colours[i] ?? TIERS[tier].color,
     label: s.name,
   }));
 
@@ -167,18 +167,14 @@ export function TierDoughnut({
         <g transform={`translate(${CENTRE},${CENTRE})`}>
           {pieData.map((d, i) => {
             const sub = sorted[i]!;
-            const colour = colours[i] ?? "#818cf8";
+            const colour = colours[i] ?? TIERS[tier].color;
             const pathD = arc(d) ?? "";
-
-            if (isSnapshot) {
-              return <path key={sub.id} d={pathD} fill={colour} />;
-            }
 
             return (
               <motion.path
                 key={sub.id}
                 role="button"
-                aria-label={`${sub.name}: ${formatCurrency(sub.monthlyTotal, showPence)}`}
+                aria-label={`${sub.name}: ${formatCurrency(sub.monthlyTotal)}`}
                 tabIndex={0}
                 d={pathD}
                 fill={colour}
@@ -215,12 +211,12 @@ export function TierDoughnut({
           y={CENTRE}
           textAnchor="middle"
           dominantBaseline="central"
-          fill="rgba(238,242,255,0.92)"
+          fill={chartColours.text}
           fontSize="16"
           fontFamily="'JetBrains Mono', monospace"
           fontWeight={500}
         >
-          {formatCurrency(tierTotal, showPence)}
+          {formatCurrency(tierTotal)}
         </text>
       </svg>
       <DoughnutLegend entries={legendEntries} />

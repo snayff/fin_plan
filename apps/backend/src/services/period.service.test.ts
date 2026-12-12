@@ -20,7 +20,7 @@ describe("periodService.listPeriods", () => {
       {
         id: "p1",
         householdId: HH,
-        itemType: "committed_item",
+        itemType: "committed_item" as const,
         itemId: "item-1",
         startDate: new Date("2020-01-01"),
         endDate: new Date("2023-01-01"),
@@ -30,7 +30,7 @@ describe("periodService.listPeriods", () => {
       {
         id: "p2",
         householdId: HH,
-        itemType: "committed_item",
+        itemType: "committed_item" as const,
         itemId: "item-1",
         startDate: new Date("2023-01-01"),
         endDate: null,
@@ -43,11 +43,11 @@ describe("periodService.listPeriods", () => {
     const result = await periodService.listPeriods(HH, "committed_item", "item-1");
 
     expect(prismaMock.itemAmountPeriod.findMany).toHaveBeenCalledWith({
-      where: { householdId: HH, itemType: "committed_item", itemId: "item-1" },
+      where: { householdId: HH, itemType: "committed_item" as const, itemId: "item-1" },
       orderBy: { startDate: "asc" },
     });
     expect(result).toHaveLength(2);
-    expect(result[0].amount).toBe(7);
+    expect(result[0]?.amount).toBe(7);
   });
 });
 
@@ -60,19 +60,49 @@ describe("periodService.getCurrentAmount", () => {
     ];
     prismaMock.itemAmountPeriod.findMany.mockResolvedValue(periods);
 
-    const result = await periodService.getCurrentAmount(HH, "committed_item", "item-1", now);
+    const result = await periodService.getCurrentAmount(
+      prismaMock as any,
+      HH,
+      "committed_item",
+      "item-1",
+      now
+    );
 
     expect(prismaMock.itemAmountPeriod.findMany).toHaveBeenCalledWith({
-      where: { householdId: HH, itemType: "committed_item", itemId: "item-1" },
+      where: { householdId: HH, itemType: "committed_item" as const, itemId: "item-1" },
       orderBy: { startDate: "asc" },
     });
     expect(result).toBe(9);
   });
 
+  it("reads through the client it is given, not the global one", async () => {
+    const tx = {
+      itemAmountPeriod: {
+        findMany: mock(() =>
+          Promise.resolve([
+            { id: "p1", startDate: new Date("2020-01-01"), endDate: null, amount: 4 },
+          ])
+        ),
+      },
+    };
+
+    const result = await periodService.getCurrentAmount(tx as any, HH, "committed_item", "item-1");
+
+    expect(result).toBe(4);
+    expect(tx.itemAmountPeriod.findMany).toHaveBeenCalledTimes(1);
+    expect(prismaMock.itemAmountPeriod.findMany).not.toHaveBeenCalled();
+  });
+
   it("returns 0 when no periods exist", async () => {
     prismaMock.itemAmountPeriod.findMany.mockResolvedValue([]);
 
-    const result = await periodService.getCurrentAmount(HH, "committed_item", "item-1", new Date());
+    const result = await periodService.getCurrentAmount(
+      prismaMock as any,
+      HH,
+      "committed_item",
+      "item-1",
+      new Date()
+    );
 
     expect(result).toBe(0);
   });
@@ -169,7 +199,7 @@ describe("periodService.createPeriod", () => {
       {
         id: "p1",
         householdId: HH,
-        itemType: "committed_item",
+        itemType: "committed_item" as const,
         itemId: "item-1",
         startDate: new Date("2020-01-01"),
         endDate: null,
@@ -180,7 +210,7 @@ describe("periodService.createPeriod", () => {
     prismaMock.itemAmountPeriod.create.mockResolvedValue({
       id: "p2",
       householdId: HH,
-      itemType: "committed_item",
+      itemType: "committed_item" as const,
       itemId: "item-1",
       startDate: new Date("2026-10-01"),
       endDate: null,
@@ -192,7 +222,7 @@ describe("periodService.createPeriod", () => {
     const result = await periodService.createPeriod(
       HH,
       {
-        itemType: "committed_item",
+        itemType: "committed_item" as const,
         itemId: "item-1",
         startDate: new Date("2026-10-01"),
         amount: 9,
@@ -202,7 +232,7 @@ describe("periodService.createPeriod", () => {
 
     // Should only consider this household's periods
     expect(prismaMock.itemAmountPeriod.findMany).toHaveBeenCalledWith({
-      where: { householdId: HH, itemType: "committed_item", itemId: "item-1" },
+      where: { householdId: HH, itemType: "committed_item" as const, itemId: "item-1" },
       orderBy: { startDate: "asc" },
     });
     // Should update previous period's endDate
@@ -214,7 +244,7 @@ describe("periodService.createPeriod", () => {
     expect(prismaMock.itemAmountPeriod.create).toHaveBeenCalledWith({
       data: {
         householdId: HH,
-        itemType: "committed_item",
+        itemType: "committed_item" as const,
         itemId: "item-1",
         startDate: new Date("2026-10-01"),
         endDate: null,
@@ -233,7 +263,7 @@ describe("periodService.createPeriod", () => {
       {
         id: "p1",
         householdId: HH,
-        itemType: "committed_item",
+        itemType: "committed_item" as const,
         itemId: "item-1",
         startDate: new Date("2020-01-01"),
         endDate: new Date("2021-01-01"), // closed long before the new start
@@ -246,7 +276,7 @@ describe("periodService.createPeriod", () => {
     await periodService.createPeriod(
       HH,
       {
-        itemType: "committed_item",
+        itemType: "committed_item" as const,
         itemId: "item-1",
         startDate: new Date("2026-10-01"),
         amount: 9,
@@ -267,7 +297,7 @@ describe("periodService.createPeriod", () => {
       periodService.createPeriod(
         HH,
         {
-          itemType: "committed_item",
+          itemType: "committed_item" as const,
           itemId: "item-1",
           startDate: new Date("2026-10-01"),
           endDate: new Date("2026-10-01"),
@@ -284,7 +314,7 @@ describe("periodService.createPeriod", () => {
       {
         id: "p-next",
         householdId: HH,
-        itemType: "committed_item",
+        itemType: "committed_item" as const,
         itemId: "item-1",
         startDate: new Date("2027-01-01"),
         endDate: null,
@@ -297,7 +327,7 @@ describe("periodService.createPeriod", () => {
       periodService.createPeriod(
         HH,
         {
-          itemType: "committed_item",
+          itemType: "committed_item" as const,
           itemId: "item-1",
           startDate: new Date("2026-10-01"),
           endDate: new Date("2027-06-01"), // past the next period's start
@@ -318,7 +348,7 @@ describe("periodService.createPeriod", () => {
       periodService.createPeriod(
         HH,
         {
-          itemType: "committed_item",
+          itemType: "committed_item" as const,
           itemId: "item-1",
           startDate: new Date("2026-10-01"),
           amount: 9,
@@ -348,7 +378,7 @@ describe("periodService.updatePeriod", () => {
     const period = {
       id: "p1",
       householdId: HH,
-      itemType: "committed_item",
+      itemType: "committed_item" as const,
       itemId: "item-1",
       startDate: new Date("2025-01-01"),
       endDate: null,
@@ -371,7 +401,7 @@ describe("periodService.updatePeriod", () => {
     const period = {
       id: "p1",
       householdId: HH,
-      itemType: "committed_item",
+      itemType: "committed_item" as const,
       itemId: "item-1",
       startDate: new Date("2025-01-01"),
       endDate: new Date("2025-06-01"),
@@ -391,7 +421,7 @@ describe("periodService.updatePeriod", () => {
     const target = {
       id: "p2",
       householdId: HH,
-      itemType: "committed_item",
+      itemType: "committed_item" as const,
       itemId: "item-1",
       startDate: new Date("2025-01-01"),
       endDate: null,
@@ -402,7 +432,7 @@ describe("periodService.updatePeriod", () => {
       {
         id: "p3",
         householdId: HH,
-        itemType: "committed_item",
+        itemType: "committed_item" as const,
         itemId: "item-1",
         startDate: new Date("2026-01-01"),
         endDate: null,
@@ -424,7 +454,7 @@ describe("periodService.updatePeriod", () => {
     const period = {
       id: "p1",
       householdId: HH,
-      itemType: "committed_item",
+      itemType: "committed_item" as const,
       itemId: "item-1",
       startDate: new Date("2025-01-01"),
       endDate: null,
@@ -445,7 +475,7 @@ describe("periodService.deletePeriod", () => {
       {
         id: "p1",
         householdId: HH,
-        itemType: "committed_item",
+        itemType: "committed_item" as const,
         itemId: "item-1",
         startDate: new Date("2020-01-01"),
         endDate: new Date("2025-01-01"),
@@ -454,14 +484,14 @@ describe("periodService.deletePeriod", () => {
       {
         id: "p2",
         householdId: HH,
-        itemType: "committed_item",
+        itemType: "committed_item" as const,
         itemId: "item-1",
         startDate: new Date("2025-01-01"),
         endDate: null,
         amount: 9,
       },
     ];
-    prismaMock.itemAmountPeriod.findFirst.mockResolvedValue(periods[1]);
+    prismaMock.itemAmountPeriod.findFirst.mockResolvedValue(periods[1]!);
     prismaMock.itemAmountPeriod.findMany.mockResolvedValue(periods);
     prismaMock.itemAmountPeriod.delete.mockResolvedValue({});
     prismaMock.itemAmountPeriod.update.mockResolvedValue({});
@@ -482,7 +512,7 @@ describe("periodService.deletePeriod", () => {
     const period = {
       id: "p1",
       householdId: HH,
-      itemType: "committed_item",
+      itemType: "committed_item" as const,
       itemId: "item-1",
       startDate: new Date("2020-01-01"),
       endDate: null,
@@ -493,7 +523,11 @@ describe("periodService.deletePeriod", () => {
 
     const result = await periodService.deletePeriod(HH, "p1", CTX);
 
-    expect(result).toEqual({ deleteItem: true, itemType: "committed_item", itemId: "item-1" });
+    expect(result).toEqual({
+      deleteItem: true,
+      itemType: "committed_item" as const,
+      itemId: "item-1",
+    });
   });
 
   it("rejects periods that belong to another household", async () => {
@@ -517,7 +551,7 @@ describe("periodService.setCurrentAmount", () => {
     const period = {
       id: "p-cur",
       householdId: HH,
-      itemType: "income_source",
+      itemType: "income_source" as const,
       itemId: "inc-1",
       startDate: new Date("2020-01-01"),
       endDate: null,
@@ -552,7 +586,7 @@ describe("periodService.setCurrentAmount", () => {
     expect(prismaMock.itemAmountPeriod.create).toHaveBeenCalledWith({
       data: {
         householdId: HH,
-        itemType: "committed_item",
+        itemType: "committed_item" as const,
         itemId: "ci-1",
         startDate: now,
         endDate: null,
@@ -565,7 +599,7 @@ describe("periodService.setCurrentAmount", () => {
     const prev = {
       id: "p-prev",
       householdId: HH,
-      itemType: "committed_item",
+      itemType: "committed_item" as const,
       itemId: "ci-1",
       startDate: new Date("2020-01-01"),
       endDate: new Date("2021-01-01"),
@@ -575,7 +609,7 @@ describe("periodService.setCurrentAmount", () => {
     const next = {
       id: "p-next",
       householdId: HH,
-      itemType: "committed_item",
+      itemType: "committed_item" as const,
       itemId: "ci-1",
       startDate: new Date("2030-01-01"),
       endDate: null,
@@ -596,7 +630,7 @@ describe("periodService.setCurrentAmount", () => {
     expect(prismaMock.itemAmountPeriod.create).toHaveBeenCalledWith({
       data: {
         householdId: HH,
-        itemType: "committed_item",
+        itemType: "committed_item" as const,
         itemId: "ci-1",
         startDate: now,
         endDate: next.startDate,
@@ -614,7 +648,7 @@ describe("periodService audits every mutation", () => {
     prismaMock.itemAmountPeriod.create.mockResolvedValue({
       id: "p-new",
       householdId: HH,
-      itemType: "committed_item",
+      itemType: "committed_item" as const,
       itemId: "item-1",
       startDate: new Date("2026-10-01"),
       endDate: null,
@@ -624,7 +658,7 @@ describe("periodService audits every mutation", () => {
     await periodService.createPeriod(
       HH,
       {
-        itemType: "committed_item",
+        itemType: "committed_item" as const,
         itemId: "item-1",
         startDate: new Date("2026-10-01"),
         amount: 9,
@@ -648,7 +682,7 @@ describe("periodService audits every mutation", () => {
     const period = {
       id: "p1",
       householdId: HH,
-      itemType: "committed_item",
+      itemType: "committed_item" as const,
       itemId: "item-1",
       startDate: new Date("2025-01-01"),
       endDate: null,
@@ -676,7 +710,7 @@ describe("periodService audits every mutation", () => {
       {
         id: "p1",
         householdId: HH,
-        itemType: "committed_item",
+        itemType: "committed_item" as const,
         itemId: "item-1",
         startDate: new Date("2020-01-01"),
         endDate: new Date("2025-01-01"),
@@ -685,14 +719,14 @@ describe("periodService audits every mutation", () => {
       {
         id: "p2",
         householdId: HH,
-        itemType: "committed_item",
+        itemType: "committed_item" as const,
         itemId: "item-1",
         startDate: new Date("2025-01-01"),
         endDate: null,
         amount: 9,
       },
     ];
-    prismaMock.itemAmountPeriod.findFirst.mockResolvedValue(periods[1]);
+    prismaMock.itemAmountPeriod.findFirst.mockResolvedValue(periods[1]!);
     prismaMock.itemAmountPeriod.findMany.mockResolvedValue(periods);
     prismaMock.itemAmountPeriod.delete.mockResolvedValue({});
     prismaMock.itemAmountPeriod.update.mockResolvedValue({});
@@ -718,7 +752,7 @@ describe("periodService audits every mutation", () => {
     const period = {
       id: "p1",
       householdId: HH,
-      itemType: "committed_item",
+      itemType: "committed_item" as const,
       itemId: "item-1",
       startDate: new Date("2020-01-01"),
       endDate: null,
@@ -729,14 +763,23 @@ describe("periodService audits every mutation", () => {
 
     const result = await periodService.deletePeriod(HH, "p1", CTX);
 
-    expect(result).toEqual({ deleteItem: true, itemType: "committed_item", itemId: "item-1" });
+    expect(result).toEqual({
+      deleteItem: true,
+      itemType: "committed_item" as const,
+      itemId: "item-1",
+    });
     expect(prismaMock.auditLog.create).not.toHaveBeenCalled();
   });
 });
 
 describe("periodService.syncCurrentDueDate", () => {
   const now = new Date("2026-06-01");
-  const base = { householdId: HH, itemType: "committed_item", itemId: "item-1", amount: 10 };
+  const base = {
+    householdId: HH,
+    itemType: "committed_item" as const,
+    itemId: "item-1",
+    amount: 10,
+  };
 
   it("writes the new date onto the current period when a moved date is in force", async () => {
     prismaMock.itemAmountPeriod.findMany.mockResolvedValue([

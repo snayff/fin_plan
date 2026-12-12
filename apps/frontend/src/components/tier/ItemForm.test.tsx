@@ -1,6 +1,7 @@
 import { describe, it, expect, mock } from "bun:test";
+import { createQueryClient } from "@/lib/queryClient";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 
 mock.module("@/hooks/useSettings", () => ({
   useSettings: () => ({ data: undefined }),
@@ -14,7 +15,7 @@ mock.module("@/hooks/useWaterfall", () => ({
 }));
 
 import ItemForm from "./ItemForm";
-import { TIER_CONFIGS } from "./tierConfig";
+import { TIERS } from "@/config/tiers";
 
 const subcategories = [
   { id: "sub-housing", name: "Housing" },
@@ -22,7 +23,7 @@ const subcategories = [
 ];
 
 function renderWithClient(ui: React.ReactElement) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const qc = createQueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
 }
 
@@ -31,7 +32,7 @@ describe("ItemForm — add mode", () => {
     renderWithClient(
       <ItemForm
         mode="add"
-        config={TIER_CONFIGS.committed}
+        config={TIERS.committed}
         subcategories={subcategories}
         initialSubcategoryId="sub-housing"
         onSave={() => {}}
@@ -49,7 +50,7 @@ describe("ItemForm — add mode", () => {
     renderWithClient(
       <ItemForm
         mode="add"
-        config={TIER_CONFIGS.committed}
+        config={TIERS.committed}
         subcategories={subcategories}
         initialSubcategoryId="sub-housing"
         onSave={() => {}}
@@ -65,7 +66,7 @@ describe("ItemForm — add mode", () => {
     renderWithClient(
       <ItemForm
         mode="add"
-        config={TIER_CONFIGS.committed}
+        config={TIERS.committed}
         subcategories={subcategories}
         initialSubcategoryId="sub-housing"
         onSave={() => {}}
@@ -82,7 +83,7 @@ describe("ItemForm — add mode", () => {
     const { container } = renderWithClient(
       <ItemForm
         mode="add"
-        config={TIER_CONFIGS.committed}
+        config={TIERS.committed}
         subcategories={subcategories}
         initialSubcategoryId="sub-housing"
         onSave={() => {}}
@@ -99,7 +100,7 @@ describe("ItemForm — add mode", () => {
     renderWithClient(
       <ItemForm
         mode="add"
-        config={TIER_CONFIGS.committed}
+        config={TIERS.committed}
         subcategories={subcategories}
         initialSubcategoryId="sub-housing"
         onSave={(data) => {
@@ -124,7 +125,7 @@ describe("ItemForm — add mode", () => {
     renderWithClient(
       <ItemForm
         mode="add"
-        config={TIER_CONFIGS.income}
+        config={TIERS.income}
         subcategories={subcategories}
         members={[
           { id: "m1", firstName: "Alice" },
@@ -143,7 +144,7 @@ describe("ItemForm — add mode", () => {
     renderWithClient(
       <ItemForm
         mode="add"
-        config={TIER_CONFIGS.committed}
+        config={TIERS.committed}
         subcategories={subcategories}
         initialSubcategoryId="sub-housing"
         onSave={() => {}}
@@ -166,6 +167,8 @@ describe("ItemForm — edit mode (stale item)", () => {
     subcategoryId: "sub-housing",
     notes: "Fixed rate",
     lastReviewedAt: new Date("2024-01-01"),
+    dueDate: new Date("2024-01-01"),
+    memberId: null,
   };
 
   it("renders button order: Cancel, Delete, Still correct, Save", () => {
@@ -173,7 +176,7 @@ describe("ItemForm — edit mode (stale item)", () => {
       <ItemForm
         mode="edit"
         item={staleItem}
-        config={TIER_CONFIGS.committed}
+        config={TIERS.committed}
         subcategories={subcategories}
         initialSubcategoryId="sub-housing"
         onSave={() => {}}
@@ -203,6 +206,8 @@ describe("ItemForm — edit mode (fresh item)", () => {
     subcategoryId: "sub-housing",
     notes: null,
     lastReviewedAt: new Date("2026-01-01"),
+    dueDate: new Date("2026-01-01"),
+    memberId: null,
   };
 
   it("does not show Still correct for non-stale items", () => {
@@ -210,7 +215,7 @@ describe("ItemForm — edit mode (fresh item)", () => {
       <ItemForm
         mode="edit"
         item={freshItem}
-        config={TIER_CONFIGS.committed}
+        config={TIERS.committed}
         subcategories={subcategories}
         initialSubcategoryId="sub-housing"
         onSave={() => {}}
@@ -232,7 +237,7 @@ describe("ItemForm — amount validation & formatting", () => {
     renderWithClient(
       <ItemForm
         mode="add"
-        config={TIER_CONFIGS.committed}
+        config={TIERS.committed}
         subcategories={subcategories}
         initialSubcategoryId="sub-housing"
         onSave={onSave}
@@ -249,11 +254,11 @@ describe("ItemForm — amount validation & formatting", () => {
   });
 
   it("strips currency formatting from the amount before saving", () => {
-    const onSave = mock(() => {});
+    const onSave = mock((_data: { amount: number }) => {});
     renderWithClient(
       <ItemForm
         mode="add"
-        config={TIER_CONFIGS.committed}
+        config={TIERS.committed}
         subcategories={subcategories}
         initialSubcategoryId="sub-housing"
         onSave={onSave}
@@ -268,7 +273,7 @@ describe("ItemForm — amount validation & formatting", () => {
     // On blur the field re-renders a formatted display value
     fireEvent.blur(amount);
     fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
-    expect((onSave.mock.calls[0]![0] as { amount: number }).amount).toBe(1200);
+    expect(onSave.mock.calls[0]![0].amount).toBe(1200);
   });
 });
 
@@ -282,6 +287,7 @@ describe("ItemForm — value-history period editor", () => {
     notes: null,
     lastReviewedAt: new Date("2024-01-01"),
     dueDate: new Date("2024-01-01"),
+    memberId: null,
     periods: [
       { id: "per-1", startDate: new Date("2024-01-01"), endDate: null, amount: 4000 },
       { id: "per-2", startDate: new Date("2099-01-01"), endDate: null, amount: 4500 },
@@ -293,7 +299,7 @@ describe("ItemForm — value-history period editor", () => {
       <ItemForm
         mode="edit"
         item={itemWithPeriods}
-        config={TIER_CONFIGS.income}
+        config={TIERS.income}
         subcategories={subcategories}
         initialSubcategoryId="sub-housing"
         onSave={() => {}}
@@ -313,7 +319,7 @@ describe("ItemForm — value-history period editor", () => {
       <ItemForm
         mode="edit"
         item={itemWithPeriods}
-        config={TIER_CONFIGS.income}
+        config={TIERS.income}
         subcategories={subcategories}
         initialSubcategoryId="sub-housing"
         onSave={() => {}}
@@ -324,11 +330,11 @@ describe("ItemForm — value-history period editor", () => {
       />
     );
     fireEvent.click(screen.getByRole("button", { name: "+ Add period" }));
-    expect(screen.getByLabelText("New period amount")).toBeTruthy();
-    expect(screen.getByLabelText("New period start date")).toBeTruthy();
+    expect(screen.getByLabelText("New amount")).toBeTruthy();
+    expect(screen.getByLabelText("From")).toBeTruthy();
     // Entering a valid amount enables the inline Add control
-    fireEvent.change(screen.getByLabelText("New period amount"), { target: { value: "5000" } });
-    expect((screen.getByLabelText("New period amount") as HTMLInputElement).value).toBe("5000");
+    fireEvent.change(screen.getByLabelText("New amount"), { target: { value: "5000" } });
+    expect((screen.getByLabelText("New amount") as HTMLInputElement).value).toBe("5000");
   });
 
   it("removes a period via its Remove control", () => {
@@ -336,7 +342,7 @@ describe("ItemForm — value-history period editor", () => {
       <ItemForm
         mode="edit"
         item={itemWithPeriods}
-        config={TIER_CONFIGS.income}
+        config={TIERS.income}
         subcategories={subcategories}
         initialSubcategoryId="sub-housing"
         onSave={() => {}}
@@ -357,7 +363,7 @@ describe("ItemForm — value-history period editor", () => {
       <ItemForm
         mode="edit"
         item={itemWithPeriods}
-        config={TIER_CONFIGS.committed}
+        config={TIERS.committed}
         subcategories={subcategories}
         initialSubcategoryId="sub-housing"
         onSave={() => {}}
@@ -368,16 +374,16 @@ describe("ItemForm — value-history period editor", () => {
       />
     );
     fireEvent.click(screen.getByRole("button", { name: "+ Add period" }));
-    fireEvent.change(screen.getByLabelText("New period start date"), {
+    fireEvent.change(screen.getByLabelText("From"), {
       target: { value: "2027-04-01" },
     });
-    fireEvent.change(screen.getByLabelText("New period amount"), { target: { value: "5000" } });
+    fireEvent.change(screen.getByLabelText("New amount"), { target: { value: "5000" } });
   }
 
   it("lets a new period move the payment date", async () => {
     createPeriodMutate.mockClear();
     openAddPeriod();
-    fireEvent.change(screen.getByLabelText("New period payment date"), {
+    fireEvent.change(screen.getByLabelText("Payment date"), {
       target: { value: "2027-04-15" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
@@ -395,5 +401,53 @@ describe("ItemForm — value-history period editor", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
     await waitFor(() => expect(createPeriodMutate).toHaveBeenCalled());
     expect(createPeriodMutate.mock.calls[0]![0]).not.toHaveProperty("dueDate");
+  });
+});
+
+describe("ItemForm — accessible names", () => {
+  it("names every field by its visible label", () => {
+    renderWithClient(
+      <ItemForm
+        mode="add"
+        config={TIERS.committed}
+        subcategories={subcategories}
+        initialSubcategoryId="sub-housing"
+        onSave={() => {}}
+        onCancel={() => {}}
+      />
+    );
+
+    // Required-field asterisks are hidden from the name; the field says required.
+    const name = screen.getByRole("textbox", { name: "Name" });
+    expect(name.getAttribute("aria-required")).toBe("true");
+    const amount = screen.getByRole("textbox", { name: "Amount" });
+    expect(amount.getAttribute("aria-required")).toBe("true");
+    expect(screen.getByRole("combobox", { name: "Frequency" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Category" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Assigned to" })).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Notes" })).toBeTruthy();
+    // A date input has no implicit role; its label is still associated.
+    const date = screen.getByLabelText("First payment") as HTMLInputElement;
+    expect(date.type).toBe("date");
+
+    // Names come from the visible labels, not from aria-label overrides.
+    for (const field of [name, amount, date]) {
+      expect(field.hasAttribute("aria-label")).toBe(false);
+    }
+  });
+
+  it("names the linked-account picker by its visible label for the Savings subcategory", () => {
+    renderWithClient(
+      <ItemForm
+        mode="add"
+        config={TIERS.discretionary}
+        subcategories={[{ id: "sub-savings", name: "Savings" }]}
+        initialSubcategoryId="sub-savings"
+        onSave={() => {}}
+        onCancel={() => {}}
+      />
+    );
+
+    expect(screen.getByRole("combobox", { name: "Link to account" })).toBeTruthy();
   });
 });

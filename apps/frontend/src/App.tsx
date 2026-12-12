@@ -7,30 +7,30 @@ import { useAuthStore } from "./stores/authStore";
 import Layout from "./components/layout/Layout";
 import { ErrorBoundary } from "./components/common/ErrorBoundary";
 import { installGlobalErrorHandlers } from "./lib/errorReporter";
+import { pageModules } from "./pageModules";
 
-// Auth pages
-const LoginPage = lazy(() => import("./pages/auth/LoginPage"));
-const RegisterPage = lazy(() => import("./pages/auth/RegisterPage"));
-const AcceptInvitePage = lazy(() => import("./pages/auth/AcceptInvitePage"));
-const ForgotPasswordPage = lazy(() => import("./pages/auth/ForgotPasswordPage"));
-const ResetPasswordPage = lazy(() => import("./pages/auth/ResetPasswordPage"));
-
-// App pages
-const OverviewPage = lazy(() => import("./pages/OverviewPage"));
-const ProfileSettingsPage = lazy(() => import("./pages/ProfileSettingsPage"));
-const HouseholdSettingsPage = lazy(() => import("./pages/HouseholdSettingsPage"));
-const DesignRenewPage = lazy(() => import("./pages/DesignRenewPage"));
-const WelcomePage = lazy(() => import("./pages/WelcomePage"));
-const IncomePage = lazy(() => import("./pages/IncomePage"));
-const CommittedPage = lazy(() => import("./pages/CommittedPage"));
-const DiscretionaryPage = lazy(() => import("./pages/DiscretionaryPage"));
-const SurplusPage = lazy(() => import("./pages/SurplusPage"));
-const GoalsPage = lazy(() => import("./pages/GoalsPage"));
-const GiftsPage = lazy(() => import("./pages/GiftsPage"));
-const HelpPage = lazy(() => import("./pages/HelpPage"));
-const AssetsPage = lazy(() => import("./pages/AssetsPage"));
-const ForecastPage = lazy(() => import("./pages/ForecastPage"));
-const FullWaterfallPage = lazy(() => import("./pages/FullWaterfallPage"));
+// Every page is lazy; the importers live in pageModules so main.tsx can start
+// the current page's download in parallel with the auth refresh.
+const LoginPage = lazy(pageModules.login);
+const RegisterPage = lazy(pageModules.register);
+const AcceptInvitePage = lazy(pageModules.acceptInvite);
+const ForgotPasswordPage = lazy(pageModules.forgotPassword);
+const ResetPasswordPage = lazy(pageModules.resetPassword);
+const OverviewPage = lazy(pageModules.overview);
+const ProfileSettingsPage = lazy(pageModules.profileSettings);
+const HouseholdSettingsPage = lazy(pageModules.householdSettings);
+const DesignRenewPage = lazy(pageModules.designRenew);
+const WelcomePage = lazy(pageModules.welcome);
+const IncomePage = lazy(pageModules.income);
+const CommittedPage = lazy(pageModules.committed);
+const DiscretionaryPage = lazy(pageModules.discretionary);
+const SurplusPage = lazy(pageModules.surplus);
+const GoalsPage = lazy(pageModules.goals);
+const GiftsPage = lazy(pageModules.gifts);
+const HelpPage = lazy(pageModules.help);
+const AssetsPage = lazy(pageModules.assets);
+const ForecastPage = lazy(pageModules.forecast);
+const FullWaterfallPage = lazy(pageModules.fullWaterfall);
 
 const PageLoader = () => (
   <div className="min-h-screen flex items-center justify-center bg-background text-muted-foreground">
@@ -81,7 +81,10 @@ export function ProtectedAppRoutes() {
                     <Route path="/settings" element={<Navigate to="/settings/profile" replace />} />
                     <Route path="/settings/profile" element={<ProfileSettingsPage />} />
                     <Route path="/settings/household" element={<HouseholdSettingsPage />} />
-                    <Route path="/design-renew" element={<DesignRenewPage />} />
+                    {/* The design showcase is a development tool, not a product page. */}
+                    {import.meta.env.DEV && (
+                      <Route path="/design-renew" element={<DesignRenewPage />} />
+                    )}
                     <Route path="/waterfall" element={<FullWaterfallPage />} />
 
                     {/* Fallback */}

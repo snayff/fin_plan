@@ -1,10 +1,6 @@
 import { create } from "zustand";
-import {
-  authService,
-  type User,
-  type LoginData,
-  type RegisterData,
-} from "../services/auth.service";
+import type { LoginInput, RegisterInput } from "@finplan/shared";
+import { authService, NO_SESSION, type User } from "../services/auth.service";
 import type { ApiError } from "../lib/api";
 import { decodeAccessTokenExpMs } from "../lib/jwt";
 import { resetClientCaches } from "../lib/sessionCleanup";
@@ -19,8 +15,8 @@ interface AuthState {
   isLoading: boolean;
   error: string | null;
 
-  register: (data: RegisterData) => Promise<void>;
-  login: (data: LoginData) => Promise<void>;
+  register: (data: RegisterInput) => Promise<void>;
+  login: (data: LoginInput) => Promise<void>;
   logout: () => Promise<void>;
   initializeAuth: () => Promise<void>;
   clearError: () => void;
@@ -122,13 +118,15 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
     initializationPromise = (async () => {
       try {
-        const { accessToken } = await authService.refreshToken();
-        const { user } = await authService.getCurrentUser(accessToken);
+        // The refresh returns the user too, so start-up is one round-trip
+        // (plus the CSRF token, which index.html preloads).
+        const { accessToken, user } = await authService.refreshToken();
         get().setUser(user, accessToken);
       } catch (error) {
         const apiError = error as ApiError;
-        // 400 VALIDATION_ERROR (missing refresh token) is expected when no session exists — treat silently
-        if (apiError.statusCode !== 400) {
+        // No session (a signed-out visit) is expected — treat silently. 400 is
+        // what a backend from before the 204 answer sends for the same case.
+        if (apiError.code !== NO_SESSION && apiError.statusCode !== 400) {
           if (import.meta.env.DEV)
             console.warn("[auth] Unexpected error during token refresh:", error);
         }

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from "bun:test";
 import { buildApp } from "../../app";
+import { enforceContract } from "../helpers/contract";
 import { truncateAllTables } from "../helpers/test-db";
 import type { FastifyInstance } from "fastify";
 
@@ -8,6 +9,7 @@ describe("Forecast Journey", () => {
 
   beforeAll(async () => {
     app = await buildApp();
+    enforceContract(app);
     await app.ready();
   });
 
@@ -71,7 +73,7 @@ describe("Forecast Journey", () => {
       payload: { name },
     });
     expect(res.statusCode).toBe(201);
-    return { householdId: JSON.parse(res.body).household.id as string };
+    return { householdId: JSON.parse(res.body).id as string };
   }
 
   async function authedPost(accessToken: string, url: string, payload?: unknown) {

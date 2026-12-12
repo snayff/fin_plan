@@ -1,6 +1,8 @@
 import { PageHeader } from "@/components/common/PageHeader";
 import { GiftsBudgetSummary } from "./GiftsBudgetSummary";
 import type { GiftBudgetSummary } from "@finplan/shared";
+import { LeftNavButton } from "@/components/common/LeftNavButton";
+import { TIERS } from "@/config/tiers";
 
 export type GiftsMode = "gifts" | "upcoming" | "config";
 
@@ -27,24 +29,15 @@ export function GiftsLeftAside({ mode, onModeChange, budget, readOnly }: Props) 
           {TABS.map((tab) => {
             const isActive = mode === tab.id;
             return (
-              <button
+              <LeftNavButton
                 key={tab.id}
-                type="button"
+                selected={isActive}
                 data-active={isActive}
-                aria-current={isActive || undefined}
                 onClick={() => onModeChange(tab.id)}
-                className={[
-                  "relative flex w-full items-center px-4 py-2.5 text-left text-sm transition-colors",
-                  isActive
-                    ? "font-medium text-tier-discretionary"
-                    : "text-foreground/60 hover:bg-tier-discretionary/5",
-                ].join(" ")}
+                accent={TIERS.discretionary}
               >
-                {isActive && (
-                  <div className="absolute inset-0 bg-tier-discretionary/14 border-l-2 border-tier-discretionary rounded-r-sm" />
-                )}
-                <span className="relative z-10">{tab.label}</span>
-              </button>
+                {tab.label}
+              </LeftNavButton>
             );
           })}
         </nav>

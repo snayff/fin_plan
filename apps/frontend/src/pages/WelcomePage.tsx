@@ -7,8 +7,7 @@ import { Input } from "@/components/ui/input";
 import { GlossaryTermMarker } from "@/components/help/GlossaryTermMarker";
 import { useAuthStore } from "@/stores/authStore";
 import { householdService } from "@/services/household.service";
-import { authService } from "@/services/auth.service";
-import { purgeStaleQueries } from "@/lib/queryClient";
+import { refreshHouseholdContext } from "@/lib/householdContext";
 import { usePrefersReducedMotion } from "@/utils/motion";
 
 type Phase = "welcome" | "name" | "celebrate";
@@ -30,8 +29,6 @@ export default function WelcomePage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const user = useAuthStore((s) => s.user);
-  const setUser = useAuthStore((s) => s.setUser);
-  const accessToken = useAuthStore((s) => s.accessToken);
 
   const [phase, setPhase] = useState<Phase>("welcome");
   const [name, setName] = useState("");
@@ -49,14 +46,10 @@ export default function WelcomePage() {
     if (!name.trim()) return;
     setSaving(true);
     try {
-      const { household } = await householdService.createHousehold(name.trim());
+      const household = await householdService.createHousehold(name.trim());
       await householdService.switchHousehold(household.id);
-      // Refresh user to get updated activeHouseholdId
-      if (accessToken) {
-        const { user: refreshed } = await authService.getCurrentUser(accessToken);
-        setUser(refreshed, accessToken);
-      }
-      purgeStaleQueries(qc);
+      // Re-read the user (new activeHouseholdId) and drop cached data.
+      await refreshHouseholdContext(qc);
       setPhase("celebrate");
       setShowConfetti(true);
     } catch {
@@ -64,7 +57,7 @@ export default function WelcomePage() {
     } finally {
       setSaving(false);
     }
-  }, [name, accessToken, setUser, qc]);
+  }, [name, qc]);
 
   function handleContinue() {
     navigate("/overview", { replace: true });
@@ -74,15 +67,7 @@ export default function WelcomePage() {
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <div className="max-w-md w-full text-center space-y-8">
         {phase === "welcome" && (
-          <div
-            data-testid="welcome-hero-card"
-            className="rounded-xl p-6 space-y-6"
-            style={{
-              background:
-                "linear-gradient(135deg, hsl(var(--callout-card-from) / 0.08) 0%, hsl(var(--callout-card-to) / 0.05) 100%)",
-              border: "1px solid hsl(var(--callout-card-from) / 0.1)",
-            }}
-          >
+          <div data-testid="welcome-hero-card" className="callout-card rounded-xl p-6 space-y-6">
             <div className="space-y-3">
               <h1 className="text-3xl font-bold tracking-tight">Welcome to finplan</h1>
               <p className="text-muted-foreground leading-relaxed">

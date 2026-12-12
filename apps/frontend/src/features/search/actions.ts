@@ -34,7 +34,6 @@ export const NAV_ACTIONS: PaletteAction[] = [
     label: "Go to Household Settings",
     kind: "nav",
     route: "/settings/household",
-    desktopOnly: true,
   },
 ];
 

@@ -1,9 +1,6 @@
 import { z } from "zod";
 import { idSchema } from "./common.schemas";
 
-export const HouseholdRoleEnum = z.enum(["owner", "admin", "member"]);
-export type HouseholdRole = z.infer<typeof HouseholdRoleEnum>;
-
 export const ResourceSlugEnum = z.enum([
   "income-source",
   "committed-item",
@@ -25,6 +22,7 @@ export const ResourceSlugEnum = z.enum([
   "gift-person",
   "gift-event",
   "gift-allocation",
+  "gift-settings",
   "member-profile",
   "year-budget",
   "household",
@@ -62,6 +60,7 @@ export const AuditAction = {
   // Household
   CREATE_HOUSEHOLD: "CREATE_HOUSEHOLD",
   UPDATE_HOUSEHOLD: "UPDATE_HOUSEHOLD",
+  SWITCH_HOUSEHOLD: "SWITCH_HOUSEHOLD",
   DELETE_HOUSEHOLD: "DELETE_HOUSEHOLD",
   LEAVE_HOUSEHOLD: "LEAVE_HOUSEHOLD",
   INVITE_MEMBER: "INVITE_MEMBER",
@@ -86,8 +85,11 @@ export const AuditAction = {
   UPDATE_DISCRETIONARY_ITEM: "UPDATE_DISCRETIONARY_ITEM",
   DELETE_DISCRETIONARY_ITEM: "DELETE_DISCRETIONARY_ITEM",
   CREATE_SUBCATEGORY: "CREATE_SUBCATEGORY",
+  // Batch edit of one tier's subcategories (rename, reorder, add, remove).
+  UPDATE_SUBCATEGORIES: "UPDATE_SUBCATEGORIES",
+  RESET_SUBCATEGORIES: "RESET_SUBCATEGORIES",
   // Mutationless "confirm" (review-touch) of a waterfall item — covers
-  // income/committed/yearly/discretionary/savings confirms and confirm-batch.
+  // income/committed/discretionary confirms.
   CONFIRM_WATERFALL_ITEM: "CONFIRM_WATERFALL_ITEM",
   // Owner/admin-only destructive wipe of the entire household waterfall.
   DELETE_ALL_WATERFALL: "DELETE_ALL_WATERFALL",
@@ -104,7 +106,8 @@ export const AuditAction = {
   UPDATE_LIABILITY: "UPDATE_LIABILITY",
   DELETE_LIABILITY: "DELETE_LIABILITY",
 
-  // Snapshots
+  // Snapshots (create/update/delete are no longer emitted; kept so older
+  // audit rows still name a known action)
   CREATE_SNAPSHOT: "CREATE_SNAPSHOT",
   UPDATE_SNAPSHOT: "UPDATE_SNAPSHOT",
   DELETE_SNAPSHOT: "DELETE_SNAPSHOT",
@@ -117,15 +120,21 @@ export const AuditAction = {
   UPDATE_GIFT_EVENT: "UPDATE_GIFT_EVENT",
   DELETE_GIFT_EVENT: "DELETE_GIFT_EVENT",
   UPSERT_GIFT_ALLOCATIONS: "UPSERT_GIFT_ALLOCATIONS",
+  UPSERT_GIFT_ALLOCATION: "UPSERT_GIFT_ALLOCATION",
+  SET_GIFT_BUDGET: "SET_GIFT_BUDGET",
+  UPDATE_GIFT_MODE: "UPDATE_GIFT_MODE",
+  DISMISS_GIFT_ROLLOVER: "DISMISS_GIFT_ROLLOVER",
 
-  // Planner
+  // Planner (no longer emitted; kept for older audit rows)
   CREATE_PLANNER_GOAL: "CREATE_PLANNER_GOAL",
   UPDATE_PLANNER_GOAL: "UPDATE_PLANNER_GOAL",
   DELETE_PLANNER_GOAL: "DELETE_PLANNER_GOAL",
   UPSERT_YEAR_BUDGET: "UPSERT_YEAR_BUDGET",
 
-  // Review / setup sessions (already emitted)
+  // Review / setup sessions (review actions are no longer emitted; kept for
+  // older audit rows)
   UPDATE_REVIEW_SESSION: "UPDATE_REVIEW_SESSION",
+  DELETE_REVIEW_SESSION: "DELETE_REVIEW_SESSION",
   UPDATE_SETUP_SESSION: "UPDATE_SETUP_SESSION",
 
   // Import / export

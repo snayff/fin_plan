@@ -2,6 +2,7 @@ import type { PrismaClient } from "@prisma/client";
 import type { AuditLogQuery, AuditChange, AuditEntry, AuditLogResponse } from "@finplan/shared";
 import { filterChanges } from "./audit.service";
 import { ValidationError } from "../utils/errors.js";
+import { prisma } from "../config/database.js";
 
 // Foreign-key fields whose raw UUID values we replace with a human-readable
 // label (usually the target row's name) at read time. Keeping resolution on
@@ -124,8 +125,8 @@ function decodeCursor(cursor: string): { createdAt: string; id: string } | null 
 }
 
 export async function queryAuditLog(
-  db: PrismaClient,
-  params: QueryParams
+  params: QueryParams,
+  db: PrismaClient = prisma
 ): Promise<AuditLogResponse> {
   const { householdId, actorId, resource, dateFrom, dateTo, cursor, limit } = params;
 

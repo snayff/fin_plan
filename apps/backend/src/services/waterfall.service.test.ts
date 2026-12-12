@@ -94,50 +94,6 @@ describe("waterfallService.confirmIncome", () => {
   });
 });
 
-describe("waterfallService.confirmBatch", () => {
-  const ctx = { householdId: "hh-1", actorId: "user-1", actorName: "Test" };
-
-  it("updates lastReviewedAt on all specified items", async () => {
-    const householdId = "hh-1";
-    const items = [
-      { type: "income_source" as const, id: "inc-1" },
-      { type: "committed_item" as const, id: "bill-1" },
-    ];
-    prismaMock.auditLog.create.mockResolvedValue({} as any);
-
-    await waterfallService.confirmBatch(householdId, { items }, ctx);
-
-    expect(prismaMock.incomeSource.updateMany).toHaveBeenCalledWith({
-      where: { id: "inc-1", householdId },
-      data: { lastReviewedAt: expect.any(Date) },
-    });
-    expect(prismaMock.committedItem.updateMany).toHaveBeenCalledWith({
-      where: { id: "bill-1", householdId },
-      data: { lastReviewedAt: expect.any(Date) },
-    });
-  });
-
-  it("writes one CONFIRM_WATERFALL_ITEM audit row for the batch (#123)", async () => {
-    prismaMock.auditLog.create.mockResolvedValue({} as any);
-
-    await waterfallService.confirmBatch(
-      "hh-1",
-      { items: [{ type: "income_source" as const, id: "inc-1" }] },
-      ctx
-    );
-
-    expect(prismaMock.auditLog.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          action: "CONFIRM_WATERFALL_ITEM",
-          resource: "review-session",
-          actorId: "user-1",
-        }),
-      })
-    );
-  });
-});
-
 describe("waterfallService.updateIncome", () => {
   it("updates the income source and sets lastReviewedAt", async () => {
     const id = "inc-1";
@@ -182,10 +138,10 @@ describe("waterfallService.getWaterfallSummary — income.byType", () => {
     prismaMock.discretionaryItem.findMany.mockResolvedValue([]);
   });
 
-  it("groups monthly and annual sources by incomeType", async () => {
+  it("groups monthly and yearly sources by incomeType", async () => {
     prismaMock.incomeSource.findMany.mockResolvedValue([
       makeSource({ id: "s1", frequency: "monthly", incomeType: "salary" }),
-      makeSource({ id: "s2", frequency: "annual", incomeType: "dividends" }),
+      makeSource({ id: "s2", frequency: "yearly", incomeType: "dividends" }),
     ] as any);
     prismaMock.itemAmountPeriod.findMany.mockResolvedValue([
       makePeriod("income_source", "s1", 5000),
@@ -246,10 +202,10 @@ describe("waterfallService.getWaterfallSummary — totals and surplus", () => {
     ...overrides,
   });
 
-  it("counts monthly income at face value and annual income at amount/12", async () => {
+  it("counts monthly income at face value and yearly income at amount/12", async () => {
     prismaMock.incomeSource.findMany.mockResolvedValue([
       makeSource({ id: "s1", frequency: "monthly" }),
-      makeSource({ id: "s2", frequency: "annual" }),
+      makeSource({ id: "s2", frequency: "yearly" }),
     ] as any);
     prismaMock.committedItem.findMany.mockResolvedValue([]);
     prismaMock.discretionaryItem.findMany.mockResolvedValue([]);
@@ -260,7 +216,7 @@ describe("waterfallService.getWaterfallSummary — totals and surplus", () => {
 
     const summary = await waterfallService.getWaterfallSummary("hh-1");
 
-    // 3000 (monthly) + 24000/12 (annual) = 5000
+    // 3000 (monthly) + 24000/12 (yearly) = 5000
     expect(summary.income.total).toBe(5000);
   });
 
@@ -385,7 +341,7 @@ describe("waterfallService.getWaterfallSummary — toGBP rounding", () => {
   it("rounds surplus amount to 2dp", async () => {
     // 1000/3 = 333.333... per month — surplus should be rounded
     prismaMock.incomeSource.findMany.mockResolvedValue([
-      makeSource({ id: "s1", frequency: "annual" }),
+      makeSource({ id: "s1", frequency: "yearly" }),
     ] as any);
     prismaMock.committedItem.findMany.mockResolvedValue([]);
     prismaMock.discretionaryItem.findMany.mockResolvedValue([]);
@@ -445,12 +401,13 @@ describe("waterfallService.createCommitted (CommittedItem)", () => {
       spendType: "monthly",
       notes: "Fixed rate until 2027",
     } as any);
-    prismaMock.waterfallHistory.create.mockResolvedValue({} as any);
     prismaMock.auditLog.create.mockResolvedValue({} as any);
 
     const result = await waterfallService.createCommitted(
       "hh-1",
       {
+        spendType: "monthly",
+        dueDate: new Date("2026-01-01"),
         name: "Rent",
         amount: 1200,
         subcategoryId: "sub-1",
@@ -462,37 +419,6 @@ describe("waterfallService.createCommitted (CommittedItem)", () => {
     expect(result.subcategoryId).toBe("sub-1");
     expect(result.notes).toBe("Fixed rate until 2027");
     expect(prismaMock.committedItem.create).toHaveBeenCalled();
-  });
-});
-
-describe("waterfallService.createYearly (CommittedItem with spendType=yearly)", () => {
-  it("creates a committed item with spendType=yearly and dueDate", async () => {
-    const ctx = { householdId: "hh-1", actorId: "user-1", actorName: "Test" };
-    prismaMock.subcategory.findFirst.mockResolvedValue({ id: "sub-1" } as any);
-    prismaMock.committedItem.create.mockResolvedValue({
-      id: "ci-2",
-      householdId: "hh-1",
-      name: "Insurance",
-      amount: 600,
-      spendType: "yearly",
-      dueDate: new Date("2026-03-15"),
-    } as any);
-    prismaMock.waterfallHistory.create.mockResolvedValue({} as any);
-    prismaMock.auditLog.create.mockResolvedValue({} as any);
-
-    const result = await waterfallService.createYearly(
-      "hh-1",
-      {
-        name: "Insurance",
-        amount: 600,
-        subcategoryId: "sub-1",
-        dueDate: new Date("2026-03-15"),
-      },
-      ctx
-    );
-
-    expect(result.spendType).toBe("yearly");
-    expect((result as any).dueDate).toEqual(new Date("2026-03-15"));
   });
 });
 
@@ -528,49 +454,16 @@ describe("waterfallService.createDiscretionary (DiscretionaryItem)", () => {
       spendType: "monthly",
       notes: null,
     } as any);
-    prismaMock.waterfallHistory.create.mockResolvedValue({} as any);
     prismaMock.auditLog.create.mockResolvedValue({} as any);
 
     const result = await waterfallService.createDiscretionary(
       "hh-1",
-      {
-        name: "Groceries",
-        amount: 500,
-        subcategoryId: "sub-food",
-      },
+      { spendType: "monthly" as const, name: "Groceries", amount: 500, subcategoryId: "sub-food" },
       ctx
     );
 
     expect(result.subcategoryId).toBe("sub-food");
     expect(prismaMock.discretionaryItem.create).toHaveBeenCalled();
-  });
-});
-
-describe("waterfallService.createSavings (DiscretionaryItem)", () => {
-  it("creates a discretionary item", async () => {
-    const ctx = { householdId: "hh-1", actorId: "user-1", actorName: "Test" };
-    prismaMock.subcategory.findFirst.mockResolvedValue({ id: "sub-savings" } as any);
-    prismaMock.discretionaryItem.create.mockResolvedValue({
-      id: "di-2",
-      householdId: "hh-1",
-      subcategoryId: "sub-savings",
-      name: "Emergency Fund",
-      amount: 200,
-    } as any);
-    prismaMock.waterfallHistory.create.mockResolvedValue({} as any);
-    prismaMock.auditLog.create.mockResolvedValue({} as any);
-
-    const result = await waterfallService.createSavings(
-      "hh-1",
-      {
-        name: "Emergency Fund",
-        amount: 200,
-        subcategoryId: "sub-savings",
-      },
-      ctx
-    );
-
-    expect(result.id).toBe("di-2");
   });
 });
 
@@ -792,11 +685,11 @@ describe("waterfallService.getWaterfallSummary — consolidated models", () => {
   });
 });
 
-describe("waterfallService.getWaterfallSummary — rounding consistency (#120)", () => {
-  it("subcategory total and tier total equal the sum of the rounded displayed parts", async () => {
-    // Three items of £33.333… each. With round-then-sum the displayed parts
-    // (33.33 each) sum to 99.99 and BOTH the subcategory total and the tier
-    // total must equal exactly that — never 100.00 from sum-then-round drift.
+describe("waterfallService.getWaterfallSummary — totals round once, parts add up (#120)", () => {
+  it("totals round the unrounded sum once, and the parts add up to them", async () => {
+    // Three items of £33.333… each. The total is the true sum rounded once
+    // (100.00, not 99.99), and the parts are allocated by largest remainder
+    // so they add up to it: 33.34 + 33.33 + 33.33.
     const third = 100 / 3; // 33.3333…
     prismaMock.incomeSource.findMany.mockResolvedValue([]);
     prismaMock.committedItem.findMany.mockResolvedValue([]);
@@ -841,16 +734,94 @@ describe("waterfallService.getWaterfallSummary — rounding consistency (#120)",
     const summary = await waterfallService.getWaterfallSummary("hh-1");
 
     const parts = summary.discretionary.categories.map((c) => c.monthlyBudget);
-    const partsSum = parts.reduce((s, v) => s + v, 0);
 
-    // Each displayed part is rounded to 33.33; three of them sum to 99.99.
-    expect(parts).toEqual([33.33, 33.33, 33.33]);
-    expect(partsSum).toBe(99.99);
-    // Tier total equals the sum of the displayed parts (no penny drift).
-    expect(summary.discretionary.total).toBe(99.99);
-    // Subcategory total likewise equals the displayed parts' sum.
+    expect(parts).toEqual([33.34, 33.33, 33.33]);
+    expect(summary.discretionary.total).toBe(100);
+    expect(parts.reduce((a, b) => a + b, 0)).toBeCloseTo(summary.discretionary.total, 10);
     const foodSub = summary.discretionary.bySubcategory.find((s) => s.name === "Food")!;
-    expect(foodSub.monthlyTotal).toBe(99.99);
+    expect(foodSub.monthlyTotal).toBe(100);
+  });
+
+  it("three £10 weekly bills total £130.00, not £129.99, and the parts add up to it", async () => {
+    prismaMock.incomeSource.findMany.mockResolvedValue([]);
+    prismaMock.committedItem.findMany.mockResolvedValue(
+      ["c1", "c2", "c3"].map((id, i) => ({
+        id,
+        householdId: "hh-1",
+        name: `Bill ${i}`,
+        spendType: "weekly",
+        subcategoryId: `sub-${i}`,
+        sortOrder: i,
+        lastReviewedAt: new Date(),
+      })) as any
+    );
+    prismaMock.discretionaryItem.findMany.mockResolvedValue([]);
+    prismaMock.subcategory.findMany.mockResolvedValue(
+      [0, 1, 2].map((i) => ({ id: `sub-${i}`, name: `Sub ${i}`, tier: "committed", sortOrder: i }))
+    );
+    prismaMock.itemAmountPeriod.findMany.mockResolvedValue([
+      makePeriod("committed_item", "c1", 10),
+      makePeriod("committed_item", "c2", 10),
+      makePeriod("committed_item", "c3", 10),
+    ]);
+
+    const summary = await waterfallService.getWaterfallSummary("hh-1");
+
+    expect(summary.committed.monthlyTotal).toBe(130);
+    expect(summary.surplus.amount).toBe(-130);
+    const subTotals = summary.committed.bySubcategory.map((s) => s.monthlyTotal);
+    expect(subTotals).toEqual([43.34, 43.33, 43.33]);
+    expect(subTotals.reduce((a, b) => a + b, 0)).toBeCloseTo(130, 10);
+  });
+});
+
+describe("waterfallService.getWaterfallSummary — subcategory totals count active items only", () => {
+  it("leaves future and expired items out, so the subcategory parts add up to the tier total", async () => {
+    const item = (id: string, subcategoryId: string, sortOrder: number) => ({
+      id,
+      householdId: "hh-1",
+      name: id,
+      spendType: "monthly" as const,
+      subcategoryId,
+      sortOrder,
+      lastReviewedAt: new Date("2026-01-01"),
+    });
+    prismaMock.incomeSource.findMany.mockResolvedValue([]);
+    prismaMock.committedItem.findMany.mockResolvedValue([
+      item("now-a", "sub-a", 0),
+      item("now-b", "sub-b", 1),
+      item("future", "sub-a", 2),
+      item("expired", "sub-b", 3),
+    ]);
+    prismaMock.discretionaryItem.findMany.mockResolvedValue([]);
+    prismaMock.subcategory.findMany.mockResolvedValue([
+      { id: "sub-a", name: "A", tier: "committed", sortOrder: 0 },
+      { id: "sub-b", name: "B", tier: "committed", sortOrder: 1 },
+    ]);
+    prismaMock.itemAmountPeriod.findMany.mockResolvedValue([
+      makePeriod("committed_item", "now-a", 100 / 3),
+      makePeriod("committed_item", "now-b", 100 / 3),
+      {
+        ...makePeriod("committed_item", "future", 500),
+        startDate: new Date("2999-01-01"),
+      },
+      {
+        ...makePeriod("committed_item", "expired", 700),
+        startDate: new Date("2000-01-01"),
+        endDate: new Date("2001-01-01"),
+      },
+    ]);
+
+    const summary = await waterfallService.getWaterfallSummary("hh-1");
+
+    expect(summary.committed.monthlyTotal).toBe(66.67);
+    const subs = summary.committed.bySubcategory;
+    expect(subs.map((s) => s.monthlyTotal)).toEqual([33.34, 33.33]);
+    expect(subs.map((s) => s.itemCount)).toEqual([1, 1]);
+    expect(subs.reduce((sum, s) => sum + s.monthlyTotal, 0)).toBeCloseTo(
+      summary.committed.monthlyTotal,
+      10
+    );
   });
 });
 
@@ -883,40 +854,6 @@ describe("waterfallService.deleteAll — with subcategories", () => {
   });
 });
 
-describe("waterfallService.confirmBatch — consolidated models", () => {
-  it("updates lastReviewedAt using new model names", async () => {
-    const items = [
-      { type: "income_source" as const, id: "inc-1" },
-      { type: "committed_item" as const, id: "ci-1" },
-      { type: "discretionary_item" as const, id: "di-1" },
-    ];
-    prismaMock.auditLog.create.mockResolvedValue({} as any);
-
-    await waterfallService.confirmBatch(
-      "hh-1",
-      { items },
-      {
-        householdId: "hh-1",
-        actorId: "user-1",
-        actorName: "Test",
-      }
-    );
-
-    expect(prismaMock.incomeSource.updateMany).toHaveBeenCalledWith({
-      where: { id: "inc-1", householdId: "hh-1" },
-      data: { lastReviewedAt: expect.any(Date) },
-    });
-    expect(prismaMock.committedItem.updateMany).toHaveBeenCalledWith({
-      where: { id: "ci-1", householdId: "hh-1" },
-      data: { lastReviewedAt: expect.any(Date) },
-    });
-    expect(prismaMock.discretionaryItem.updateMany).toHaveBeenCalledWith({
-      where: { id: "di-1", householdId: "hh-1" },
-      data: { lastReviewedAt: expect.any(Date) },
-    });
-  });
-});
-
 describe("waterfallService.createCommitted with audited()", () => {
   const actor = {
     householdId: "hh_1",
@@ -930,12 +867,17 @@ describe("waterfallService.createCommitted with audited()", () => {
       id: "ci_1",
       amount: 1200,
     } as any);
-    prismaMock.waterfallHistory.create.mockResolvedValue({} as any);
     prismaMock.auditLog.create.mockResolvedValue({} as any);
 
     await waterfallService.createCommitted(
       "hh_1",
-      { name: "Rent", amount: 1200, subcategoryId: "sub-1" },
+      {
+        spendType: "monthly",
+        dueDate: new Date("2026-01-01"),
+        name: "Rent",
+        amount: 1200,
+        subcategoryId: "sub-1",
+      },
       actor
     );
 
@@ -956,12 +898,17 @@ describe("waterfallService.createCommitted with audited()", () => {
       id: "ci_1",
       amount: 1200,
     } as any);
-    prismaMock.waterfallHistory.create.mockResolvedValue({} as any);
     prismaMock.auditLog.create.mockResolvedValue({} as any);
 
     await waterfallService.createCommitted(
       "hh_1",
-      { name: "Rent", amount: 1200, subcategoryId: "sub-1" },
+      {
+        spendType: "monthly",
+        dueDate: new Date("2026-01-01"),
+        name: "Rent",
+        amount: 1200,
+        subcategoryId: "sub-1",
+      },
       actor
     );
 
@@ -982,12 +929,11 @@ describe("waterfallService.createDiscretionary with audited()", () => {
       id: "di_1",
       amount: 500,
     } as any);
-    prismaMock.waterfallHistory.create.mockResolvedValue({} as any);
     prismaMock.auditLog.create.mockResolvedValue({} as any);
 
     await waterfallService.createDiscretionary(
       "hh_1",
-      { name: "Groceries", amount: 500, subcategoryId: "sub-food" },
+      { spendType: "monthly", name: "Groceries", amount: 500, subcategoryId: "sub-food" },
       actor
     );
 
@@ -1008,12 +954,11 @@ describe("waterfallService.createDiscretionary with audited()", () => {
       id: "di_1",
       amount: 500,
     } as any);
-    prismaMock.waterfallHistory.create.mockResolvedValue({} as any);
     prismaMock.auditLog.create.mockResolvedValue({} as any);
 
     await waterfallService.createDiscretionary(
       "hh_1",
-      { name: "Groceries", amount: 500, subcategoryId: "sub-food" },
+      { spendType: "monthly", name: "Groceries", amount: 500, subcategoryId: "sub-food" },
       actor
     );
 
@@ -1079,12 +1024,17 @@ describe("waterfallService.createIncome with audited()", () => {
       id: "inc_1",
       amount: 1000,
     } as any);
-    prismaMock.waterfallHistory.create.mockResolvedValue({} as any);
     prismaMock.auditLog.create.mockResolvedValue({} as any);
 
     await waterfallService.createIncome(
       "hh_1",
-      { name: "Salary", amount: 1000, subcategoryId: "sub-1" },
+      {
+        dueDate: new Date("2026-01-01"),
+        frequency: "monthly",
+        name: "Salary",
+        amount: 1000,
+        subcategoryId: "sub-1",
+      },
       actor
     );
 
@@ -1105,12 +1055,17 @@ describe("waterfallService.createIncome with audited()", () => {
       id: "inc_1",
       amount: 1000,
     } as any);
-    prismaMock.waterfallHistory.create.mockResolvedValue({} as any);
     prismaMock.auditLog.create.mockResolvedValue({} as any);
 
     await waterfallService.createIncome(
       "hh_1",
-      { name: "Salary", amount: 1000, subcategoryId: "sub-1" },
+      {
+        dueDate: new Date("2026-01-01"),
+        frequency: "monthly",
+        name: "Salary",
+        amount: 1000,
+        subcategoryId: "sub-1",
+      },
       actor
     );
 

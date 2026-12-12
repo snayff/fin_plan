@@ -7,14 +7,14 @@
     --border-elev: #222c45;
     --text-primary: rgba(238, 242, 255, 0.92);
     --text-secondary: rgba(238, 242, 255, 0.65);
-    --text-tertiary: rgba(238, 242, 255, 0.40);
+    --text-tertiary: rgba(238, 242, 255, 0.4);
     --text-muted: rgba(238, 242, 255, 0.25);
     --tier-discretionary: #a855f7;
     --page-accent: #8b5cf6;
     --attention: #f59e0b;
-    --font-heading: 'Outfit', system-ui, sans-serif;
-    --font-body: 'Nunito Sans', system-ui, sans-serif;
-    --font-numeric: 'JetBrains Mono', ui-monospace, monospace;
+    --font-heading: "Outfit", system-ui, sans-serif;
+    --font-body: "Nunito Sans", system-ui, sans-serif;
+    --font-numeric: "JetBrains Mono", ui-monospace, monospace;
   }
   .gm-frame {
     background: var(--bg);
@@ -72,10 +72,25 @@
     font-weight: 600;
     color: var(--text-primary);
   }
-  .gm-sub-flex { display: flex; justify-content: space-between; align-items: baseline; margin-top: 6px; }
-  .gm-sub-label { font-family: var(--font-body); font-size: 11px; color: var(--text-tertiary); }
-  .gm-sub-val { font-family: var(--font-numeric); font-size: 12px; color: var(--text-secondary); }
-  .gm-amber { color: var(--attention); }
+  .gm-sub-flex {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-top: 6px;
+  }
+  .gm-sub-label {
+    font-family: var(--font-body);
+    font-size: 11px;
+    color: var(--text-tertiary);
+  }
+  .gm-sub-val {
+    font-family: var(--font-numeric);
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  .gm-amber {
+    color: var(--attention);
+  }
   .gm-amber-dot {
     display: inline-block;
     width: 6px;
@@ -90,7 +105,11 @@
     margin-top: 10px;
     line-height: 1.4;
   }
-  .gm-vtabs { display: flex; flex-direction: column; gap: 4px; }
+  .gm-vtabs {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
   .gm-vtab {
     width: 100%;
     padding: 12px 14px;
@@ -123,7 +142,10 @@
     color: var(--text-tertiary);
     opacity: 0.8;
   }
-  .gm-vtab.active .count { color: var(--tier-discretionary); opacity: 1; }
+  .gm-vtab.active .count {
+    color: var(--tier-discretionary);
+    opacity: 1;
+  }
   .gm-breadcrumb {
     font-family: var(--font-heading);
     font-size: 11px;
@@ -144,8 +166,16 @@
     font-weight: 700;
     color: var(--text-primary);
   }
-  .gm-right-count { font-family: var(--font-body); font-size: 13px; color: var(--text-tertiary); }
-  .gm-right-total { font-family: var(--font-numeric); font-size: 14px; color: var(--page-accent); }
+  .gm-right-count {
+    font-family: var(--font-body);
+    font-size: 13px;
+    color: var(--text-tertiary);
+  }
+  .gm-right-total {
+    font-family: var(--font-numeric);
+    font-size: 14px;
+    color: var(--page-accent);
+  }
   .gm-filter-row {
     display: flex;
     justify-content: space-between;
@@ -191,14 +221,19 @@
     border-bottom: 1px solid rgba(26, 31, 53, 0.5);
     cursor: pointer;
   }
-  .gm-item-row:hover { background: rgba(168, 85, 247, 0.04); }
+  .gm-item-row:hover {
+    background: rgba(168, 85, 247, 0.04);
+  }
   .gm-item-name {
     font-family: var(--font-body);
     font-size: 14px;
     color: var(--text-primary);
     font-weight: 500;
   }
-  .gm-item-sub { font-size: 11px; margin-top: 3px; }
+  .gm-item-sub {
+    font-size: 11px;
+    margin-top: 3px;
+  }
   .gm-count-planned {
     color: var(--text-tertiary);
     font-family: var(--font-numeric);
@@ -210,10 +245,22 @@
     font-size: 11px;
     font-weight: 500;
   }
-  .gm-count-sep { color: var(--text-muted); margin: 0 5px; }
-  .gm-item-right { text-align: right; font-family: var(--font-numeric); }
-  .gm-item-amt { font-size: 13px; color: var(--text-primary); }
-  .gm-item-chevron { color: var(--text-muted); font-size: 16px; }
+  .gm-count-sep {
+    color: var(--text-muted);
+    margin: 0 5px;
+  }
+  .gm-item-right {
+    text-align: right;
+    font-family: var(--font-numeric);
+  }
+  .gm-item-amt {
+    font-size: 13px;
+    color: var(--text-primary);
+  }
+  .gm-item-chevron {
+    color: var(--text-muted);
+    font-size: 16px;
+  }
   .gm-household-badge {
     font-size: 9px;
     font-family: var(--font-body);
@@ -237,9 +284,15 @@
       <div class="gm-budget-block">
         <div class="gm-label">Annual budget · 2026</div>
         <div class="gm-value">£2,400.00</div>
-        <div class="gm-sub-flex"><span class="gm-sub-label">Planned</span><span class="gm-sub-val">£2,523.54</span></div>
-        <div class="gm-sub-flex"><span class="gm-sub-label">Spent</span><span class="gm-sub-val">£450.29</span></div>
-        <div class="gm-amber gm-amber-line"><span class="gm-amber-dot"></span>planned more than budget by £123.54</div>
+        <div class="gm-sub-flex">
+          <span class="gm-sub-label">Planned</span><span class="gm-sub-val">£2,523.54</span>
+        </div>
+        <div class="gm-sub-flex">
+          <span class="gm-sub-label">Spent</span><span class="gm-sub-val">£450.29</span>
+        </div>
+        <div class="gm-amber gm-amber-line">
+          <span class="gm-amber-dot"></span>planned more than budget by £123.54
+        </div>
       </div>
       <div class="gm-vtabs">
         <button class="gm-vtab active">Gifts <span class="count">7</span></button>
@@ -259,7 +312,7 @@
       </div>
 
       <div class="gm-filter-row">
-        <div style="display: flex; gap: 4px;">
+        <div style="display: flex; gap: 4px">
           <div class="gm-filter-tab active">All <span class="count">7</span></div>
         </div>
         <select class="gm-sort">
@@ -271,7 +324,7 @@
       <div>
         <div class="gm-item-row">
           <div>
-            <div class="gm-item-name">Cat</div>
+            <div class="gm-item-name">Alex</div>
             <div class="gm-item-sub">
               <span class="gm-count-planned">1 planned</span>
             </div>
@@ -281,7 +334,7 @@
         </div>
         <div class="gm-item-row">
           <div>
-            <div class="gm-item-name">Josh</div>
+            <div class="gm-item-name">Jane</div>
             <div class="gm-item-sub">
               <span class="gm-count-planned">2 planned</span>
             </div>
@@ -313,7 +366,7 @@
         </div>
         <div class="gm-item-row">
           <div>
-            <div class="gm-item-name">Nix</div>
+            <div class="gm-item-name">Sam</div>
             <div class="gm-item-sub">
               <span class="gm-count-planned">2 planned</span>
               <span class="gm-count-sep">·</span>
@@ -325,7 +378,7 @@
         </div>
         <div class="gm-item-row">
           <div>
-            <div class="gm-item-name">Jake</div>
+            <div class="gm-item-name">Chris</div>
             <div class="gm-item-sub">
               <span class="gm-count-planned">2 planned</span>
               <span class="gm-count-sep">·</span>
@@ -337,7 +390,7 @@
         </div>
         <div class="gm-item-row">
           <div>
-            <div class="gm-item-name">Andy</div>
+            <div class="gm-item-name">Pat</div>
             <div class="gm-item-sub">
               <span class="gm-count-planned">2 planned</span>
             </div>
@@ -350,18 +403,33 @@
   </div>
 </div>
 
-<div class="section" style="margin-top: 24px;">
+<div class="section" style="margin-top: 24px">
   <h3>Notes</h3>
-  <ul style="color: var(--text-secondary); font-size: 13px; line-height: 1.8;">
-    <li><strong>Planned</strong> = <code>text-tertiary</code> at 40% opacity — metadata-level, sits quietly beside the person name</li>
-    <li><strong>Bought</strong> = <code>text-secondary</code> at 65% opacity — one step brighter, same cool-white hue</li>
-    <li><strong>Both tokens exist today</strong> — no new token required. Drop <code>text-recorded</code>.</li>
-    <li><strong>Brightness step of 25 percentage points</strong> — enough to read as distinct on a quick scan, not enough to feel like "bought" is celebrated</li>
-    <li><strong>Design-anchor neutrality preserved</strong> — no new hue, no elevation in the hierarchy, no implication that bought is "better"</li>
+  <ul style="color: var(--text-secondary); font-size: 13px; line-height: 1.8">
+    <li>
+      <strong>Planned</strong> = <code>text-tertiary</code> at 40% opacity — metadata-level, sits
+      quietly beside the person name
+    </li>
+    <li>
+      <strong>Bought</strong> = <code>text-secondary</code> at 65% opacity — one step brighter, same
+      cool-white hue
+    </li>
+    <li>
+      <strong>Both tokens exist today</strong> — no new token required. Drop
+      <code>text-recorded</code>.
+    </li>
+    <li>
+      <strong>Brightness step of 25 percentage points</strong> — enough to read as distinct on a
+      quick scan, not enough to feel like "bought" is celebrated
+    </li>
+    <li>
+      <strong>Design-anchor neutrality preserved</strong> — no new hue, no elevation in the
+      hierarchy, no implication that bought is "better"
+    </li>
   </ul>
 </div>
 
-<div class="options" style="margin-top: 20px;">
+<div class="options" style="margin-top: 20px">
   <div class="option" data-choice="approve" onclick="toggleSelect(this)">
     <div class="letter">✓</div>
     <div class="content">

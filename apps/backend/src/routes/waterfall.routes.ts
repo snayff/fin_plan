@@ -1,10 +1,12 @@
-import type { FastifyInstance, FastifyRequest } from "fastify";
-import { z } from "zod";
+import type { FastifyInstance, FastifyRequest, RouteShorthandOptions } from "fastify";
+import type { z } from "zod";
 import { authMiddleware } from "../middleware/auth.middleware.js";
 import { waterfallService } from "../services/waterfall.service.js";
 import { actorCtx } from "../lib/actor-ctx.js";
+import type { ActorCtx } from "../services/audit.service.js";
 import { snapshotService } from "../services/snapshot.service.js";
 import { subcategoryService } from "../services/subcategory.service.js";
+import { assertOwnerOrAdmin } from "../services/authorisation.js";
 import {
   createIncomeSourceSchema,
   updateIncomeSourceSchema,
@@ -12,282 +14,159 @@ import {
   updateCommittedItemSchema,
   createDiscretionaryItemSchema,
   updateDiscretionaryItemSchema,
-  confirmBatchSchema,
   deleteAllWaterfallSchema,
-  WaterfallTierEnum,
   createPeriodSchema,
   updatePeriodSchema,
   batchSaveSubcategoriesSchema,
   resetSubcategoriesSchema,
   createSubcategorySchema,
   idParamSchema,
-  idSchema,
-  type PeriodItemType,
+  periodItemParamsSchema,
+  waterfallTierParamSchema,
 } from "@finplan/shared";
-import { periodService } from "../services/period.service.js";
-import { prisma } from "../config/database.js";
-import { NotFoundError } from "../utils/errors.js";
-import { assertOwnerOrAdmin } from "../services/household.service.js";
 
-// Route-param schemas — bound the free-text id segments so a malformed id
-// surfaces as a consistent 400 instead of reaching Prisma raw (#SEC-6). The
-// `type` / `itemType` / `tier` segments are validated separately downstream
-// (typed switch / WaterfallTierEnum.parse).
-const historyParamsSchema = z.object({ type: z.string().min(1), id: idSchema });
-const periodItemParamsSchema = z.object({
-  itemType: z.string().min(1),
-  itemId: idSchema,
-});
+const MUTATING_METHODS = ["POST", "PATCH", "DELETE"];
+
+/**
+ * The five item routes (list, create, update, delete, confirm) for one waterfall
+ * item kind.
+ *
+ * Create, update and confirm answer with the item as the list returns it (its
+ * current amount, lifecycle state and periods), so each item kind has one
+ * wire shape.
+ */
+interface ItemRouteConfig<C, U> {
+  path: string;
+  createSchema: z.ZodType<C, z.ZodTypeDef, unknown>;
+  updateSchema: z.ZodType<U, z.ZodTypeDef, unknown>;
+  list: (householdId: string) => Promise<unknown>;
+  get: (householdId: string, id: string) => Promise<unknown>;
+  create: (householdId: string, data: C, ctx: ActorCtx) => Promise<{ id: string }>;
+  update: (householdId: string, id: string, data: U, ctx: ActorCtx) => Promise<unknown>;
+  remove: (householdId: string, id: string, ctx: ActorCtx) => Promise<unknown>;
+  confirm: (householdId: string, id: string, ctx: ActorCtx) => Promise<unknown>;
+}
+
+function registerItemRoutes<C, U>(
+  fastify: FastifyInstance,
+  opts: { read: RouteShorthandOptions; mutate: RouteShorthandOptions },
+  cfg: ItemRouteConfig<C, U>
+) {
+  const { path } = cfg;
+
+  fastify.get(path, opts.read, async (req, reply) => {
+    return reply.send(await cfg.list(req.householdId!));
+  });
+
+  fastify.post(path, opts.mutate, async (req, reply) => {
+    const data = cfg.createSchema.parse(req.body);
+    const created = await cfg.create(req.householdId!, data, actorCtx(req));
+    return reply.status(201).send(await cfg.get(req.householdId!, created.id));
+  });
+
+  fastify.patch(`${path}/:id`, opts.mutate, async (req, reply) => {
+    const { id } = idParamSchema.parse(req.params);
+    const data = cfg.updateSchema.parse(req.body);
+    await cfg.update(req.householdId!, id, data, actorCtx(req));
+    return reply.send(await cfg.get(req.householdId!, id));
+  });
+
+  fastify.delete(`${path}/:id`, opts.mutate, async (req, reply) => {
+    const { id } = idParamSchema.parse(req.params);
+    await cfg.remove(req.householdId!, id, actorCtx(req));
+    return reply.status(204).send();
+  });
+
+  fastify.post(`${path}/:id/confirm`, opts.mutate, async (req, reply) => {
+    const { id } = idParamSchema.parse(req.params);
+    await cfg.confirm(req.householdId!, id, actorCtx(req));
+    return reply.send(await cfg.get(req.householdId!, id));
+  });
+}
 
 export async function waterfallRoutes(fastify: FastifyInstance) {
-  const pre = {
-    preHandler: [
-      authMiddleware,
-      async (request: FastifyRequest) => {
-        if (["POST", "PATCH", "DELETE"].includes(request.method) && request.householdId) {
-          await snapshotService.ensureBaselineSnapshot(request.householdId).catch(() => {});
-        }
-      },
-    ],
+  // Snapshot side effects are hooks, not handler logic: a mutation first needs
+  // the baseline snapshot (a failure fails the request). Daily history is
+  // written by the financial summary (at most once a day), not by mutations.
+  const ensureBaseline = async (request: FastifyRequest) => {
+    if (MUTATING_METHODS.includes(request.method) && request.householdId) {
+      await snapshotService.ensureBaselineSnapshot(request.householdId);
+    }
   };
 
+  const pre = { preHandler: [authMiddleware, ensureBaseline] };
   const preMutation = {
     ...pre,
     config: { rateLimit: { max: 30, timeWindow: "15 minutes" } },
   };
+  // The first summary load of a new year writes the 1 January snapshot. It is
+  // awaited so a failure reaches the error handler rather than vanishing.
+  const preSummary = {
+    preHandler: [
+      ...pre.preHandler,
+      async (request: FastifyRequest) => {
+        await snapshotService.ensureJan1Snapshot(request.householdId!);
+      },
+    ],
+  };
 
-  fastify.addHook("onResponse", async (request, reply) => {
-    if (
-      ["POST", "PATCH", "DELETE"].includes(request.method) &&
-      reply.statusCode < 300 &&
-      request.householdId
-    ) {
-      snapshotService.ensureTodayAutoSnapshot(request.householdId).catch(() => {});
-    }
-  });
+  const itemOpts = { read: pre, mutate: preMutation };
 
   // ─── Summary ──────────────────────────────────────────────────────────────
 
-  fastify.get("/", pre, async (req, reply) => {
-    const householdId = req.householdId!;
-    // Auto Jan 1 snapshot — fires once on first load of the new year
-    snapshotService.ensureJan1Snapshot(householdId).catch(() => {});
-    const summary = await waterfallService.getWaterfallSummary(householdId);
-    return reply.send(summary);
+  fastify.get("/", preSummary, async (req, reply) => {
+    return reply.send(await waterfallService.getWaterfallSummary(req.householdId!));
   });
 
   fastify.get("/financial-summary", pre, async (req, reply) => {
-    const summary = await snapshotService.getFinancialSummary(req.householdId!);
-    return reply.send(summary);
+    return reply.send(await snapshotService.getFinancialSummary(req.householdId!));
   });
 
-  // ─── Income ───────────────────────────────────────────────────────────────
+  // ─── Items ────────────────────────────────────────────────────────────────
 
-  fastify.get("/income", pre, async (req, reply) => {
-    const sources = await waterfallService.listIncome(req.householdId!);
-    return reply.send(sources);
+  registerItemRoutes(fastify, itemOpts, {
+    path: "/income",
+    createSchema: createIncomeSourceSchema,
+    updateSchema: updateIncomeSourceSchema,
+    list: waterfallService.listIncome,
+    get: waterfallService.getIncome,
+    create: waterfallService.createIncome,
+    update: waterfallService.updateIncome,
+    remove: waterfallService.deleteIncome,
+    confirm: waterfallService.confirmIncome,
   });
 
-  fastify.post("/income", preMutation, async (req, reply) => {
-    const data = createIncomeSourceSchema.parse(req.body);
-    // The item and its opening period are created atomically (#130).
-    const source = await waterfallService.createIncome(req.householdId!, data, actorCtx(req), {
-      startDate: data.startDate ?? new Date(),
-      endDate: data.endDate,
-      amount: data.amount,
-    });
-    return reply.status(201).send(source);
+  registerItemRoutes(fastify, itemOpts, {
+    path: "/committed",
+    createSchema: createCommittedItemSchema,
+    updateSchema: updateCommittedItemSchema,
+    list: waterfallService.listCommitted,
+    get: waterfallService.getCommitted,
+    create: waterfallService.createCommitted,
+    update: waterfallService.updateCommitted,
+    remove: waterfallService.deleteCommitted,
+    confirm: waterfallService.confirmCommitted,
   });
 
-  fastify.patch("/income/:id", preMutation, async (req, reply) => {
-    const { id } = idParamSchema.parse(req.params);
-    const data = updateIncomeSourceSchema.parse(req.body);
-    const source = await waterfallService.updateIncome(req.householdId!, id, data, actorCtx(req));
-    return reply.send(source);
+  registerItemRoutes(fastify, itemOpts, {
+    path: "/discretionary",
+    createSchema: createDiscretionaryItemSchema,
+    updateSchema: updateDiscretionaryItemSchema,
+    list: waterfallService.listDiscretionary,
+    get: waterfallService.getDiscretionary,
+    create: waterfallService.createDiscretionary,
+    update: waterfallService.updateDiscretionary,
+    remove: waterfallService.deleteDiscretionary,
+    confirm: waterfallService.confirmDiscretionary,
   });
 
-  fastify.delete("/income/:id", preMutation, async (req, reply) => {
-    const { id } = idParamSchema.parse(req.params);
-    await waterfallService.deleteIncome(req.householdId!, id, actorCtx(req));
-    return reply.status(204).send();
-  });
-
-  fastify.post("/income/:id/confirm", preMutation, async (req, reply) => {
-    const { id } = idParamSchema.parse(req.params);
-    const source = await waterfallService.confirmIncome(req.householdId!, id, actorCtx(req));
-    return reply.send(source);
-  });
-
-  // ─── Committed bills ──────────────────────────────────────────────────────
-
-  fastify.get("/committed", pre, async (req, reply) => {
-    const bills = await waterfallService.listCommitted(req.householdId!);
-    return reply.send(bills);
-  });
-
-  fastify.post("/committed", preMutation, async (req, reply) => {
-    const data = createCommittedItemSchema.parse(req.body);
-    const bill = await waterfallService.createCommitted(req.householdId!, data, actorCtx(req), {
-      startDate: data.startDate ?? new Date(),
-      endDate: data.endDate,
-      amount: data.amount,
-    });
-    return reply.status(201).send(bill);
-  });
-
-  fastify.patch("/committed/:id", preMutation, async (req, reply) => {
-    const { id } = idParamSchema.parse(req.params);
-    const data = updateCommittedItemSchema.parse(req.body);
-    const bill = await waterfallService.updateCommitted(req.householdId!, id, data, actorCtx(req));
-    return reply.send(bill);
-  });
-
-  fastify.delete("/committed/:id", preMutation, async (req, reply) => {
-    const { id } = idParamSchema.parse(req.params);
-    await waterfallService.deleteCommitted(req.householdId!, id, actorCtx(req));
-    return reply.status(204).send();
-  });
-
-  fastify.post("/committed/:id/confirm", preMutation, async (req, reply) => {
-    const { id } = idParamSchema.parse(req.params);
-    const bill = await waterfallService.confirmCommitted(req.householdId!, id, actorCtx(req));
-    return reply.send(bill);
-  });
-
-  // ─── Yearly bills ─────────────────────────────────────────────────────────
-
-  fastify.get("/yearly", pre, async (req, reply) => {
-    const bills = await waterfallService.listYearly(req.householdId!);
-    return reply.send(bills);
-  });
-
-  fastify.post("/yearly", preMutation, async (req, reply) => {
-    const data = createCommittedItemSchema.parse(req.body);
-    const bill = await waterfallService.createYearly(req.householdId!, data, actorCtx(req), {
-      startDate: data.startDate ?? new Date(),
-      endDate: data.endDate,
-      amount: data.amount,
-    });
-    return reply.status(201).send(bill);
-  });
-
-  fastify.patch("/yearly/:id", preMutation, async (req, reply) => {
-    const { id } = idParamSchema.parse(req.params);
-    const data = updateCommittedItemSchema.parse(req.body);
-    const bill = await waterfallService.updateYearly(req.householdId!, id, data, actorCtx(req));
-    return reply.send(bill);
-  });
-
-  fastify.delete("/yearly/:id", preMutation, async (req, reply) => {
-    const { id } = idParamSchema.parse(req.params);
-    await waterfallService.deleteYearly(req.householdId!, id, actorCtx(req));
-    return reply.status(204).send();
-  });
-
-  fastify.post("/yearly/:id/confirm", preMutation, async (req, reply) => {
-    const { id } = idParamSchema.parse(req.params);
-    const bill = await waterfallService.confirmYearly(req.householdId!, id, actorCtx(req));
-    return reply.send(bill);
-  });
-
-  // ─── Discretionary ────────────────────────────────────────────────────────
-
-  fastify.get("/discretionary", pre, async (req, reply) => {
-    const cats = await waterfallService.listDiscretionary(req.householdId!);
-    return reply.send(cats);
-  });
-
-  fastify.post("/discretionary", preMutation, async (req, reply) => {
-    const data = createDiscretionaryItemSchema.parse(req.body);
-    const cat = await waterfallService.createDiscretionary(req.householdId!, data, actorCtx(req), {
-      startDate: data.startDate ?? new Date(),
-      endDate: data.endDate,
-      amount: data.amount,
-    });
-    return reply.status(201).send(cat);
-  });
-
-  fastify.patch("/discretionary/:id", preMutation, async (req, reply) => {
-    const { id } = idParamSchema.parse(req.params);
-    const data = updateDiscretionaryItemSchema.parse(req.body);
-    const cat = await waterfallService.updateDiscretionary(
-      req.householdId!,
-      id,
-      data,
-      actorCtx(req)
-    );
-    return reply.send(cat);
-  });
-
-  fastify.delete("/discretionary/:id", preMutation, async (req, reply) => {
-    const { id } = idParamSchema.parse(req.params);
-    await waterfallService.deleteDiscretionary(req.householdId!, id, actorCtx(req));
-    return reply.status(204).send();
-  });
-
-  fastify.post("/discretionary/:id/confirm", preMutation, async (req, reply) => {
-    const { id } = idParamSchema.parse(req.params);
-    const cat = await waterfallService.confirmDiscretionary(req.householdId!, id, actorCtx(req));
-    return reply.send(cat);
-  });
-
-  // ─── Savings allocations ──────────────────────────────────────────────────
-
-  fastify.get("/savings", pre, async (req, reply) => {
-    const allocs = await waterfallService.listSavings(req.householdId!);
-    return reply.send(allocs);
-  });
-
-  fastify.post("/savings", preMutation, async (req, reply) => {
-    const data = createDiscretionaryItemSchema.parse(req.body);
-    const alloc = await waterfallService.createSavings(req.householdId!, data, actorCtx(req), {
-      startDate: data.startDate ?? new Date(),
-      endDate: data.endDate,
-      amount: data.amount,
-    });
-    return reply.status(201).send(alloc);
-  });
-
-  fastify.patch("/savings/:id", preMutation, async (req, reply) => {
-    const { id } = idParamSchema.parse(req.params);
-    const data = updateDiscretionaryItemSchema.parse(req.body);
-    const alloc = await waterfallService.updateSavings(req.householdId!, id, data, actorCtx(req));
-    return reply.send(alloc);
-  });
-
-  fastify.delete("/savings/:id", preMutation, async (req, reply) => {
-    const { id } = idParamSchema.parse(req.params);
-    await waterfallService.deleteSavings(req.householdId!, id, actorCtx(req));
-    return reply.status(204).send();
-  });
-
-  fastify.post("/savings/:id/confirm", preMutation, async (req, reply) => {
-    const { id } = idParamSchema.parse(req.params);
-    const alloc = await waterfallService.confirmSavings(req.householdId!, id, actorCtx(req));
-    return reply.send(alloc);
-  });
-
-  // ─── History ──────────────────────────────────────────────────────────────
-
-  fastify.get("/history/:type/:id", pre, async (req, reply) => {
-    const { type, id } = historyParamsSchema.parse(req.params);
-    const history = await waterfallService.getHistory(req.householdId!, type, id);
-    return reply.send(history);
-  });
-
-  // ─── Batch + rebuild ──────────────────────────────────────────────────────
-
-  fastify.post("/confirm-batch", preMutation, async (req, reply) => {
-    const data = confirmBatchSchema.parse(req.body);
-    await waterfallService.confirmBatch(req.householdId!, data, actorCtx(req));
-    return reply.status(204).send();
-  });
+  // ─── Rebuild ──────────────────────────────────────────────────────
 
   fastify.delete("/all", preMutation, async (req, reply) => {
     deleteAllWaterfallSchema.parse(req.body);
-    // Destructive whole-household wipe — restrict to owner/admin. This route is
-    // active-household-scoped (req.householdId), so the role the auth middleware
-    // attached is the caller's role for this household — use it directly.
+    // Destructive whole-household wipe — owner/admin only. This route is
+    // active-household-scoped, so the role the auth middleware attached is the
+    // caller's role for this household.
     assertOwnerOrAdmin(req.user!.role);
     await waterfallService.deleteAll(req.householdId!, actorCtx(req));
     return reply.status(204).send();
@@ -297,141 +176,60 @@ export async function waterfallRoutes(fastify: FastifyInstance) {
 
   fastify.get("/periods/:itemType/:itemId", pre, async (req, reply) => {
     const { itemType, itemId } = periodItemParamsSchema.parse(req.params);
-    const narrowedType = await verifyItemOwnership(req.householdId!, itemType, itemId);
-    const periods = await periodService.listPeriods(req.householdId!, narrowedType, itemId);
-    return reply.send(periods);
+    return reply.send(await waterfallService.listItemPeriods(req.householdId!, itemType, itemId));
   });
 
   fastify.post("/periods", preMutation, async (req, reply) => {
     const data = createPeriodSchema.parse(req.body);
-    await verifyItemOwnership(req.householdId!, data.itemType, data.itemId);
-    const period = await periodService.createPeriod(req.householdId!, data, actorCtx(req));
+    const period = await waterfallService.createItemPeriod(req.householdId!, data, actorCtx(req));
     return reply.status(201).send(period);
   });
 
   fastify.patch("/periods/:id", preMutation, async (req, reply) => {
     const { id } = idParamSchema.parse(req.params);
     const data = updatePeriodSchema.parse(req.body);
-    // Verify ownership via parent item
-    const existing = await prisma.itemAmountPeriod.findUnique({ where: { id } });
-    if (!existing) throw new NotFoundError("Period not found");
-    await verifyItemOwnership(req.householdId!, existing.itemType, existing.itemId);
-    const period = await periodService.updatePeriod(req.householdId!, id, data, actorCtx(req));
-    return reply.send(period);
+    return reply.send(
+      await waterfallService.updateItemPeriod(req.householdId!, id, data, actorCtx(req))
+    );
   });
 
+  // Deleting an item's last period deletes the item too; either way 204.
   fastify.delete("/periods/:id", preMutation, async (req, reply) => {
     const { id } = idParamSchema.parse(req.params);
-    // Verify ownership via parent item
-    const existing = await prisma.itemAmountPeriod.findUnique({ where: { id } });
-    if (!existing) throw new NotFoundError("Period not found");
-    await verifyItemOwnership(req.householdId!, existing.itemType, existing.itemId);
-    const result = await periodService.deletePeriod(req.householdId!, id, actorCtx(req));
-    if (result?.deleteItem) {
-      switch (result.itemType) {
-        case "income_source":
-          await waterfallService.deleteIncome(req.householdId!, result.itemId!, actorCtx(req));
-          break;
-        case "committed_item":
-          await waterfallService.deleteCommitted(req.householdId!, result.itemId!, actorCtx(req));
-          break;
-        case "discretionary_item":
-          await waterfallService.deleteDiscretionary(
-            req.householdId!,
-            result.itemId!,
-            actorCtx(req)
-          );
-          break;
-      }
-      return reply.status(200).send({ deleted: "item", itemId: result.itemId });
-    }
+    await waterfallService.deleteItemPeriod(req.householdId!, id, actorCtx(req));
     return reply.status(204).send();
   });
 
-  // ─── Subcategories ─────────────────────────────────────────────────────────
+  // ─── Subcategories ────────────────────────────────────────────────────────
 
   fastify.get("/subcategories/:tier", pre, async (req, reply) => {
-    const { tier } = req.params as { tier: string };
-    const parsedTier = WaterfallTierEnum.parse(tier);
-    const householdId = req.householdId!;
-    await subcategoryService.ensureSubcategories(householdId);
-    const subcategories = await subcategoryService.listByTier(householdId, parsedTier);
-    return reply.send(subcategories);
+    const { tier } = waterfallTierParamSchema.parse(req.params);
+    return reply.send(await subcategoryService.listForTier(req.householdId!, tier));
   });
 
-  // ─── Subcategory mutations ──────────────────────────────────────────────────
-
   fastify.get("/subcategories/:tier/counts", pre, async (req, reply) => {
-    const { tier } = req.params as { tier: string };
-    const parsedTier = WaterfallTierEnum.parse(tier);
-    const counts = await subcategoryService.getItemCounts(req.householdId!, parsedTier);
-    return reply.send(counts);
+    const { tier } = waterfallTierParamSchema.parse(req.params);
+    return reply.send(await subcategoryService.getItemCounts(req.householdId!, tier));
   });
 
   fastify.put("/subcategories/:tier", preMutation, async (req, reply) => {
-    const { tier } = req.params as { tier: string };
-    const parsedTier = WaterfallTierEnum.parse(tier);
+    const { tier } = waterfallTierParamSchema.parse(req.params);
     const body = batchSaveSubcategoriesSchema.parse(req.body);
-    await subcategoryService.batchSave(req.householdId!, parsedTier, body);
-    const updated = await subcategoryService.listByTier(req.householdId!, parsedTier);
-    return reply.send(updated);
+    return reply.send(
+      await subcategoryService.batchSave(req.householdId!, tier, body, actorCtx(req))
+    );
   });
 
   fastify.post("/subcategories/:tier", preMutation, async (req, reply) => {
-    const { tier } = req.params as { tier: string };
-    const parsedTier = WaterfallTierEnum.parse(tier);
-    const body = createSubcategorySchema.parse(req.body);
-    const sub = await subcategoryService.create(
-      req.householdId!,
-      parsedTier,
-      body.name,
-      actorCtx(req)
-    );
+    const { tier } = waterfallTierParamSchema.parse(req.params);
+    const { name } = createSubcategorySchema.parse(req.body);
+    const sub = await subcategoryService.create(req.householdId!, tier, name, actorCtx(req));
     return reply.status(201).send(sub);
   });
 
   fastify.post("/subcategories/reset", preMutation, async (req, reply) => {
     const body = resetSubcategoriesSchema.parse(req.body);
-    await subcategoryService.resetToDefaults(req.householdId!, body);
-    return reply.send({ success: true });
+    await subcategoryService.resetToDefaults(req.householdId!, body, actorCtx(req));
+    return reply.status(204).send();
   });
-}
-
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
-function assertOwned(item: { householdId: string } | null, householdId: string, label: string) {
-  if (!item) throw new NotFoundError(`${label} not found`);
-  if (item.householdId !== householdId) throw new NotFoundError(`${label} not found`);
-}
-
-async function verifyItemOwnership(
-  householdId: string,
-  itemType: string,
-  itemId: string
-): Promise<PeriodItemType> {
-  switch (itemType) {
-    case "income_source": {
-      const item = await prisma.incomeSource.findUnique({
-        where: { id: itemId },
-      });
-      assertOwned(item, householdId, "Income source");
-      return "income_source";
-    }
-    case "committed_item": {
-      const item = await prisma.committedItem.findUnique({
-        where: { id: itemId },
-      });
-      assertOwned(item, householdId, "Committed item");
-      return "committed_item";
-    }
-    case "discretionary_item": {
-      const item = await prisma.discretionaryItem.findUnique({
-        where: { id: itemId },
-      });
-      assertOwned(item, householdId, "Discretionary item");
-      return "discretionary_item";
-    }
-    default:
-      throw new NotFoundError("Unknown item type");
-  }
 }

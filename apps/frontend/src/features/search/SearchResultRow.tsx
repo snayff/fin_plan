@@ -31,7 +31,7 @@ export function SearchResultRow({ title, subtitle, onSelect, value, desktopOnly 
           {showBadge && (
             <span
               aria-label="Desktop only"
-              className="shrink-0 rounded-sm bg-foreground/10 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-foreground/55"
+              className="shrink-0 rounded-sm bg-foreground/10 px-1.5 py-0.5 text-3xs font-medium uppercase tracking-wider text-foreground/55"
             >
               desktop only
             </span>

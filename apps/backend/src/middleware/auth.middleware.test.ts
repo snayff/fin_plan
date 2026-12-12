@@ -13,7 +13,7 @@ mock.module("../config/database", () => ({
   prisma: prismaMock,
 }));
 
-import { authMiddleware } from "./auth.middleware";
+import { authMiddleware, userOnlyAuth, verifiedAccessTokenPayload } from "./auth.middleware";
 import { verifyAccessToken } from "../utils/jwt";
 import { isTokenBlacklisted } from "../utils/tokenBlacklist";
 import { AuthenticationError } from "../utils/errors";
@@ -243,5 +243,137 @@ describe("authMiddleware", () => {
     // Fallback is computed in-memory from the single fetch — no extra query.
     expect(prismaMock.member.findFirst).not.toHaveBeenCalled();
     expect(prismaMock.member.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("authMiddleware — parallel reads and active-household recovery", () => {
+  it("starts the user lookup without waiting for the revocation check", async () => {
+    (verifyAccessToken as any).mockReturnValue({ userId: "user-1", jti: "jti-1" });
+    let releaseBlacklist: (v: boolean) => void = () => {};
+    (isTokenBlacklisted as any).mockImplementationOnce(
+      () => new Promise<boolean>((resolve) => (releaseBlacklist = resolve))
+    );
+    prismaMock.user.findUnique.mockResolvedValue(
+      buildUser({
+        id: "user-1",
+        activeHouseholdId: "household-1",
+        memberProfiles: [buildMember({ householdId: "household-1", role: "owner" })],
+      } as any)
+    );
+
+    const request = buildMockRequest("Bearer valid-token");
+    const pending = authMiddleware(request, mockReply);
+    await new Promise((r) => setTimeout(r, 0));
+
+    // The user read is already in flight while the revocation check is pending.
+    expect(prismaMock.user.findUnique).toHaveBeenCalledTimes(1);
+    releaseBlacklist(false);
+    await pending;
+    expect(request.householdId).toBe("household-1");
+  });
+
+  it("still rejects a revoked token when both reads run together", async () => {
+    (verifyAccessToken as any).mockReturnValue({ userId: "user-1", jti: "jti-1" });
+    (isTokenBlacklisted as any).mockImplementationOnce(async () => true);
+    prismaMock.user.findUnique.mockResolvedValue(
+      buildUser({
+        id: "user-1",
+        activeHouseholdId: "household-1",
+        memberProfiles: [buildMember({ householdId: "household-1", role: "owner" })],
+      } as any)
+    );
+
+    await expect(authMiddleware(buildMockRequest("Bearer t"), mockReply)).rejects.toThrow(
+      "Token has been revoked"
+    );
+  });
+
+  it("repairs a null activeHouseholdId to the earliest membership", async () => {
+    (verifyAccessToken as any).mockReturnValue({ userId: "user-1" });
+    prismaMock.user.findUnique.mockResolvedValue(
+      buildUser({
+        id: "user-1",
+        activeHouseholdId: null,
+        memberProfiles: [
+          buildMember({ householdId: "household-9", joinedAt: new Date("2025-09-01") }),
+          buildMember({ householdId: "household-2", joinedAt: new Date("2025-02-01") }),
+        ],
+      } as any)
+    );
+    prismaMock.user.update.mockResolvedValue({});
+
+    await expect(authMiddleware(buildMockRequest("Bearer t"), mockReply)).rejects.toThrow(
+      AuthenticationError
+    );
+    expect(prismaMock.user.update).toHaveBeenCalledWith({
+      where: { id: "user-1" },
+      data: { activeHouseholdId: "household-2" },
+    });
+  });
+
+  it("rejects cleanly, without a write, when the user has no household at all", async () => {
+    (verifyAccessToken as any).mockReturnValue({ userId: "user-1" });
+    prismaMock.user.findUnique.mockResolvedValue(
+      buildUser({ id: "user-1", activeHouseholdId: null, memberProfiles: [] } as any)
+    );
+
+    const request = buildMockRequest("Bearer t");
+    await expect(authMiddleware(request, mockReply)).rejects.toThrow("No active household");
+    expect(prismaMock.user.update).not.toHaveBeenCalled();
+    expect(request.householdId).toBeUndefined();
+  });
+});
+
+describe("userOnlyAuth", () => {
+  it("attaches the user without requiring a household", async () => {
+    (verifyAccessToken as any).mockReturnValue({ userId: "user-1" });
+    prismaMock.user.findUnique.mockResolvedValue(
+      buildUser({ id: "user-1", activeHouseholdId: null, memberProfiles: [] } as any)
+    );
+
+    const request = buildMockRequest("Bearer t");
+    await userOnlyAuth(request, mockReply);
+    expect(request.user.userId).toBe("user-1");
+    expect(request.householdId).toBeUndefined();
+    expect(prismaMock.user.update).not.toHaveBeenCalled();
+  });
+
+  it("repairs a null activeHouseholdId so /me reflects a remaining membership", async () => {
+    (verifyAccessToken as any).mockReturnValue({ userId: "user-1" });
+    prismaMock.user.findUnique.mockResolvedValue(
+      buildUser({
+        id: "user-1",
+        activeHouseholdId: null,
+        memberProfiles: [buildMember({ householdId: "household-2" })],
+      } as any)
+    );
+    prismaMock.user.update.mockResolvedValue({});
+
+    await userOnlyAuth(buildMockRequest("Bearer t"), mockReply);
+    expect(prismaMock.user.update).toHaveBeenCalledWith({
+      where: { id: "user-1" },
+      data: { activeHouseholdId: "household-2" },
+    });
+  });
+
+  it("rejects a revoked token", async () => {
+    (verifyAccessToken as any).mockReturnValue({ userId: "user-1", jti: "j" });
+    (isTokenBlacklisted as any).mockImplementationOnce(async () => true);
+    prismaMock.user.findUnique.mockResolvedValue(
+      buildUser({ id: "user-1", memberProfiles: [] } as any)
+    );
+    await expect(userOnlyAuth(buildMockRequest("Bearer t"), mockReply)).rejects.toThrow(
+      "Token has been revoked"
+    );
+  });
+});
+
+describe("verifiedAccessTokenPayload", () => {
+  it("verifies the JWT once per request", () => {
+    (verifyAccessToken as any).mockReturnValue({ userId: "user-1" });
+    const request = buildMockRequest("Bearer t");
+    verifiedAccessTokenPayload(request);
+    verifiedAccessTokenPayload(request);
+    expect(verifyAccessToken).toHaveBeenCalledTimes(1);
   });
 });

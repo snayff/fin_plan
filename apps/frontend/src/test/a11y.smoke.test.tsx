@@ -110,6 +110,7 @@ describe("a11y smoke — mobile-accessibility primitives", () => {
       withRouter(
         <div className="h-[600px]">
           <TwoPanelLayout
+            label="Income"
             left={
               <div className="flex h-full flex-col">
                 <PageHeader title="Income" />
@@ -130,6 +131,7 @@ describe("a11y smoke — mobile-accessibility primitives", () => {
       withRouter(
         <div className="h-[600px]">
           <TwoPanelLayout
+            label="Income"
             selectedKey={null}
             left={
               <div className="flex h-full flex-col">

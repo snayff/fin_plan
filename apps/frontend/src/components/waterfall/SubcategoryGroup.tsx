@@ -1,10 +1,9 @@
-import { toMonthlyAmount } from "@finplan/shared";
+import type { WaterfallTier } from "@finplan/shared";
+import { splitMonthly } from "@finplan/shared";
 import { formatCurrency } from "@/utils/format";
 import { TierRow } from "./TierRow";
 import { columnCount } from "./tierRowFormat";
 import type { TierItemRow } from "@/hooks/useWaterfall";
-
-type Tier = "income" | "committed" | "discretionary";
 
 interface Subcategory {
   id: string;
@@ -21,21 +20,21 @@ interface Member {
 type TierItemRowWithExtra = TierItemRow & { isDraft?: boolean };
 
 interface Props {
-  tier: Tier;
+  tier: WaterfallTier;
   subcategory: Subcategory;
   items: TierItemRowWithExtra[];
   members: Member[];
   showPence: boolean;
+  /**
+   * This group's share of the tier total, allocated by the tier table so the
+   * group totals add up to the tier total exactly. Omitted, the group rounds
+   * its own total.
+   */
+  total?: number;
   onAddDraft: (subcategoryId: string) => void;
   onDeleteItem: (id: string) => Promise<unknown>;
   onSaveName: (id: string, name: string) => Promise<unknown>;
   onSaveAmount: (id: string, amount: number) => Promise<unknown>;
-}
-
-function monthlyTotal(items: TierItemRow[]): number {
-  return items.reduce((sum, i) => {
-    return sum + toMonthlyAmount(i.amount, i.spendType);
-  }, 0);
 }
 
 export function SubcategoryGroup({
@@ -44,12 +43,18 @@ export function SubcategoryGroup({
   items,
   members,
   showPence,
+  total: allocatedTotal,
   onAddDraft,
   onDeleteItem,
   onSaveName,
   onSaveAmount,
 }: Props) {
-  const total = monthlyTotal(items);
+  // The rows' monthly amounts add up exactly to the group total.
+  const { total, parts } = splitMonthly(
+    items.map((i) => [i]),
+    (i) => i.spendType,
+    allocatedTotal
+  );
   const colSpan = columnCount(tier);
 
   return (
@@ -64,13 +69,14 @@ export function SubcategoryGroup({
           </div>
         </td>
       </tr>
-      {items.map((item) => (
+      {items.map((item, i) => (
         <TierRow
           key={item.id}
           tier={tier}
           item={item}
           members={members}
           showPence={showPence}
+          monthlyAmount={parts[i]}
           onSaveName={(name) => onSaveName(item.id, name)}
           onSaveAmount={(amount) => onSaveAmount(item.id, amount)}
           onDelete={() => onDeleteItem(item.id)}

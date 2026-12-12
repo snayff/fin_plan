@@ -1,15 +1,15 @@
 import { z } from "zod";
-import { EMAIL_MAX, PASSWORD_MAX } from "./common.schemas";
+import { EMAIL_MAX, NAME_MAX, NEW_PASSWORD_MIN, PASSWORD_MAX } from "../constants";
 
 /**
- * Minimum length for any newly-set password. Mirrors the registration bound
- * in the backend auth routes/service so the reset and change flows apply the
- * same strength floor.
+ * A password being set (register / change / reset / invite accept): 12–128
+ * chars. This schema is the only place the rule is enforced: the backend
+ * services do not re-check it.
  */
-export const NEW_PASSWORD_MIN = 12;
-
-/** A password being set (register / change / reset): 12–128 chars. */
-const newPasswordSchema = z.string().min(NEW_PASSWORD_MIN).max(PASSWORD_MAX);
+export const newPasswordSchema = z
+  .string()
+  .min(NEW_PASSWORD_MIN, `Password must be at least ${NEW_PASSWORD_MIN} characters long`)
+  .max(PASSWORD_MAX, "Password is too long");
 
 /**
  * A password supplied for verification only (the current password on change).
@@ -19,6 +19,33 @@ const currentPasswordSchema = z.string().min(1).max(PASSWORD_MAX);
 
 /** Reset token carried in the reset-password link. Bounded to reject oversized payloads. */
 const resetTokenSchema = z.string().min(1).max(512);
+
+/** POST /api/auth/register (unauthenticated). */
+export const registerSchema = z.object({
+  email: z.string().trim().max(EMAIL_MAX).email(),
+  password: newPasswordSchema,
+  name: z.string().trim().min(1).max(NAME_MAX),
+});
+export type RegisterInput = z.infer<typeof registerSchema>;
+
+/**
+ * POST /api/auth/login (unauthenticated). The password is only bounded, never
+ * length-checked, so a login never reveals the password policy.
+ */
+export const loginSchema = z.object({
+  email: z.string().trim().max(EMAIL_MAX).email(),
+  password: currentPasswordSchema,
+  rememberMe: z.boolean().optional().default(false),
+});
+
+/** The request body: `rememberMe` may be omitted (it defaults to false). */
+export type LoginInput = z.input<typeof loginSchema>;
+
+/** PATCH /api/auth/me (authenticated). */
+export const updateProfileSchema = z.object({
+  name: z.string().trim().min(1).max(NAME_MAX),
+});
+export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 
 /**
  * POST /api/auth/change-password (authenticated).
@@ -37,7 +64,6 @@ export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 export const forgotPasswordSchema = z.object({
   email: z.string().trim().max(EMAIL_MAX).email(),
 });
-export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 
 /**
  * POST /api/auth/reset-password (unauthenticated).

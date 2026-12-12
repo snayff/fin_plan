@@ -13,7 +13,7 @@ describe("AuditAction", () => {
 
   it("every value matches its key (no drift between key and literal)", () => {
     for (const [k, v] of Object.entries(AuditAction)) {
-      expect(v).toBe(k);
+      expect<string>(v).toBe(k);
     }
   });
 

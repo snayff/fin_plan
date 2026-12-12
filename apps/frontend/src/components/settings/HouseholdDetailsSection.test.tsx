@@ -13,11 +13,9 @@ mock.module("@/stores/authStore", () => ({ useAuthStore: useAuthStoreMock }));
 mock.module("@/hooks/useSettings", () => ({
   useHouseholdDetails: () => ({
     data: {
-      household: {
-        name: "Test Household",
-        memberProfiles: [{ id: "m1", userId: "me", role: currentRole, name: "Me" }],
-        invites: [],
-      },
+      name: "Test Household",
+      memberProfiles: [{ id: "m1", userId: "me", role: currentRole, name: "Me" }],
+      invites: [],
     },
   }),
   useRenameHousehold: () => ({ mutateAsync: mock(async () => {}) }),

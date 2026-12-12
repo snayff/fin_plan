@@ -1,63 +1,37 @@
 import type { SparklinePoint } from "@finplan/shared";
-import { formatCurrency } from "@/utils/format";
-import { useSettings } from "@/hooks/useSettings";
 import { SummarySparkline } from "./SummarySparkline";
-
-// Keep in sync with the --tier-* design tokens (index.css). `committed` was
-// a stale #6366f1 (67% L) that failed WCAG AA as a label (4.2:1); aligned to
-// the corrected --tier-committed (70% L) — see issue #71 / contrast audit F3.
-const TIER_COLORS = {
-  income: "#0ea5e9",
-  committed: "#7274f3",
-  discretionary: "#a855f7",
-  surplus: "#4adcd0",
-} as const;
-
-const TIER_LABELS = {
-  income: "INCOME",
-  committed: "COMMITTED",
-  discretionary: "DISCRETIONARY",
-  surplus: "SURPLUS",
-} as const;
+import { useFormatCurrency } from "@/hooks/useFormatCurrency";
+import { TIERS, type CascadeTierKey } from "@/config/tiers";
 
 interface TierSummaryCardProps {
-  tier: keyof typeof TIER_COLORS;
+  tier: CascadeTierKey;
   amount: number;
   sparklineData: SparklinePoint[];
 }
 
 export function TierSummaryCard({ tier, amount, sparklineData }: TierSummaryCardProps) {
-  const { data: settings } = useSettings();
-  const showPence = settings?.showPence ?? false;
-  const color = TIER_COLORS[tier];
+  const formatCurrency = useFormatCurrency();
+  const config = TIERS[tier];
 
   return (
     <div className="rounded-xl border border-border bg-card py-4">
       <p
-        className="text-center mb-2"
-        style={{
-          color,
-          fontSize: "13px",
-          fontFamily: "var(--font-heading, 'Outfit', sans-serif)",
-          fontWeight: 600,
-          letterSpacing: "0.09em",
-          textTransform: "uppercase",
-        }}
+        className={`mb-2 text-center font-heading text-ui font-semibold uppercase tracking-tier ${config.textClass}`}
       >
-        {TIER_LABELS[tier]}
+        {config.label.toUpperCase()}
       </p>
       <p
-        className="text-center mb-3 tabular-nums"
-        style={{
-          color: "hsl(var(--foreground) / 0.92)",
-          fontSize: "19px",
-          fontFamily: "'JetBrains Mono', monospace",
-          fontWeight: 500,
-        }}
+        className="mb-3 text-center font-numeric font-medium tabular-nums text-foreground"
+        style={{ fontSize: "19px" }}
       >
-        {formatCurrency(amount, showPence)}
+        {formatCurrency(amount)}
       </p>
-      <SummarySparkline data={sparklineData} color={color} currentValue={amount} paddingX={14} />
+      <SummarySparkline
+        data={sparklineData}
+        color={config.color}
+        currentValue={amount}
+        paddingX={14}
+      />
     </div>
   );
 }

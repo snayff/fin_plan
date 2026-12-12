@@ -1,46 +1,18 @@
-import { type ReactNode } from 'react';
-import { cn } from '@/lib/utils';
-import { CodeSnippet } from './CodeSnippet';
+import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
 
 interface PatternExampleProps {
-  label?: string;
-  type?: 'correct' | 'avoid' | 'neutral';
-  code?: string;
+  label: string;
   children: ReactNode;
+  className?: string;
 }
 
-const borderStyles = {
-  correct: 'border-success',
-  avoid: 'border-destructive',
-  neutral: 'border-border',
-};
-
-const defaultLabels = {
-  correct: '✓ Do this',
-  avoid: '✗ Avoid',
-  neutral: '',
-};
-
-const labelStyles = {
-  correct: 'text-success',
-  avoid: 'text-destructive',
-  neutral: 'text-muted-foreground',
-};
-
-export function PatternExample({ label, type = 'neutral', code, children }: PatternExampleProps) {
-  const resolvedLabel = label ?? defaultLabels[type];
-
+/** A labelled frame around a live example of a real component. */
+export function PatternExample({ label, children, className }: PatternExampleProps) {
   return (
-    <div className="flex flex-col gap-2">
-      {resolvedLabel && (
-        <p className={cn('text-xs font-semibold', labelStyles[type])}>
-          {resolvedLabel}
-        </p>
-      )}
-      <div className={cn('rounded-lg border-2 p-4 bg-card', borderStyles[type])}>
-        {children}
-      </div>
-      {code && <CodeSnippet code={code} />}
+    <div className="flex min-w-0 flex-col gap-2">
+      <p className="text-xs font-medium text-text-tertiary">{label}</p>
+      <div className={cn("rounded-lg border border-border bg-card p-4", className)}>{children}</div>
     </div>
   );
 }

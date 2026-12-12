@@ -70,7 +70,7 @@ export default function ForecastPage() {
   return (
     <div data-page="forecast" className="flex h-full flex-col">
       <div className="min-h-0 flex-1">
-        <TwoPanelLayout left={left} right={right} selectedKey={urlSection} />
+        <TwoPanelLayout label="Forecast" left={left} right={right} selectedKey={urlSection} />
       </div>
     </div>
   );

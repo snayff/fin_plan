@@ -1,11 +1,12 @@
+import type { WaterfallTier } from "@finplan/shared";
+import { splitMonthly } from "@finplan/shared";
 import { useState } from "react";
 import { formatCurrency } from "@/utils/format";
 import { InfoTip } from "@/components/ui/InfoTip";
 import { SubcategoryGroup } from "./SubcategoryGroup";
 import { AddSubcategoryButton } from "./AddSubcategoryButton";
 import type { TierItemRow } from "@/hooks/useWaterfall";
-
-type Tier = "income" | "committed" | "discretionary";
+import { TIERS } from "@/config/tiers";
 
 interface SubcategoryRow {
   id: string;
@@ -20,7 +21,7 @@ interface Member {
 }
 
 interface Props {
-  tier: Tier;
+  tier: WaterfallTier;
   subcategories: SubcategoryRow[];
   items: TierItemRow[];
   members: Member[];
@@ -31,15 +32,6 @@ interface Props {
   onSaveAmount: (id: string, amount: number) => Promise<unknown>;
   onDeleteItem: (id: string) => Promise<unknown>;
 }
-
-const TIER_META: Record<Tier, { label: string; colorClass: string }> = {
-  income: { label: "INCOME", colorClass: "text-tier-income" },
-  committed: { label: "COMMITTED", colorClass: "text-tier-committed" },
-  discretionary: {
-    label: "DISCRETIONARY",
-    colorClass: "text-tier-discretionary",
-  },
-};
 
 export function WaterfallTierTable({
   tier,
@@ -53,7 +45,7 @@ export function WaterfallTierTable({
   onSaveAmount,
   onDeleteItem,
 }: Props) {
-  const meta = TIER_META[tier];
+  const meta = TIERS[tier];
   const [draftsBySub, setDraftsBySub] = useState<Record<string, string[]>>({});
 
   const handleAddDraft = (subcategoryId: string) => {
@@ -87,6 +79,10 @@ export function WaterfallTierTable({
     subcategory: { id: s.id, name: s.name, sortOrder: s.sortOrder },
     items: [...items.filter((i) => i.subcategoryId === s.id), ...makeDraftItems(s.id)],
   }));
+  const groupTotals = allocateGroupTotals(
+    [...groupedKnown.map((g) => g.items), ...(orphanItems.length > 0 ? [orphanItems] : [])],
+    total
+  );
 
   return (
     <section
@@ -97,11 +93,11 @@ export function WaterfallTierTable({
       {/* Tier header */}
       <div className="flex items-baseline justify-between border-b border-foreground/5 px-4 py-3">
         <div className="flex items-center gap-2">
-          <span className={`inline-block h-2 w-2 rounded-full bg-tier-${tier}`} />
+          <span className={`inline-block h-2 w-2 rounded-full ${meta.dotClass}`} />
           <h3
-            className={`font-heading text-sm font-bold uppercase tracking-widest ${meta.colorClass}`}
+            className={`font-heading text-sm font-bold uppercase tracking-widest ${meta.textClass}`}
           >
-            {meta.label}
+            {meta.label.toUpperCase()}
           </h3>
         </div>
         <span className="font-numeric tabular-nums text-sm text-text-secondary">
@@ -144,7 +140,7 @@ export function WaterfallTierTable({
             </tr>
           </thead>
           <tbody>
-            {groupedKnown.map(({ subcategory, items: groupItems }) => (
+            {groupedKnown.map(({ subcategory, items: groupItems }, i) => (
               <SubcategoryGroup
                 key={subcategory.id}
                 tier={tier}
@@ -152,6 +148,7 @@ export function WaterfallTierTable({
                 items={groupItems}
                 members={members}
                 showPence={showPence}
+                total={groupTotals[i]}
                 onAddDraft={handleAddDraft}
                 onDeleteItem={onDeleteItem}
                 onSaveName={onSaveName}
@@ -169,6 +166,7 @@ export function WaterfallTierTable({
                 items={orphanItems}
                 members={members}
                 showPence={showPence}
+                total={groupTotals[groupedKnown.length]}
                 onAddDraft={handleAddDraft}
                 onDeleteItem={onDeleteItem}
                 onSaveName={onSaveName}
@@ -184,4 +182,23 @@ export function WaterfallTierTable({
       </div>
     </section>
   );
+}
+
+/**
+ * Each subcategory's monthly total, allocated by largest remainder so the
+ * group totals add up exactly to the tier total in the header.
+ *
+ * The tier total comes from the summary, rounded once; the groups' unrounded
+ * sums normally round to the same figure (at most a penny or two apart, where
+ * the summary rounds its parts first). If they are further apart the two
+ * queries are momentarily out of step (for example mid-refetch after an edit),
+ * so each group rounds against its own sum rather than smearing the gap.
+ */
+function allocateGroupTotals(
+  groups: readonly (readonly TierItemRow[])[],
+  tierTotal: number
+): number[] {
+  const own = splitMonthly(groups, (i) => i.spendType);
+  if (Math.abs(own.total - tierTotal) > 0.01 * Math.max(1, groups.length)) return own.parts;
+  return splitMonthly(groups, (i) => i.spendType, tierTotal).parts;
 }

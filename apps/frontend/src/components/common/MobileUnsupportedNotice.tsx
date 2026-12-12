@@ -1,7 +1,7 @@
 /**
  * Soft-block notice rendered on mobile in place of pages that are
- * desktop-only by scope (FullWaterfall, Goals, Gifts, Help, Household Settings,
- * snapshot routes — see docs/4. planning/mobile-accessibility/plan.md § Scope).
+ * desktop-only by scope (FullWaterfall, Goals, Gifts, Help, Household Settings —
+ * see docs/4. planning/mobile-accessibility/plan.md § Scope).
  *
  * Used at the top of a page component:
  *

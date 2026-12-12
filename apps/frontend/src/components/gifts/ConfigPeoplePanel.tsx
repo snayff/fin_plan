@@ -1,8 +1,7 @@
 import { useState, useMemo } from "react";
 import { useConfigPeople, useCreateGiftPerson, useDeleteGiftPerson } from "@/hooks/useGifts";
 import GhostAddButton from "@/components/tier/GhostAddButton";
-import { SkeletonLoader } from "@/components/common/SkeletonLoader";
-import { PanelError } from "@/components/common/PanelError";
+import { PanelState } from "@/components/common/PanelState";
 
 type Filter = "all" | "household" | "non-household";
 
@@ -76,7 +75,7 @@ export function ConfigPeoplePanel({ readOnly, year, initialAdding = false }: Pro
       <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/5">
         <div className="flex items-center gap-3">
           <h2 className="font-heading text-base font-bold text-foreground">People</h2>
-          <span className="text-xs text-foreground/40">
+          <span className="text-xs text-text-tertiary">
             {counts.all} {counts.all === 1 ? "person" : "people"}
           </span>
         </div>
@@ -87,7 +86,7 @@ export function ConfigPeoplePanel({ readOnly, year, initialAdding = false }: Pro
       <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-6">
         {/* Inline add form */}
         {!readOnly && showAddInput && (
-          <div className="border-t border-foreground/5 bg-foreground/[0.02] py-3 pr-4 flex flex-col gap-3 border-l-2 border-tier-discretionary pl-[30px]">
+          <div className="border-t border-foreground/5 bg-foreground/[0.02] py-3 pr-4 flex flex-col gap-3 border-l-2 border-tier-discretionary pl-indent">
             <div className="flex flex-col gap-1">
               <label htmlFor="gift-person-name" className="label-chart">
                 Name <span className="text-text-muted">*</span>
@@ -116,7 +115,7 @@ export function ConfigPeoplePanel({ readOnly, year, initialAdding = false }: Pro
                   nameError ? "border-attention/60" : "border-foreground/10",
                 ].join(" ")}
               />
-              {nameError && <p className="text-[11px] text-attention">{nameError}</p>}
+              {nameError && <p className="text-2xs text-attention">{nameError}</p>}
             </div>
             <div className="flex items-center gap-2">
               <button
@@ -152,26 +151,24 @@ export function ConfigPeoplePanel({ readOnly, year, initialAdding = false }: Pro
                 type="button"
                 onClick={() => setFilter(f.id)}
                 data-active={filter === f.id}
-                className="rounded-md px-3 py-1 text-xs text-foreground/40 transition-colors data-[active=true]:border data-[active=true]:border-foreground/10 data-[active=true]:bg-foreground/5 data-[active=true]:font-medium data-[active=true]:text-foreground"
+                className="rounded-md px-3 py-1 text-xs text-text-tertiary transition-colors data-[active=true]:border data-[active=true]:border-foreground/10 data-[active=true]:bg-foreground/5 data-[active=true]:font-medium data-[active=true]:text-foreground"
               >
                 {f.label}{" "}
-                <span className="font-mono text-[11px] text-foreground/40">{counts[f.id]}</span>
+                <span className="font-mono text-2xs text-text-tertiary">{counts[f.id]}</span>
               </button>
             ))}
           </div>
         </div>
 
         {/* Person list */}
-        {isError ? (
-          <PanelError
+        {rawData === undefined ? (
+          <PanelState
+            query={{ data: rawData, isLoading, isError, refetch }}
             variant="detail"
-            onRetry={() => void refetch()}
-            message="Couldn't load people."
+            errorMessage="Couldn't load people."
           />
-        ) : isLoading ? (
-          <SkeletonLoader variant="right-panel" />
         ) : filtered.length === 0 ? (
-          <div className="py-8 text-center text-sm text-foreground/40">
+          <div className="py-8 text-center text-sm text-text-tertiary">
             {filter === "all"
               ? "No people yet — add someone to get started."
               : `No ${filter} people.`}
@@ -187,17 +184,17 @@ export function ConfigPeoplePanel({ readOnly, year, initialAdding = false }: Pro
                   <div className="flex items-center gap-1.5">
                     <span className="text-sm font-medium text-foreground">{p.name}</span>
                     {p.memberId !== null && (
-                      <span className="rounded bg-tier-discretionary/12 px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-tier-discretionary/70">
+                      <span className="rounded bg-tier-discretionary/12 px-1.5 py-0.5 text-4xs uppercase tracking-wide text-tier-discretionary/70">
                         Household
                       </span>
                     )}
                   </div>
-                  <div className="mt-0.5 flex gap-1.5 text-[11px]">
+                  <div className="mt-0.5 flex gap-1.5 text-2xs">
                     {p.plannedCount > 0 && (
-                      <span className="font-mono text-foreground/40">{p.plannedCount} planned</span>
+                      <span className="font-mono text-text-tertiary">{p.plannedCount} planned</span>
                     )}
                     {p.plannedCount > 0 && p.boughtCount > 0 && (
-                      <span className="text-foreground/25">·</span>
+                      <span className="text-text-tertiary">·</span>
                     )}
                     {p.boughtCount > 0 && (
                       <span className="font-mono font-medium text-foreground/65">
@@ -211,12 +208,12 @@ export function ConfigPeoplePanel({ readOnly, year, initialAdding = false }: Pro
                     <button
                       type="button"
                       onClick={() => remove.mutate(p.id)}
-                      className="text-[11px] text-foreground/0 transition-colors group-hover:text-foreground/40 group-hover:hover:text-foreground"
+                      className="text-2xs text-foreground/0 transition-colors group-hover:text-text-tertiary group-hover:hover:text-foreground"
                     >
                       Delete
                     </button>
                   )}
-                  <span className="text-foreground/25">›</span>
+                  <span className="text-text-tertiary">›</span>
                 </div>
               </div>
             ))}

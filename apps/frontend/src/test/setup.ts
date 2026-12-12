@@ -2,14 +2,14 @@
 import { afterAll, afterEach, beforeAll, expect } from "bun:test";
 import * as matchers from "@testing-library/jest-dom/matchers";
 expect.extend(matchers);
-import { toHaveNoViolations } from "jest-axe";
-expect.extend(toHaveNoViolations);
 import pkg from "../../../../package.json";
-import { server } from "./msw/server";
+import { server, mswProblems } from "./msw/server";
 
-// Start MSW before all tests; reset per-test handler overrides after each; close after all
-beforeAll(() => server.listen({ onUnhandledRequest: "warn" }));
+// Start MSW before all tests; reset per-test handler overrides after each; close after all.
+// A request with no handler is an error, and fails the test that made it.
+beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(async () => {
+  const problems = mswProblems.splice(0);
   server.resetHandlers();
   document.body.innerHTML = "";
   // Reset location.href so MSW can still resolve relative handler paths correctly
@@ -30,6 +30,11 @@ afterEach(async () => {
     isLoading: false,
     error: null,
   });
+  if (problems.length > 0) {
+    throw new Error(
+      `MSW: ${problems.join("; ")}. Declare the route with server.use(mockRoute(...)).`
+    );
+  }
 });
 afterAll(() => server.close());
 

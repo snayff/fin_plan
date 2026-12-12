@@ -250,13 +250,13 @@ export class ApiClient {
 
         // Call refresh endpoint - refreshToken is in httpOnly cookie
         const { authService } = await import("../services/auth.service");
-        const { accessToken } = await authService.refreshToken();
+        const { accessToken, user } = await authService.refreshToken();
 
         if (authStore.user) {
           authStore.updateAccessToken(accessToken);
         } else {
-          // Cold-start refresh needs a user profile before we can mark auth as complete.
-          const { user } = await authService.getCurrentUser(accessToken);
+          // Cold start: the refresh response carries the user, so auth can be
+          // marked complete without a GET /me.
           authStore.setUser(user, accessToken);
         }
 

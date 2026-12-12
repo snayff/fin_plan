@@ -55,10 +55,14 @@ const mockSummary: WaterfallSummary = {
         amount: 1200,
         memberId: null,
         sortOrder: 0,
-        lastReviewedAt: new Date(),
-        createdAt: new Date(),
-        updatedAt: new Date(),
+        lastReviewedAt: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
         subcategoryId: "s1",
+        spendType: "monthly",
+        notes: null,
+        dueDate: new Date().toISOString(),
+        lifecycleState: "active",
       },
     ],
     nonMonthlyBills: [],
@@ -81,10 +85,18 @@ const mockSummary: WaterfallSummary = {
         householdId: "h1",
         name: "Dining Out",
         monthlyBudget: 1500,
+        amount: 1500,
+        memberId: null,
+        spendType: "monthly",
+        notes: null,
+        dueDate: null,
+        isPlannerOwned: false,
+        linkedAccountId: null,
+        lifecycleState: "active",
         sortOrder: 0,
-        lastReviewedAt: new Date(),
-        createdAt: new Date(),
-        updatedAt: new Date(),
+        lastReviewedAt: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
         subcategoryId: "d1",
       },
     ],
@@ -95,33 +107,25 @@ const mockSummary: WaterfallSummary = {
 
 describe("FinancialSummaryPanel with visualisations", () => {
   it("renders the Sankey diagram", () => {
-    renderWithProviders(
-      <FinancialSummaryPanel waterfallSummary={mockSummary} isSnapshot={false} />
-    );
+    renderWithProviders(<FinancialSummaryPanel waterfallSummary={mockSummary} />);
     expect(screen.getByLabelText("Waterfall flow diagram")).toBeTruthy();
   });
 
   it("renders committed and discretionary doughnut charts", () => {
-    renderWithProviders(
-      <FinancialSummaryPanel waterfallSummary={mockSummary} isSnapshot={false} />
-    );
+    renderWithProviders(<FinancialSummaryPanel waterfallSummary={mockSummary} />);
     // Legend entries from subcategories
     expect(screen.getByText("Housing")).toBeTruthy();
     expect(screen.getByText("Entertainment")).toBeTruthy();
   });
 
   it("committed doughnut centre includes the non-monthly average (monthlyTotal + monthlyAvg12)", () => {
-    renderWithProviders(
-      <FinancialSummaryPanel waterfallSummary={mockSummary} isSnapshot={false} />
-    );
+    renderWithProviders(<FinancialSummaryPanel waterfallSummary={mockSummary} />);
     // committed monthlyTotal 2000 + monthlyAvg12 2000 = 4000 in the doughnut centre.
     expect(screen.getByText("£4,000")).toBeTruthy();
   });
 
   it("renders the four sparkline tier cards", () => {
-    renderWithProviders(
-      <FinancialSummaryPanel waterfallSummary={mockSummary} isSnapshot={false} />
-    );
+    renderWithProviders(<FinancialSummaryPanel waterfallSummary={mockSummary} />);
     expect(screen.getByText("INCOME")).toBeTruthy();
     expect(screen.getByText("COMMITTED")).toBeTruthy();
     expect(screen.getByText("DISCRETIONARY")).toBeTruthy();

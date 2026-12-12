@@ -261,3 +261,194 @@ describe("design system — right-panel add buttons use GhostAddButton", () => {
     });
   }
 });
+
+/**
+ * Left-panel nav buttons use the shared LeftNavButton, so the selected-state
+ * indicator and focus ring live in one place. A hand-rolled copy shows up as
+ * the indicator's `border-l-2 … rounded-r-sm` pair outside that component.
+ */
+describe("design system — left-panel nav buttons use LeftNavButton", () => {
+  const SHARED = "common/LeftNavButton.tsx";
+  const files = Array.from(new Glob("**/*.tsx").scanSync(COMPONENTS_DIR))
+    .map(normalise)
+    .filter((f) => !f.endsWith(".test.tsx") && !f.startsWith("design/"));
+
+  it("the shared component holds the indicator pattern", () => {
+    expect(readComponent(SHARED)).toMatch(/border-l-2 rounded-r-sm/);
+  });
+
+  it("no other component hand-rolls the nav indicator", () => {
+    const offenders = files.filter(
+      (f) =>
+        f !== SHARED &&
+        readComponent(f)
+          .split("\n")
+          .some((l) => /border-l-2.*rounded-r-sm|rounded-r-sm.*border-l-2/.test(l))
+    );
+    expect(offenders).toEqual([]);
+  });
+});
+
+/**
+ * Colour tokens and opacity modifiers.
+ *
+ * A compiled-CSS check can't catch these defects: `hsl(var(--x) / 0.1)` is a syntactically
+ * valid rule even when `--x` already carries an alpha (`H S% L% / 0.92`). The browser then
+ * resolves `hsl(H S L / 0.92 / 0.1)`, finds it invalid and silently drops the declaration
+ * (borders fall back to currentColor, backgrounds go transparent). So these tests assert
+ * the inputs instead: channel-only tokens, an opacity scale that covers every step used,
+ * and no class names assembled at runtime (Tailwind can't see them).
+ */
+const INDEX_CSS = readFileSync(join(SRC_DIR, "index.css"), "utf8");
+
+function rootTokens(): Map<string, string> {
+  const tokens = new Map<string, string>();
+  for (const m of INDEX_CSS.matchAll(/^\s*--([a-z0-9-]+):\s*([^;]+);/gm)) {
+    tokens.set(m[1]!, m[2]!.trim());
+  }
+  return tokens;
+}
+
+/** `H S% L%` with or without a trailing `/ alpha` — i.e. a colour token. */
+const COLOUR_VALUE_RE = /^\d+(?:\.\d+)?\s+\d+(?:\.\d+)?%\s+\d+(?:\.\d+)?%/;
+
+type ColourValue = string | ((args: { opacityValue?: string }) => string);
+
+function flattenColours(node: unknown, prefix = ""): [string, ColourValue][] {
+  if (typeof node === "string" || typeof node === "function") {
+    return [[prefix, node as ColourValue]];
+  }
+  if (node && typeof node === "object") {
+    return Object.entries(node).flatMap(([k, v]) =>
+      flattenColours(v, prefix ? (k === "DEFAULT" ? prefix : `${prefix}-${k}`) : k)
+    );
+  }
+  return [];
+}
+
+function renderColour(value: ColourValue, opacityValue?: string): string {
+  if (typeof value === "function") return value(opacityValue === undefined ? {} : { opacityValue });
+  return value.replace(/<alpha-value>/g, opacityValue ?? "1");
+}
+
+function walkSource(exts: string[]): { rel: string; source: string }[] {
+  const glob = new Glob(`**/*.{${exts.join(",")}}`);
+  return Array.from(glob.scanSync(SRC_DIR))
+    .map(normalise)
+    .filter((f) => !/\.test\.tsx?$/.test(f) && !f.startsWith("test/"))
+    .map((rel) => ({ rel, source: readFileSync(join(SRC_DIR, rel), "utf8") }));
+}
+
+// Utilities that accept a colour (or an opacity) and therefore an `/N` modifier.
+const OPACITY_STEP_RE =
+  /(?<![\w-])(?:[a-z0-9-]+:)*(?:bg|text|border(?:-[trblxyse])?|divide|ring(?:-offset)?|outline|fill|stroke|from|via|to|shadow|decoration|placeholder|caret|accent)-[a-z][a-z0-9-]*\/(\d+)(?![\w.[/])|(?<![\w-])(?:[a-z0-9-]+:)*opacity-(\d+)(?![\w.[/])/g;
+
+describe("design system — colour tokens and opacity", async () => {
+  const resolveConfig = (await import("tailwindcss/resolveConfig")).default;
+  const userConfig = (await import(join(SRC_DIR, "..", "tailwind.config.js"))).default;
+  const theme = resolveConfig(userConfig).theme as unknown as {
+    colors: Record<string, unknown>;
+    opacity: Record<string, string>;
+  };
+  const tokens = rootTokens();
+  const colourTokens = Array.from(tokens).filter(([, v]) => COLOUR_VALUE_RE.test(v));
+  const tokenColours = flattenColours(userConfig.theme.extend.colors);
+
+  it("found colour tokens and Tailwind token colours (sanity check)", () => {
+    expect(colourTokens.length).toBeGreaterThanOrEqual(20);
+    expect(tokenColours.length).toBeGreaterThanOrEqual(20);
+  });
+
+  it("colour tokens in index.css are channel-only (no baked-in alpha)", () => {
+    const withAlpha = colourTokens
+      .filter(([, v]) => v.includes("/"))
+      .map(([k, v]) => `--${k}: ${v}`);
+    expect(withAlpha).toEqual([]);
+  });
+
+  it("every --<token>-alpha default is a 0–1 number paired with a colour token", () => {
+    const bad = Array.from(tokens)
+      .filter(([k]) => k.endsWith("-alpha"))
+      .filter(([k, v]) => {
+        const n = Number(v);
+        const base = tokens.get(k.slice(0, -"-alpha".length));
+        return !(n >= 0 && n <= 1) || base === undefined || !COLOUR_VALUE_RE.test(base);
+      })
+      .map(([k]) => k);
+    expect(bad).toEqual([]);
+  });
+
+  for (const [name, value] of tokenColours) {
+    const varName = renderColour(value).match(/var\(--([a-z0-9-]+)\)/)?.[1];
+    if (!varName) continue;
+    describe(`colour "${name}" (--${varName})`, () => {
+      it("references a token defined in index.css", () => {
+        expect(tokens.has(varName)).toBe(true);
+      });
+
+      it("composes an opacity modifier into a single valid alpha", () => {
+        expect(renderColour(value, "0.1")).toBe(`hsl(var(--${varName}) / 0.1)`);
+      });
+
+      it("keeps the token's default alpha when no modifier is given", () => {
+        const expected = tokens.has(`${varName}-alpha`)
+          ? `hsl(var(--${varName}) / var(--${varName}-alpha))`
+          : `hsl(var(--${varName}) / 1)`;
+        expect(renderColour(value)).toBe(expected);
+      });
+    });
+  }
+
+  it("inline hsl(var(--token)) uses apply the token's default alpha", () => {
+    const alphaTokens = Array.from(tokens.keys())
+      .filter((k) => k.endsWith("-alpha"))
+      .map((k) => k.slice(0, -"-alpha".length));
+    const offenders: string[] = [];
+    for (const { rel, source } of walkSource(["ts", "tsx", "css"])) {
+      for (const t of alphaTokens) {
+        if (source.includes(`hsl(var(--${t}))`)) offenders.push(`${rel}: hsl(var(--${t}))`);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it("every opacity step used in source exists in the Tailwind opacity scale", () => {
+    const scale = new Set(Object.keys(theme.opacity));
+    const missing = new Set<string>();
+    for (const { rel, source } of walkSource(["ts", "tsx"])) {
+      for (const m of source.matchAll(OPACITY_STEP_RE)) {
+        const step = m[1] ?? m[2]!;
+        if (!scale.has(step)) missing.add(`${rel}: ${m[0].trim()}`);
+      }
+    }
+    expect(Array.from(missing)).toEqual([]);
+  });
+
+  // Below /50, foreground-family text drops under WCAG AA 4.5:1 on our surfaces. Use
+  // text-text-tertiary (0.55) for helper/metadata text instead. Exempt: placeholders,
+  // disabled states (AA-exempt) and /0 (intentionally invisible until hover).
+  it("foreground-family text stays at or above the AA floor (/50)", () => {
+    const TEXT_STEP_RE =
+      /(?<![\w/-])((?:[a-z0-9-]+:)*)text-(?:foreground|muted-foreground|card-foreground|popover-foreground|text-[a-z]+)\/(\d+)(?![\w.[/])/g;
+    const offenders: string[] = [];
+    for (const { rel, source } of walkSource(["ts", "tsx"])) {
+      for (const [i, line] of source.split("\n").entries()) {
+        if (/cursor-not-allowed|\bdisabled:/.test(line)) continue;
+        for (const m of line.matchAll(TEXT_STEP_RE)) {
+          const step = Number(m[2]);
+          if (step === 0 || step >= 50 || m[1]!.includes("placeholder:")) continue;
+          offenders.push(`${rel}:${i + 1}: ${m[0]}`);
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it("no opacity modifier is appended to a runtime value (Tailwind can't see it)", () => {
+    const offenders: string[] = [];
+    for (const { rel, source } of walkSource(["ts", "tsx"])) {
+      for (const m of source.matchAll(/\$\{[^}]*\}\/\d+/g)) offenders.push(`${rel}: ${m[0]}`);
+    }
+    expect(offenders).toEqual([]);
+  });
+});

@@ -16,7 +16,7 @@ export function NudgeCard({ message, options, actionLabel, onAction }: NudgeCard
       className="rounded-md p-3 text-xs space-y-2 bg-attention-bg border border-attention-border"
     >
       <div className="flex items-start gap-1.5">
-        <span className="mt-0.5 h-[5px] w-[5px] rounded-full shrink-0 bg-attention" aria-hidden />
+        <span className="mt-0.5 size-dot rounded-full shrink-0 bg-attention" aria-hidden />
         <p>{message}</p>
       </div>
       {options && options.length > 0 && (

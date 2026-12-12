@@ -8,7 +8,6 @@ import {
   createSubcategorySchema,
   batchSaveSubcategoriesSchema,
 } from "../waterfall.schemas";
-import { createSnapshotSchema } from "../snapshot.schemas";
 import { recordAccountBalanceSchema, recordAssetBalanceSchema } from "../assets.schemas";
 import {
   upsertGiftAllocationSchema,
@@ -16,14 +15,14 @@ import {
   bulkUpsertCellSchema,
 } from "../gifts.schemas";
 import { updateSettingsSchema } from "../settings.schemas";
-import { createPurchaseSchema, upsertYearBudgetSchema } from "../planner.schemas";
 import {
   createHouseholdSchema,
   acceptInviteSchema,
   createMemberSchema,
 } from "../household.schemas";
 import { createGiftPersonSchema } from "../gifts.schemas";
-import { MONEY_MAX, NAME_MAX, NOTES_MAX } from "../common.schemas";
+import { NAME_MAX, NOTES_MAX } from "../../constants";
+import { MONEY_MAX } from "../common.schemas";
 
 const NON_FINITE = [Infinity, -Infinity, NaN, 1e308];
 
@@ -102,13 +101,9 @@ describe("money amount bounds", () => {
     ).toBe(false);
   });
 
-  it("rejects non-finite settings and budget values", () => {
+  it("rejects non-finite settings values", () => {
     expect(updateSettingsSchema.safeParse({ isaAnnualLimit: Infinity }).success).toBe(false);
     expect(updateSettingsSchema.safeParse({ surplusBenchmarkPct: Infinity }).success).toBe(false);
-    expect(upsertYearBudgetSchema.safeParse({ purchaseBudget: 1e308 }).success).toBe(false);
-    expect(createPurchaseSchema.safeParse({ name: "TV", estimatedCost: Infinity }).success).toBe(
-      false
-    );
   });
 
   it("keeps percentage fields within 0-100", () => {
@@ -181,11 +176,6 @@ describe("string length bounds", () => {
 
 // ─── #137: name field ordering/trim ───────────────────────────────────────────
 describe("name schemas reject whitespace-only input", () => {
-  it("rejects whitespace-only snapshot names (trim runs before min(1))", () => {
-    expect(createSnapshotSchema.safeParse({ name: "   " }).success).toBe(false);
-    expect(createSnapshotSchema.safeParse({ name: "Q1 snapshot" }).success).toBe(true);
-  });
-
   it("rejects whitespace-only income source names", () => {
     const base = { amount: 1, frequency: "monthly", dueDate: "2026-01-01" };
     expect(createIncomeSourceSchema.safeParse({ ...base, name: "  " }).success).toBe(false);

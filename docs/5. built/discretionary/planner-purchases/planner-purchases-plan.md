@@ -9,6 +9,8 @@ implemented_date: 2026-07-05
 
 # Planner — Purchases
 
+> **Retired (#285).** The purchases planner was never reachable from the app and has been removed, with its routes, schemas and the `PurchaseItem` table. The gift budget in `PlannerYearBudget` remains. Kept for reference.
+
 ## Intention
 
 Users want to plan and track intended purchases — things they intend to buy — without conflating them with transactional spending. The planner captures intent and priority, not receipts.
@@ -114,7 +116,6 @@ PUT    /api/planner/budget/:year        → upsert { purchaseBudget?, giftBudget
 - Prior years: read-only (all mutations disabled when `year < currentYear`)
 - Year selector `‹ 2025  2026 ›` in page header; defaults to current year
 - Language: "budgeted / planned / allocated / expected" — never "spent / paid / charged"
-
 
 ## Remaining Work
 

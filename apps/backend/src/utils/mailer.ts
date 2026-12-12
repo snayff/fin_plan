@@ -1,19 +1,22 @@
+import nodemailer from "nodemailer";
 import { config } from "../config/env";
 
 /**
  * Minimal mailer abstraction.
  *
- * Password-reset (and any future transactional) email flows call through here
- * so they can be exercised in tests without a live SMTP server. When SMTP is
- * not configured (the default in dev/test), sends are a logged no-op rather
- * than an error — the flow stays fully functional and the reset link is
- * surfaced in the logs for local development.
+ * Password-reset (and any future transactional) email flows call through here.
  *
- * When SMTP *is* configured we attempt to deliver via a nodemailer transport,
- * loaded lazily so the dependency is only required in environments that
- * actually send mail. If the transport cannot be loaded we log and return
- * rather than throwing, so a mail-delivery outage never leaks into the auth
- * response (which must stay generic and enumeration-safe).
+ * - SMTP configured: the message is delivered through a nodemailer SMTP
+ *   transport. Delivery failures reject, so the caller decides how to report
+ *   them (the forgot-password route logs them without changing its generic
+ *   response).
+ * - SMTP not configured, outside production: a logged no-op. The reset link is
+ *   written to the log so local development works without a mail server.
+ * - SMTP not configured, in production: rejects with `MailNotConfiguredError`.
+ *   Mail cannot be sent, and saying so beats a silent success.
+ *
+ * A partial SMTP configuration (some of host/user/pass set) is rejected at
+ * boot by the env schema, so it never reaches this module.
  */
 
 /** The subset of a logger this module needs. Satisfied by Fastify's pino logger and by `console`. */
@@ -36,7 +39,15 @@ export interface EmailMessage {
   html?: string;
 }
 
-function isSmtpConfigured(): boolean {
+/** Thrown when a send is attempted in production without SMTP settings. */
+export class MailNotConfiguredError extends Error {
+  constructor() {
+    super("SMTP is not configured: set SMTP_HOST, SMTP_USER and SMTP_PASS to send email");
+    this.name = "MailNotConfiguredError";
+  }
+}
+
+export function isSmtpConfigured(): boolean {
   return Boolean(config.SMTP_HOST && config.SMTP_USER && config.SMTP_PASS);
 }
 
@@ -46,49 +57,28 @@ export function buildPasswordResetUrl(token: string): string {
   return `${base}/reset-password?token=${encodeURIComponent(token)}`;
 }
 
-/**
- * Nodemailer's transport is optional at build time. Type the slice we use so
- * the dynamic import stays free of `any`.
- */
-interface MailTransport {
-  sendMail(message: {
-    from: string;
-    to: string;
-    subject: string;
-    text: string;
-    html?: string;
-  }): Promise<unknown>;
-}
-
-async function loadTransport(): Promise<MailTransport | null> {
-  try {
-    // Optional dependency — present only in mail-sending environments. A
-    // non-literal specifier keeps the type-checker from requiring the module
-    // to be installed in envs that never send mail (dev/test/CI).
-    const moduleName = "nodemailer";
-    const mod = (await import(moduleName)) as {
-      createTransport: (opts: unknown) => MailTransport;
-    };
-    return mod.createTransport({
-      host: config.SMTP_HOST,
-      port: config.SMTP_PORT,
-      secure: config.SMTP_PORT === 465,
-      auth: { user: config.SMTP_USER, pass: config.SMTP_PASS },
-    });
-  } catch {
-    return null;
-  }
+function createTransport() {
+  return nodemailer.createTransport({
+    host: config.SMTP_HOST,
+    port: config.SMTP_PORT,
+    secure: config.SMTP_PORT === 465,
+    auth: { user: config.SMTP_USER, pass: config.SMTP_PASS },
+  });
 }
 
 /**
- * Send an email. In unconfigured environments this logs the message and
- * resolves without error. Never throws for delivery problems.
+ * Send an email. Outside production with no SMTP settings this logs the
+ * message and resolves. Otherwise it rejects when the message cannot be
+ * delivered.
  */
 export async function sendEmail(
   message: EmailMessage,
   logger: MailerLogger = defaultLogger
 ): Promise<void> {
   if (!isSmtpConfigured()) {
+    if (config.NODE_ENV === "production") {
+      throw new MailNotConfiguredError();
+    }
     logger.info(
       { to: message.to, subject: message.subject },
       "SMTP not configured — email not sent (dev no-op). See message text in logs."
@@ -97,36 +87,19 @@ export async function sendEmail(
     return;
   }
 
-  const transport = await loadTransport();
-  if (!transport) {
-    logger.warn(
-      { to: message.to, subject: message.subject },
-      "SMTP configured but transport unavailable — email not sent."
-    );
-    return;
-  }
-
-  try {
-    await transport.sendMail({
-      from: config.FROM_EMAIL,
-      to: message.to,
-      subject: message.subject,
-      text: message.text,
-      ...(message.html !== undefined ? { html: message.html } : {}),
-    });
-  } catch (error) {
-    logger.error(
-      { to: message.to, err: error instanceof Error ? error.message : String(error) },
-      "Failed to send email"
-    );
-  }
+  await createTransport().sendMail({
+    from: config.FROM_EMAIL,
+    to: message.to,
+    subject: message.subject,
+    text: message.text,
+    ...(message.html !== undefined ? { html: message.html } : {}),
+  });
 }
 
 /**
  * Send a password-reset email. The token is embedded in a frontend link.
- * Safe to call regardless of whether the target account exists — callers that
- * must avoid account enumeration simply skip calling this when there is no
- * matching user.
+ * Callers that must avoid account enumeration simply skip calling this when
+ * there is no matching user.
  */
 export async function sendPasswordResetEmail(
   email: string,

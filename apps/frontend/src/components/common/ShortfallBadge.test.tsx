@@ -19,6 +19,7 @@ describe("ShortfallBadge", () => {
     render(
       <MemoryRouter>
         <ShortfallBadge
+          showPence={false}
           daysToFirst={12}
           count={1}
           items={items}
@@ -35,6 +36,7 @@ describe("ShortfallBadge", () => {
     render(
       <MemoryRouter>
         <ShortfallBadge
+          showPence={false}
           daysToFirst={3}
           count={2}
           items={items}

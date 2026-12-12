@@ -12,8 +12,6 @@ export const stalenessThresholdsSchema = z.object({
 export const updateSettingsSchema = z.object({
   surplusBenchmarkPct: z.number().min(0).max(100).optional(),
   isaAnnualLimit: nonNegativeMoneySchema.optional(),
-  isaYearStartMonth: z.number().int().min(1).max(12).optional(),
-  isaYearStartDay: z.number().int().min(1).max(31).optional(),
   stalenessThresholds: stalenessThresholdsSchema.optional(),
   currentRatePct: z.number().min(0).max(100).optional(),
   savingsRatePct: z.number().min(0).max(100).optional(),
@@ -29,3 +27,20 @@ export const updateSettingsSchema = z.object({
 
 export type StalenessThresholds = z.infer<typeof stalenessThresholdsSchema>;
 export type UpdateSettingsInput = z.infer<typeof updateSettingsSchema>;
+
+/** Settings fields only an owner or admin may change: the forecast growth rates. */
+const GROWTH_RATE_FIELDS = [
+  "currentRatePct",
+  "savingsRatePct",
+  "investmentRatePct",
+  "pensionRatePct",
+  "inflationRatePct",
+  "propertyRatePct",
+  "vehicleRatePct",
+  "otherAssetRatePct",
+] as const satisfies ReadonlyArray<keyof UpdateSettingsInput>;
+
+/** Whether a settings update changes any growth rate. */
+export function touchesGrowthRates(data: UpdateSettingsInput): boolean {
+  return GROWTH_RATE_FIELDS.some((f) => data[f] !== undefined);
+}

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from "bun:test";
 import { buildApp } from "../../app";
+import { enforceContract } from "../helpers/contract";
 import { truncateAllTables } from "../helpers/test-db";
 import { prisma } from "../../config/database";
 import type { FastifyInstance } from "fastify";
@@ -9,6 +10,7 @@ describe("Auth Journey", () => {
 
   beforeAll(async () => {
     app = await buildApp();
+    enforceContract(app);
     await app.ready();
   });
 
@@ -130,8 +132,8 @@ describe("Auth Journey", () => {
 
     expect(meRes.statusCode).toBe(200);
     const meBody = JSON.parse(meRes.body);
-    expect(meBody.user.email).toBe(TEST_USER.email);
-    expect(meBody.user.name).toBe(TEST_USER.name);
+    expect(meBody.email).toBe(TEST_USER.email);
+    expect(meBody.name).toBe(TEST_USER.name);
 
     // ── Logout ──
     const csrfLogout = await getCsrfToken();
@@ -145,7 +147,7 @@ describe("Auth Journey", () => {
       },
     });
 
-    expect(logoutRes.statusCode).toBe(200);
+    expect(logoutRes.statusCode).toBe(204);
 
     // ── Me after logout (token blacklisted) ──
     const meAfterLogoutRes = await app.inject({
@@ -186,7 +188,7 @@ describe("Auth Journey", () => {
         cookie: csrfLogout.cookie,
       },
     });
-    expect(logoutRes.statusCode).toBe(200);
+    expect(logoutRes.statusCode).toBe(204);
 
     // The revocation must be visible in the database
     const revoked = await prisma.revokedAccessToken.findFirst();
@@ -195,6 +197,7 @@ describe("Auth Journey", () => {
 
     // A separate app instance (no shared memory) must reject the token too
     const restartedApp = await buildApp();
+    enforceContract(restartedApp);
     await restartedApp.ready();
     try {
       const meRes = await restartedApp.inject({
@@ -239,8 +242,8 @@ describe("Auth Journey", () => {
 
     expect(meRes.statusCode).toBe(200);
     const meBody = JSON.parse(meRes.body);
-    expect(meBody.user.email).toBe(TEST_USER.email);
-    expect(meBody.user.activeHouseholdId).toBeNull();
+    expect(meBody.email).toBe(TEST_USER.email);
+    expect(meBody.activeHouseholdId).toBeNull();
 
     // PATCH /me (profile update) must likewise work without a household.
     const csrfPatch = await getCsrfToken();
@@ -256,7 +259,7 @@ describe("Auth Journey", () => {
       payload: { name: "Renamed No-Household" },
     });
     expect(patchRes.statusCode).toBe(200);
-    expect(JSON.parse(patchRes.body).user.name).toBe("Renamed No-Household");
+    expect(JSON.parse(patchRes.body).name).toBe("Renamed No-Household");
   });
 
   // ─── 2. Token Refresh ────────────────────────────────────────────────────
@@ -315,7 +318,7 @@ describe("Auth Journey", () => {
 
     expect(meRes.statusCode).toBe(200);
     const meBody = JSON.parse(meRes.body);
-    expect(meBody.user.email).toBe(TEST_USER.email);
+    expect(meBody.email).toBe(TEST_USER.email);
   });
 
   // Refresh and logout are cookie-authenticated, so they must reject requests
@@ -479,7 +482,7 @@ describe("Auth Journey", () => {
     });
 
     expect(meRes.statusCode).toBe(200);
-    const meUser = JSON.parse(meRes.body).user;
+    const meUser = JSON.parse(meRes.body);
 
     expect(meUser.passwordHash).toBeUndefined();
     expect(meUser.twoFactorSecret).toBeUndefined();

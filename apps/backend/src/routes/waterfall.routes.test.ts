@@ -14,38 +14,38 @@ const waterfallServiceMock = {
     })
   ),
   listIncome: mock(() => Promise.resolve([])),
+  getIncome: mock((_householdId: string, _id: string) => Promise.resolve(null as unknown)),
+  getCommitted: mock((_householdId: string, _id: string) => Promise.resolve(null as unknown)),
+  getDiscretionary: mock((_householdId: string, _id: string) => Promise.resolve(null as unknown)),
   createIncome: mock(() => Promise.resolve(null)),
-  updateIncome: mock(() => Promise.resolve(null)),
+  updateIncome: mock((_householdId: string, _id: string, _data: unknown, _ctx?: unknown) =>
+    Promise.resolve(null)
+  ),
   deleteIncome: mock(() => Promise.resolve()),
   confirmIncome: mock(() => Promise.resolve(null)),
   listCommitted: mock(() => Promise.resolve([])),
   createCommitted: mock(() => Promise.resolve(null)),
-  updateCommitted: mock(() => Promise.resolve(null)),
+  updateCommitted: mock((_householdId: string, _id: string, _data: unknown, _ctx?: unknown) =>
+    Promise.resolve(null)
+  ),
   deleteCommitted: mock(() => Promise.resolve()),
   confirmCommitted: mock(() => Promise.resolve(null)),
-  listYearly: mock(() => Promise.resolve([])),
-  createYearly: mock(() => Promise.resolve(null)),
-  updateYearly: mock(() => Promise.resolve(null)),
-  deleteYearly: mock(() => Promise.resolve()),
-  confirmYearly: mock(() => Promise.resolve(null)),
   listDiscretionary: mock(() => Promise.resolve([])),
   createDiscretionary: mock(() => Promise.resolve(null)),
-  updateDiscretionary: mock(() => Promise.resolve(null)),
+  updateDiscretionary: mock((_householdId: string, _id: string, _data: unknown, _ctx?: unknown) =>
+    Promise.resolve(null)
+  ),
   deleteDiscretionary: mock(() => Promise.resolve()),
   confirmDiscretionary: mock(() => Promise.resolve(null)),
-  listSavings: mock(() => Promise.resolve([])),
-  createSavings: mock(() => Promise.resolve(null)),
-  updateSavings: mock(() => Promise.resolve(null)),
-  deleteSavings: mock(() => Promise.resolve()),
-  confirmSavings: mock(() => Promise.resolve(null)),
-  getHistory: mock(() => Promise.resolve([])),
-  confirmBatch: mock(() => Promise.resolve()),
-  deleteAll: mock(() => Promise.resolve()),
+  deleteAll: mock((_householdId: string, _ctx: unknown) => Promise.resolve()),
+  listItemPeriods: mock(() => Promise.resolve([])),
+  createItemPeriod: mock(() => Promise.resolve({ id: "p1", amount: 0 })),
+  updateItemPeriod: mock(() => Promise.resolve({ id: "p1" })),
+  deleteItemPeriod: mock(() => Promise.resolve()),
 };
 
 const snapshotServiceMock = {
   ensureJan1Snapshot: mock(() => Promise.resolve()),
-  ensureTodayAutoSnapshot: mock(() => Promise.resolve()),
   ensureBaselineSnapshot: mock(() => Promise.resolve()),
   getFinancialSummary: mock(() =>
     Promise.resolve({
@@ -55,32 +55,14 @@ const snapshotServiceMock = {
   ),
 };
 
-const periodServiceMock = {
-  listPeriods: mock(() => Promise.resolve([])),
-  createPeriod: mock(() => Promise.resolve({ id: "p1", amount: 0 })),
-  updatePeriod: mock(() => Promise.resolve({ id: "p1" })),
-  deletePeriod: mock(() => Promise.resolve(undefined)),
-  getCurrentAmount: mock(() => Promise.resolve(0)),
-  getEffectiveAmountForMonth: mock(() => Promise.resolve(0)),
-  getLifecycleState: mock(() => Promise.resolve("active")),
-};
-
-const computeLifecycleStateMock = mock(() => "active");
-const findEffectivePeriodMock = mock(() => null);
-
 mock.module("../services/waterfall.service", () => ({
   waterfallService: waterfallServiceMock,
-}));
-
-mock.module("../services/period.service.js", () => ({
-  periodService: periodServiceMock,
-  computeLifecycleState: computeLifecycleStateMock,
-  findEffectivePeriod: findEffectivePeriodMock,
 }));
 
 const subcategoryServiceMock = {
   ensureSubcategories: mock(() => Promise.resolve()),
   listByTier: mock(() => Promise.resolve([])),
+  listForTier: mock(() => Promise.resolve([])),
   seedDefaults: mock(() => Promise.resolve()),
   getDefaultSubcategoryId: mock(() => Promise.resolve("sub-other")),
   getSubcategoryIdByName: mock(() => Promise.resolve(null)),
@@ -184,33 +166,11 @@ const mockCommittedBill = {
   updatedAt: new Date().toISOString(),
 };
 
-const mockYearlyBill = {
-  id: "ybill-1",
-  householdId: "hh-1",
-  name: "Car Insurance",
-  dueDate: new Date("2026-03-15"),
-  sortOrder: 0,
-  lastReviewedAt: new Date().toISOString(),
-  createdAt: new Date().toISOString(),
-  updatedAt: new Date().toISOString(),
-};
-
 const mockDiscretionaryCategory = {
   id: "disc-1",
   householdId: "hh-1",
   name: "Groceries",
   subcategoryId: "sub-food",
-  sortOrder: 0,
-  lastReviewedAt: new Date().toISOString(),
-  createdAt: new Date().toISOString(),
-  updatedAt: new Date().toISOString(),
-};
-
-const mockSavingsAllocation = {
-  id: "sav-1",
-  householdId: "hh-1",
-  name: "Emergency Fund",
-  subcategoryId: "sub-savings",
   sortOrder: 0,
   lastReviewedAt: new Date().toISOString(),
   createdAt: new Date().toISOString(),
@@ -227,9 +187,6 @@ beforeEach(() => {
   for (const method of Object.values(subcategoryServiceMock)) {
     if (typeof method?.mockReset === "function") method.mockReset();
   }
-  for (const method of Object.values(periodServiceMock)) {
-    if (typeof method?.mockReset === "function") method.mockReset();
-  }
 
   waterfallServiceMock.getWaterfallSummary.mockResolvedValue(mockSummary as any);
   waterfallServiceMock.listIncome.mockResolvedValue([mockIncomeSource] as any);
@@ -242,27 +199,20 @@ beforeEach(() => {
   waterfallServiceMock.updateCommitted.mockResolvedValue(mockCommittedBill as any);
   waterfallServiceMock.deleteCommitted.mockResolvedValue(undefined);
   waterfallServiceMock.confirmCommitted.mockResolvedValue(mockCommittedBill as any);
-  waterfallServiceMock.listYearly.mockResolvedValue([mockYearlyBill] as any);
-  waterfallServiceMock.createYearly.mockResolvedValue(mockYearlyBill as any);
-  waterfallServiceMock.updateYearly.mockResolvedValue(mockYearlyBill as any);
-  waterfallServiceMock.deleteYearly.mockResolvedValue(undefined);
-  waterfallServiceMock.confirmYearly.mockResolvedValue(mockYearlyBill as any);
   waterfallServiceMock.listDiscretionary.mockResolvedValue([mockDiscretionaryCategory] as any);
   waterfallServiceMock.createDiscretionary.mockResolvedValue(mockDiscretionaryCategory as any);
   waterfallServiceMock.updateDiscretionary.mockResolvedValue(mockDiscretionaryCategory as any);
   waterfallServiceMock.deleteDiscretionary.mockResolvedValue(undefined);
   waterfallServiceMock.confirmDiscretionary.mockResolvedValue(mockDiscretionaryCategory as any);
-  waterfallServiceMock.listSavings.mockResolvedValue([mockSavingsAllocation] as any);
-  waterfallServiceMock.createSavings.mockResolvedValue(mockSavingsAllocation as any);
-  waterfallServiceMock.updateSavings.mockResolvedValue(mockSavingsAllocation as any);
-  waterfallServiceMock.deleteSavings.mockResolvedValue(undefined);
-  waterfallServiceMock.confirmSavings.mockResolvedValue(mockSavingsAllocation as any);
-  waterfallServiceMock.getHistory.mockResolvedValue([] as any);
-  waterfallServiceMock.confirmBatch.mockResolvedValue(undefined);
+  // Create, update and confirm answer with the item read back by id.
+  const byId = (items: Array<{ id: string }>) => (_householdId: string, id: string) =>
+    Promise.resolve(items.find((i) => i.id === id) ?? items[0]) as Promise<unknown>;
+  waterfallServiceMock.getIncome.mockImplementation(byId([mockIncomeSource]));
+  waterfallServiceMock.getCommitted.mockImplementation(byId([mockCommittedBill]));
+  waterfallServiceMock.getDiscretionary.mockImplementation(byId([mockDiscretionaryCategory]));
   waterfallServiceMock.deleteAll.mockResolvedValue(undefined);
 
   snapshotServiceMock.ensureJan1Snapshot.mockResolvedValue(undefined as any);
-  snapshotServiceMock.ensureTodayAutoSnapshot.mockResolvedValue(undefined as any);
   snapshotServiceMock.ensureBaselineSnapshot.mockResolvedValue(undefined as any);
   snapshotServiceMock.getFinancialSummary.mockResolvedValue({
     current: { netWorth: null, income: 5000, committed: 1300, discretionary: 800, surplus: 2900 },
@@ -286,14 +236,6 @@ beforeEach(() => {
     createdAt: new Date(),
     updatedAt: new Date(),
   } as any);
-
-  periodServiceMock.listPeriods.mockResolvedValue([] as any);
-  periodServiceMock.createPeriod.mockResolvedValue({ id: "p1", amount: 0 } as any);
-  periodServiceMock.updatePeriod.mockResolvedValue({ id: "p1" } as any);
-  periodServiceMock.deletePeriod.mockResolvedValue(undefined as any);
-  periodServiceMock.getCurrentAmount.mockResolvedValue(0 as any);
-  periodServiceMock.getEffectiveAmountForMonth.mockResolvedValue(0 as any);
-  periodServiceMock.getLifecycleState.mockResolvedValue("active" as any);
 
   (authMiddleware as any).mockImplementation(async (request: any) => {
     const authHeader = request.headers.authorization;
@@ -400,11 +342,11 @@ describe("PATCH update schemas accept amount and forward it to the service", () 
       method: "PATCH",
       url: "/api/waterfall/income/inc-1",
       headers: { authorization: "Bearer valid-token" },
-      payload: { amount: 1500, frequency: "annual" },
+      payload: { amount: 1500, frequency: "yearly" },
     });
     expect(res.statusCode).toBe(200);
     const data = waterfallServiceMock.updateIncome.mock.calls.at(-1)![2] as Record<string, unknown>;
-    expect(data).toMatchObject({ amount: 1500, frequency: "annual" });
+    expect(data).toMatchObject({ amount: 1500, frequency: "yearly" });
   });
 
   it("PATCH /api/waterfall/committed forwards amount in data", async () => {
@@ -488,50 +430,6 @@ describe("POST /api/waterfall/committed", () => {
   });
 });
 
-// ─── Yearly Bills ─────────────────────────────────────────────────────────────
-
-describe("POST /api/waterfall/yearly", () => {
-  it("returns 401 without auth token", async () => {
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/waterfall/yearly",
-      payload: {
-        name: "Car Insurance",
-        amount: 600,
-        subcategoryId: "sub-1",
-        dueDate: "2026-03-15",
-      },
-    });
-    expect(res.statusCode).toBe(401);
-  });
-
-  it("returns 201 with created yearly bill", async () => {
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/waterfall/yearly",
-      headers: { authorization: "Bearer valid-token" },
-      payload: {
-        name: "Car Insurance",
-        amount: 600,
-        subcategoryId: "sub-1",
-        dueDate: "2026-03-15",
-      },
-    });
-    expect(res.statusCode).toBe(201);
-    expect(res.json().dueDate).toBe("2026-03-15T00:00:00.000Z");
-  });
-
-  it("returns 400 for missing subcategoryId", async () => {
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/waterfall/yearly",
-      headers: { authorization: "Bearer valid-token" },
-      payload: { name: "Car Insurance", amount: 600 },
-    });
-    expect(res.statusCode).toBe(400);
-  });
-});
-
 // ─── Discretionary ────────────────────────────────────────────────────────────
 
 describe("POST /api/waterfall/discretionary", () => {
@@ -561,83 +459,6 @@ describe("POST /api/waterfall/discretionary", () => {
       url: "/api/waterfall/discretionary",
       headers: { authorization: "Bearer valid-token" },
       payload: { name: "Groceries" },
-    });
-    expect(res.statusCode).toBe(400);
-  });
-});
-
-// ─── Savings Allocations ──────────────────────────────────────────────────────
-
-describe("POST /api/waterfall/savings", () => {
-  it("returns 401 without auth token", async () => {
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/waterfall/savings",
-      payload: { name: "Emergency Fund", amount: 200, subcategoryId: "sub-savings" },
-    });
-    expect(res.statusCode).toBe(401);
-  });
-
-  it("returns 201 with created savings allocation", async () => {
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/waterfall/savings",
-      headers: { authorization: "Bearer valid-token" },
-      payload: { name: "Emergency Fund", amount: 200, subcategoryId: "sub-savings" },
-    });
-    expect(res.statusCode).toBe(201);
-    expect(res.json().name).toBe("Emergency Fund");
-  });
-
-  it("returns 400 for missing amount", async () => {
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/waterfall/savings",
-      headers: { authorization: "Bearer valid-token" },
-      payload: { name: "Emergency Fund" },
-    });
-    expect(res.statusCode).toBe(400);
-  });
-});
-
-// ─── Confirm Batch ────────────────────────────────────────────────────────────
-
-describe("POST /api/waterfall/confirm-batch", () => {
-  it("returns 401 without auth token", async () => {
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/waterfall/confirm-batch",
-      payload: { items: [{ type: "income_source", id: "inc-1" }] },
-    });
-    expect(res.statusCode).toBe(401);
-  });
-
-  it("returns 204 with valid batch", async () => {
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/waterfall/confirm-batch",
-      headers: { authorization: "Bearer valid-token" },
-      payload: {
-        items: [
-          { type: "income_source", id: "inc-1" },
-          { type: "committed_bill", id: "bill-1" },
-          { type: "yearly_bill", id: "ybill-1" },
-          { type: "discretionary_category", id: "disc-1" },
-          { type: "savings_allocation", id: "sav-1" },
-        ],
-      },
-    });
-    expect(res.statusCode).toBe(204);
-  });
-
-  it("returns 400 for invalid item type", async () => {
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/waterfall/confirm-batch",
-      headers: { authorization: "Bearer valid-token" },
-      payload: {
-        items: [{ type: "unknown_type", id: "inc-1" }],
-      },
     });
     expect(res.statusCode).toBe(400);
   });
@@ -711,7 +532,7 @@ describe("DELETE /api/waterfall/all", () => {
 describe("GET /api/waterfall/subcategories/:tier", () => {
   it("returns subcategories for a valid tier", async () => {
     const mockSubs = [{ id: "sub-1", name: "Salary", tier: "income" }];
-    subcategoryServiceMock.listByTier.mockResolvedValue(mockSubs as any);
+    subcategoryServiceMock.listForTier.mockResolvedValue(mockSubs as any);
 
     const res = await app.inject({
       method: "GET",
@@ -720,8 +541,8 @@ describe("GET /api/waterfall/subcategories/:tier", () => {
     });
 
     expect(res.statusCode).toBe(200);
-    expect(subcategoryServiceMock.ensureSubcategories).toHaveBeenCalled();
-    expect(subcategoryServiceMock.listByTier).toHaveBeenCalledWith("hh-1", "income");
+    expect(res.json()).toEqual(mockSubs);
+    expect(subcategoryServiceMock.listForTier).toHaveBeenCalledWith("hh-1", "income");
   });
 
   it("POST /api/waterfall/committed sends valid payload with subcategoryId", async () => {
@@ -737,19 +558,6 @@ describe("GET /api/waterfall/subcategories/:tier", () => {
     expect(res.statusCode).toBe(201);
   });
 
-  it("POST /api/waterfall/yearly sends valid payload with subcategoryId and dueDate", async () => {
-    waterfallServiceMock.createYearly.mockResolvedValue({ id: "ci-2" } as any);
-
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/waterfall/yearly",
-      headers: { authorization: "Bearer test" },
-      payload: { name: "Insurance", amount: 600, subcategoryId: "sub-1", dueDate: "2026-03-15" },
-    });
-
-    expect(res.statusCode).toBe(201);
-  });
-
   it("POST /api/waterfall/discretionary sends amount (not monthlyBudget)", async () => {
     waterfallServiceMock.createDiscretionary.mockResolvedValue({ id: "di-1" } as any);
 
@@ -758,19 +566,6 @@ describe("GET /api/waterfall/subcategories/:tier", () => {
       url: "/api/waterfall/discretionary",
       headers: { authorization: "Bearer test" },
       payload: { name: "Groceries", amount: 400, subcategoryId: "sub-food" },
-    });
-
-    expect(res.statusCode).toBe(201);
-  });
-
-  it("POST /api/waterfall/savings sends amount (not monthlyAmount)", async () => {
-    waterfallServiceMock.createSavings.mockResolvedValue({ id: "di-2" } as any);
-
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/waterfall/savings",
-      headers: { authorization: "Bearer test" },
-      payload: { name: "Emergency Fund", amount: 200, subcategoryId: "sub-savings" },
     });
 
     expect(res.statusCode).toBe(201);
@@ -810,11 +605,11 @@ describe("GET /api/waterfall/financial-summary", () => {
   });
 });
 
-describe("POST /api/waterfall/income — auto-snapshot hook", () => {
-  it("triggers ensureTodayAutoSnapshot after a successful mutation", async () => {
-    snapshotServiceMock.ensureTodayAutoSnapshot.mockClear();
-    waterfallServiceMock.createIncome.mockResolvedValue(mockIncomeSource as any);
-    await app.inject({
+describe("snapshot failures are not swallowed", () => {
+  it("fails a mutation with 500 when the baseline snapshot cannot be written", async () => {
+    snapshotServiceMock.ensureBaselineSnapshot.mockRejectedValueOnce(new Error("db down"));
+    waterfallServiceMock.createIncome.mockClear();
+    const res = await app.inject({
       method: "POST",
       url: "/api/waterfall/income",
       headers: { authorization: "Bearer valid-token" },
@@ -826,8 +621,18 @@ describe("POST /api/waterfall/income — auto-snapshot hook", () => {
         dueDate: "2026-01-01",
       },
     });
-    await new Promise((r) => setTimeout(r, 0));
-    expect(snapshotServiceMock.ensureTodayAutoSnapshot.mock.calls.length).toBeGreaterThan(0);
+    expect(res.statusCode).toBe(500);
+    expect(waterfallServiceMock.createIncome).not.toHaveBeenCalled();
+  });
+
+  it("fails the summary load with 500 when the 1 January snapshot cannot be written", async () => {
+    snapshotServiceMock.ensureJan1Snapshot.mockRejectedValueOnce(new Error("db down"));
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/waterfall",
+      headers: { authorization: "Bearer valid-token" },
+    });
+    expect(res.statusCode).toBe(500);
   });
 });
 
@@ -853,8 +658,7 @@ describe("POST /api/waterfall/income — baseline snapshot pre-handler", () => {
 
 describe("PUT /api/waterfall/subcategories/:tier", () => {
   it("saves subcategories for a valid tier", async () => {
-    subcategoryServiceMock.batchSave.mockResolvedValue(undefined as any);
-    subcategoryServiceMock.listByTier.mockResolvedValue([
+    subcategoryServiceMock.batchSave.mockResolvedValue([
       { id: "sub-1", name: "Salary", sortOrder: 0 },
       { id: "sub-2", name: "Other", sortOrder: 1 },
     ] as any);
@@ -873,13 +677,18 @@ describe("PUT /api/waterfall/subcategories/:tier", () => {
     });
 
     expect(res.statusCode).toBe(200);
-    expect(subcategoryServiceMock.batchSave).toHaveBeenCalledWith("hh-1", "income", {
-      subcategories: [
-        { id: "sub-1", name: "Employment", sortOrder: 0 },
-        { id: "sub-2", name: "Other", sortOrder: 1 },
-      ],
-      reassignments: [],
-    });
+    expect(subcategoryServiceMock.batchSave).toHaveBeenCalledWith(
+      "hh-1",
+      "income",
+      {
+        subcategories: [
+          { id: "sub-1", name: "Employment", sortOrder: 0 },
+          { id: "sub-2", name: "Other", sortOrder: 1 },
+        ],
+        reassignments: [],
+      },
+      expect.objectContaining({ userId: "user-1" })
+    );
   });
 
   it("returns 400 for invalid tier", async () => {
@@ -1019,10 +828,12 @@ describe("POST /api/waterfall/subcategories/reset", () => {
       },
     });
 
-    expect(res.statusCode).toBe(200);
-    expect(subcategoryServiceMock.resetToDefaults).toHaveBeenCalledWith("hh-1", {
-      reassignments: [{ fromSubcategoryId: "sub-custom", toSubcategoryId: "sub-other" }],
-    });
+    expect(res.statusCode).toBe(204);
+    expect(subcategoryServiceMock.resetToDefaults).toHaveBeenCalledWith(
+      "hh-1",
+      { reassignments: [{ fromSubcategoryId: "sub-custom", toSubcategoryId: "sub-other" }] },
+      expect.objectContaining({ userId: "user-1" })
+    );
   });
 
   it("returns 400 for invalid payload", async () => {
@@ -1041,16 +852,6 @@ describe("route param validation (#SEC-6)", () => {
   const oversized = "x".repeat(65); // exceeds ID_MAX (64) → idSchema rejects
   const auth = { authorization: "Bearer valid-token" };
 
-  it("GET /history/:type/:id returns 400 for a malformed id", async () => {
-    const res = await app.inject({
-      method: "GET",
-      url: `/api/waterfall/history/income/${oversized}`,
-      headers: auth,
-    });
-    expect(res.statusCode).toBe(400);
-    expect(waterfallServiceMock.getHistory).not.toHaveBeenCalled();
-  });
-
   it("GET /periods/:itemType/:itemId returns 400 for a malformed itemId", async () => {
     const res = await app.inject({
       method: "GET",
@@ -1058,20 +859,39 @@ describe("route param validation (#SEC-6)", () => {
       headers: auth,
     });
     expect(res.statusCode).toBe(400);
-    expect(periodServiceMock.listPeriods).not.toHaveBeenCalled();
+    expect(waterfallServiceMock.listItemPeriods).not.toHaveBeenCalled();
   });
+});
 
-  it("GET /history/:type/:id still accepts a well-formed id", async () => {
+describe("periods", () => {
+  const auth = { authorization: "Bearer valid-token" };
+
+  it("GET /periods/:itemType/:itemId passes the ids to the ownership-checked service", async () => {
     const res = await app.inject({
       method: "GET",
-      url: "/api/waterfall/history/income/clh7x9a2b0000abcd1234efgh",
+      url: "/api/waterfall/periods/income_source/inc-1",
       headers: auth,
     });
     expect(res.statusCode).toBe(200);
-    expect(waterfallServiceMock.getHistory).toHaveBeenCalledWith(
+    expect(waterfallServiceMock.listItemPeriods).toHaveBeenCalledWith(
       "hh-1",
-      "income",
-      "clh7x9a2b0000abcd1234efgh"
+      "income_source",
+      "inc-1"
+    );
+  });
+
+  it("DELETE /periods/:id returns 204 with no body", async () => {
+    const res = await app.inject({
+      method: "DELETE",
+      url: "/api/waterfall/periods/p-1",
+      headers: auth,
+    });
+    expect(res.statusCode).toBe(204);
+    expect(res.body).toBe("");
+    expect(waterfallServiceMock.deleteItemPeriod).toHaveBeenCalledWith(
+      "hh-1",
+      "p-1",
+      expect.objectContaining({ userId: "user-1" })
     );
   });
 });

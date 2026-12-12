@@ -15,11 +15,9 @@ import {
 } from "@/components/ui/select";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import GhostAddButton from "@/components/tier/GhostAddButton";
-import { SkeletonLoader } from "@/components/common/SkeletonLoader";
-import { PanelError } from "@/components/common/PanelError";
-import { formatCurrency } from "@/utils/format";
-import { useSettings } from "@/hooks/useSettings";
 import type { GiftDateType, CreateGiftEventInput } from "@finplan/shared";
+import { useFormatCurrency } from "@/hooks/useFormatCurrency";
+import { PanelState } from "@/components/common/PanelState";
 
 const MONTHS = [
   { value: "1", label: "January" },
@@ -53,8 +51,7 @@ type Props = {
 type AddForm = "person" | "event" | null;
 
 export function QuickAddPanel({ year, readOnly, onDirtyChange }: Props) {
-  const { data: settings } = useSettings();
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
   const matrix = useQuickAddMatrix(year);
   const bulk = useBulkUpsertAllocations();
   const setBudgetMutation = useSetGiftBudget();
@@ -252,18 +249,10 @@ export function QuickAddPanel({ year, readOnly, onDirtyChange }: Props) {
   const selectTriggerClass =
     "h-auto rounded-md border-foreground/10 bg-foreground/[0.04] py-1.5 text-sm focus:ring-page-accent/40";
 
-  if (matrix.isError) {
+  if (!matrix.data) {
     return (
-      <PanelError
-        variant="detail"
-        onRetry={() => void matrix.refetch()}
-        message="Couldn't load the gift matrix."
-      />
+      <PanelState query={matrix} variant="detail" errorMessage="Couldn't load the gift matrix." />
     );
-  }
-
-  if (matrix.isLoading || !matrix.data) {
-    return <SkeletonLoader variant="right-panel" />;
   }
 
   return (
@@ -271,14 +260,14 @@ export function QuickAddPanel({ year, readOnly, onDirtyChange }: Props) {
       {/* Header */}
       <div className="px-4 py-3 border-b border-foreground/5">
         <h2 className="font-heading text-base font-bold text-foreground">Quick Add</h2>
-        <p className="mt-0.5 text-[11px] text-foreground/40">
+        <p className="mt-0.5 text-2xs text-text-tertiary">
           {people.length} people · {events.length} events
         </p>
       </div>
 
       <div className="flex-1 flex flex-col gap-4 p-6 overflow-auto">
         {/* Helper text */}
-        <div className="rounded-md border border-foreground/10 bg-foreground/[0.03] px-3.5 py-2.5 text-xs text-foreground/40">
+        <div className="rounded-md border border-foreground/10 bg-foreground/[0.03] px-3.5 py-2.5 text-xs text-text-tertiary">
           Bulk-enter people, events, and planned amounts for {year}. Empty cells mean "no gift
           planned".
         </div>
@@ -296,10 +285,10 @@ export function QuickAddPanel({ year, readOnly, onDirtyChange }: Props) {
 
             {/* Add person form */}
             {addForm === "person" && (
-              <div className="border-t border-foreground/5 bg-foreground/[0.02] py-3 pr-4 flex flex-col gap-3 border-l-2 border-tier-discretionary pl-[30px]">
+              <div className="border-t border-foreground/5 bg-foreground/[0.02] py-3 pr-4 flex flex-col gap-3 border-l-2 border-tier-discretionary pl-indent">
                 <div className="flex flex-col gap-1">
                   <span className={labelClass}>
-                    Name <span className="text-foreground/30">*</span>
+                    Name <span className="text-text-tertiary">*</span>
                   </span>
                   <input
                     autoFocus
@@ -320,9 +309,7 @@ export function QuickAddPanel({ year, readOnly, onDirtyChange }: Props) {
                       personNameError ? "border-attention/60" : "border-foreground/10",
                     ].join(" ")}
                   />
-                  {personNameError && (
-                    <p className="text-[11px] text-attention">{personNameError}</p>
-                  )}
+                  {personNameError && <p className="text-2xs text-attention">{personNameError}</p>}
                 </div>
                 <div className="flex items-center gap-2">
                   <button
@@ -347,11 +334,11 @@ export function QuickAddPanel({ year, readOnly, onDirtyChange }: Props) {
 
             {/* Add event form */}
             {addForm === "event" && (
-              <div className="border-t border-foreground/5 bg-foreground/[0.02] py-3 pr-4 flex flex-col gap-3 border-l-2 border-tier-discretionary pl-[30px]">
+              <div className="border-t border-foreground/5 bg-foreground/[0.02] py-3 pr-4 flex flex-col gap-3 border-l-2 border-tier-discretionary pl-indent">
                 <div className="grid grid-cols-2 gap-3">
                   <div className="col-span-2 flex flex-col gap-1">
                     <span className={labelClass}>
-                      Name <span className="text-foreground/30">*</span>
+                      Name <span className="text-text-tertiary">*</span>
                     </span>
                     <input
                       type="text"
@@ -448,7 +435,7 @@ export function QuickAddPanel({ year, readOnly, onDirtyChange }: Props) {
 
         {/* Matrix */}
         {people.length === 0 || events.length === 0 ? (
-          <div className="rounded-md border border-foreground/10 px-4 py-8 text-center text-xs text-foreground/40">
+          <div className="rounded-md border border-foreground/10 px-4 py-8 text-center text-xs text-text-tertiary">
             {people.length === 0 && events.length === 0
               ? "Add people and events above to get started."
               : people.length === 0
@@ -479,10 +466,10 @@ export function QuickAddPanel({ year, readOnly, onDirtyChange }: Props) {
               <tbody>
                 {people.map((p) => (
                   <tr key={p.id} className="group hover:bg-foreground/[0.02]">
-                    <td className="sticky left-0 z-10 bg-inherit px-4 py-0 text-[13px] font-medium text-foreground whitespace-nowrap border-b border-foreground/5">
+                    <td className="sticky left-0 z-10 bg-inherit px-4 py-0 text-ui font-medium text-foreground whitespace-nowrap border-b border-foreground/5">
                       {p.name}
                       {p.memberId && (
-                        <span className="ml-1.5 inline-block rounded bg-violet-500/12 px-1.5 py-px text-[9px] uppercase tracking-wider text-violet-400">
+                        <span className="ml-1.5 inline-block rounded bg-page-accent/12 px-1.5 py-px text-4xs uppercase tracking-wider text-page-accent">
                           Household
                         </span>
                       )}
@@ -502,12 +489,12 @@ export function QuickAddPanel({ year, readOnly, onDirtyChange }: Props) {
                           placeholder="—"
                           value={cells[`${p.id}-${e.id}`] ?? ""}
                           onChange={(ev) => set(p.id, e.id, ev.target.value)}
-                          className="w-full min-w-[64px] bg-transparent px-2.5 py-3 text-right font-mono text-xs tabular-nums text-foreground/70 placeholder:text-foreground/20 focus:bg-violet-500/8 focus:text-foreground focus:outline-none"
+                          className="w-full min-w-[64px] bg-transparent px-2.5 py-3 text-right font-mono text-xs tabular-nums text-foreground/70 placeholder:text-foreground/20 focus:bg-page-accent/8 focus:text-foreground focus:outline-none"
                         />
                       </td>
                     ))}
                     <td className="border-b border-foreground/5 border-l border-foreground/10 bg-foreground/[0.04] px-2.5 py-3 text-right font-mono text-xs tabular-nums text-foreground">
-                      {rowTotal(p.id) > 0 ? formatCurrency(rowTotal(p.id), showPence) : "—"}
+                      {rowTotal(p.id) > 0 ? formatCurrency(rowTotal(p.id)) : "—"}
                     </td>
                   </tr>
                 ))}
@@ -522,11 +509,11 @@ export function QuickAddPanel({ year, readOnly, onDirtyChange }: Props) {
                       key={e.id}
                       className="bg-foreground/[0.04] px-2.5 py-3 text-right font-mono text-xs tabular-nums text-foreground/65 border-t border-foreground/10"
                     >
-                      {colTotal(e.id) > 0 ? formatCurrency(colTotal(e.id), showPence) : "—"}
+                      {colTotal(e.id) > 0 ? formatCurrency(colTotal(e.id)) : "—"}
                     </td>
                   ))}
                   <td className="bg-foreground/[0.04] px-2.5 py-3 text-right font-mono text-xs font-semibold tabular-nums text-foreground border-t border-foreground/10 border-l border-foreground/10">
-                    {grandTotal > 0 ? formatCurrency(grandTotal, showPence) : "—"}
+                    {grandTotal > 0 ? formatCurrency(grandTotal) : "—"}
                   </td>
                 </tr>
               </tfoot>
@@ -540,7 +527,7 @@ export function QuickAddPanel({ year, readOnly, onDirtyChange }: Props) {
             <div className="flex flex-col gap-0.5">
               <span className="label-chart">Budget</span>
               <div className="flex items-center gap-0.5">
-                <span className="font-mono text-[15px] font-semibold tabular-nums text-foreground/40">
+                <span className="font-mono text-ui-lg font-semibold tabular-nums text-text-tertiary">
                   £
                 </span>
                 <input
@@ -555,20 +542,20 @@ export function QuickAddPanel({ year, readOnly, onDirtyChange }: Props) {
                   onKeyDown={(e) => {
                     if (e.key === "Enter") saveBudget();
                   }}
-                  className="w-24 bg-transparent font-mono text-[15px] font-semibold tabular-nums text-foreground border-b border-foreground/20 focus:border-page-accent/60 focus:outline-none py-0"
+                  className="w-24 bg-transparent font-mono text-ui-lg font-semibold tabular-nums text-foreground border-b border-foreground/20 focus:border-page-accent/60 focus:outline-none py-0"
                 />
               </div>
             </div>
             <div className="flex flex-col gap-0.5">
               <span className="label-chart">Currently allocated</span>
-              <span className="font-mono text-[15px] font-semibold tabular-nums text-foreground">
-                {formatCurrency(allocated, showPence)}
+              <span className="font-mono text-ui-lg font-semibold tabular-nums text-foreground">
+                {formatCurrency(allocated)}
               </span>
             </div>
             <div className="flex flex-col gap-0.5">
               <span className="label-chart">Remaining</span>
-              <span className="font-mono text-[15px] font-semibold tabular-nums text-foreground">
-                {formatCurrency(remaining, showPence)}
+              <span className="font-mono text-ui-lg font-semibold tabular-nums text-foreground">
+                {formatCurrency(remaining)}
               </span>
             </div>
           </div>
@@ -587,7 +574,7 @@ export function QuickAddPanel({ year, readOnly, onDirtyChange }: Props) {
             type="button"
             onClick={save}
             disabled={readOnly || bulk.isPending}
-            className="rounded-md bg-violet-600/15 border border-violet-600/40 px-3 py-1.5 text-xs text-violet-300 hover:bg-violet-600/25"
+            className="rounded-md bg-primary/15 border border-primary/40 px-3 py-1.5 text-xs text-page-accent hover:bg-primary/25"
           >
             Save
           </button>

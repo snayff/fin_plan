@@ -14,7 +14,7 @@ export function ProfileSection() {
     initialValue: user?.name ?? "",
     onSave: async (next) => {
       if (!accessToken) throw new Error("Not authenticated");
-      const { user: updated } = await authService.updateProfile(accessToken, { name: next });
+      const updated = await authService.updateProfile(accessToken, { name: next });
       setUser(updated, accessToken);
     },
   });
@@ -38,7 +38,7 @@ export function ProfileSection() {
           aria-invalid={status === "error"}
         />
       </AutoSaveField>
-      <div className="text-sm text-foreground/40">{user?.email}</div>
+      <div className="text-sm text-text-tertiary">{user?.email}</div>
     </SettingsSection>
   );
 }

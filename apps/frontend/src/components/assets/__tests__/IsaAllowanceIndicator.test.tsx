@@ -1,11 +1,15 @@
 import { describe, it, expect } from "bun:test";
-import { screen } from "@testing-library/react";
+import { createQueryClient } from "@/lib/queryClient";
+import { screen, waitFor } from "@testing-library/react";
 import { IsaAllowanceIndicator } from "../IsaAllowanceIndicator";
 import { renderWithProviders } from "@/test/helpers/render";
 import { server } from "@/test/msw/server";
-import { http, HttpResponse } from "msw";
+import { mockRoute } from "@/test/msw/contract";
+import { isaAllowanceFixture } from "@/test/msw/fixtures";
+import { queryKeys } from "@/hooks/queryKeys";
 
 const empty = {
+  ...isaAllowanceFixture,
   taxYearStart: "2026-04-06",
   taxYearEnd: "2027-04-05",
   daysRemaining: 200,
@@ -15,40 +19,41 @@ const empty = {
 
 describe("IsaAllowanceIndicator", () => {
   it("renders nothing when byMember is empty", async () => {
-    server.use(http.get("/api/assets/accounts/isa-allowance", () => HttpResponse.json(empty)));
-    const { container } = renderWithProviders(<IsaAllowanceIndicator />);
-    // Wait for query to settle, then check
-    await new Promise((r) => setTimeout(r, 100));
+    server.use(mockRoute("GET /api/assets/accounts/isa-allowance", empty));
+    const queryClient = createQueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { container } = renderWithProviders(<IsaAllowanceIndicator />, { queryClient });
+    // Wait for the allowance query to settle, then check
+    await waitFor(() =>
+      expect(queryClient.getQueryState(queryKeys.isaAllowance)?.status).toBe("success")
+    );
     expect(container.querySelector("[data-testid='isa-allowance-indicator']")).toBeNull();
   });
 
   it("renders one bar per member and shows the deadline line", async () => {
     server.use(
-      http.get("/api/assets/accounts/isa-allowance", () =>
-        HttpResponse.json({
-          ...empty,
-          byMember: [
-            {
-              memberId: "m1",
-              name: "Alice",
-              used: 12400,
-              forecast: 5600,
-              forecastedYearTotal: 18000,
-              monthlyPlanned: 500,
-              estimatedFlag: false,
-            },
-            {
-              memberId: "m2",
-              name: "Bob",
-              used: 14000,
-              forecast: 9000,
-              forecastedYearTotal: 23000,
-              monthlyPlanned: 750,
-              estimatedFlag: false,
-            },
-          ],
-        })
-      )
+      mockRoute("GET /api/assets/accounts/isa-allowance", {
+        ...empty,
+        byMember: [
+          {
+            memberId: "m1",
+            name: "Alice",
+            used: 12400,
+            forecast: 5600,
+            forecastedYearTotal: 18000,
+            monthlyPlanned: 500,
+            estimatedFlag: false,
+          },
+          {
+            memberId: "m2",
+            name: "Bob",
+            used: 14000,
+            forecast: 9000,
+            forecastedYearTotal: 23000,
+            monthlyPlanned: 750,
+            estimatedFlag: false,
+          },
+        ],
+      })
     );
     renderWithProviders(<IsaAllowanceIndicator />);
     expect(await screen.findByText("Alice")).toBeInTheDocument();
@@ -58,24 +63,22 @@ describe("IsaAllowanceIndicator", () => {
 
   it("derives the tax-year label from taxYearStart/taxYearEnd", async () => {
     server.use(
-      http.get("/api/assets/accounts/isa-allowance", () =>
-        HttpResponse.json({
-          ...empty,
-          taxYearStart: "2027-04-06",
-          taxYearEnd: "2028-04-05",
-          byMember: [
-            {
-              memberId: "m1",
-              name: "Alice",
-              used: 1000,
-              forecast: 500,
-              forecastedYearTotal: 1500,
-              monthlyPlanned: 100,
-              estimatedFlag: false,
-            },
-          ],
-        })
-      )
+      mockRoute("GET /api/assets/accounts/isa-allowance", {
+        ...empty,
+        taxYearStart: "2027-04-06",
+        taxYearEnd: "2028-04-05",
+        byMember: [
+          {
+            memberId: "m1",
+            name: "Alice",
+            used: 1000,
+            forecast: 500,
+            forecastedYearTotal: 1500,
+            monthlyPlanned: 100,
+            estimatedFlag: false,
+          },
+        ],
+      })
     );
     renderWithProviders(<IsaAllowanceIndicator />);
     expect(await screen.findByText(/ISA allowance · 2027\/28 tax year/)).toBeInTheDocument();
@@ -83,31 +86,29 @@ describe("IsaAllowanceIndicator", () => {
 
   it("renders a single nudge when most-over member exists", async () => {
     server.use(
-      http.get("/api/assets/accounts/isa-allowance", () =>
-        HttpResponse.json({
-          ...empty,
-          byMember: [
-            {
-              memberId: "m1",
-              name: "Alice",
-              used: 12000,
-              forecast: 9000,
-              forecastedYearTotal: 21000,
-              monthlyPlanned: 750,
-              estimatedFlag: false,
-            },
-            {
-              memberId: "m2",
-              name: "Bob",
-              used: 14000,
-              forecast: 12000,
-              forecastedYearTotal: 26000,
-              monthlyPlanned: 1000,
-              estimatedFlag: false,
-            },
-          ],
-        })
-      )
+      mockRoute("GET /api/assets/accounts/isa-allowance", {
+        ...empty,
+        byMember: [
+          {
+            memberId: "m1",
+            name: "Alice",
+            used: 12000,
+            forecast: 9000,
+            forecastedYearTotal: 21000,
+            monthlyPlanned: 750,
+            estimatedFlag: false,
+          },
+          {
+            memberId: "m2",
+            name: "Bob",
+            used: 14000,
+            forecast: 12000,
+            forecastedYearTotal: 26000,
+            monthlyPlanned: 1000,
+            estimatedFlag: false,
+          },
+        ],
+      })
     );
     renderWithProviders(<IsaAllowanceIndicator />);
     // Wait for query to resolve — find the nudge paragraph that mentions Bob

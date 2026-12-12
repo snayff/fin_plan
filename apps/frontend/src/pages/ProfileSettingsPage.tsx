@@ -33,6 +33,7 @@ export default function ProfileSettingsPage() {
   return (
     <div data-page="settings" className="relative h-full">
       <TwoPanelLayout
+        label="Profile settings"
         rightFill
         selectedKey={isMobile && mobileOpen ? activeId : null}
         left={

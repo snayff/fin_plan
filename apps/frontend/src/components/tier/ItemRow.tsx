@@ -1,8 +1,9 @@
-import { formatTwoLineAmount, SPEND_TYPE_LABELS, isStale, type SpendType } from "./formatAmount";
-import { formatCurrency } from "@/utils/format";
-import type { TierConfig } from "./tierConfig";
-import { useSettings } from "@/hooks/useSettings";
+import { FREQUENCY_LABELS, type Frequency } from "@finplan/shared";
+import { formatTwoLineAmount } from "./formatAmount";
+import type { TierConfig } from "@/config/tiers";
 import type { ItemLifecycleState } from "@finplan/shared";
+import { isStale } from "@/utils/dates";
+import { useFormatCurrency, useShowPence } from "@/hooks/useFormatCurrency";
 
 interface ItemPeriod {
   id: string;
@@ -15,7 +16,7 @@ interface WaterfallItem {
   id: string;
   name: string;
   amount: number;
-  spendType: SpendType;
+  spendType: Frequency;
   subcategoryId: string;
   subcategoryName: string;
   notes: string | null;
@@ -53,10 +54,10 @@ export default function ItemRow({
   members = [],
   children,
 }: Props) {
-  const { data: settings } = useSettings();
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
+  const showPence = useShowPence();
   const amounts = formatTwoLineAmount(item.amount, item.spendType, showPence);
-  const stale = isStale(item.lastReviewedAt, now, stalenessMonths);
+  const stale = isStale(item.lastReviewedAt, stalenessMonths, now);
 
   const memberLabel = item.memberId
     ? (members.find((m) => m.id === item.memberId)?.firstName ?? "Household")
@@ -76,9 +77,9 @@ export default function ItemRow({
         data-testid={`item-row-${item.id}`}
         onClick={onToggle}
         className={[
-          "flex w-full items-start gap-2 px-4 py-2.5 text-left text-[13px] transition-colors",
+          "flex w-full items-start gap-2 px-4 py-2.5 text-left text-ui transition-colors",
           config.hoverBgClass,
-          isExpanded ? `${config.bgClass}/8 border-l-2 ${config.borderClass} pl-[14px]` : "",
+          isExpanded ? `${config.expandedBgClass} border-l-2 ${config.borderClass} pl-[14px]` : "",
         ].join(" ")}
       >
         {/* Stale dot — fixed-width column */}
@@ -98,7 +99,7 @@ export default function ItemRow({
             {item.name}
             {item.lifecycleState === "future" && item.periods?.[0]?.startDate && (
               <span
-                className={`text-[9px] font-semibold uppercase tracking-[0.08em] px-2 py-0.5 rounded ${config.textClass} ${config.bgClass}/10 border ${config.borderClass}/15 ml-2`}
+                className={`text-4xs font-semibold uppercase tracking-[0.08em] px-2 py-0.5 rounded ${config.textClass} ${config.badgeClass} border ml-2`}
               >
                 From{" "}
                 {new Date(item.periods[0].startDate).toLocaleDateString("en-GB", {
@@ -109,8 +110,8 @@ export default function ItemRow({
               </span>
             )}
           </span>
-          <span className="text-[11px] text-text-tertiary">
-            {SPEND_TYPE_LABELS[item.spendType]} · {item.subcategoryName} · {memberLabel}
+          <span className="text-2xs text-text-tertiary">
+            {FREQUENCY_LABELS[item.spendType]} · {item.subcategoryName} · {memberLabel}
           </span>
         </span>
 
@@ -126,12 +127,12 @@ export default function ItemRow({
               {amounts.monthly.value}
             </span>
             {item.nextPeriod && (
-              <span className="flex items-center gap-1 font-numeric text-[11px]">
+              <span className="flex items-center gap-1 font-numeric text-2xs">
                 <span className="text-text-muted">&rarr;</span>
                 <span className={`${config.textClass} opacity-70`}>
-                  {formatCurrency(item.nextPeriod.amount, showPence)}
+                  {formatCurrency(item.nextPeriod.amount)}
                 </span>
-                <span className="font-body text-[10px] text-text-muted">
+                <span className="font-body text-3xs text-text-muted">
                   from{" "}
                   {new Date(item.nextPeriod.startDate).toLocaleDateString("en-GB", {
                     day: "numeric",
@@ -144,7 +145,7 @@ export default function ItemRow({
           {amounts.yearly && (
             <span
               className={[
-                "font-numeric text-[11px]",
+                "font-numeric text-2xs",
                 amounts.yearly.bright ? "text-text-secondary" : "text-text-tertiary",
               ].join(" ")}
             >

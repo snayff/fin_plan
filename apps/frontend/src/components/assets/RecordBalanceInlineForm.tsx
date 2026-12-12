@@ -1,13 +1,10 @@
 import { useState } from "react";
+import { todayISO } from "@/utils/dates";
 
 interface Props {
   isSaving?: boolean;
   onSave: (data: { value: number; date: string; note: string | null }) => void;
   onCancel: () => void;
-}
-
-function todayISO() {
-  return new Date().toISOString().split("T")[0]!;
 }
 
 const labelClass = "label-chart";

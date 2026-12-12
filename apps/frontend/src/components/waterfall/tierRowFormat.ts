@@ -1,12 +1,5 @@
+import type { WaterfallTier } from "@finplan/shared";
 import type { TierItemRow } from "@/hooks/useWaterfall";
-
-export const CADENCE_LABELS: Record<TierItemRow["spendType"], string> = {
-  weekly: "Weekly",
-  monthly: "Monthly",
-  quarterly: "Quarterly",
-  yearly: "Yearly",
-  one_off: "One-off",
-};
 
 function ordinal(n: number): string {
   const rem100 = n % 100;
@@ -40,7 +33,7 @@ export function formatDueDate(item: Pick<TierItemRow, "spendType" | "dueDate">):
 }
 
 /** Total columns in a tier table, including the trailing delete column. */
-export function columnCount(tier: "income" | "committed" | "discretionary"): number {
+export function columnCount(tier: WaterfallTier): number {
   return tier === "income" ? 8 : 7;
 }
 

@@ -1,10 +1,8 @@
 import { useGiftsUpcoming } from "@/hooks/useGifts";
 import { GhostedListEmpty } from "@/components/ui/GhostedListEmpty";
-import { SkeletonLoader } from "@/components/common/SkeletonLoader";
-import { PanelError } from "@/components/common/PanelError";
-import { formatCurrency } from "@/utils/format";
-import { useSettings } from "@/hooks/useSettings";
 import type { GiftUpcomingResponse } from "@finplan/shared";
+import { useFormatCurrency } from "@/hooks/useFormatCurrency";
+import { PanelState } from "@/components/common/PanelState";
 
 const MONTH_NAMES = [
   "Dateless",
@@ -25,18 +23,14 @@ const MONTH_NAMES = [
 type Props = { year: number; onNavigateToGifts?: () => void };
 
 export function UpcomingModePanel({ year, onNavigateToGifts }: Props) {
-  const { data, isLoading, isError, refetch } = useGiftsUpcoming(year);
-  const { data: settings } = useSettings();
-  const showPence = settings?.showPence ?? false;
-  if (isError)
+  const query = useGiftsUpcoming(year);
+  const { data } = query;
+  const formatCurrency = useFormatCurrency();
+  if (!data) {
     return (
-      <PanelError
-        variant="detail"
-        onRetry={() => void refetch()}
-        message="Couldn't load upcoming gifts."
-      />
+      <PanelState query={query} variant="detail" errorMessage="Couldn't load upcoming gifts." />
     );
-  if (isLoading || !data) return <SkeletonLoader variant="right-panel" />;
+  }
 
   const hasRows = data.groups.some((g) => g.rows.length > 0);
 
@@ -56,16 +50,16 @@ export function UpcomingModePanel({ year, onNavigateToGifts }: Props) {
       <div className="px-4 py-3 flex items-center justify-between border-b border-foreground/5">
         <div className="flex items-center gap-3">
           <h2 className="font-heading text-base font-bold text-foreground">Upcoming</h2>
-          <span className="text-xs text-foreground/40">
+          <span className="text-xs text-text-tertiary">
             {totalGifts} {totalGifts === 1 ? "gift" : "gifts"}
           </span>
           <span className="font-numeric text-sm text-page-accent">
-            {formatCurrency(totalPlanned, showPence)}
+            {formatCurrency(totalPlanned)}
           </span>
         </div>
       </div>
       <div className="flex-1 min-h-0 overflow-y-auto p-6">
-        <CalloutGrid callouts={data.callouts} showPence={showPence} />
+        <CalloutGrid callouts={data.callouts} />
         {!hasRows ? (
           <div className="mt-6">
             <GhostedListEmpty
@@ -82,7 +76,7 @@ export function UpcomingModePanel({ year, onNavigateToGifts }: Props) {
                 <h3 className="label-section mb-2">{MONTH_NAMES[g.month]}</h3>
                 <ul className="space-y-1">
                   {g.rows.length === 0 && (
-                    <li className="text-xs text-foreground/30">Nothing scheduled.</li>
+                    <li className="text-xs text-text-tertiary">Nothing scheduled.</li>
                   )}
                   {g.rows.map((row) => (
                     <li
@@ -93,15 +87,15 @@ export function UpcomingModePanel({ year, onNavigateToGifts }: Props) {
                         <div className="text-sm text-foreground">
                           {row.eventName}
                           {row.day ? (
-                            <span className="ml-1 text-foreground/40">{row.day}</span>
+                            <span className="ml-1 text-text-tertiary">{row.day}</span>
                           ) : null}
                         </div>
-                        <div className="text-[11px] text-foreground/50">
+                        <div className="text-2xs text-foreground/50">
                           {row.recipients.map((r) => r.personName).join(", ")}
                         </div>
                       </div>
                       <div className="font-mono text-sm tabular-nums text-foreground/65">
-                        {formatCurrency(row.plannedTotal, showPence)}
+                        {formatCurrency(row.plannedTotal)}
                       </div>
                     </li>
                   ))}
@@ -115,13 +109,8 @@ export function UpcomingModePanel({ year, onNavigateToGifts }: Props) {
   );
 }
 
-function CalloutGrid({
-  callouts,
-  showPence,
-}: {
-  callouts: GiftUpcomingResponse["callouts"];
-  showPence: boolean;
-}) {
+function CalloutGrid({ callouts }: { callouts: GiftUpcomingResponse["callouts"] }) {
+  const formatCurrency = useFormatCurrency();
   const cards: { id: keyof GiftUpcomingResponse["callouts"]; label: string }[] = [
     { id: "thisMonth", label: "This month" },
     { id: "nextThreeMonths", label: "Next 3 months" },
@@ -138,9 +127,9 @@ function CalloutGrid({
         >
           <div className="label-chart">{c.label}</div>
           <div className="font-mono text-base tabular-nums text-foreground">
-            {formatCurrency(callouts[c.id].total, showPence)}
+            {formatCurrency(callouts[c.id].total)}
           </div>
-          <div className="text-[10px] text-foreground/40">
+          <div className="text-3xs text-text-tertiary">
             {callouts[c.id].count} {callouts[c.id].count === 1 ? "gift" : "gifts"}
           </div>
         </div>

@@ -7,8 +7,10 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "size": "size-limit",
-    "lhci": "lhci autorun",
+    "size": "size-limit && bun scripts/route-size.ts",
+    "lhci": "bun run lhci:login && bun run lhci:app",
+    "lhci:login": "lhci autorun --config=./lighthouserc.login.cjs",
+    "lhci:app": "lhci autorun --config=./lighthouserc.json",
     "test": "bun scripts/run-tests.ts",
     "test:coverage": "bun scripts/run-tests.ts --coverage",
     "test:file": "bun test",
@@ -16,7 +18,7 @@
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:report": "playwright show-report",
     "lint": "eslint src/ --max-warnings 0",
-    "type-check": "tsc --noEmit"
+    "type-check": "tsc -p tsconfig.test.json && tsc -p tsconfig.e2e.json && tsc -p tsconfig.tooling.json"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -24,7 +26,6 @@
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
     "@finplan/shared": "*",
-    "@hookform/resolvers": "^5.9.2",
     "@radix-ui/react-alert-dialog": "^1.2.1",
     "@radix-ui/react-checkbox": "^1.4.1",
     "@radix-ui/react-dialog": "^1.3.1",
@@ -45,28 +46,50 @@
     "qrcode.react": "^4.2.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-hook-form": "^7.91.0",
-    "react-hotkeys-hook": "^4.6.2",
     "react-router-dom": "^7.18.5",
     "recharts": "^2.15.4",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.0",
     "tailwindcss-animate": "^1.0.7",
-    "zod": "^3.25.76",
     "zustand": "^5.0.16"
   },
   "size-limit": [
     {
       "name": "Entry JS (gzip)",
-      "path": "dist/assets/index-*.js",
+      "path": "dist/assets/entry-*.js",
       "gzip": true,
-      "limit": "150 KB"
+      "limit": "66 KB"
+    },
+    {
+      "name": "React vendor chunk — react/react-dom/router (gzip)",
+      "path": "dist/assets/react-*.js",
+      "gzip": true,
+      "limit": "64 KB"
     },
     {
       "name": "Charts vendor chunk — recharts/d3 (gzip)",
       "path": "dist/assets/charts-*.js",
       "gzip": true,
-      "limit": "118 KB"
+      "limit": "90 KB"
+    },
+    {
+      "name": "Shared schemas chunk — zod (gzip)",
+      "path": "dist/assets/schemas-*.js",
+      "gzip": true,
+      "limit": "15 KB"
+    },
+    {
+      "name": "CSS (gzip)",
+      "path": "dist/assets/*.css",
+      "gzip": true,
+      "limit": "15 KB"
+    },
+    {
+      "name": "Self-hosted fonts (woff2)",
+      "path": "dist/assets/*.woff2",
+      "gzip": false,
+      "brotli": false,
+      "limit": "90 KB"
     }
   ],
   "devDependencies": {
@@ -94,7 +117,6 @@
     "msw": "^2.15.0",
     "postcss": "^8.5.32",
     "size-limit": "^12.1.0",
-    "supertest": "^7.3.1",
     "tailwindcss": "^3.4.19",
     "typescript": "^5.9.3",
     "vite": "^6.4.5"

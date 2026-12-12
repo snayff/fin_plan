@@ -50,8 +50,8 @@ export function PageHeader({
             {title}
             {contextName && (
               <>
-                <span className="mx-1.5 font-normal text-foreground/25">/</span>
-                <span className="font-body text-xs font-normal normal-case tracking-normal text-foreground/45">
+                <span className="mx-1.5 font-normal text-text-tertiary">/</span>
+                <span className="font-body text-xs font-normal normal-case tracking-normal text-text-tertiary">
                   {contextName}
                 </span>
               </>

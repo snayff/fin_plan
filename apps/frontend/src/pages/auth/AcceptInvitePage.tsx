@@ -1,11 +1,11 @@
+import { NEW_PASSWORD_MIN } from "@finplan/shared";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuthStore } from "../../stores/authStore";
 import { householdService } from "../../services/household.service";
-import { authService } from "../../services/auth.service";
 import type { ApiError } from "../../lib/api";
-import { purgeStaleQueries } from "../../lib/queryClient";
+import { refreshHouseholdContext } from "../../lib/householdContext";
 import { Input } from "@/components/ui/input";
 
 type PageState =
@@ -54,11 +54,7 @@ export default function AcceptInvitePage() {
       try {
         await householdService.joinViaInvite(token);
         setPageState({ status: "success", householdName });
-        const { user: updatedUser } = await authService.getCurrentUser(
-          useAuthStore.getState().accessToken!
-        );
-        setUser(updatedUser, useAuthStore.getState().accessToken!);
-        purgeStaleQueries(qc);
+        await refreshHouseholdContext(qc);
         setTimeout(() => navigate("/overview"), 1500);
       } catch (err) {
         setPageState({ status: "ready", householdName, emailRequired, maskedInvitedEmail });
@@ -67,7 +63,7 @@ export default function AcceptInvitePage() {
         setIsSubmitting(false);
       }
     },
-    [token, qc, navigate, setUser]
+    [token, qc, navigate]
   );
 
   useEffect(() => {
@@ -333,7 +329,7 @@ export default function AcceptInvitePage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="mt-1"
-                placeholder="Min. 12 characters"
+                placeholder={`Min. ${NEW_PASSWORD_MIN} characters`}
               />
             </div>
 

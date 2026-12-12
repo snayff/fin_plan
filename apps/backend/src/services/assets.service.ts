@@ -2,10 +2,11 @@ import { prisma } from "../config/database.js";
 import { audited } from "./audit.service.js";
 import type { ActorCtx } from "./audit.service.js";
 import { NotFoundError, ValidationError } from "../utils/errors.js";
-import { toMonthlyAmount } from "@finplan/shared";
+import { toMonthlyAmount, SETTINGS_DEFAULTS } from "@finplan/shared";
 import { getIsaTaxYearWindow } from "../utils/isa-tax-year.js";
 import { forecastContribution, type ForecastInput } from "../utils/isa-forecast.js";
 import { assertMemberInHousehold as assertMemberInHouseholdShared } from "./ownership.js";
+import { latestBalanceInclude, loadActiveItemAmounts } from "./holdings.js";
 import type {
   AssetType,
   AccountType,
@@ -137,11 +138,11 @@ export const assetsService = {
     const [assets, accounts] = await Promise.all([
       prisma.asset.findMany({
         where: { householdId, ...activeWhere() },
-        include: { balances: { orderBy: [{ date: "desc" }, { createdAt: "desc" }], take: 1 } },
+        include: latestBalanceInclude,
       }),
       prisma.account.findMany({
         where: { householdId, ...activeWhere() },
-        include: { balances: { orderBy: [{ date: "desc" }, { createdAt: "desc" }], take: 1 } },
+        include: latestBalanceInclude,
       }),
     ]);
 
@@ -182,9 +183,7 @@ export const assetsService = {
   ) {
     const assets = await prisma.asset.findMany({
       where: { householdId, type, ...(opts.includeDisposed ? {} : activeWhere()) },
-      include: {
-        balances: { orderBy: [{ date: "desc" }, { createdAt: "desc" }], take: 1 },
-      },
+      include: latestBalanceInclude,
       orderBy: { createdAt: "asc" },
     });
 
@@ -221,7 +220,7 @@ export const assetsService = {
       ctx,
       action: "CREATE_ASSET",
       resource: "asset",
-      resourceId: "",
+      resourceId: (created: { id: string }) => created.id,
       beforeFetch: async () => null,
       mutation: async (tx) => {
         const asset = await tx.asset.create({
@@ -278,6 +277,7 @@ export const assetsService = {
       beforeFetch: async (tx) =>
         tx.asset.findUnique({ where: { id: assetId } }) as Promise<Record<string, unknown> | null>,
       mutation: async (tx) => tx.asset.delete({ where: { id: assetId } }),
+      deletes: true,
     });
   },
 
@@ -340,31 +340,18 @@ export const assetsService = {
     const accounts = await prisma.account.findMany({
       where: { householdId, type, ...(opts.includeDisposed ? {} : activeWhere()) },
       include: {
-        balances: { orderBy: [{ date: "desc" }, { createdAt: "desc" }], take: 1 },
+        ...latestBalanceInclude,
         linkedItems: { select: { id: true, name: true, spendType: true } },
       },
       orderBy: { createdAt: "asc" },
     });
 
-    const allLinkedItemIds = accounts.flatMap((a) => a.linkedItems.map((i) => i.id));
-    const now = new Date();
-    const activePeriods =
-      allLinkedItemIds.length > 0
-        ? await prisma.itemAmountPeriod.findMany({
-            where: {
-              householdId,
-              itemType: "discretionary_item",
-              itemId: { in: allLinkedItemIds },
-              startDate: { lte: now },
-              OR: [{ endDate: null }, { endDate: { gt: now } }],
-            },
-          })
-        : [];
-
-    const amountByItemId = new Map<string, number>();
-    for (const period of activePeriods) {
-      amountByItemId.set(period.itemId, period.amount);
-    }
+    const amountByItemId = await loadActiveItemAmounts(
+      prisma,
+      householdId,
+      accounts.flatMap((a) => a.linkedItems.map((i) => i.id)),
+      new Date()
+    );
 
     let savingsDefaultRate: number | null = null;
     if (type === "Savings") {
@@ -467,7 +454,7 @@ export const assetsService = {
       ctx,
       action: "CREATE_ACCOUNT",
       resource: "account",
-      resourceId: "",
+      resourceId: (created: { id: string }) => created.id,
       beforeFetch: async (_tx) => null,
       mutation: async (tx) => {
         const account = await tx.account.create({
@@ -519,8 +506,7 @@ export const assetsService = {
       mutation: async (tx) => {
         const existing = await tx.account.findUnique({ where: { id: accountId } });
         const effectiveType = ((data as Record<string, unknown>).type ?? existing?.type) as
-          | AccountType
-          | undefined;
+          AccountType | undefined;
         const incomingLimit = (data as Record<string, unknown>).monthlyContributionLimit;
         assertLimitOnlyOnSavings(effectiveType, incomingLimit);
         // An ISA account must always have an owning member — its allowance is
@@ -555,6 +541,7 @@ export const assetsService = {
           unknown
         > | null>,
       mutation: async (tx) => tx.account.delete({ where: { id: accountId } }),
+      deletes: true,
     });
   },
 
@@ -609,7 +596,7 @@ export const assetsService = {
 
   async getIsaAllowanceSummary(householdId: string, today: Date = new Date()) {
     const settings = await prisma.householdSettings.findUnique({ where: { householdId } });
-    const annualLimit = settings?.isaAnnualLimit ?? 20000;
+    const annualLimit = settings?.isaAnnualLimit ?? SETTINGS_DEFAULTS.isaAnnualLimit;
     const window = getIsaTaxYearWindow(today);
 
     const isaAccounts = await prisma.account.findMany({

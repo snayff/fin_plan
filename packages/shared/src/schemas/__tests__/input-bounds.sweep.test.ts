@@ -159,7 +159,7 @@ describe("input schema bounds sweep", () => {
   const inputSchemas = collectInputSchemas();
 
   it("finds a meaningful number of input schemas (guards against filter drift)", () => {
-    expect(inputSchemas.length).toBeGreaterThanOrEqual(60);
+    expect(inputSchemas.length).toBeGreaterThanOrEqual(50);
   });
 
   it("every numeric and string field in every input schema is bounded", () => {

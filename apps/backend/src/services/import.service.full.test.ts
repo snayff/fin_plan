@@ -3,17 +3,18 @@ import { prismaMock, resetPrismaMocks } from "../test/mocks/prisma";
 import { buildMember } from "../test/fixtures";
 
 mock.module("../config/database", () => ({ prisma: prismaMock }));
-mock.module("./export.service", () => ({
-  exportService: {
-    exportHousehold: mock(() => Promise.resolve({ household: { name: "Backup" } })),
-  },
-}));
 
 import { importService } from "./import.service";
 
+const TEST_CTX = { householdId: "household-1", actorId: "u1", actorName: "Tester" };
+
 const ISO = "2026-01-01T00:00:00.000Z";
 
-/** A fully-populated export envelope exercising every restore section. */
+/**
+ * A fully-populated export envelope exercising every restore section. It is a
+ * version 2 file, with the sections older exports carry (waterfallHistory,
+ * purchaseItems, purchaseBudget), which import ignores.
+ */
 function fullExport() {
   return {
     schemaVersion: 2 as const,
@@ -73,6 +74,7 @@ function fullExport() {
       },
     ],
     itemAmountPeriods: [],
+    // Older exports carry a waterfallHistory section; import ignores it.
     waterfallHistory: [
       { itemType: "income_source" as const, itemName: "Day job", value: 3000, recordedAt: ISO },
       { itemType: "committed_item" as const, itemName: "Flat", value: 1200, recordedAt: ISO },
@@ -152,50 +154,22 @@ function wireCreateMocks() {
     name: "Imported Household",
   } as any);
   prismaMock.household.update.mockResolvedValue({ id: "hh-existing" } as any);
-  prismaMock.member.create.mockImplementation((args: any) =>
-    Promise.resolve({ id: `mem-${args.data.name}`, ...args.data })
-  );
   prismaMock.member.findMany.mockResolvedValue([
     { id: "mem-Owner", name: "Owner" },
     { id: "mem-Alice", name: "Alice" },
   ] as any);
   prismaMock.householdSettings.upsert.mockResolvedValue({} as any);
-  prismaMock.subcategory.create.mockImplementation((args: any) =>
-    Promise.resolve({ id: `sub-${args.data.name}` })
-  );
-  prismaMock.incomeSource.create.mockImplementation((args: any) =>
-    Promise.resolve({ id: `inc-${args.data.name}` })
-  );
-  prismaMock.committedItem.create.mockImplementation((args: any) =>
-    Promise.resolve({ id: `com-${args.data.name}` })
-  );
-  prismaMock.discretionaryItem.create.mockImplementation((args: any) =>
-    Promise.resolve({ id: `dis-${args.data.name}` })
-  );
-  prismaMock.itemAmountPeriod.create.mockResolvedValue({} as any);
-  prismaMock.waterfallHistory.create.mockResolvedValue({} as any);
-  prismaMock.asset.create.mockImplementation((args: any) =>
-    Promise.resolve({ id: `ast-${args.data.name}` })
-  );
-  prismaMock.assetBalance.create.mockResolvedValue({} as any);
-  prismaMock.account.create.mockImplementation((args: any) =>
-    Promise.resolve({ id: `acc-${args.data.name}` })
-  );
-  prismaMock.accountBalance.create.mockResolvedValue({} as any);
-  prismaMock.purchaseItem.create.mockResolvedValue({} as any);
-  prismaMock.plannerYearBudget.create.mockResolvedValue({} as any);
   prismaMock.giftPlannerSettings.upsert.mockResolvedValue({} as any);
-  prismaMock.giftPerson.create.mockImplementation((args: any) =>
-    Promise.resolve({ id: `gp-${args.data.name}` })
-  );
-  prismaMock.giftEvent.create.mockImplementation((args: any) =>
-    Promise.resolve({ id: `ge-${args.data.name}` })
-  );
-  prismaMock.giftAllocation.create.mockResolvedValue({} as any);
   prismaMock.auditLog.create.mockResolvedValue({} as any);
 }
 
 beforeEach(() => resetPrismaMocks());
+
+/** The rows of the single batch write a createMany mock received. */
+function batch(fn: { mock: { calls: unknown[][] } }): Array<Record<string, unknown>> {
+  expect(fn.mock.calls).toHaveLength(1);
+  return (fn.mock.calls[0]![0] as { data: Array<Record<string, unknown>> }).data;
+}
 
 describe("importService.importHousehold — full create_new restore", () => {
   it("restores every section and writes an audit row when ctx is supplied", async () => {
@@ -210,28 +184,46 @@ describe("importService.importHousehold — full create_new restore", () => {
       ctx as any
     );
 
-    expect(result).toMatchObject({ success: true, householdId: "hh-new" });
-    expect(result.backupId).toBeUndefined();
+    expect(result).toEqual({ householdId: "hh-new" });
 
     // Member with owner name is skipped; Alice imported with DOB + retirement year.
-    expect(prismaMock.member.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ name: "Alice", retirementYear: 2050 }),
-      })
-    );
+    expect(prismaMock.member.createMany).toHaveBeenCalledWith({
+      data: [expect.objectContaining({ name: "Alice", retirementYear: 2050 })],
+    });
     // Owner reference resolved to a memberId on the income source.
-    expect(prismaMock.incomeSource.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ memberId: "mem-Alice" }) })
-    );
-    // Balances written for both asset and account.
-    expect(prismaMock.assetBalance.create).toHaveBeenCalledTimes(1);
-    expect(prismaMock.accountBalance.create).toHaveBeenCalledTimes(1);
-    // Gift graph imported.
-    expect(prismaMock.giftAllocation.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ giftPersonId: "gp-Mum", giftEventId: "ge-Christmas" }),
-      })
-    );
+    expect(batch(prismaMock.incomeSource.createMany)).toEqual([
+      expect.objectContaining({ memberId: "mem-Alice" }),
+    ]);
+    // Balances written for both asset and account, each pointing at its parent.
+    const [asset] = batch(prismaMock.asset.createMany);
+    const [account] = batch(prismaMock.account.createMany);
+    expect(batch(prismaMock.assetBalance.createMany)).toEqual([
+      expect.objectContaining({ assetId: asset!.id }),
+    ]);
+    expect(batch(prismaMock.accountBalance.createMany)).toEqual([
+      expect.objectContaining({ accountId: account!.id }),
+    ]);
+    // Gift graph imported, the allocation pointing at the new person and event.
+    const [person] = batch(prismaMock.giftPerson.createMany);
+    const [event] = batch(prismaMock.giftEvent.createMany);
+    expect(batch(prismaMock.giftAllocation.createMany)).toEqual([
+      expect.objectContaining({ giftPersonId: person!.id, giftEventId: event!.id }),
+    ]);
+    // Every table is one batch write.
+    for (const model of [
+      prismaMock.subcategory,
+      prismaMock.incomeSource,
+      prismaMock.committedItem,
+      prismaMock.discretionaryItem,
+      prismaMock.itemAmountPeriod,
+      prismaMock.asset,
+      prismaMock.account,
+      prismaMock.giftPerson,
+      prismaMock.giftEvent,
+      prismaMock.giftAllocation,
+    ]) {
+      expect(model.create).not.toHaveBeenCalled();
+    }
     // Audit row written with counts.
     expect(prismaMock.auditLog.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -240,21 +232,76 @@ describe("importService.importHousehold — full create_new restore", () => {
     );
   });
 
-  it("skips the audit row when no ctx is supplied", async () => {
+  it("writes one IMPORT_DATA audit row under the new household", async () => {
     wireCreateMocks();
-    await importService.importHousehold("ignored", "u1", fullExport(), "create_new");
-    expect(prismaMock.auditLog.create).not.toHaveBeenCalled();
+    const result = await importService.importHousehold(
+      "ignored",
+      "u1",
+      fullExport(),
+      "create_new",
+      TEST_CTX
+    );
+    const rows = (prismaMock.auditLog.create.mock.calls as any[]).map((c) => c[0].data);
+    expect(rows).toEqual([
+      expect.objectContaining({
+        action: "IMPORT_DATA",
+        householdId: result.householdId,
+        resourceId: result.householdId,
+        actorId: "u1",
+      }),
+    ]);
   });
 
-  it("throws when a waterfall history entry references an unknown item", async () => {
+  it("ignores the waterfallHistory section of older exports, even entries naming unknown items", async () => {
     wireCreateMocks();
     const envelope = fullExport();
     envelope.waterfallHistory = [
       { itemType: "income_source", itemName: "Ghost", value: 1, recordedAt: ISO },
     ];
     await expect(
-      importService.importHousehold("ignored", "u1", envelope, "create_new")
-    ).rejects.toThrow(/no matching item/);
+      importService.importHousehold("ignored", "u1", envelope, "create_new", TEST_CTX)
+    ).resolves.toEqual({ householdId: "hh-new" });
+  });
+
+  it("imports a version 2 file, writing its 'annual' income frequency as 'yearly'", async () => {
+    wireCreateMocks();
+    const envelope = fullExport();
+    const v2 = {
+      ...envelope,
+      incomeSources: envelope.incomeSources.map((s) => ({ ...s, frequency: "annual" })),
+    };
+    await importService.importHousehold("ignored", "u1", v2, "create_new", TEST_CTX);
+    expect(batch(prismaMock.incomeSource.createMany)).toEqual([
+      expect.objectContaining({ name: "Day job", frequency: "yearly" }),
+    ]);
+  });
+
+  it("imports a version 3 file as it is", async () => {
+    wireCreateMocks();
+    const envelope = fullExport();
+    const v3 = {
+      ...envelope,
+      schemaVersion: 3,
+      incomeSources: envelope.incomeSources.map((s) => ({ ...s, frequency: "yearly" })),
+    };
+    await importService.importHousehold("ignored", "u1", v3, "create_new", TEST_CTX);
+    expect(batch(prismaMock.incomeSource.createMany)).toEqual([
+      expect.objectContaining({ name: "Day job", frequency: "yearly" }),
+    ]);
+  });
+
+  it("rejects 'annual' in a version 3 file", async () => {
+    wireCreateMocks();
+    const envelope = fullExport();
+    const v3 = {
+      ...envelope,
+      schemaVersion: 3,
+      incomeSources: envelope.incomeSources.map((s) => ({ ...s, frequency: "annual" })),
+    };
+    await expect(
+      importService.importHousehold("ignored", "u1", v3, "create_new", TEST_CTX)
+    ).rejects.toThrow(/incomeSources\.0\.frequency/);
+    expect(prismaMock.incomeSource.createMany).not.toHaveBeenCalled();
   });
 
   it("throws when a gift allocation references an unknown person", async () => {
@@ -274,19 +321,27 @@ describe("importService.importHousehold — full create_new restore", () => {
       },
     ];
     await expect(
-      importService.importHousehold("ignored", "u1", envelope, "create_new")
+      importService.importHousehold("ignored", "u1", envelope, "create_new", TEST_CTX)
     ).rejects.toThrow(/unknown person/);
+  });
+
+  it("names a repeated gift person before any batch write could fail on the unique name", async () => {
+    wireCreateMocks();
+    const envelope = fullExport();
+    envelope.gifts.people = [...envelope.gifts.people, ...envelope.gifts.people];
+    await expect(
+      importService.importHousehold("ignored", "u1", envelope, "create_new", TEST_CTX)
+    ).rejects.toThrow("Failed to import gift person 'Mum' (index 1): duplicate");
+    expect(prismaMock.giftPerson.createMany).not.toHaveBeenCalled();
   });
 });
 
-describe("importService.importHousehold — overwrite restore", () => {
-  it("backs up, purges existing data, and re-imports into the target household", async () => {
+describe("importService.importHousehold — overwrite", () => {
+  it("purges existing data and re-imports into the target household", async () => {
     wireCreateMocks();
     // Caller is the owner of the target household.
     prismaMock.member.findFirst.mockResolvedValue(buildMember({ role: "owner" }));
-    prismaMock.importBackup.create.mockResolvedValue({ id: "backup-1" } as any);
-    prismaMock.importBackup.deleteMany.mockResolvedValue({ count: 0 } as any);
-    // Existing waterfall items so the period/history purge branch runs.
+    // Existing waterfall items so the period purge branch runs.
     prismaMock.incomeSource.findMany.mockResolvedValue([{ id: "old-inc" }] as any);
     prismaMock.committedItem.findMany.mockResolvedValue([{ id: "old-com" }] as any);
     prismaMock.discretionaryItem.findMany.mockResolvedValue([] as any);
@@ -295,24 +350,17 @@ describe("importService.importHousehold — overwrite restore", () => {
       "hh-existing",
       "u1",
       fullExport(),
-      "overwrite"
+      "overwrite",
+      TEST_CTX
     );
 
-    expect(result).toMatchObject({
-      success: true,
-      householdId: "hh-existing",
-      backupId: "backup-1",
-    });
-    expect(prismaMock.importBackup.create).toHaveBeenCalled();
+    expect(result).toEqual({ householdId: "hh-existing" });
     expect(prismaMock.household.update).toHaveBeenCalledWith({
       where: { id: "hh-existing" },
       data: { name: "Imported Household" },
     });
     // Purge is scoped to the target household.
     expect(prismaMock.itemAmountPeriod.deleteMany).toHaveBeenCalledWith({
-      where: { householdId: "hh-existing" },
-    });
-    expect(prismaMock.waterfallHistory.deleteMany).toHaveBeenCalledWith({
       where: { householdId: "hh-existing" },
     });
     // Non-caller members purged.

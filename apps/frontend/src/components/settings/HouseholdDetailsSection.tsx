@@ -10,7 +10,7 @@ export function HouseholdDetailsSection() {
   const householdId = user?.activeHouseholdId ?? "";
   const { data } = useHouseholdDetails(householdId);
   const rename = useRenameHousehold();
-  const household = data?.household;
+  const household = data;
   const currentMember = household?.memberProfiles.find((m) => m.userId === user?.id);
   // Renaming the household is a household-level change: owners and admins may do it.
   const canEditDetails = currentMember?.role === "owner" || currentMember?.role === "admin";

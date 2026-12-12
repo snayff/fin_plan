@@ -1,6 +1,7 @@
 import { describe, it, expect, mock } from "bun:test";
+import { createQueryClient } from "@/lib/queryClient";
 import { renderHook, waitFor, act } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
 
 const mockCreateAsset = mock(async () => ({ id: "a1" }));
@@ -29,21 +30,21 @@ mock.module("@/lib/toast", () => ({
   showSuccess: mock(() => {}),
 }));
 
-const { useCreateAsset } = await import("./useAssets");
+const { holdingHooks } = await import("./useAssets");
 
 function wrapper({ children }: { children: any }) {
-  const qc = new QueryClient({
+  const qc = createQueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return createElement(QueryClientProvider, { client: qc }, children);
 }
 
-describe("useCreateAsset onError", () => {
+describe("asset useCreate onError", () => {
   it("calls showError with the API error message on failure", async () => {
     mockCreateAsset.mockRejectedValueOnce(new Error("Validation failed"));
     mockShowError.mockClear();
 
-    const { result } = renderHook(() => useCreateAsset(), { wrapper });
+    const { result } = renderHook(() => holdingHooks.asset.useCreate(), { wrapper });
     await act(async () => {
       try {
         await result.current.mutateAsync({ name: "X" } as any);
@@ -57,9 +58,9 @@ describe("useCreateAsset onError", () => {
   });
 });
 
-describe("useConfirmAsset optimistic", () => {
+describe("asset useConfirm optimistic", () => {
   it("bumps lastReviewedAt for the targeted asset row", async () => {
-    const qc = new QueryClient({
+    const qc = createQueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
     const before = new Date("2026-01-01T00:00:00.000Z");
@@ -77,11 +78,10 @@ describe("useConfirmAsset optimistic", () => {
     const localWrapper = ({ children }: { children: any }) =>
       createElement(QueryClientProvider, { client: qc }, children);
 
-    const { useConfirmAsset } = await import("./useAssets");
-    const { result } = renderHook(() => useConfirmAsset(), { wrapper: localWrapper });
+    const { result } = renderHook(() => holdingHooks.asset.useConfirm(), { wrapper: localWrapper });
 
     act(() => {
-      result.current.mutate("a1" as any);
+      result.current.mutate("a1");
     });
 
     await waitFor(() => {

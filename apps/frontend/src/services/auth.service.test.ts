@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeEach } from "bun:test";
-import { http, HttpResponse } from "msw";
 import { server } from "../test/msw/server";
+import { mockError, mockRoute } from "../test/msw/contract";
 import { setAuthenticated } from "../test/helpers/auth";
-import { mockUser } from "../test/msw/handlers";
-import { authService } from "./auth.service";
+import { authSessionFixture, userFixture as mockUser } from "../test/msw/fixtures";
+import { authService, NO_SESSION } from "./auth.service";
 
 // Ensures authStore.user is non-null so handleTokenRefresh takes the
 // updateAccessToken path rather than the cold-start getCurrentUser path,
@@ -13,7 +13,8 @@ beforeEach(() => setAuthenticated());
 // ─── login ────────────────────────────────────────────────────────────────────
 
 describe("authService.login", () => {
-  it("returns user and tokens on valid credentials", async () => {
+  it("returns the user and access token on valid credentials", async () => {
+    server.use(mockRoute("POST /api/auth/login", authSessionFixture));
     const result = await authService.login({ email: "test@example.com", password: "password" });
     expect(result.user.id).toBe(mockUser.id);
     expect(result.user.email).toBe(mockUser.email);
@@ -22,12 +23,7 @@ describe("authService.login", () => {
 
   it("throws on 401 response from server", async () => {
     server.use(
-      http.post("/api/auth/login", () =>
-        HttpResponse.json(
-          { error: { code: "INVALID_CREDENTIALS", message: "Invalid credentials" } },
-          { status: 401 }
-        )
-      )
+      mockError("POST /api/auth/login", 401, "Invalid credentials", "INVALID_CREDENTIALS")
     );
     await expect(
       authService.login({ email: "wrong@example.com", password: "bad" })
@@ -38,7 +34,8 @@ describe("authService.login", () => {
 // ─── register ─────────────────────────────────────────────────────────────────
 
 describe("authService.register", () => {
-  it("returns user and tokens on successful registration", async () => {
+  it("returns the user and access token on successful registration", async () => {
+    server.use(mockRoute("POST /api/auth/register", authSessionFixture, { status: 201 }));
     const result = await authService.register({
       email: "new@example.com",
       password: "password",
@@ -48,42 +45,27 @@ describe("authService.register", () => {
     expect(result.accessToken).toBe("test-token");
   });
 
-  it("throws on 409 conflict when email already exists", async () => {
+  it("surfaces the backend's generic registration failure", async () => {
     server.use(
-      http.post("/api/auth/register", () =>
-        HttpResponse.json(
-          { error: { code: "EMAIL_ALREADY_EXISTS", message: "Email in use" } },
-          { status: 409 }
-        )
-      )
+      mockError("POST /api/auth/register", 400, "Registration failed", "VALIDATION_ERROR")
     );
     await expect(
       authService.register({ email: "existing@example.com", password: "password", name: "User" })
-    ).rejects.toMatchObject({ statusCode: 409 });
+    ).rejects.toMatchObject({ statusCode: 400, message: "Registration failed" });
   });
 });
 
 // ─── logout ───────────────────────────────────────────────────────────────────
 
 describe("authService.logout", () => {
-  it("resolves without error on success", async () => {
-    // Override: the default handler returns null body which apiClient cannot parse;
-    // return empty JSON so the underlying client succeeds.
-    server.use(http.post("/api/auth/logout", () => HttpResponse.json({})));
-    // Simply resolving without throwing is the success condition for a void method
+  it("resolves on 204", async () => {
+    // The default handler answers 204, as the route does.
     const result = await authService.logout("mock-access-token");
     expect(result).toBeUndefined();
   });
 
   it("throws on 500 server error", async () => {
-    server.use(
-      http.post("/api/auth/logout", () =>
-        HttpResponse.json(
-          { error: { code: "INTERNAL_ERROR", message: "Server error" } },
-          { status: 500 }
-        )
-      )
-    );
+    server.use(mockError("POST /api/auth/logout", 500, "Server error", "INTERNAL_ERROR"));
     await expect(authService.logout("mock-access-token")).rejects.toMatchObject({
       statusCode: 500,
     });
@@ -95,19 +77,12 @@ describe("authService.logout", () => {
 describe("authService.getCurrentUser", () => {
   it("returns the current user when authenticated", async () => {
     const result = await authService.getCurrentUser("mock-access-token");
-    expect(result.user.id).toBe(mockUser.id);
-    expect(result.user.email).toBe(mockUser.email);
+    expect(result.id).toBe(mockUser.id);
+    expect(result.email).toBe(mockUser.email);
   });
 
   it("throws on 401 when token is invalid", async () => {
-    server.use(
-      http.get("/api/auth/me", () =>
-        HttpResponse.json(
-          { error: { code: "AUTHENTICATION_ERROR", message: "Invalid token" } },
-          { status: 401 }
-        )
-      )
-    );
+    server.use(mockError("GET /api/auth/me", 401, "Invalid token", "AUTHENTICATION_ERROR"));
     await expect(authService.getCurrentUser("mock-access-token")).rejects.toMatchObject({
       statusCode: 401,
     });
@@ -117,20 +92,21 @@ describe("authService.getCurrentUser", () => {
 // ─── updateProfile ────────────────────────────────────────────────────────────
 
 describe("authService.updateProfile", () => {
-  it("returns updated user on success", async () => {
+  it("sends the change and returns the updated user", async () => {
+    let sent: unknown;
+    server.use(
+      mockRoute("PATCH /api/auth/me", async ({ request }) => {
+        sent = await request.json();
+        return { ...mockUser, name: "Updated Name" };
+      })
+    );
     const result = await authService.updateProfile("mock-access-token", { name: "Updated Name" });
-    expect(result.user.id).toBe(mockUser.id);
+    expect(sent).toEqual({ name: "Updated Name" });
+    expect(result.name).toBe("Updated Name");
   });
 
   it("throws on 400 validation error", async () => {
-    server.use(
-      http.patch("/api/auth/me", () =>
-        HttpResponse.json(
-          { error: { code: "VALIDATION_ERROR", message: "Name is required" } },
-          { status: 400 }
-        )
-      )
-    );
+    server.use(mockError("PATCH /api/auth/me", 400, "Name is required", "VALIDATION_ERROR"));
     await expect(
       authService.updateProfile("mock-access-token", { name: "" })
     ).rejects.toMatchObject({ statusCode: 400 });
@@ -145,14 +121,14 @@ describe("authService.refreshToken", () => {
     expect(result.accessToken).toBe("new-access-token");
   });
 
+  it("rejects with NO_SESSION when there is no session to resume (204)", async () => {
+    server.use(mockRoute("POST /api/auth/refresh", undefined));
+    await expect(authService.refreshToken()).rejects.toMatchObject({ code: NO_SESSION });
+  });
+
   it("throws on 401 when refresh token is expired", async () => {
     server.use(
-      http.post("/api/auth/refresh", () =>
-        HttpResponse.json(
-          { error: { code: "AUTHENTICATION_ERROR", message: "Refresh token expired" } },
-          { status: 401 }
-        )
-      )
+      mockError("POST /api/auth/refresh", 401, "Refresh token expired", "AUTHENTICATION_ERROR")
     );
     await expect(authService.refreshToken()).rejects.toMatchObject({ statusCode: 401 });
   });
@@ -161,26 +137,23 @@ describe("authService.refreshToken", () => {
 // ─── changePassword ───────────────────────────────────────────────────────────
 
 describe("authService.changePassword", () => {
-  it("resolves with the success message on 200", async () => {
-    server.use(
-      http.post("/api/auth/change-password", () =>
-        HttpResponse.json({ message: "Password changed successfully" })
-      )
-    );
-    const result = await authService.changePassword("mock-access-token", {
-      currentPassword: "old-password-1",
-      newPassword: "brand-new-password-1",
-    });
-    expect(result.message).toBe("Password changed successfully");
+  it("resolves on 204", async () => {
+    server.use(mockRoute("POST /api/auth/change-password", undefined));
+    await expect(
+      authService.changePassword("mock-access-token", {
+        currentPassword: "old-password-1",
+        newPassword: "brand-new-password-1",
+      })
+    ).resolves.toBeUndefined();
   });
 
   it("throws on 401 when the current password is wrong", async () => {
     server.use(
-      http.post("/api/auth/change-password", () =>
-        HttpResponse.json(
-          { error: { code: "AUTH_ERROR", message: "Current password is incorrect" } },
-          { status: 401 }
-        )
+      mockError(
+        "POST /api/auth/change-password",
+        401,
+        "Current password is incorrect",
+        "AUTH_ERROR"
       )
     );
     await expect(
@@ -195,26 +168,14 @@ describe("authService.changePassword", () => {
 // ─── forgotPassword ───────────────────────────────────────────────────────────
 
 describe("authService.forgotPassword", () => {
-  it("resolves with the generic message on 200", async () => {
-    server.use(
-      http.post("/api/auth/forgot-password", () =>
-        HttpResponse.json({
-          message: "If an account exists for that email, a reset link has been sent.",
-        })
-      )
-    );
-    const result = await authService.forgotPassword("user@example.com");
-    expect(result.message).toContain("reset link");
+  it("resolves on 204", async () => {
+    server.use(mockRoute("POST /api/auth/forgot-password", undefined));
+    await expect(authService.forgotPassword("user@example.com")).resolves.toBeUndefined();
   });
 
   it("throws on 400 for a malformed email", async () => {
     server.use(
-      http.post("/api/auth/forgot-password", () =>
-        HttpResponse.json(
-          { error: { code: "VALIDATION_ERROR", message: "Invalid email" } },
-          { status: 400 }
-        )
-      )
+      mockError("POST /api/auth/forgot-password", 400, "Invalid email", "VALIDATION_ERROR")
     );
     await expect(authService.forgotPassword("nope")).rejects.toMatchObject({ statusCode: 400 });
   });
@@ -223,33 +184,20 @@ describe("authService.forgotPassword", () => {
 // ─── resetPassword ────────────────────────────────────────────────────────────
 
 describe("authService.resetPassword", () => {
-  it("resolves with the success message on 200", async () => {
-    server.use(
-      http.post("/api/auth/reset-password", () =>
-        HttpResponse.json({
-          message: "Password reset successfully. Please log in with your new password.",
-        })
-      )
-    );
-    const result = await authService.resetPassword({
-      token: "valid-token",
-      newPassword: "brand-new-password-1",
-    });
-    expect(result.message).toContain("reset successfully");
+  it("resolves on 204", async () => {
+    server.use(mockRoute("POST /api/auth/reset-password", undefined));
+    await expect(
+      authService.resetPassword({ token: "valid-token", newPassword: "brand-new-password-1" })
+    ).resolves.toBeUndefined();
   });
 
   it("throws on 400 for an invalid or expired token", async () => {
     server.use(
-      http.post("/api/auth/reset-password", () =>
-        HttpResponse.json(
-          {
-            error: {
-              code: "VALIDATION_ERROR",
-              message: "This reset link is invalid or has expired",
-            },
-          },
-          { status: 400 }
-        )
+      mockError(
+        "POST /api/auth/reset-password",
+        400,
+        "This reset link is invalid or has expired",
+        "VALIDATION_ERROR"
       )
     );
     await expect(

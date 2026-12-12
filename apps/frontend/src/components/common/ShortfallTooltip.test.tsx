@@ -27,6 +27,7 @@ describe("ShortfallTooltip", () => {
     render(
       <MemoryRouter>
         <ShortfallTooltip
+          showPence={false}
           items={items}
           balanceToday={540}
           lowest={{ value: -123, date: "2026-05-08" }}
@@ -52,6 +53,7 @@ describe("ShortfallTooltip", () => {
     render(
       <MemoryRouter>
         <ShortfallTooltip
+          showPence={false}
           items={many}
           balanceToday={0}
           lowest={{ value: -300, date: "2026-05-06" }}

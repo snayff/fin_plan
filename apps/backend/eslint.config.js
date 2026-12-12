@@ -24,7 +24,7 @@ export default tseslint.config(
     },
   },
   {
-    // Block direct auditLog.create calls outside audit.service.ts, on any
+    // Block direct auditLog.create / createMany calls outside audit.service.ts, on any
     // client (prisma, tx, or a cast thereof). Use audited() for mutations,
     // auditEvent() for mutationless events, or auditEventTx() inside an
     // existing transaction.
@@ -35,9 +35,9 @@ export default tseslint.config(
         "error",
         {
           selector:
-            "CallExpression[callee.type='MemberExpression'][callee.property.name='create'][callee.object.type='MemberExpression'][callee.object.property.name='auditLog']",
+            "CallExpression[callee.type='MemberExpression'][callee.property.name=/^create(Many)?$/][callee.object.type='MemberExpression'][callee.object.property.name='auditLog']",
           message:
-            "Do not call auditLog.create directly (on prisma or a transaction client). Use audited() for mutations, auditEvent() for mutationless events, or auditEventTx() inside an existing transaction.",
+            "Do not call auditLog.create directly (on prisma or a transaction client). Use audited() for mutations, auditEvent() for mutationless events, or auditEventTx() / auditEventsTx() inside an existing transaction.",
         },
       ],
     },

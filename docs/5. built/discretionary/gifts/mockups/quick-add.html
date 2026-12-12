@@ -8,15 +8,15 @@
     --border-elev: #222c45;
     --text-primary: rgba(238, 242, 255, 0.92);
     --text-secondary: rgba(238, 242, 255, 0.65);
-    --text-tertiary: rgba(238, 242, 255, 0.40);
+    --text-tertiary: rgba(238, 242, 255, 0.4);
     --text-muted: rgba(238, 242, 255, 0.25);
     --tier-discretionary: #a855f7;
     --page-accent: #8b5cf6;
     --attention: #f59e0b;
     --action: #7c3aed;
-    --font-heading: 'Outfit', system-ui, sans-serif;
-    --font-body: 'Nunito Sans', system-ui, sans-serif;
-    --font-numeric: 'JetBrains Mono', ui-monospace, monospace;
+    --font-heading: "Outfit", system-ui, sans-serif;
+    --font-body: "Nunito Sans", system-ui, sans-serif;
+    --font-numeric: "JetBrains Mono", ui-monospace, monospace;
   }
   .gm-frame {
     background: var(--bg);
@@ -75,10 +75,25 @@
     font-weight: 600;
     color: var(--text-primary);
   }
-  .gm-sub-flex { display: flex; justify-content: space-between; align-items: baseline; margin-top: 6px; }
-  .gm-sub-label { font-family: var(--font-body); font-size: 11px; color: var(--text-tertiary); }
-  .gm-sub-val { font-family: var(--font-numeric); font-size: 12px; color: var(--text-secondary); }
-  .gm-amber { color: var(--attention); }
+  .gm-sub-flex {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-top: 6px;
+  }
+  .gm-sub-label {
+    font-family: var(--font-body);
+    font-size: 11px;
+    color: var(--text-tertiary);
+  }
+  .gm-sub-val {
+    font-family: var(--font-numeric);
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  .gm-amber {
+    color: var(--attention);
+  }
   .gm-amber-dot {
     display: inline-block;
     width: 6px;
@@ -93,7 +108,11 @@
     margin-top: 10px;
     line-height: 1.4;
   }
-  .gm-vtabs { display: flex; flex-direction: column; gap: 4px; }
+  .gm-vtabs {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
   .gm-vtab {
     width: 100%;
     padding: 12px 14px;
@@ -126,7 +145,10 @@
     color: var(--text-tertiary);
     opacity: 0.8;
   }
-  .gm-vtab.active .count { color: var(--tier-discretionary); opacity: 1; }
+  .gm-vtab.active .count {
+    color: var(--tier-discretionary);
+    opacity: 1;
+  }
   /* breadcrumb */
   .gm-breadcrumb {
     font-family: var(--font-heading);
@@ -139,8 +161,14 @@
     align-items: center;
     gap: 8px;
   }
-  .gm-breadcrumb .back-arrow { color: var(--text-tertiary); cursor: pointer; font-size: 13px; }
-  .gm-breadcrumb .sep { color: var(--text-muted); }
+  .gm-breadcrumb .back-arrow {
+    color: var(--text-tertiary);
+    cursor: pointer;
+    font-size: 13px;
+  }
+  .gm-breadcrumb .sep {
+    color: var(--text-muted);
+  }
   .gm-breadcrumb .current {
     color: var(--text-secondary);
     text-transform: none;
@@ -166,7 +194,11 @@
     font-weight: 700;
     color: var(--text-primary);
   }
-  .gm-right-count { font-family: var(--font-body); font-size: 13px; color: var(--text-tertiary); }
+  .gm-right-count {
+    font-family: var(--font-body);
+    font-size: 13px;
+    color: var(--text-tertiary);
+  }
   .gm-btn {
     font-family: var(--font-body);
     font-size: 12px;
@@ -177,7 +209,9 @@
     color: var(--text-secondary);
     cursor: pointer;
   }
-  .gm-btn:hover { color: var(--text-primary); }
+  .gm-btn:hover {
+    color: var(--text-primary);
+  }
   .gm-btn-primary {
     background: rgba(124, 58, 237, 0.15);
     border-color: rgba(124, 58, 237, 0.4);
@@ -217,7 +251,10 @@
     background: var(--surface-elev);
     white-space: nowrap;
   }
-  .gm-matrix th.left { text-align: left; padding-left: 16px; }
+  .gm-matrix th.left {
+    text-align: left;
+    padding-left: 16px;
+  }
   .gm-matrix th.add-col {
     color: var(--text-secondary);
     cursor: pointer;
@@ -225,7 +262,9 @@
     text-transform: none;
     letter-spacing: 0;
   }
-  .gm-matrix th.add-col:hover { color: var(--tier-discretionary); }
+  .gm-matrix th.add-col:hover {
+    color: var(--tier-discretionary);
+  }
   .gm-matrix td {
     padding: 0;
     border-bottom: 1px solid rgba(26, 31, 53, 0.5);
@@ -249,8 +288,12 @@
     background: var(--surface-elev);
     border-left-color: var(--border);
   }
-  .gm-matrix tr:hover td { background: rgba(168, 85, 247, 0.03); }
-  .gm-matrix tr:hover td.total { background: var(--surface-elev); }
+  .gm-matrix tr:hover td {
+    background: rgba(168, 85, 247, 0.03);
+  }
+  .gm-matrix tr:hover td.total {
+    background: var(--surface-elev);
+  }
   .gm-cell-input {
     width: 100%;
     padding: 12px 10px;
@@ -262,12 +305,16 @@
     text-align: right;
     outline: none;
   }
-  .gm-cell-input::placeholder { color: var(--text-muted); }
+  .gm-cell-input::placeholder {
+    color: var(--text-muted);
+  }
   .gm-cell-input:focus {
     background: rgba(168, 85, 247, 0.08);
     color: var(--text-primary);
   }
-  .gm-cell-input.empty { color: var(--text-muted); }
+  .gm-cell-input.empty {
+    color: var(--text-muted);
+  }
   .gm-matrix .row-add td {
     padding: 14px 16px;
     color: var(--text-tertiary);
@@ -275,7 +322,10 @@
     cursor: pointer;
     border-left: 0;
   }
-  .gm-matrix .row-add:hover td { color: var(--tier-discretionary); background: rgba(168, 85, 247, 0.03); }
+  .gm-matrix .row-add:hover td {
+    color: var(--tier-discretionary);
+    background: rgba(168, 85, 247, 0.03);
+  }
   .gm-matrix tfoot td {
     padding: 12px 10px;
     text-align: right;
@@ -318,8 +368,14 @@
     border: 1px solid var(--border);
     border-radius: 8px;
   }
-  .gm-summary-item { display: flex; flex-direction: column; gap: 2px; }
-  .gm-summary-item .gm-label { margin-bottom: 0; }
+  .gm-summary-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .gm-summary-item .gm-label {
+    margin-bottom: 0;
+  }
   .gm-summary-item .val {
     font-family: var(--font-numeric);
     font-size: 15px;
@@ -329,7 +385,10 @@
 </style>
 
 <h2>Quick add — nested inside Config</h2>
-<p class="subtitle">Matrix editor for bulk people × events allocation. Opens from the Quick add button on Config State 2. Drills in as a State 3-style view with breadcrumb.</p>
+<p class="subtitle">
+  Matrix editor for bulk people × events allocation. Opens from the Quick add button on Config State
+  2. Drills in as a State 3-style view with breadcrumb.
+</p>
 
 <div class="gm-frame">
   <div class="gm-grid">
@@ -338,8 +397,12 @@
       <div class="gm-budget-block">
         <div class="gm-label">Annual budget · 2026</div>
         <div class="gm-value">£2,400.00</div>
-        <div class="gm-sub-flex"><span class="gm-sub-label">Planned</span><span class="gm-sub-val">£2,523.54</span></div>
-        <div class="gm-amber gm-amber-line"><span class="gm-amber-dot"></span>planned more than budget by £123.54</div>
+        <div class="gm-sub-flex">
+          <span class="gm-sub-label">Planned</span><span class="gm-sub-val">£2,523.54</span>
+        </div>
+        <div class="gm-amber gm-amber-line">
+          <span class="gm-amber-dot"></span>planned more than budget by £123.54
+        </div>
       </div>
       <div class="gm-vtabs">
         <button class="gm-vtab">Gifts <span class="count">7</span></button>
@@ -362,14 +425,16 @@
             <span class="gm-right-count">7 people · 5 events</span>
           </div>
         </div>
-        <div style="display: flex; gap: 8px; align-self: center;">
+        <div style="display: flex; gap: 8px; align-self: center">
           <button class="gm-btn">Cancel</button>
           <button class="gm-btn gm-btn-primary">Save</button>
         </div>
       </div>
 
       <div class="gm-helper">
-        Bulk-enter people, events, and planned amounts for 2026. Set person, event, and amount — dates, notes, and status can be added from the detail view later. Empty cells mean "no gift planned".
+        Bulk-enter people, events, and planned amounts for 2026. Set person, event, and amount —
+        dates, notes, and status can be added from the detail view later. Empty cells mean "no gift
+        planned".
       </div>
 
       <div class="gm-matrix-wrap">
@@ -388,7 +453,7 @@
           </thead>
           <tbody>
             <tr>
-              <td class="name">Cat</td>
+              <td class="name">Alex</td>
               <td><input class="gm-cell-input empty" placeholder="—" /></td>
               <td><input class="gm-cell-input" value="100" /></td>
               <td><input class="gm-cell-input empty" placeholder="—" /></td>
@@ -398,7 +463,7 @@
               <td class="total">£100</td>
             </tr>
             <tr>
-              <td class="name">Josh</td>
+              <td class="name">Jane</td>
               <td><input class="gm-cell-input" value="100" /></td>
               <td><input class="gm-cell-input" value="100" /></td>
               <td><input class="gm-cell-input empty" placeholder="—" /></td>
@@ -428,7 +493,7 @@
               <td class="total">£150</td>
             </tr>
             <tr>
-              <td class="name">Nix</td>
+              <td class="name">Sam</td>
               <td><input class="gm-cell-input" value="55.95" /></td>
               <td><input class="gm-cell-input" value="30" /></td>
               <td><input class="gm-cell-input empty" placeholder="—" /></td>
@@ -438,7 +503,7 @@
               <td class="total">£85.95</td>
             </tr>
             <tr>
-              <td class="name">Jake</td>
+              <td class="name">Chris</td>
               <td><input class="gm-cell-input" value="31.95" /></td>
               <td><input class="gm-cell-input" value="30" /></td>
               <td><input class="gm-cell-input empty" placeholder="—" /></td>
@@ -448,7 +513,7 @@
               <td class="total">£61.95</td>
             </tr>
             <tr>
-              <td class="name">Andy</td>
+              <td class="name">Pat</td>
               <td><input class="gm-cell-input" value="17" /></td>
               <td><input class="gm-cell-input" value="30" /></td>
               <td><input class="gm-cell-input empty" placeholder="—" /></td>
@@ -457,7 +522,9 @@
               <td></td>
               <td class="total">£47</td>
             </tr>
-            <tr class="row-add"><td colspan="8">+ add person</td></tr>
+            <tr class="row-add">
+              <td colspan="8">+ add person</td>
+            </tr>
           </tbody>
           <tfoot>
             <tr>
@@ -492,21 +559,38 @@
   </div>
 </div>
 
-<div class="section" style="margin-top: 24px;">
+<div class="section" style="margin-top: 24px">
   <h3>How it works</h3>
-  <ul style="color: var(--text-secondary); font-size: 13px; line-height: 1.8;">
-    <li><strong>Matrix cells are editable inputs</strong> — tab across to fill, empty = no gift planned</li>
+  <ul style="color: var(--text-secondary); font-size: 13px; line-height: 1.8">
+    <li>
+      <strong>Matrix cells are editable inputs</strong> — tab across to fill, empty = no gift
+      planned
+    </li>
     <li><strong>Row totals on the right</strong>, column totals at the bottom</li>
-    <li><strong>"+ add person" row</strong> at the bottom of the table inserts a new person row inline</li>
+    <li>
+      <strong>"+ add person" row</strong> at the bottom of the table inserts a new person row inline
+    </li>
     <li><strong>"+ event" column header</strong> inserts a new event column inline</li>
-    <li><strong>Live summary strip</strong> below the matrix shows Budget / Currently allocated / Remaining as cells are edited</li>
-    <li><strong>Save</strong> commits all changes (creates new people/events, updates allocations). <strong>Cancel</strong> discards, returning to Config State 2.</li>
-    <li><strong>Pre-populated on open</strong> — existing people and current-year allocations are loaded, so Quick Add is also a bulk-edit tool, not just bulk-create</li>
-    <li><strong>Dates, notes, status</strong> are not editable here — only in the per-person detail view (Gifts mode). Items created here are flagged "needs date" on dateless events.</li>
+    <li>
+      <strong>Live summary strip</strong> below the matrix shows Budget / Currently allocated /
+      Remaining as cells are edited
+    </li>
+    <li>
+      <strong>Save</strong> commits all changes (creates new people/events, updates allocations).
+      <strong>Cancel</strong> discards, returning to Config State 2.
+    </li>
+    <li>
+      <strong>Pre-populated on open</strong> — existing people and current-year allocations are
+      loaded, so Quick Add is also a bulk-edit tool, not just bulk-create
+    </li>
+    <li>
+      <strong>Dates, notes, status</strong> are not editable here — only in the per-person detail
+      view (Gifts mode). Items created here are flagged "needs date" on dateless events.
+    </li>
   </ul>
 </div>
 
-<div class="options" style="margin-top: 20px;">
+<div class="options" style="margin-top: 20px">
   <div class="option" data-choice="approve" onclick="toggleSelect(this)">
     <div class="letter">✓</div>
     <div class="content">

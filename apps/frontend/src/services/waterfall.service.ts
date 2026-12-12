@@ -8,8 +8,6 @@ import type {
   UpdateCommittedItemInput,
   CreateDiscretionaryItemInput,
   UpdateDiscretionaryItemInput,
-  ConfirmBatchInput,
-  UpsertYearBudgetInput,
   FinancialSummary,
   PeriodRow,
   CreatePeriodInput,
@@ -19,8 +17,7 @@ import type {
   DiscretionaryItemResponse,
   IncomeSourceResponse,
   CommittedItemResponse,
-  YearBudgetResponse,
-  WaterfallHistoryResponse,
+  WaterfallTier,
 } from "@finplan/shared";
 
 export const waterfallService = {
@@ -46,16 +43,6 @@ export const waterfallService = {
   confirmCommitted: (id: string) =>
     apiClient.post<CommittedItemResponse>(`/api/waterfall/committed/${id}/confirm`),
 
-  // Yearly bills (CommittedItem rows with a yearly cadence)
-  listYearly: () => apiClient.get<CommittedItemResponse[]>("/api/waterfall/yearly"),
-  createYearly: (data: CreateCommittedItemInput) =>
-    apiClient.post<CommittedItemResponse>("/api/waterfall/yearly", data),
-  updateYearly: (id: string, data: UpdateCommittedItemInput) =>
-    apiClient.patch<CommittedItemResponse>(`/api/waterfall/yearly/${id}`, data),
-  deleteYearly: (id: string) => apiClient.delete<void>(`/api/waterfall/yearly/${id}`),
-  confirmYearly: (id: string) =>
-    apiClient.post<CommittedItemResponse>(`/api/waterfall/yearly/${id}/confirm`),
-
   // Discretionary
   listDiscretionary: () =>
     apiClient.get<DiscretionaryItemResponse[]>("/api/waterfall/discretionary"),
@@ -67,46 +54,25 @@ export const waterfallService = {
   confirmDiscretionary: (id: string) =>
     apiClient.post<DiscretionaryItemResponse>(`/api/waterfall/discretionary/${id}/confirm`),
 
-  // Savings
-  listSavings: () => apiClient.get<DiscretionaryItemResponse[]>("/api/waterfall/savings"),
-  createSavings: (data: CreateDiscretionaryItemInput) =>
-    apiClient.post<DiscretionaryItemResponse>("/api/waterfall/savings", data),
-  updateSavings: (id: string, data: UpdateDiscretionaryItemInput) =>
-    apiClient.patch<DiscretionaryItemResponse>(`/api/waterfall/savings/${id}`, data),
-  deleteSavings: (id: string) => apiClient.delete<void>(`/api/waterfall/savings/${id}`),
-  confirmSavings: (id: string) =>
-    apiClient.post<DiscretionaryItemResponse>(`/api/waterfall/savings/${id}/confirm`),
-
-  // History + batch
-  getHistory: (type: string, id: string) =>
-    apiClient.get<WaterfallHistoryResponse[]>(`/api/waterfall/history/${type}/${id}`),
-  confirmBatch: (data: ConfirmBatchInput) =>
-    apiClient.post<void>("/api/waterfall/confirm-batch", data),
+  // Rebuild
   deleteAll: () => apiClient.delete<void>("/api/waterfall/all", { confirm: true }),
 
   // Subcategories
-  getSubcategories: (tier: "income" | "committed" | "discretionary") =>
+  getSubcategories: (tier: WaterfallTier) =>
     apiClient.get<SubcategoryRow[]>(`/api/waterfall/subcategories/${tier}`),
 
   // Subcategory mutations
-  getSubcategoryCounts: (tier: "income" | "committed" | "discretionary") =>
+  getSubcategoryCounts: (tier: WaterfallTier) =>
     apiClient.get<Record<string, number>>(`/api/waterfall/subcategories/${tier}/counts`),
 
-  createSubcategory: (tier: "income" | "committed" | "discretionary", name: string) =>
+  createSubcategory: (tier: WaterfallTier, name: string) =>
     apiClient.post<SubcategoryRow>(`/api/waterfall/subcategories/${tier}`, { name }),
 
-  saveSubcategories: (
-    tier: "income" | "committed" | "discretionary",
-    data: BatchSaveSubcategoriesInput
-  ) => apiClient.put<SubcategoryRow[]>(`/api/waterfall/subcategories/${tier}`, data),
+  saveSubcategories: (tier: WaterfallTier, data: BatchSaveSubcategoriesInput) =>
+    apiClient.put<SubcategoryRow[]>(`/api/waterfall/subcategories/${tier}`, data),
 
   resetSubcategories: (data: ResetSubcategoriesInput) =>
-    apiClient.post<{ success: boolean }>("/api/waterfall/subcategories/reset", data),
-
-  // Planner year budget (waterfall-adjacent)
-  getYearBudget: (year: number) => apiClient.get<YearBudgetResponse>(`/api/planner/budget/${year}`),
-  upsertYearBudget: (year: number, data: UpsertYearBudgetInput) =>
-    apiClient.put<YearBudgetResponse>(`/api/planner/budget/${year}`, data),
+    apiClient.post<void>("/api/waterfall/subcategories/reset", data),
 
   getFinancialSummary: () => apiClient.get<FinancialSummary>("/api/waterfall/financial-summary"),
 
@@ -117,6 +83,6 @@ export const waterfallService = {
     apiClient.post<PeriodRow>("/api/waterfall/periods", data),
   updatePeriod: (id: string, data: UpdatePeriodInput) =>
     apiClient.patch<PeriodRow>(`/api/waterfall/periods/${id}`, data),
-  deletePeriod: (id: string) =>
-    apiClient.delete<void | { deleted: string; itemId: string }>(`/api/waterfall/periods/${id}`),
+  // Deleting an item's last period deletes the item too; either way 204.
+  deletePeriod: (id: string) => apiClient.delete<void>(`/api/waterfall/periods/${id}`),
 };

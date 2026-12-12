@@ -1,7 +1,8 @@
 import { Link } from "react-router-dom";
-import { isStale, getMonthsAgo, type SpendType } from "./formatAmount";
+import type { Frequency } from "@finplan/shared";
+import { isStale, monthsElapsed, formatMonthYear } from "@/utils/dates";
 import ValueSparkline from "./ValueSparkline";
-import type { TierConfig } from "./tierConfig";
+import type { TierConfig } from "@/config/tiers";
 
 interface ItemPeriod {
   id: string;
@@ -14,7 +15,7 @@ interface Item {
   id: string;
   name: string;
   amount: number;
-  spendType: SpendType;
+  spendType: Frequency;
   subcategoryId: string;
   subcategoryName: string;
   notes: string | null;
@@ -33,10 +34,6 @@ interface Props {
   stalenessMonths?: number;
 }
 
-function formatReviewDate(date: Date): string {
-  return new Date(date).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
-}
-
 export default function ItemAccordion({
   item,
   config,
@@ -45,15 +42,15 @@ export default function ItemAccordion({
   now,
   stalenessMonths = 12,
 }: Props) {
-  const stale = isStale(item.lastReviewedAt, now, stalenessMonths);
-  const monthsAgo = stale ? getMonthsAgo(item.lastReviewedAt, now) : 0;
+  const stale = isStale(item.lastReviewedAt, stalenessMonths, now);
+  const monthsAgo = stale ? monthsElapsed(item.lastReviewedAt, now) : 0;
 
   return (
     <div
       className={[
         "border-t border-foreground/5 bg-foreground/[0.02] py-2.5 pr-4",
         `border-l-2 ${config.borderClass}`,
-        "pl-[30px]",
+        "pl-indent",
       ].join(" ")}
     >
       <div className="flex items-start gap-3">
@@ -74,8 +71,8 @@ export default function ItemAccordion({
             <div>
               <span className="block label-chart">Last Reviewed</span>
               <span className="flex items-center gap-1.5 text-xs text-attention">
-                <span className="h-[5px] w-[5px] rounded-full bg-attention shrink-0" aria-hidden />
-                {formatReviewDate(item.lastReviewedAt)} · {monthsAgo} months ago
+                <span className="size-dot rounded-full bg-attention shrink-0" aria-hidden />
+                {formatMonthYear(item.lastReviewedAt)} · {monthsAgo} months ago
               </span>
             </div>
           )}

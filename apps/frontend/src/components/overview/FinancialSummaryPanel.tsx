@@ -6,17 +6,19 @@ import { TierSummaryCard } from "./TierSummaryCard";
 import { WaterfallSankey } from "./WaterfallSankey";
 import { TierDoughnut } from "./TierDoughnut";
 import { extractDrillItems } from "@/utils/doughnutData";
+import { committedTotal } from "@finplan/shared";
 import type { WaterfallSummary } from "@finplan/shared";
 
 interface FinancialSummaryPanelProps {
   waterfallSummary: WaterfallSummary | undefined;
-  isSnapshot: boolean;
   /**
    * When `true`, the panel renders without its own height/scroll container so
    * it can be stacked inline inside another scrollable region (used on mobile
    * Overview where left and right panel content stack into a single scroll).
    */
   inline?: boolean;
+  /** Opens an item's detail; the doughnut drill-down rows call it. */
+  onSelectItem?: (id: string) => void;
 }
 
 const containerVariants = {
@@ -41,17 +43,17 @@ const cardVariantsReduced = {
 function SkeletonCard({ large = false }: { large?: boolean }) {
   return (
     <div className="rounded-xl p-6 animate-pulse bg-card border border-border">
-      <div className="h-3 w-20 rounded bg-white/10 mx-auto mb-3" />
-      <div className={`${large ? "h-9 w-32" : "h-5 w-24"} rounded bg-white/10 mx-auto mb-3`} />
-      <div className="h-10 w-full rounded bg-white/10" />
+      <div className="h-3 w-20 rounded bg-foreground/10 mx-auto mb-3" />
+      <div className={`${large ? "h-9 w-32" : "h-5 w-24"} rounded bg-foreground/10 mx-auto mb-3`} />
+      <div className="h-10 w-full rounded bg-foreground/10" />
     </div>
   );
 }
 
 export function FinancialSummaryPanel({
   waterfallSummary,
-  isSnapshot,
   inline = false,
+  onSelectItem,
 }: FinancialSummaryPanelProps) {
   const shouldReduce = useReducedMotion();
   const { data, isLoading, isError, refetch } = useFinancialSummary();
@@ -95,11 +97,11 @@ export function FinancialSummaryPanel({
         className="flex h-full items-center justify-center"
       >
         <div className="text-center">
-          <p className="text-sm text-foreground/40 mb-2">Could not load summary</p>
+          <p className="text-sm text-text-tertiary mb-2">Could not load summary</p>
           <button
             type="button"
             onClick={() => void refetch()}
-            className="text-xs text-foreground/30 hover:text-foreground/50 underline"
+            className="text-xs text-text-tertiary hover:text-foreground/50 underline"
           >
             Retry
           </button>
@@ -142,13 +144,10 @@ export function FinancialSummaryPanel({
                 <p className="label-detail mb-2 text-tier-committed">Committed</p>
                 <TierDoughnut
                   tier="committed"
-                  tierTotal={
-                    waterfallSummary.committed.monthlyTotal +
-                    waterfallSummary.committed.monthlyAvg12
-                  }
+                  tierTotal={committedTotal(waterfallSummary.committed)}
                   subcategories={waterfallSummary.committed.bySubcategory}
                   items={committedItems}
-                  isSnapshot={isSnapshot}
+                  onSelectItem={onSelectItem}
                 />
               </motion.div>
 
@@ -159,7 +158,7 @@ export function FinancialSummaryPanel({
                   tierTotal={waterfallSummary.discretionary.total}
                   subcategories={waterfallSummary.discretionary.bySubcategory}
                   items={discretionaryItems}
-                  isSnapshot={isSnapshot}
+                  onSelectItem={onSelectItem}
                 />
               </motion.div>
             </>

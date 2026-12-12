@@ -108,11 +108,7 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
       "An annual amount spread evenly across 12 months. finplan uses this so your monthly waterfall reflects a fair share of bills or income that don't land every month.",
     relatedConceptIds: ["amortisation"],
     relatedTermIds: ["annual-income"],
-    appearsIn: [
-      "Committed Spend waterfall",
-      "Annual Income entries",
-      "Cashflow calendar",
-    ],
+    appearsIn: ["Committed Spend waterfall", "Annual Income entries", "Cashflow calendar"],
   },
   {
     id: "annual-income",
@@ -368,12 +364,7 @@ export const CONCEPT_ENTRIES: ConceptEntry[] = [
     whyItMatters:
       "The waterfall is finplan's core model. Every page in the app is built around this cascade — income feeds it, committed and discretionary pages let you edit each tier, and the surplus page shows what you have left to allocate. The Overview page shows all four tiers together.",
     visualType: "waterfall-diagram",
-    relatedTermIds: [
-      "committed-spend",
-      "discretionary-spend",
-      "surplus",
-      "net-income",
-    ],
+    relatedTermIds: ["committed-spend", "discretionary-spend", "surplus", "net-income"],
     seeThisInFinplan: "/overview",
   },
   {
@@ -395,12 +386,7 @@ export const CONCEPT_ENTRIES: ConceptEntry[] = [
     whyItMatters:
       "Net worth gives you a snapshot of overall financial health that goes beyond monthly cashflow. finplan calculates it from the assets and liabilities recorded on the Wealth page. Held-on-behalf-of accounts are excluded — they belong to someone else.",
     visualType: "net-worth-bar",
-    relatedTermIds: [
-      "net-worth",
-      "equity-value",
-      "liquidity",
-      "held-on-behalf-of",
-    ],
+    relatedTermIds: ["net-worth", "equity-value", "liquidity", "held-on-behalf-of"],
   },
   {
     id: "isa-allowances",
@@ -529,13 +515,7 @@ Expected: FAIL — "Cannot find module './GlossaryPopoverContext'"
 
 ```tsx
 // apps/frontend/src/components/help/GlossaryPopoverContext.tsx
-import {
-  createContext,
-  useContext,
-  useState,
-  useCallback,
-  type ReactNode,
-} from "react";
+import { createContext, useContext, useState, useCallback, type ReactNode } from "react";
 
 interface GlossaryPopoverContextValue {
   openId: string | null;
@@ -556,9 +536,7 @@ export function GlossaryPopoverProvider({ children }: { children: ReactNode }) {
   const closePopover = useCallback(() => setOpenId(null), []);
 
   return (
-    <GlossaryPopoverContext.Provider
-      value={{ openId, openPopover, closePopover }}
-    >
+    <GlossaryPopoverContext.Provider value={{ openId, openPopover, closePopover }}>
       {children}
     </GlossaryPopoverContext.Provider>
   );
@@ -649,23 +627,17 @@ export function GlossaryTermMarker({ entryId, children }: Props) {
           aria-label={`Definition: ${entry.term}`}
           className={cn(
             "absolute left-0 top-full mt-1 z-[70] w-72 rounded-lg border bg-card p-3 shadow-lg",
-            reduced ? "" : "animate-in fade-in duration-150",
+            reduced ? "" : "animate-in fade-in duration-150"
           )}
           onMouseEnter={cancelClose}
           onMouseLeave={scheduleClose}
         >
-          <p className="text-xs font-semibold text-foreground mb-1">
-            {entry.term}
-          </p>
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            {entry.definition}
-          </p>
+          <p className="text-xs font-semibold text-foreground mb-1">{entry.term}</p>
+          <p className="text-xs text-muted-foreground leading-relaxed">{entry.definition}</p>
 
           {entry.relatedConceptIds.length > 0 && (
             <div className="mt-2 pt-2 border-t">
-              <p className="text-[11px] text-muted-foreground/70 mb-1">
-                Related
-              </p>
+              <p className="text-[11px] text-muted-foreground/70 mb-1">Related</p>
               <div className="flex flex-wrap gap-1">
                 {entry.relatedConceptIds.map((conceptId) => {
                   const concept = getConceptEntry(conceptId);
@@ -832,7 +804,7 @@ export function HelpSearchInput({ value, onChange }: Props) {
         placeholder="Search…"
         className={cn(
           "w-full rounded-md border bg-card py-1.5 pl-8 pr-7 text-sm outline-none",
-          "placeholder:text-muted-foreground/50 focus:ring-1 focus:ring-page-accent/50",
+          "placeholder:text-muted-foreground/50 focus:ring-1 focus:ring-page-accent/50"
         )}
       />
       {value && (
@@ -883,9 +855,7 @@ export function HelpSidebar({ selectedId, onSelect }: Props) {
     if (!debouncedQuery) return GLOSSARY_ENTRIES;
     const q = debouncedQuery.toLowerCase();
     return GLOSSARY_ENTRIES.filter(
-      (e) =>
-        e.term.toLowerCase().includes(q) ||
-        e.definition.toLowerCase().includes(q),
+      (e) => e.term.toLowerCase().includes(q) || e.definition.toLowerCase().includes(q)
     );
   }, [debouncedQuery]);
 
@@ -896,21 +866,19 @@ export function HelpSidebar({ selectedId, onSelect }: Props) {
       (e) =>
         e.title.toLowerCase().includes(q) ||
         e.summary.toLowerCase().includes(q) ||
-        e.whyItMatters.toLowerCase().includes(q),
+        e.whyItMatters.toLowerCase().includes(q)
     );
   }, [debouncedQuery]);
 
   const hasNoResults =
-    debouncedQuery &&
-    filteredGlossary.length === 0 &&
-    filteredConcepts.length === 0;
+    debouncedQuery && filteredGlossary.length === 0 && filteredConcepts.length === 0;
 
   const itemClass = (id: string) =>
     cn(
       "w-full text-left text-sm px-3 py-1.5 rounded-sm transition-colors cursor-pointer",
       "text-foreground/70 hover:text-foreground hover:bg-page-accent/10",
       selectedId === id &&
-        "text-foreground bg-page-accent/[0.14] border-l-2 border-page-accent pl-[10px]",
+        "text-foreground bg-page-accent/[0.14] border-l-2 border-page-accent pl-[10px]"
     );
 
   return (
@@ -959,9 +927,7 @@ export function HelpSidebar({ selectedId, onSelect }: Props) {
                     key={concept.id}
                     type="button"
                     className={itemClass(concept.id)}
-                    aria-current={
-                      selectedId === concept.id ? "true" : undefined
-                    }
+                    aria-current={selectedId === concept.id ? "true" : undefined}
                     onClick={() => onSelect(concept.id)}
                   >
                     {concept.title}
@@ -977,9 +943,7 @@ export function HelpSidebar({ selectedId, onSelect }: Props) {
                 User Manual
               </p>
               <div className="px-3 py-1.5 flex items-center gap-2">
-                <span className="text-sm text-muted-foreground/40">
-                  User Manual
-                </span>
+                <span className="text-sm text-muted-foreground/40">User Manual</span>
                 <span className="text-[10px] text-muted-foreground/30 border border-border rounded px-1">
                   Coming soon
                 </span>
@@ -1128,18 +1092,13 @@ export function GlossaryDetailView({ entryId, onNavigate }: Props) {
 
   return (
     <div className="p-6 max-w-2xl">
-      <h1 className="font-heading text-2xl font-bold text-foreground mb-3">
-        {entry.term}
-      </h1>
+      <h1 className="font-heading text-2xl font-bold text-foreground mb-3">{entry.term}</h1>
 
-      <p className="text-sm text-foreground/80 leading-relaxed">
-        {entry.definition}
-      </p>
+      <p className="text-sm text-foreground/80 leading-relaxed">{entry.definition}</p>
 
       {entry.appearsIn.length > 0 && (
         <p className="mt-3 text-xs text-muted-foreground/60">
-          <span className="font-medium">Appears in:</span>{" "}
-          {entry.appearsIn.join(", ")}
+          <span className="font-medium">Appears in:</span> {entry.appearsIn.join(", ")}
         </p>
       )}
 
@@ -1209,18 +1168,13 @@ interface Props {
   onNavigate: (id: string) => void;
 }
 
-export function ConceptDetailView({
-  conceptId,
-  onNavigate: _onNavigate,
-}: Props) {
+export function ConceptDetailView({ conceptId, onNavigate: _onNavigate }: Props) {
   const concept = getConceptEntry(conceptId);
   if (!concept) return null;
 
   return (
     <div className="p-6 max-w-2xl space-y-0">
-      <h1 className="font-heading text-2xl font-bold text-foreground mb-4">
-        {concept.title}
-      </h1>
+      <h1 className="font-heading text-2xl font-bold text-foreground mb-4">{concept.title}</h1>
 
       <div className="text-sm text-foreground/80 leading-relaxed whitespace-pre-line">
         {concept.summary}
@@ -1236,9 +1190,7 @@ export function ConceptDetailView({
         <p className="text-xs font-semibold text-muted-foreground/70 uppercase tracking-wider mb-2">
           Why it matters in finplan
         </p>
-        <p className="text-sm text-foreground/80 leading-relaxed">
-          {concept.whyItMatters}
-        </p>
+        <p className="text-sm text-foreground/80 leading-relaxed">{concept.whyItMatters}</p>
       </div>
 
       {concept.seeThisInFinplan && (
@@ -1374,12 +1326,7 @@ function formatGBP(value: number): string {
 }
 
 // FV = PV(1 + r/12)^(12t) + PMT × [((1 + r/12)^(12t) − 1) / (r/12)]
-function calculateFV(
-  pv: number,
-  pmt: number,
-  annualRate: number,
-  years: number,
-): number {
+function calculateFV(pv: number, pmt: number, annualRate: number, years: number): number {
   if (annualRate === 0) {
     return pv + pmt * 12 * years;
   }
@@ -1451,14 +1398,9 @@ export function CompoundInterestCalculator() {
           const fv = calculateFV(balance, monthly, rate, years);
           const label = years === 1 ? "1 year" : `${years} years`;
           return (
-            <div
-              key={years}
-              className="rounded-md border bg-card p-3 text-center"
-            >
+            <div key={years} className="rounded-md border bg-card p-3 text-center">
               <p className="text-xs text-muted-foreground mb-1">{label}</p>
-              <p className="font-mono text-lg font-semibold text-foreground">
-                {formatGBP(fv)}
-              </p>
+              <p className="font-mono text-lg font-semibold text-foreground">{formatGBP(fv)}</p>
             </div>
           );
         })}
@@ -1480,14 +1422,12 @@ export function WaterfallDiagram() {
     {
       label: "Committed Spend",
       amount: "−£2,000",
-      color:
-        "bg-tier-committed/20 border-tier-committed/40 text-tier-committed",
+      color: "bg-tier-committed/20 border-tier-committed/40 text-tier-committed",
     },
     {
       label: "Discretionary Spend",
       amount: "−£1,500",
-      color:
-        "bg-tier-discretionary/20 border-tier-discretionary/40 text-tier-discretionary",
+      color: "bg-tier-discretionary/20 border-tier-discretionary/40 text-tier-discretionary",
     },
     {
       label: "Surplus",
@@ -1517,33 +1457,23 @@ export function WaterfallDiagram() {
 export function AmortisationComparison() {
   return (
     <div className="rounded-lg border bg-card/50 p-4">
-      <p className="text-xs text-muted-foreground mb-3">
-        £1,200 annual car insurance
-      </p>
+      <p className="text-xs text-muted-foreground mb-3">£1,200 annual car insurance</p>
       <div className="grid grid-cols-2 gap-4">
         <div className="rounded border bg-card p-3">
-          <p className="text-[11px] text-muted-foreground/70 mb-1">
-            Without amortisation
-          </p>
+          <p className="text-[11px] text-muted-foreground/70 mb-1">Without amortisation</p>
           <div className="space-y-1">
             {["Jan", "Feb", "Mar", "Apr (due)", "May", "Jun"].map((month) => (
               <div key={month} className="flex justify-between text-xs">
                 <span className="text-muted-foreground">{month}</span>
                 <span className="font-mono">
-                  {month === "Apr (due)" ? (
-                    <span className="text-amber-400">£1,200</span>
-                  ) : (
-                    "£0"
-                  )}
+                  {month === "Apr (due)" ? <span className="text-amber-400">£1,200</span> : "£0"}
                 </span>
               </div>
             ))}
           </div>
         </div>
         <div className="rounded border bg-card p-3">
-          <p className="text-[11px] text-muted-foreground/70 mb-1">
-            With amortisation (÷12)
-          </p>
+          <p className="text-[11px] text-muted-foreground/70 mb-1">With amortisation (÷12)</p>
           <div className="space-y-1">
             {["Jan", "Feb", "Mar", "Apr", "May", "Jun"].map((month) => (
               <div key={month} className="flex justify-between text-xs">
@@ -1594,9 +1524,7 @@ export function NetWorthBar() {
         </div>
         <div>
           <p className="text-[10px] text-muted-foreground">Net Worth</p>
-          <p className="font-mono text-sm font-semibold text-tier-surplus">
-            £70,000
-          </p>
+          <p className="font-mono text-sm font-semibold text-tier-surplus">£70,000</p>
         </div>
       </div>
     </div>
@@ -1653,9 +1581,7 @@ export function ConceptVisualExplainer({ visualType }: Props) {
       {visualType === "amortisation-comparison" && <AmortisationComparison />}
       {visualType === "net-worth-bar" && <NetWorthBar />}
       {visualType === "isa-progress" && <IsaProgress />}
-      {visualType === "compound-interest-calculator" && (
-        <CompoundInterestCalculator />
-      )}
+      {visualType === "compound-interest-calculator" && <CompoundInterestCalculator />}
     </div>
   );
 }
@@ -1739,9 +1665,7 @@ import { getConceptEntry } from "@/data/concepts";
 const DEFAULT_ENTRY_ID = GLOSSARY_ENTRIES[0]!.id; // "amortised" (first alphabetically)
 
 function isValidEntryId(id: string): boolean {
-  return (
-    getGlossaryEntry(id) !== undefined || getConceptEntry(id) !== undefined
-  );
+  return getGlossaryEntry(id) !== undefined || getConceptEntry(id) !== undefined;
 }
 
 export default function HelpPage() {
@@ -1753,7 +1677,7 @@ export default function HelpPage() {
     (id: string) => {
       setSearchParams({ entry: id }, { replace: false });
     },
-    [setSearchParams],
+    [setSearchParams]
   );
 
   const isGlossaryEntry = getGlossaryEntry(selectedId) !== undefined;
@@ -1773,15 +1697,9 @@ export default function HelpPage() {
           left={<HelpSidebar selectedId={selectedId} onSelect={handleSelect} />}
           right={
             isGlossaryEntry ? (
-              <GlossaryDetailView
-                entryId={selectedId}
-                onNavigate={handleSelect}
-              />
+              <GlossaryDetailView entryId={selectedId} onNavigate={handleSelect} />
             ) : (
-              <ConceptDetailView
-                conceptId={selectedId}
-                onNavigate={handleSelect}
-              />
+              <ConceptDetailView conceptId={selectedId} onNavigate={handleSelect} />
             )
           }
         />

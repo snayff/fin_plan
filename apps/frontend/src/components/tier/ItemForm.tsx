@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { FREQUENCY_LABELS, NOTES_MAX, type Frequency } from "@finplan/shared";
+import { useId, useState } from "react";
 import {
   Select,
   SelectContent,
@@ -6,29 +7,20 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useQueryClient } from "@tanstack/react-query";
-import { useSettings } from "@/hooks/useSettings";
-import { formatCurrency } from "@/utils/format";
 import { useCreatePeriod, useDeletePeriod } from "@/hooks/useWaterfall";
-import type { TierConfig, TierKey } from "./tierConfig";
-import type { SpendType } from "./formatAmount";
+import type { TierConfig, TierKey } from "@/config/tiers";
 import { LinkedAccountPicker } from "./LinkedAccountPicker";
 import { getItemNamePlaceholder } from "./itemNamePlaceholder";
 import GhostAddButton from "./GhostAddButton";
 import { formatDueDate } from "@/components/waterfall/tierRowFormat";
+import { formatMonthYear, toISODate, todayISO } from "@/utils/dates";
+import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 
 const TIER_TO_PERIOD_ITEM_TYPE: Record<TierKey, string> = {
   income: "income_source",
   committed: "committed_item",
   discretionary: "discretionary_item",
 };
-
-function toDateInputValue(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-}
 
 interface SubcategoryOption {
   id: string;
@@ -43,7 +35,7 @@ interface MemberOption {
 interface ItemData {
   name: string;
   amount: number;
-  spendType: SpendType;
+  spendType: Frequency;
   subcategoryId: string;
   notes: string | null;
   /** Required for income/committed; null for discretionary unless one_off. */
@@ -112,16 +104,15 @@ export default function ItemForm({
   isStale,
 }: Props) {
   const tier = config.tier;
-  const { data: settings } = useSettings();
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
   const [name, setName] = useState(item?.name ?? "");
   const [amount, setAmount] = useState(item?.amount?.toString() ?? "");
-  const [spendType, setSpendType] = useState<SpendType>(item?.spendType ?? "monthly");
+  const [spendType, setSpendType] = useState<Frequency>(item?.spendType ?? "monthly");
   const [subcategoryId, setSubcategoryId] = useState(item?.subcategoryId ?? initialSubcategoryId);
   const [notes, setNotes] = useState(item?.notes ?? "");
   const [dueDate, setDueDate] = useState<string>(() => {
-    if (item?.dueDate) return toDateInputValue(item.dueDate);
-    return toDateInputValue(new Date());
+    if (item?.dueDate) return toISODate(item.dueDate);
+    return todayISO();
   });
   const [linkedAccountId, setLinkedAccountId] = useState<string | null>(
     item?.linkedAccountId ?? null
@@ -131,28 +122,23 @@ export default function ItemForm({
   const [amountFocused, setAmountFocused] = useState(false);
 
   const [isAddingPeriod, setIsAddingPeriod] = useState(false);
-  const [newPeriodStart, setNewPeriodStart] = useState(() => toDateInputValue(new Date()));
+  const [newPeriodStart, setNewPeriodStart] = useState(() => todayISO());
   const [newPeriodAmount, setNewPeriodAmount] = useState("");
   // Prefilled with the payment date in force today; only sent if changed so an
   // amount-only change keeps following the existing date.
-  const currentDueDateValue = item?.dueDate ? toDateInputValue(item.dueDate) : "";
+  const currentDueDateValue = item?.dueDate ? toISODate(item.dueDate) : "";
   const [newPeriodDueDate, setNewPeriodDueDate] = useState(currentDueDateValue);
 
   const periodItemType = TIER_TO_PERIOD_ITEM_TYPE[tier];
   const itemId = item?.id ?? "";
-  const qc = useQueryClient();
   const createPeriod = useCreatePeriod(periodItemType, itemId);
   const deletePeriod = useDeletePeriod(periodItemType, itemId);
 
   function resetNewPeriod() {
     setIsAddingPeriod(false);
     setNewPeriodAmount("");
-    setNewPeriodStart(toDateInputValue(new Date()));
+    setNewPeriodStart(todayISO());
     setNewPeriodDueDate(currentDueDateValue);
-  }
-
-  function invalidateTierItems() {
-    void qc.invalidateQueries({ queryKey: ["waterfall", "tier-items", tier] });
   }
 
   const currentSubcategoryName = subcategories.find((s) => s.id === subcategoryId)?.name ?? "";
@@ -185,7 +171,7 @@ export default function ItemForm({
     !amountFocused && amount
       ? (() => {
           const n = parseFloat(amount);
-          return isNaN(n) ? amount : formatCurrency(n, showPence);
+          return isNaN(n) ? amount : formatCurrency(n);
         })()
       : amount;
 
@@ -212,6 +198,22 @@ export default function ItemForm({
     });
   }
 
+  // Each visible label is tied to its field (htmlFor/id), so the field's
+  // accessible name is exactly the text a sighted or voice-control user sees.
+  // Required-field asterisks sit outside the <label> and are aria-hidden; the
+  // fields carry aria-required instead.
+  const fieldId = useId();
+  // Names for the new-period inputs, taken from their visible labels.
+  const periodId = useId();
+  const ids = {
+    name: `${fieldId}-name`,
+    amount: `${fieldId}-amount`,
+    frequency: `${fieldId}-frequency`,
+    dueDate: `${fieldId}-due-date`,
+    category: `${fieldId}-category`,
+    member: `${fieldId}-member`,
+    notes: `${fieldId}-notes`,
+  };
   const labelClass = "label-chart";
   const inputClass =
     "rounded-md border border-foreground/10 bg-foreground/[0.04] px-3 py-1.5 text-sm text-text-secondary placeholder:italic placeholder:text-text-muted focus:outline-none focus:border-page-accent/60";
@@ -221,21 +223,28 @@ export default function ItemForm({
       className={[
         "border-t border-foreground/5 bg-foreground/[0.02] py-3 pr-4 flex flex-col gap-3",
         `border-l-2 ${config.borderClass}`,
-        "pl-[30px]",
+        "pl-indent",
       ].join(" ")}
     >
       <div className="grid grid-cols-2 gap-3">
         {/* Name */}
         <div className="col-span-2 flex flex-col gap-1">
           <span className={labelClass}>
-            Name <span className="text-text-muted">*</span>
+            <label id={`${ids.name}-label`} htmlFor={ids.name}>
+              Name
+            </label>{" "}
+            <span className="text-text-muted" aria-hidden="true">
+              *
+            </span>
           </span>
           <input
+            id={ids.name}
+            aria-labelledby={`${ids.name}-label`}
             type="text"
             placeholder={getItemNamePlaceholder(currentSubcategoryName, tier)}
             value={name}
             onChange={(e) => setName(e.target.value)}
-            aria-label="Name"
+            aria-required="true"
             autoFocus={mode === "add"}
             className={`${inputClass} col-span-2`}
           />
@@ -244,9 +253,16 @@ export default function ItemForm({
         {/* Amount */}
         <div className="flex flex-col gap-1">
           <span className={labelClass}>
-            Amount <span className="text-text-muted">*</span>
+            <label id={`${ids.amount}-label`} htmlFor={ids.amount}>
+              Amount
+            </label>{" "}
+            <span className="text-text-muted" aria-hidden="true">
+              *
+            </span>
           </span>
           <input
+            id={ids.amount}
+            aria-labelledby={`${ids.amount}-label`}
             type="text"
             inputMode="decimal"
             placeholder="0.00"
@@ -257,7 +273,8 @@ export default function ItemForm({
             }}
             onFocus={() => setAmountFocused(true)}
             onBlur={() => setAmountFocused(false)}
-            aria-label="Amount"
+            aria-required="true"
+            aria-invalid={amountError ? true : undefined}
             className={[
               inputClass,
               "font-numeric",
@@ -269,20 +286,22 @@ export default function ItemForm({
 
         {/* Frequency */}
         <div className="flex flex-col gap-1">
-          <span className={labelClass}>Frequency</span>
-          <Select value={spendType} onValueChange={(v) => setSpendType(v as SpendType)}>
+          <label htmlFor={ids.frequency} className={labelClass}>
+            Frequency
+          </label>
+          <Select value={spendType} onValueChange={(v) => setSpendType(v as Frequency)}>
             <SelectTrigger
-              aria-label="Spend type"
+              id={ids.frequency}
               className="h-auto rounded-md border-foreground/10 bg-foreground/[0.04] py-1.5 text-sm focus:ring-page-accent/40"
             >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="weekly">Weekly</SelectItem>
-              <SelectItem value="monthly">Monthly</SelectItem>
-              <SelectItem value="quarterly">Quarterly</SelectItem>
-              <SelectItem value="yearly">Yearly</SelectItem>
-              <SelectItem value="one_off">One-off</SelectItem>
+              {Object.entries(FREQUENCY_LABELS).map(([value, label]) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>
@@ -290,15 +309,24 @@ export default function ItemForm({
         {/* Due date */}
         {showDueDate && (
           <div className="col-span-2 flex flex-col gap-1">
-            <label className={labelClass}>
-              {dueDateLabel}
-              {dueDateRequired && <span className="text-text-muted"> *</span>}
-            </label>
+            <span className={labelClass}>
+              <label id={`${ids.dueDate}-label`} htmlFor={ids.dueDate}>
+                {dueDateLabel}
+              </label>
+              {dueDateRequired && (
+                <span className="text-text-muted" aria-hidden="true">
+                  {" "}
+                  *
+                </span>
+              )}
+            </span>
             <input
+              id={ids.dueDate}
+              aria-labelledby={`${ids.dueDate}-label`}
               type="date"
               value={dueDate}
               onChange={(e) => setDueDate(e.target.value)}
-              aria-label={dueDateLabel}
+              aria-required={dueDateRequired ? "true" : undefined}
               className={inputClass}
             />
           </div>
@@ -306,10 +334,12 @@ export default function ItemForm({
 
         {/* Category */}
         <div className="col-span-2 flex flex-col gap-1">
-          <span className={labelClass}>Category</span>
+          <label htmlFor={ids.category} className={labelClass}>
+            Category
+          </label>
           <Select value={subcategoryId} onValueChange={handleSubcategoryChange}>
             <SelectTrigger
-              aria-label="Subcategory"
+              id={ids.category}
               className="h-auto rounded-md border-foreground/10 bg-foreground/[0.04] py-1.5 text-sm focus:ring-page-accent/40"
             >
               <SelectValue />
@@ -331,13 +361,15 @@ export default function ItemForm({
 
         {/* Member */}
         <div className="col-span-2 flex flex-col gap-1">
-          <span className={labelClass}>Assigned to</span>
+          <label htmlFor={ids.member} className={labelClass}>
+            Assigned to
+          </label>
           <Select
             value={memberId ?? "__household__"}
             onValueChange={(v) => setMemberId(v === "__household__" ? null : v)}
           >
             <SelectTrigger
-              aria-label="Assigned to"
+              id={ids.member}
               className="h-auto rounded-md border-foreground/10 bg-foreground/[0.04] py-1.5 text-sm focus:ring-page-accent/40"
             >
               <SelectValue />
@@ -355,14 +387,17 @@ export default function ItemForm({
 
         {/* Notes */}
         <div className="col-span-2 flex flex-col gap-1">
-          <span className={labelClass}>Notes</span>
+          <label id={`${ids.notes}-label`} htmlFor={ids.notes} className={labelClass}>
+            Notes
+          </label>
           <textarea
+            id={ids.notes}
+            aria-labelledby={`${ids.notes}-label`}
             placeholder="Any details worth remembering"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            aria-label="Notes"
             rows={2}
-            maxLength={500}
+            maxLength={NOTES_MAX}
             className={`${inputClass} w-full resize-none`}
           />
         </div>
@@ -390,14 +425,14 @@ export default function ItemForm({
                       "flex items-center gap-3 px-3 py-2 rounded-md border",
                       isCurrent
                         ? "bg-surface-elevated border-surface-elevated-border"
-                        : "bg-surface border-surface-border",
+                        : "border-border",
                     ].join(" ")}
                   >
                     <span className="font-numeric text-xs text-text-tertiary min-w-[80px]">
-                      {startDate.toLocaleDateString("en-GB", { month: "short", year: "numeric" })}
+                      {formatMonthYear(startDate)}
                     </span>
                     <span className="font-numeric text-sm text-text-secondary min-w-[70px]">
-                      {formatCurrency(period.amount, showPence)}
+                      {formatCurrency(period.amount)}
                     </span>
                     {period.dueDate && (
                       <span className="text-xs text-text-tertiary">
@@ -406,7 +441,7 @@ export default function ItemForm({
                     )}
                     {isCurrent && (
                       <span
-                        className={`text-[9px] font-semibold uppercase tracking-[0.06em] ${config?.textClass ?? "text-text-secondary"} opacity-70`}
+                        className={`text-4xs font-semibold uppercase tracking-[0.06em] ${config?.textClass ?? "text-text-secondary"} opacity-70`}
                       >
                         Current
                       </span>
@@ -417,10 +452,9 @@ export default function ItemForm({
                       disabled={deletePeriod.isPending}
                       onClick={async () => {
                         await deletePeriod.mutateAsync(period.id);
-                        invalidateTierItems();
                       }}
-                      aria-label={`Remove period from ${startDate.toLocaleDateString("en-GB", { month: "short", year: "numeric" })}`}
-                      className="ml-auto text-xs text-text-muted hover:text-red-400 transition-colors disabled:opacity-40"
+                      aria-label={`Remove period from ${formatMonthYear(startDate)}`}
+                      className="ml-auto text-xs text-text-muted hover:text-destructive transition-colors disabled:opacity-40"
                     >
                       Remove
                     </button>
@@ -429,37 +463,49 @@ export default function ItemForm({
               })}
             </div>
             {isAddingPeriod ? (
-              <div className="mt-1 flex flex-wrap items-end gap-2 rounded-md border border-surface-border bg-surface px-3 py-2">
+              // The inputs take their names from their visible labels (WCAG 2.5.3,
+              // label in name); the group name gives them their context.
+              <div
+                role="group"
+                aria-label="New period"
+                className="mt-1 flex flex-wrap items-end gap-2 rounded-md border border-border px-3 py-2"
+              >
                 <label className="flex flex-col gap-1">
-                  <span className={labelClass}>From</span>
+                  <span id={`${periodId}-from`} className={labelClass}>
+                    From
+                  </span>
                   <input
+                    aria-labelledby={`${periodId}-from`}
                     type="date"
                     value={newPeriodStart}
                     onChange={(e) => setNewPeriodStart(e.target.value)}
-                    aria-label="New period start date"
                     className={`${inputClass} w-[140px] text-xs`}
                   />
                 </label>
                 <label className="flex flex-col gap-1">
-                  <span className={labelClass}>New amount</span>
+                  <span id={`${periodId}-amount`} className={labelClass}>
+                    New amount
+                  </span>
                   <input
+                    aria-labelledby={`${periodId}-amount`}
                     type="text"
                     inputMode="decimal"
                     placeholder="0.00"
                     value={newPeriodAmount}
                     onChange={(e) => setNewPeriodAmount(e.target.value)}
-                    aria-label="New period amount"
                     className={`${inputClass} w-[100px] font-numeric text-xs`}
                   />
                 </label>
                 {periodCanMoveDueDate && (
                   <label className="flex flex-col gap-1">
-                    <span className={labelClass}>Payment date</span>
+                    <span id={`${periodId}-due`} className={labelClass}>
+                      Payment date
+                    </span>
                     <input
+                      aria-labelledby={`${periodId}-due`}
                       type="date"
                       value={newPeriodDueDate}
                       onChange={(e) => setNewPeriodDueDate(e.target.value)}
-                      aria-label="New period payment date"
                       className={`${inputClass} w-[140px] text-xs`}
                     />
                   </label>
@@ -482,7 +528,6 @@ export default function ItemForm({
                       amount: parseAmount(newPeriodAmount),
                       ...(movesDueDate ? { dueDate: new Date(newPeriodDueDate) } : {}),
                     });
-                    invalidateTierItems();
                     resetNewPeriod();
                   }}
                   className="rounded-md bg-page-accent/20 px-2 py-1 text-xs font-medium text-page-accent hover:bg-page-accent/30 transition-colors disabled:cursor-not-allowed disabled:opacity-40"
@@ -522,7 +567,7 @@ export default function ItemForm({
           <button
             type="button"
             onClick={onDelete}
-            className="text-xs text-text-muted hover:text-red-400 transition-colors"
+            className="text-xs text-text-muted hover:text-destructive transition-colors"
           >
             Delete
           </button>
@@ -531,7 +576,7 @@ export default function ItemForm({
           <button
             type="button"
             onClick={onConfirm}
-            className="rounded-md border border-teal-500/30 bg-teal-500/10 px-3 py-1 text-xs font-medium text-teal-400 hover:bg-teal-500/20 transition-colors"
+            className="rounded-md border border-page-accent/40 bg-page-accent/15 px-3 py-1 text-xs font-medium text-page-accent hover:bg-page-accent/25 transition-colors"
           >
             Still correct ✓
           </button>

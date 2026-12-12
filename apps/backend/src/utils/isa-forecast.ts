@@ -1,9 +1,9 @@
-import type { SpendType } from "@prisma/client";
+import type { Frequency } from "@prisma/client";
 import { addMonthsClamped } from "@finplan/shared";
 
 export interface ForecastInput {
   amount: number;
-  spendType: SpendType;
+  spendType: Frequency;
   dueDate: Date | null;
 }
 
@@ -63,7 +63,7 @@ function forecastSingle(item: ForecastInput, today: Date, end: Date): ForecastRe
 
 function forecastWithoutDate(
   amount: number,
-  spendType: SpendType,
+  spendType: Frequency,
   today: Date,
   end: Date
 ): ForecastResult {

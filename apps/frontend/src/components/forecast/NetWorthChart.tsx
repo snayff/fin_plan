@@ -7,11 +7,11 @@ import {
   ReferenceLine,
   ResponsiveContainer,
 } from "recharts";
-import { formatCurrency } from "@/utils/format";
-import { useSettings } from "@/hooks/useSettings";
 import { usePrefersReducedMotion } from "@/utils/motion";
 import { GlossaryTermMarker } from "@/components/help/GlossaryTermMarker";
 import type { NetWorthPoint } from "@finplan/shared";
+import { useFormatCurrency } from "@/hooks/useFormatCurrency";
+import { chartAxisTick, chartColours, chartTooltipStyle } from "@/config/chartColours";
 
 interface RetirementMarker {
   year: number;
@@ -31,14 +31,13 @@ export function NetWorthChart({
   monthlyContributions,
 }: NetWorthChartProps) {
   const prefersReducedMotion = usePrefersReducedMotion();
-  const { data: settings } = useSettings();
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
   const isEmpty = data.length === 0 || data.every((d) => d.nominal === 0);
   const first = data[0];
   const last = data[data.length - 1];
 
   return (
-    <div className="bg-surface border border-surface-elevated rounded-xl overflow-hidden">
+    <div className="border border-surface-elevated rounded-xl overflow-hidden">
       <div className="px-5 pt-4 pb-2">
         <span className="label-chart">Net Worth (excl. pensions)</span>
       </div>
@@ -55,58 +54,48 @@ export function NetWorthChart({
             <AreaChart data={data} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
               <defs>
                 <linearGradient id="nominalGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.25} />
-                  <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0} />
+                  <stop offset="5%" stopColor={chartColours.netWorth} stopOpacity={0.25} />
+                  <stop offset="95%" stopColor={chartColours.netWorth} stopOpacity={0} />
                 </linearGradient>
                 <linearGradient id="realGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#6366f1" stopOpacity={0.15} />
-                  <stop offset="95%" stopColor="#6366f1" stopOpacity={0} />
+                  <stop offset="5%" stopColor={chartColours.netWorthReal} stopOpacity={0.15} />
+                  <stop offset="95%" stopColor={chartColours.netWorthReal} stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <XAxis
-                dataKey="year"
-                tick={{ fontSize: 11, fill: "rgba(238,242,255,0.4)" }}
-                tickLine={false}
-                axisLine={false}
-              />
+              <XAxis dataKey="year" tick={chartAxisTick} tickLine={false} axisLine={false} />
               <YAxis
                 tickFormatter={(v: number) => `£${Math.round(v / 1000)}k`}
-                tick={{ fontSize: 11, fill: "rgba(238,242,255,0.4)" }}
+                tick={chartAxisTick}
                 tickLine={false}
                 axisLine={false}
                 width={48}
               />
               <Tooltip
                 formatter={(value: number, name: string) => [
-                  formatCurrency(value, showPence),
+                  formatCurrency(value),
                   name === "nominal" ? "Ignoring Inflation" : "Real Terms",
                 ]}
-                contentStyle={{
-                  background: "#141b2e",
-                  border: "1px solid #222c45",
-                  borderRadius: 8,
-                  fontSize: 12,
-                }}
+                contentStyle={chartTooltipStyle}
               />
               {retirementMarkers.map((m) => (
                 <ReferenceLine
                   key={`${m.year}-${m.name}`}
                   x={m.year}
-                  stroke="#8b5cf6"
+                  stroke={chartColours.retirementMarker}
                   strokeDasharray="4 4"
                   strokeWidth={1.5}
                   label={{
                     value: m.beyondHorizon ? `${m.name} →` : m.name,
                     position: "top",
                     fontSize: 11,
-                    fill: "#8b5cf6",
+                    fill: chartColours.retirementMarker,
                   }}
                 />
               ))}
               <Area
                 type="monotone"
                 dataKey="nominal"
-                stroke="#8b5cf6"
+                stroke={chartColours.netWorth}
                 strokeWidth={2}
                 fill="url(#nominalGrad)"
                 dot={false}
@@ -115,7 +104,7 @@ export function NetWorthChart({
               <Area
                 type="monotone"
                 dataKey="real"
-                stroke="#6366f1"
+                stroke={chartColours.netWorthReal}
                 strokeWidth={1.5}
                 strokeDasharray="4 4"
                 fill="url(#realGrad)"
@@ -132,14 +121,14 @@ export function NetWorthChart({
         <div className="px-5 py-3 border-t border-surface-elevated flex items-center gap-6">
           <div>
             <span className="text-xs text-text-tertiary">Today</span>
-            <p className="font-numeric text-sm text-text-primary tabular-nums">
-              {formatCurrency(first.nominal, showPence)}
+            <p className="font-numeric text-sm text-foreground tabular-nums">
+              {formatCurrency(first.nominal)}
             </p>
           </div>
           <div>
             <span className="text-xs text-text-tertiary">Ignoring Inflation ({last.year})</span>
             <p className="font-numeric text-sm text-page-accent tabular-nums">
-              {formatCurrency(last.nominal, showPence)}
+              {formatCurrency(last.nominal)}
             </p>
           </div>
           <div>
@@ -147,14 +136,14 @@ export function NetWorthChart({
               <GlossaryTermMarker entryId="real-terms">Real Terms</GlossaryTermMarker> ({last.year})
             </span>
             <p className="font-numeric text-sm text-text-secondary tabular-nums">
-              {formatCurrency(last.real, showPence)}
+              {formatCurrency(last.real)}
             </p>
           </div>
           {monthlyContributions != null && monthlyContributions > 0 && (
             <div className="ml-auto">
               <span className="text-xs text-text-tertiary">Contributions</span>
               <p className="font-numeric text-sm text-page-accent/80 tabular-nums">
-                +{formatCurrency(monthlyContributions, showPence)}/mo
+                +{formatCurrency(monthlyContributions)}/mo
               </p>
             </div>
           )}

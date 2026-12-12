@@ -9,6 +9,8 @@ implemented_date: 2026-07-05
 
 # Snapshot System
 
+> **Partly retired (#285).** The named-snapshot routes (list, view, create, rename, delete) and their UI have been removed. The automatic snapshots that feed the Overview trend lines remain, and existing named snapshots stay in the database and in exports. Future snapshot work is tracked in #93.
+
 ## Intention
 
 Snapshots let users track their financial progress over time by preserving point-in-time records of their plan. They provide a history without requiring manual effort, and serve as the output of the review wizard.

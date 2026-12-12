@@ -24,10 +24,12 @@ On app load:
 
 1. Frontend enters `authStatus = initializing`.
 2. App calls `initializeAuth()` once.
-3. `initializeAuth()` calls `/api/auth/refresh` (cookie-based).
-4. If refresh succeeds, frontend calls `/api/auth/me` with the new access token.
+3. `initializeAuth()` calls `/api/auth/refresh` (cookie-based). The refresh is a POST, so it needs a CSRF token; `index.html` preloads `GET /api/auth/csrf-token` alongside the JS, and `ApiClient` picks up that response.
+4. If refresh succeeds, its response carries both the new access token and the user (`{ accessToken, user }`), so start-up needs no `GET /api/auth/me`.
 5. Store transitions to `authenticated`.
-6. If refresh fails, store transitions to `unauthenticated`.
+6. If there is no refresh cookie (a signed-out visit), the refresh answers `204 No Content` and issues nothing, so the browser logs no failed request; the store transitions to `unauthenticated` quietly. If refresh fails (an invalid or expired cookie answers `401`), the store also transitions to `unauthenticated`.
+
+In parallel, `main.tsx` starts downloading the current URL's page chunk (`preloadRoute` in `src/pageModules.ts`), so the page code is not waiting on auth to resolve.
 
 While `authStatus = initializing`, the router shows a neutral loading screen and does not redirect to `/login`.
 
@@ -47,6 +49,10 @@ Behavior:
 
 1. `rememberMe = false` (default): refresh cookie is a session cookie (clears on browser close).
 2. `rememberMe = true`: refresh cookie is persistent with `maxAge` bounded by the remaining allowed session lifetime.
+
+## Session Issuance
+
+Every flow that signs a user in (register, login, invite accept) starts the session through `authService.issueSession`: a new access token and a refresh token in a new family, with `remember_me`, IP and user agent recorded. The flow service (`auth-flow.service.ts`, or `invite-flow.service.ts` for invite accept) writes the audit event (`REGISTER` or `LOGIN_SUCCESS`); the route then sets the cookie and sends `{ user, accessToken }` through `replyWithSession` (`lib/session-reply.ts`). Expired refresh-token rows are deleted by the daily retention pass (see [data-privacy.md](data-privacy.md)). Register uses a session cookie; invite accept uses a remembered (persistent) session; login follows the `rememberMe` flag. Users leave the API only through `toPublicUser`, which strips credential and 2FA fields.
 
 ## Refresh Token Lifecycle Rules
 
@@ -82,4 +88,4 @@ Notes:
 
 ## Troubleshooting
 
-See [troubleshooting/auth.md](troubleshooting/auth.md) for symptom/cause/fix reference.
+See [troubleshooting/auth.md](../troubleshooting/auth.md) for symptom/cause/fix reference.

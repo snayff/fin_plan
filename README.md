@@ -8,7 +8,7 @@
 
 A household financial planning tool built around the waterfall model — income flows down through committed spend, discretionary spend, and into surplus. No bank connection required. No advice given. Just clear arithmetic and a calm interface for planning with intention.
 
-[![Version](https://img.shields.io/badge/version-0.1.0-indigo)](#)
+[![Version](https://img.shields.io/badge/version-0.7.0-indigo)](#)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-blue)](#)
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-teal)](#license)
 
@@ -30,7 +30,7 @@ finplan is designed for UK households managing finances together. It's a desktop
 
 <!-- Add screenshot: waterfall overview showing income → committed → discretionary → surplus cascade -->
 
-<!-- Add screenshot: snapshot timeline showing financial history over time -->
+<!-- Add screenshot: forecast and cashflow projection -->
 
 ---
 
@@ -38,28 +38,42 @@ finplan is designed for UK households managing finances together. It's a desktop
 
 ### Overview
 
-- Full waterfall cascade — income through committed, discretionary, and surplus tiers
-- Review wizard for periodic plan updates
-- Point-in-time snapshot history with timeline visualisation
+- Full waterfall cascade: income through committed, discretionary and surplus tiers
 - Financial summary panel with trend sparklines
+- Point-in-time snapshots of the plan
 
-### Spend Planning
+### Waterfall tiers
 
-- (Coming soon) Bills calendar with virtual pot accounting (yearly totals divided across months)
-- (Coming soon) Gift planner — track upcoming gifts by person and occasion
-- (Coming soon) Purchase planner — plan larger one-off purchases
+- Income, committed and discretionary items, grouped into subcategories
+- Dated amount periods, so an item's amount can change from a given date
+- A staleness nudge that prompts you to confirm items you haven't reviewed recently
+- Surplus view, plus a full-waterfall workbench for editing every tier in one place
 
-### Surplus & Wealth
+### Forecast and cashflow
 
-- Wealth accounts — net worth tracking by asset class
-- ISA tracker
-- (Coming soon) Trust savings tracker
+- Multi-year forecast of net worth, surplus and savings
+- Month-by-month cashflow projection for linked accounts, with shortfall warnings
+
+### Gifts
+
+- Gift planner: plan gifts by person and occasion against a yearly budget
+
+### Assets and accounts
+
+- Asset and account balances with history, feeding net worth
+- ISA allowance tracker
 
 ### Household
 
-- Multi-member household support
-- Settings and profile management
-- Audit log
+- Multi-member households with owner, admin and member roles, and email invites
+- Profile and household settings
+- Audit log and security activity
+- Data export and import, and app-wide search
+
+### Planned
+
+- Goals
+- Trust savings tracker
 
 ---
 
@@ -107,7 +121,7 @@ bun run stop
 
 ## Developer Reference
 
-For full development context — architecture decisions, testing approach, conventions, and CI/CD — see [CLAUDE.md](.claude/CLAUDE.md).
+For full development context — architecture decisions, testing approach, conventions, and CI/CD — see [CLAUDE.md](.claude/CLAUDE.md) and the [architecture docs](docs/3.%20architecture/system/_architecture-readme.md).
 
 ### Key Commands
 
@@ -128,12 +142,12 @@ For full development context — architecture decisions, testing approach, conve
 
 ### Architecture
 
-Full-stack TypeScript monorepo with a Fastify + Prisma + tRPC backend, React 18 + Vite + TanStack Query frontend, and shared Zod schemas in a `packages/shared` layer consumed by both apps. The Docker Compose environment provides Postgres; the backend runs on port 3001, the frontend on 3000.
+Full-stack TypeScript monorepo: a Fastify + Prisma REST API, a React 18 + Vite + TanStack Query frontend, and shared Zod schemas in `packages/shared`, used by both apps for request and response contracts. The Docker Compose environment provides Postgres; the backend runs on port 3001, the frontend on 3000.
 
 ```
 apps/
-  backend/    # Fastify · Prisma · tRPC · JWT auth
-  frontend/   # React 18 · Vite · Tailwind · TanStack Query · Zustand · RxDB
+  backend/    # Fastify · Prisma · JWT auth · REST API
+  frontend/   # React 18 · Vite · Tailwind · TanStack Query · Zustand
 packages/
   shared/     # Zod schemas and TypeScript types
 ```
@@ -142,7 +156,7 @@ packages/
 
 ## Tech Stack
 
-TypeScript · React 18 · Vite · Tailwind CSS · Fastify · Prisma · tRPC · Bun · PostgreSQL · Docker
+TypeScript · React 18 · Vite · Tailwind CSS · Fastify · Prisma · Zod · Bun · PostgreSQL · Docker
 
 ---
 
@@ -156,6 +170,6 @@ Distributed under the GNU General Public License v3.0. See [license.txt](LICENSE
 
 - [Best-README-Template](https://github.com/othneildrew/Best-README-Template) — structural inspiration
 - [Shadcn/ui](https://ui.shadcn.com/) — component primitives
-- [TanStack](https://tanstack.com/) — Query and Router
+- [TanStack](https://tanstack.com/) — Query
 - [Impeccable](https://impeccable.style/) - UI refinement
 - [Superpowers](https://github.com/obra/superpowers) - Agents for SDLC workflow

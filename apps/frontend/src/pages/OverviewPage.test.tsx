@@ -16,16 +16,10 @@ mock.module("@/hooks/useWaterfall", () => ({
     isError: true,
     refetch: () => {},
   }),
-  useItemHistory: () => ({ data: undefined, isLoading: false, isError: false }),
-  useConfirmItem: () => ({ mutate: () => {}, isPending: false }),
-  useUpdateItem: () => ({ mutate: () => {}, isPending: false }),
   useEndIncome: () => ({ mutate: () => {}, isPending: false }),
 }));
 mock.module("@/hooks/useSettings", () => ({
-  useSnapshot: () => ({ data: undefined, isLoading: false, isError: false }),
-  useSnapshots: () => ({ data: [], isLoading: false, isError: false, refetch: () => {} }),
   useSettings: () => ({ data: undefined }),
-  useCreateSnapshot: () => ({ mutate: () => {}, isPending: false }),
 }));
 
 describe("OverviewPage", () => {

@@ -1,93 +1,60 @@
+import type {
+  AcceptInviteInput,
+  AssignableRole,
+  AuthSessionResponse,
+  CreateMemberInput,
+  HouseholdDetailResponse,
+  HouseholdResponse,
+  HouseholdExport,
+  ImportOptions,
+  ImportResult,
+  ImportValidationResponse,
+  InviteCreateResponse,
+  InviteDetailResponse,
+  MemberResponse,
+  MemberWithUserResponse,
+  MembershipResponse,
+  UpdateMemberInput,
+} from "@finplan/shared";
 import { apiClient } from "../lib/api";
-import type { User } from "./auth.service";
 
-export interface Household {
-  id: string;
-  name: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface Member {
-  id: string;
-  householdId: string;
-  userId: string | null;
-  name: string;
-  role: "owner" | "admin" | "member";
-  dateOfBirth: string | null;
-  retirementYear: number | null;
-  joinedAt: string;
-  user: {
-    id: string;
-    name: string;
-    email: string;
-  } | null;
-}
-
-export interface HouseholdInvite {
-  id: string;
-  email: string;
-  expiresAt: string;
-  createdAt: string;
-}
-
-export interface CreateInviteResponse {
-  token: string;
-  invitedEmail: string;
-}
-
-export interface HouseholdDetails extends Household {
-  memberProfiles: Member[];
-  invites: HouseholdInvite[];
-}
-
-export interface Membership {
-  id: string;
-  householdId: string;
-  userId: string | null;
-  name: string;
-  role: "owner" | "admin" | "member";
-  joinedAt: string;
-  household: Household & {
-    _count: { memberProfiles: number };
-  };
-}
-
-export interface InviteInfo {
-  householdId: string;
-  householdName: string;
-  emailRequired: boolean;
-  maskedInvitedEmail: string | null;
-}
+// The wire types are defined once, in @finplan/shared (responses.ts). These
+// names are the ones the components use.
+export type Household = HouseholdResponse;
+/** A member profile with its account, as the member lists return it. */
+export type Member = MemberWithUserResponse;
+export type HouseholdDetails = HouseholdDetailResponse;
+export type Membership = MembershipResponse;
+export type InviteInfo = InviteDetailResponse;
 
 export const householdService = {
-  async getHouseholds(): Promise<{ households: Membership[] }> {
-    return apiClient.get<{ households: Membership[] }>("/api/households");
+  async getHouseholds(): Promise<Membership[]> {
+    return apiClient.get<Membership[]>("/api/households");
   },
 
-  async createHousehold(name: string): Promise<{ household: Household }> {
-    return apiClient.post<{ household: Household }>("/api/households", { name });
+  async createHousehold(name: string): Promise<Household> {
+    return apiClient.post<Household>("/api/households", { name });
   },
 
-  async switchHousehold(id: string): Promise<{ success: boolean }> {
-    return apiClient.post<{ success: boolean }>(`/api/households/${id}/switch`);
+  async switchHousehold(id: string): Promise<void> {
+    await apiClient.post<void>(`/api/households/${id}/switch`);
   },
 
-  async getHouseholdDetails(id: string): Promise<{ household: HouseholdDetails }> {
-    return apiClient.get<{ household: HouseholdDetails }>(`/api/households/${id}`);
+  async getHouseholdDetails(id: string): Promise<HouseholdDetails> {
+    return apiClient.get<HouseholdDetails>(`/api/households/${id}`);
   },
 
-  async renameHousehold(id: string, name: string): Promise<{ household: Household }> {
-    return apiClient.patch<{ household: Household }>(`/api/households/${id}`, { name });
+  async renameHousehold(id: string, name: string): Promise<Household> {
+    return apiClient.patch<Household>(`/api/households/${id}`, { name });
   },
 
   async inviteMember(
     householdId: string,
     email: string,
     name: string,
-    role?: "member" | "admin"
-  ): Promise<CreateInviteResponse> {
-    return apiClient.post<CreateInviteResponse>(`/api/households/${householdId}/invite`, {
+    role?: AssignableRole
+  ): Promise<InviteCreateResponse> {
+    return apiClient.post<InviteCreateResponse>(`/api/households/${householdId}/invite`, {
       email,
       name,
       ...(role !== undefined ? { role } : {}),
@@ -99,25 +66,21 @@ export const householdService = {
     inviteId: string,
     email: string,
     name: string
-  ): Promise<CreateInviteResponse> {
+  ): Promise<InviteCreateResponse> {
     await this.cancelInvite(householdId, inviteId);
     return this.inviteMember(householdId, email, name);
   },
 
-  async removeMember(householdId: string, memberId: string): Promise<{ success: boolean }> {
-    return apiClient.delete<{ success: boolean }>(
-      `/api/households/${householdId}/members/${memberId}`
-    );
+  async removeMember(householdId: string, memberId: string): Promise<void> {
+    await apiClient.delete<void>(`/api/households/${householdId}/members/${memberId}`);
   },
 
-  async cancelInvite(householdId: string, inviteId: string): Promise<{ success: boolean }> {
-    return apiClient.delete<{ success: boolean }>(
-      `/api/households/${householdId}/invites/${inviteId}`
-    );
+  async cancelInvite(householdId: string, inviteId: string): Promise<void> {
+    await apiClient.delete<void>(`/api/households/${householdId}/invites/${inviteId}`);
   },
 
-  async leaveHousehold(householdId: string): Promise<{ success: boolean }> {
-    return apiClient.delete<{ success: boolean }>(`/api/households/${householdId}/leave`);
+  async leaveHousehold(householdId: string): Promise<void> {
+    await apiClient.delete<void>(`/api/households/${householdId}/leave`);
   },
 
   async deleteHousehold(householdId: string): Promise<void> {
@@ -128,37 +91,28 @@ export const householdService = {
     return apiClient.get<InviteInfo>(`/api/auth/invite/${token}`);
   },
 
-  async acceptInvite(token: string, data: { name: string; email: string; password: string }) {
-    return apiClient.post<{ user: User; accessToken: string }>(
-      `/api/auth/invite/${token}/accept`,
-      data
-    );
+  async acceptInvite(token: string, data: AcceptInviteInput) {
+    return apiClient.post<AuthSessionResponse>(`/api/auth/invite/${token}/accept`, data);
   },
 
-  async joinViaInvite(token: string): Promise<{ household: Household }> {
-    return apiClient.post<{ household: Household }>(`/api/auth/invite/${token}/join`);
+  async joinViaInvite(token: string): Promise<Household> {
+    return apiClient.post<Household>(`/api/auth/invite/${token}/join`);
   },
 
-  async listMembers(householdId: string): Promise<{ members: Member[] }> {
-    return apiClient.get<{ members: Member[] }>(`/api/households/${householdId}/member-profiles`);
+  async listMembers(householdId: string): Promise<Member[]> {
+    return apiClient.get<Member[]>(`/api/households/${householdId}/member-profiles`);
   },
 
-  async createMember(
-    householdId: string,
-    data: { name: string; dateOfBirth?: string | null; retirementYear?: number | null }
-  ): Promise<{ member: Member }> {
-    return apiClient.post<{ member: Member }>(
-      `/api/households/${householdId}/member-profiles`,
-      data
-    );
+  async createMember(householdId: string, data: CreateMemberInput): Promise<MemberResponse> {
+    return apiClient.post<MemberResponse>(`/api/households/${householdId}/member-profiles`, data);
   },
 
   async updateMember(
     householdId: string,
     memberId: string,
-    data: { name?: string; dateOfBirth?: string | null; retirementYear?: number | null }
-  ): Promise<{ member: Member }> {
-    return apiClient.patch<{ member: Member }>(
+    data: UpdateMemberInput
+  ): Promise<MemberResponse> {
+    return apiClient.patch<MemberResponse>(
       `/api/households/${householdId}/member-profiles/${memberId}`,
       data
     );
@@ -168,31 +122,22 @@ export const householdService = {
     householdId: string,
     memberId: string,
     reassignToMemberId?: string
-  ): Promise<{ success: boolean }> {
-    return apiClient.delete<{ success: boolean }>(
+  ): Promise<void> {
+    await apiClient.delete<void>(
       `/api/households/${householdId}/member-profiles/${memberId}`,
       reassignToMemberId ? { reassignToMemberId } : undefined
     );
   },
 
-  async exportHousehold(): Promise<unknown> {
-    return apiClient.get<unknown>("/api/households/export");
+  async exportHousehold(): Promise<HouseholdExport> {
+    return apiClient.get<HouseholdExport>("/api/households/export");
   },
 
-  async validateImport(data: unknown): Promise<{ valid: boolean; errors?: string[] }> {
-    return apiClient.post<{ valid: boolean; errors?: string[] }>(
-      "/api/households/validate-import",
-      data
-    );
+  async validateImport(data: unknown): Promise<ImportValidationResponse> {
+    return apiClient.post<ImportValidationResponse>("/api/households/validate-import", data);
   },
 
-  async importHousehold(
-    data: unknown,
-    mode: "overwrite" | "create_new"
-  ): Promise<{ success: boolean; householdId: string; backupId?: string }> {
-    return apiClient.post<{ success: boolean; householdId: string; backupId?: string }>(
-      `/api/households/import?mode=${mode}`,
-      data
-    );
+  async importHousehold(data: unknown, mode: ImportOptions["mode"]): Promise<ImportResult> {
+    return apiClient.post<ImportResult>(`/api/households/import?mode=${mode}`, data);
   },
 };

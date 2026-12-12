@@ -37,16 +37,10 @@ export function GhostedListEmpty({
               style={{ opacity: GHOST_OPACITIES[Math.min(i, GHOST_OPACITIES.length - 1)] }}
             >
               <div
-                className="h-2.5 rounded-full"
-                style={{
-                  width: GHOST_WIDTHS[i % GHOST_WIDTHS.length],
-                  background: "rgba(255, 255, 255, 0.04)",
-                }}
+                className="h-2.5 rounded-full bg-foreground/4"
+                style={{ width: GHOST_WIDTHS[i % GHOST_WIDTHS.length] }}
               />
-              <div
-                className="h-2.5 w-16 rounded-full"
-                style={{ background: "rgba(255, 255, 255, 0.03)" }}
-              />
+              <div className="h-2.5 w-16 rounded-full bg-foreground/[0.03]" />
             </div>
           ))}
         </div>
@@ -58,12 +52,7 @@ export function GhostedListEmpty({
           initial={{ opacity: 0, scale: 0.97 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-          className="mx-2 mt-3 flex items-center justify-between gap-3 rounded-lg p-3.5"
-          style={{
-            background:
-              "linear-gradient(135deg, rgba(99, 102, 241, 0.08) 0%, rgba(168, 85, 247, 0.05) 100%)",
-            border: "1px solid rgba(99, 102, 241, 0.1)",
-          }}
+          className="callout-card mx-2 mt-3 flex items-center justify-between gap-3 rounded-lg p-3.5"
         >
           <div className="flex flex-col gap-1 min-w-0">
             {ctaHeading && (

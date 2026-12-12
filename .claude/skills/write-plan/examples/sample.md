@@ -14,7 +14,7 @@ status: pending
 **Goal:** Build the core waterfall display — income → committed → discretionary → surplus — as a two-panel layout with staleness tracking and surplus warning.
 **Spec:** `docs/4. planning/overview-waterfall/overview-waterfall-spec.md`
 **Architecture:** New Prisma models for each waterfall tier (IncomeSource, CommittedBill, YearlyBill, DiscretionaryCategory, SavingsAllocation) with a WaterfallHistory audit table. Fastify routes return a computed WaterfallSummary. React renders a fixed-width left panel with tier rows and a flexible right panel for item detail.
-**Tech Stack:** Fastify · Prisma · tRPC · Zod · React 18 · TanStack Query · Zustand · Tailwind
+**Tech Stack:** Fastify (REST routes) · Prisma · Zod (shared schemas in `@finplan/shared`) · React 18 · TanStack Query · Zustand · Tailwind
 
 ## Pre-conditions
 
@@ -214,10 +214,7 @@ git commit -m "feat(schema): add waterfall tier models and history audit table"
 ```typescript
 // packages/shared/src/schemas/__tests__/waterfall.schemas.test.ts
 import { describe, it, expect } from "bun:test";
-import {
-  WaterfallSummarySchema,
-  IncomeSourceSchema,
-} from "../waterfall.schemas";
+import { WaterfallSummarySchema, IncomeSourceSchema } from "../waterfall.schemas";
 
 describe("IncomeSourceSchema", () => {
   it("accepts valid monthly income source", () => {

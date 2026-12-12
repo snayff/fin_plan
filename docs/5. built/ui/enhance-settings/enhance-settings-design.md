@@ -46,7 +46,7 @@ Two-panel layout. Left panel (360px) uses `PageHeader` with title "Profile" in `
 
 ### Household Settings Page
 
-Two-panel layout. Left panel (360px) uses `PageHeader` with title "Household" in `page-accent`, plus a sub-label showing the active household name (e.g. "Snaith") in `text-secondary`. Grouped nav:
+Two-panel layout. Left panel (360px) uses `PageHeader` with title "Household" in `page-accent`, plus a sub-label showing the active household name (e.g. "Smith") in `text-secondary`. Grouped nav:
 
 - **General** — _Details_, _Members & invites_
 - **Financial** — _Surplus benchmark_, _ISA settings_, _Staleness thresholds_, _Growth rates_

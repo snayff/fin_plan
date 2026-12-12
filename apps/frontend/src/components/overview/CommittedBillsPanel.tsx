@@ -1,11 +1,12 @@
 import type { CommittedBillRow } from "@finplan/shared";
-import { formatCurrency } from "@/utils/format";
 import { cn } from "@/lib/utils";
 import { StalenessIndicator } from "@/components/common/StalenessIndicator";
 import { useSettings, getStalenessMonths } from "@/hooks/useSettings";
+import { useFormatCurrency } from "@/hooks/useFormatCurrency";
+import { Breadcrumb } from "@/components/common/Breadcrumb";
 
 const ROW_CLASS =
-  "flex items-center justify-between py-2 px-3 rounded cursor-pointer hover:bg-accent/50 transition-colors text-[13px] font-body text-text-secondary";
+  "flex items-center justify-between py-2 px-3 rounded cursor-pointer hover:bg-accent/50 transition-colors text-ui font-body text-text-secondary";
 
 interface SelectedItem {
   id: string;
@@ -30,22 +31,11 @@ export function CommittedBillsPanel({
 }: CommittedBillsPanelProps) {
   const { data: settings } = useSettings();
   const threshold = getStalenessMonths(settings, "committed_item");
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
 
   return (
     <div className="flex flex-col h-full">
-      {/* Breadcrumb header */}
-      <div className="flex items-center gap-2 px-4 py-3 border-b border-foreground/5 text-sm text-muted-foreground">
-        <button
-          type="button"
-          onClick={onBack}
-          className="hover:text-foreground transition-colors flex items-center gap-1"
-        >
-          ← Committed
-        </button>
-        <span>/</span>
-        <span className="text-foreground font-medium">Monthly bills</span>
-      </div>
+      <Breadcrumb parent="Committed" current="Monthly bills" onBack={onBack} />
 
       <div className="flex-1 overflow-y-auto p-4">
         {bills.length === 0 ? (
@@ -76,7 +66,7 @@ export function CommittedBillsPanel({
                     thresholdMonths={threshold}
                   />
                   <span className="font-numeric text-foreground/60">
-                    {formatCurrency(bill.amount, showPence)}
+                    {formatCurrency(bill.amount)}
                   </span>
                 </div>
               </div>

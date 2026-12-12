@@ -1,8 +1,7 @@
 import { cn } from "@/lib/utils";
-import { formatCurrency } from "@/utils/format";
-import { useSettings } from "@/hooks/useSettings";
 import type { CashflowProjectionMonth } from "@finplan/shared";
 import { format } from "date-fns";
+import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 
 interface CashflowYearBarProps {
   month: CashflowProjectionMonth;
@@ -17,12 +16,11 @@ export function CashflowYearBar({
   onClick,
   todayDayProportion,
 }: CashflowYearBarProps) {
-  const { data: settings } = useSettings();
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
   const heightPct =
     maxAbsNet > 0 ? Math.min(100, (Math.abs(month.netChange) / maxAbsNet) * 100) : 0;
   const monthLabel = format(new Date(month.year, month.month - 1, 1), "MMM");
-  const ariaLabel = `${monthLabel} ${month.year}: net ${formatCurrency(month.netChange, showPence)}, closing ${formatCurrency(month.closingBalance, showPence)}${
+  const ariaLabel = `${monthLabel} ${month.year}: net ${formatCurrency(month.netChange)}, closing ${formatCurrency(month.closingBalance)}${
     month.dipBelowZero ? ", dips below zero" : ""
   }`;
   return (
@@ -45,7 +43,7 @@ export function CashflowYearBar({
           className="pointer-events-none absolute top-0 bottom-0 border-l border-dashed border-attention"
           style={{ left: `${todayDayProportion * 100}%` }}
         >
-          <span className="absolute -top-4 left-1/2 -translate-x-1/2 text-[9px] uppercase tracking-widest text-attention font-heading">
+          <span className="absolute -top-4 left-1/2 -translate-x-1/2 text-4xs uppercase tracking-widest text-attention font-heading">
             today
           </span>
         </span>

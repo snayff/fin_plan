@@ -56,11 +56,11 @@ describe("PageHeader", () => {
   });
 
   it("renders context name and separator inside heading when contextName is provided", () => {
-    renderWithProviders(<PageHeader title="Household" contextName="Snaith" />);
+    renderWithProviders(<PageHeader title="Household" contextName="Smith household" />);
     const heading = screen.getByRole("heading", { level: 1 });
     expect(heading.textContent).toContain("Household");
     expect(heading.textContent).toContain("/");
-    expect(heading.textContent).toContain("Snaith");
+    expect(heading.textContent).toContain("Smith household");
   });
 
   it("does not render separator when contextName is omitted", () => {

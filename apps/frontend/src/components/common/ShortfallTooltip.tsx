@@ -7,7 +7,7 @@ interface ShortfallTooltipProps {
   items: ShortfallItem[];
   balanceToday: number;
   lowest: { value: number; date: string };
-  showPence?: boolean;
+  showPence: boolean;
 }
 
 const VISIBLE_LIMIT = 3;
@@ -16,7 +16,7 @@ export function ShortfallTooltip({
   items,
   balanceToday,
   lowest,
-  showPence = false,
+  showPence,
 }: ShortfallTooltipProps) {
   const visible = items.slice(0, VISIBLE_LIMIT);
   const overflow = Math.max(0, items.length - VISIBLE_LIMIT);
@@ -31,7 +31,7 @@ export function ShortfallTooltip({
             className="grid grid-cols-[1fr_auto_auto] gap-3 items-baseline"
           >
             <span className="text-foreground/85 truncate">{item.itemName}</span>
-            <span className="text-foreground/45 font-numeric">
+            <span className="text-text-tertiary font-numeric">
               {format(parseISO(item.dueDate), "d MMM")}
             </span>
             <span className="text-attention font-numeric font-semibold">
@@ -41,7 +41,7 @@ export function ShortfallTooltip({
         ))}
       </div>
       {overflow > 0 && (
-        <div className="mt-2 pt-2 border-t border-foreground/5 text-foreground/55 text-[11px]">
+        <div className="mt-2 pt-2 border-t border-foreground/5 text-foreground/55 text-2xs">
           + {overflow} more ·{" "}
           <Link
             to="/forecast"

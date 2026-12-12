@@ -1,7 +1,14 @@
 import type { ReactNode } from "react";
 import { useIsMobile } from "@/hooks/useIsMobile";
 
+/**
+ * Landmarks: the app's one `<main>` is in Layout. This layout adds a labelled
+ * `<aside>` for the left panel and a labelled `<section>` (a region landmark)
+ * for the right, both named from `label` — "Income" and "Income detail".
+ */
 interface TwoPanelLayoutProps {
+  /** The page's name, used for the panels' accessible names. */
+  label: string;
   left: ReactNode;
   right: ReactNode | null;
   rightPlaceholder?: string;
@@ -16,7 +23,7 @@ interface TwoPanelLayoutProps {
    */
   selectedKey?: string | null;
   /**
-   * When true, the right `<main>` landmark renders without the default
+   * When true, the right panel renders without the default
    * `overflow-y-auto p-6` so the child can manage its own scrolling and
    * padding (e.g. the Settings scroll-spy panel with a sticky header).
    * The skip-link target (`id="two-panel-main"`) and mobile master-detail
@@ -33,7 +40,7 @@ function PlaceholderMessage({ text }: { text: string }) {
         height="20"
         viewBox="0 0 20 20"
         fill="none"
-        stroke="hsl(var(--muted-foreground))"
+        stroke="hsl(var(--muted-foreground) / var(--muted-foreground-alpha))"
         strokeWidth="1.5"
         strokeLinecap="round"
         aria-hidden="true"
@@ -42,7 +49,7 @@ function PlaceholderMessage({ text }: { text: string }) {
         <path d="M3 8h14" />
         <path d="M8 8v9" />
       </svg>
-      <p className="max-w-[240px] text-center text-[13px] leading-relaxed text-muted-foreground">
+      <p className="max-w-[240px] text-center text-ui leading-relaxed text-muted-foreground">
         {text}
       </p>
     </div>
@@ -50,6 +57,7 @@ function PlaceholderMessage({ text }: { text: string }) {
 }
 
 export function TwoPanelLayout({
+  label,
   left,
   right,
   rightPlaceholder = "Select any item to see its detail",
@@ -58,14 +66,16 @@ export function TwoPanelLayout({
 }: TwoPanelLayoutProps) {
   const isMobile = useIsMobile();
   const detailActive = selectedKey != null;
+  const detailLabel = `${label} detail`;
 
   // Mobile push-nav rendering: show one panel at a time.
   if (isMobile) {
     if (detailActive) {
       return (
         <div className="flex h-full overflow-hidden">
-          <main
+          <section
             id="two-panel-main"
+            aria-label={detailLabel}
             className={
               rightFill
                 ? "flex w-full flex-1 flex-col min-h-0"
@@ -73,13 +83,13 @@ export function TwoPanelLayout({
             }
           >
             {right ?? <PlaceholderMessage text={rightPlaceholder} />}
-          </main>
+          </section>
         </div>
       );
     }
     return (
       <div className="flex h-full overflow-hidden">
-        <aside aria-label="Waterfall overview" className="flex w-full flex-col overflow-hidden">
+        <aside aria-label={label} className="flex w-full flex-col overflow-hidden">
           {left}
         </aside>
       </div>
@@ -96,19 +106,20 @@ export function TwoPanelLayout({
         Skip to detail panel
       </a>
       <aside
-        aria-label="Waterfall overview"
-        className="flex w-[360px] min-w-[360px] shrink-0 flex-col overflow-hidden border-r"
+        aria-label={label}
+        className="flex w-panel min-w-panel shrink-0 flex-col overflow-hidden border-r"
       >
         {left}
       </aside>
-      <main
+      <section
         id="two-panel-main"
+        aria-label={detailLabel}
         className={
           rightFill ? "flex flex-1 flex-col min-w-0 min-h-0" : "flex-1 overflow-y-auto p-6"
         }
       >
         {right ?? <PlaceholderMessage text={rightPlaceholder} />}
-      </main>
+      </section>
     </div>
   );
 }

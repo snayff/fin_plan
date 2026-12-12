@@ -1,37 +1,30 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { cashflowService } from "@/services/cashflow.service";
 import type { BulkUpdateLinkedAccountsInput, CashflowProjectionQuery } from "@finplan/shared";
-import { showError } from "@/lib/toast";
 import { queryKeys } from "./queryKeys";
-
-/**
- * Re-exported for existing consumers. Sourced from the central `queryKeys`
- * module; values are unchanged.
- */
-export const CASHFLOW_KEYS = {
-  projection: queryKeys.cashflow.projection,
-  month: queryKeys.cashflow.month,
-  linkable: queryKeys.cashflow.linkable,
-};
 
 export function useCashflowProjection(query: CashflowProjectionQuery = { monthCount: 12 }) {
   return useQuery({
-    queryKey: CASHFLOW_KEYS.projection(query),
+    queryKey: queryKeys.cashflow.projection(query),
+    // The query changes with the chosen window; keep the last result on screen
+    // while the next one loads instead of dropping to a skeleton.
+    placeholderData: keepPreviousData,
     queryFn: () => cashflowService.getProjection(query),
   });
 }
 
 export function useCashflowMonth(year: number, month: number, enabled = true) {
   return useQuery({
-    queryKey: CASHFLOW_KEYS.month(year, month),
+    queryKey: queryKeys.cashflow.month(year, month),
     queryFn: () => cashflowService.getMonthDetail(year, month),
     enabled,
+    placeholderData: keepPreviousData,
   });
 }
 
 export function useLinkableAccounts() {
   return useQuery({
-    queryKey: CASHFLOW_KEYS.linkable,
+    queryKey: queryKeys.cashflow.linkable,
     queryFn: () => cashflowService.listLinkableAccounts(),
   });
 }
@@ -49,26 +42,23 @@ export function useUpdateLinkedAccount() {
       isCashflowLinked: boolean;
     }) => cashflowService.updateLinkedAccount(accountId, isCashflowLinked),
     onMutate: async ({ accountId, isCashflowLinked }) => {
-      await qc.cancelQueries({ queryKey: CASHFLOW_KEYS.linkable });
-      const snapshot = qc.getQueryData<LinkableAccount[]>(CASHFLOW_KEYS.linkable);
+      await qc.cancelQueries({ queryKey: queryKeys.cashflow.linkable });
+      const snapshot = qc.getQueryData<LinkableAccount[]>(queryKeys.cashflow.linkable);
       if (snapshot) {
-        qc.setQueryData<LinkableAccount[]>(CASHFLOW_KEYS.linkable, (prev) =>
+        qc.setQueryData<LinkableAccount[]>(queryKeys.cashflow.linkable, (prev) =>
           (prev ?? []).map((a) => (a.id === accountId ? { ...a, isCashflowLinked } : a))
         );
       }
       return { snapshot };
     },
-    onError: (error: unknown, _vars, ctx) => {
+    onError: (_error: unknown, _vars, ctx) => {
       if (ctx?.snapshot) {
-        qc.setQueryData(CASHFLOW_KEYS.linkable, ctx.snapshot);
+        qc.setQueryData(queryKeys.cashflow.linkable, ctx.snapshot);
       }
-      showError(error instanceof Error ? error.message : "Failed to update linked account");
     },
-    onSettled: () => {
-      void qc.invalidateQueries({ queryKey: queryKeys.cashflow.linkable });
-      void qc.invalidateQueries({ queryKey: queryKeys.cashflow.projectionAll });
-      void qc.invalidateQueries({ queryKey: queryKeys.cashflow.monthAll });
-      void qc.invalidateQueries({ queryKey: queryKeys.cashflow.shortfall });
+    meta: {
+      errorMessage: "Failed to update linked account",
+      invalidates: [queryKeys.cashflow.all],
     },
   });
 }
@@ -79,11 +69,11 @@ export function useBulkUpdateLinkedAccounts() {
     mutationFn: (input: BulkUpdateLinkedAccountsInput) =>
       cashflowService.bulkUpdateLinkedAccounts(input),
     onMutate: async (input) => {
-      await qc.cancelQueries({ queryKey: CASHFLOW_KEYS.linkable });
-      const snapshot = qc.getQueryData<LinkableAccount[]>(CASHFLOW_KEYS.linkable);
+      await qc.cancelQueries({ queryKey: queryKeys.cashflow.linkable });
+      const snapshot = qc.getQueryData<LinkableAccount[]>(queryKeys.cashflow.linkable);
       if (snapshot) {
         const updates = new Map(input.updates.map((u) => [u.accountId, u.isCashflowLinked]));
-        qc.setQueryData<LinkableAccount[]>(CASHFLOW_KEYS.linkable, (prev) =>
+        qc.setQueryData<LinkableAccount[]>(queryKeys.cashflow.linkable, (prev) =>
           (prev ?? []).map((a) =>
             updates.has(a.id) ? { ...a, isCashflowLinked: updates.get(a.id)! } : a
           )
@@ -91,17 +81,14 @@ export function useBulkUpdateLinkedAccounts() {
       }
       return { snapshot };
     },
-    onError: (error: unknown, _vars, ctx) => {
+    onError: (_error: unknown, _vars, ctx) => {
       if (ctx?.snapshot) {
-        qc.setQueryData(CASHFLOW_KEYS.linkable, ctx.snapshot);
+        qc.setQueryData(queryKeys.cashflow.linkable, ctx.snapshot);
       }
-      showError(error instanceof Error ? error.message : "Failed to update linked accounts");
     },
-    onSettled: () => {
-      void qc.invalidateQueries({ queryKey: queryKeys.cashflow.linkable });
-      void qc.invalidateQueries({ queryKey: queryKeys.cashflow.projectionAll });
-      void qc.invalidateQueries({ queryKey: queryKeys.cashflow.monthAll });
-      void qc.invalidateQueries({ queryKey: queryKeys.cashflow.shortfall });
+    meta: {
+      errorMessage: "Failed to update linked accounts",
+      invalidates: [queryKeys.cashflow.all],
     },
   });
 }

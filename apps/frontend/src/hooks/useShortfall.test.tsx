@@ -1,13 +1,15 @@
 import { describe, it, expect } from "bun:test";
+import { createQueryClient } from "@/lib/queryClient";
 import { renderHook, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { http, HttpResponse } from "msw";
+import { QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
+import type { CashflowShortfall } from "@finplan/shared";
 import { server } from "@/test/msw/server";
+import { mockRoute } from "@/test/msw/contract";
 import { useShortfall, useTierShortfall } from "./useShortfall";
 
 function wrapper() {
-  const client = new QueryClient({
+  const client = createQueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });
   return function W({ children }: { children: ReactNode }) {
@@ -15,7 +17,7 @@ function wrapper() {
   };
 }
 
-const samplePayload = {
+const samplePayload: CashflowShortfall = {
   items: [
     {
       itemType: "committed_item",
@@ -41,7 +43,7 @@ const samplePayload = {
 
 describe("useShortfall", () => {
   it("fetches and returns the shortfall payload", async () => {
-    server.use(http.get("/api/cashflow/shortfall", () => HttpResponse.json(samplePayload)));
+    server.use(mockRoute("GET /api/cashflow/shortfall", samplePayload));
     const { result } = renderHook(() => useShortfall(), { wrapper: wrapper() });
     await waitFor(() => expect(result.current.data).toBeDefined());
     expect(result.current.data?.items).toHaveLength(2);
@@ -50,7 +52,7 @@ describe("useShortfall", () => {
 
 describe("useTierShortfall", () => {
   it("filters items to the requested tier and computes daysToFirst", async () => {
-    server.use(http.get("/api/cashflow/shortfall", () => HttpResponse.json(samplePayload)));
+    server.use(mockRoute("GET /api/cashflow/shortfall", samplePayload));
     const { result } = renderHook(() => useTierShortfall("committed"), { wrapper: wrapper() });
     await waitFor(() => expect(result.current.items).toHaveLength(1));
     expect(result.current.items[0]?.itemId).toBe("c1");
@@ -61,9 +63,11 @@ describe("useTierShortfall", () => {
 
   it("returns isLive=false when there are no linked accounts", async () => {
     server.use(
-      http.get("/api/cashflow/shortfall", () =>
-        HttpResponse.json({ ...samplePayload, items: [], linkedAccountCount: 0 })
-      )
+      mockRoute("GET /api/cashflow/shortfall", {
+        ...samplePayload,
+        items: [],
+        linkedAccountCount: 0,
+      })
     );
     const { result } = renderHook(() => useTierShortfall("committed"), { wrapper: wrapper() });
     await waitFor(() => expect(result.current.isLive).toBe(false));

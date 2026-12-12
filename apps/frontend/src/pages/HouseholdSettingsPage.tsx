@@ -1,7 +1,9 @@
+import type { HouseholdRole } from "@finplan/shared";
 import { useMemo, useRef, useState, useCallback } from "react";
 import { Navigate } from "react-router-dom";
 import { SettingsLeftPanel, type SettingsNavItem } from "@/components/settings/SettingsLeftPanel";
 import { TwoPanelLayout } from "@/components/layout/TwoPanelLayout";
+import { MobileUnsupportedNotice } from "@/components/common/MobileUnsupportedNotice";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import {
   SettingsRightPanel,
@@ -20,12 +22,12 @@ import { RebuildWaterfallSection } from "@/components/settings/RebuildWaterfallS
 import { useAuthStore } from "@/stores/authStore";
 import { useHouseholdDetails } from "@/hooks/useSettings";
 
-type Role = "owner" | "admin" | "member";
+type Role = HouseholdRole;
 
 function useRole(): Role | null {
   const user = useAuthStore((s) => s.user);
   const { data } = useHouseholdDetails(user?.activeHouseholdId ?? "");
-  const member = data?.household?.memberProfiles.find((m) => m.userId === user?.id);
+  const member = data?.memberProfiles.find((m) => m.userId === user?.id);
   return (member?.role as Role | undefined) ?? null;
 }
 
@@ -35,7 +37,7 @@ export default function HouseholdSettingsPage() {
   const householdId = user?.activeHouseholdId;
   const role = useRole();
   const { data } = useHouseholdDetails(householdId ?? "");
-  const householdName = data?.household?.name ?? "";
+  const householdName = data?.name ?? "";
 
   const items = useMemo<SettingsNavItem[]>(() => {
     const base: SettingsNavItem[] = [
@@ -60,21 +62,21 @@ export default function HouseholdSettingsPage() {
   }, [role]);
 
   const [activeId, setActiveId] = useState<string>("details");
-  const [mobileOpen, setMobileOpen] = useState(false);
   const rightRef = useRef<SettingsRightPanelHandle | null>(null);
   const handleNavClick = useCallback((id: string) => {
     setActiveId(id);
-    setMobileOpen(true);
     rightRef.current?.scrollToSection(id);
   }, []);
 
   if (!householdId) return <Navigate to="/settings/profile" replace />;
+  // Household administration is desktop-only (design anchor 6).
+  if (isMobile) return <MobileUnsupportedNotice pageName="Household Settings" />;
 
   return (
     <div data-page="settings" className="relative h-full">
       <TwoPanelLayout
+        label="Household settings"
         rightFill
-        selectedKey={isMobile && mobileOpen ? activeId : null}
         left={
           <SettingsLeftPanel
             title="Household"
@@ -90,7 +92,6 @@ export default function HouseholdSettingsPage() {
             title="Household"
             activeId={activeId}
             onActiveChange={setActiveId}
-            onMobileBack={isMobile ? () => setMobileOpen(false) : undefined}
           >
             <HouseholdDetailsSection />
             <HouseholdMembersSection />

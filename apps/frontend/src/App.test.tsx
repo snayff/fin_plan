@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach, mock } from "bun:test";
+import { describe, it, expect, beforeAll, beforeEach, afterEach, mock } from "bun:test";
 import { render, screen, waitFor } from "@testing-library/react";
 import App, { ProtectedAppRoutes } from "./App";
 import { useAuthStore } from "./stores/authStore";
@@ -43,6 +43,18 @@ describe("App auth bootstrap", () => {
 });
 
 describe("App protected route handling", () => {
+  // The routes are lazy. Load their modules up front so each test waits only
+  // on rendering, not on the first (cold) import of a page and its imports.
+  beforeAll(async () => {
+    await Promise.all([
+      import("./pages/OverviewPage"),
+      import("./pages/IncomePage"),
+      import("./pages/SurplusPage"),
+      import("./pages/GoalsPage"),
+      import("./pages/GiftsPage"),
+    ]);
+  });
+
   beforeEach(() => {
     setAuthenticated(
       {
@@ -55,12 +67,9 @@ describe("App protected route handling", () => {
 
   it("redirects /planner to /overview", async () => {
     renderWithProviders(<ProtectedAppRoutes />, { initialEntries: ["/planner"] });
-    await waitFor(
-      () => {
-        expect(screen.getByTestId("overview-page")).toBeTruthy();
-      },
-      { timeout: 5000 }
-    );
+    await waitFor(() => {
+      expect(screen.getByTestId("overview-page")).toBeTruthy();
+    });
   });
 
   it("renders Income page at /income", async () => {

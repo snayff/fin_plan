@@ -1,20 +1,20 @@
 import { describe, it, expect, beforeEach, mock } from "bun:test";
+import { createQueryClient } from "@/lib/queryClient";
 import { renderHook, waitFor, act } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
 
 // Full waterfall.service mock so every hook's queryFn / mutationFn resolves.
 const svc = {
   getSummary: mock(async () => ({ tiers: [] })),
   getFinancialSummary: mock(async () => ({ netWorth: 0 })),
-  getHistory: mock(async () => [{ id: "h1" }]),
   getSubcategories: mock(async () => [{ id: "sub-1", name: "General" }]),
   listIncome: mock(async () => [
     {
       id: "i1",
       name: "Salary",
       amount: 100,
-      frequency: "annual",
+      frequency: "yearly",
       lastReviewedAt: "2026-01-01",
       createdAt: "2026-01-01",
       periods: [],
@@ -47,9 +47,7 @@ const svc = {
   createDiscretionary: mock(async () => ({ id: "d1" })),
   updateIncome: mock(async () => ({ id: "i1" })),
   updateCommitted: mock(async () => ({ id: "c1" })),
-  updateYearly: mock(async () => ({ id: "y1" })),
   updateDiscretionary: mock(async () => ({ id: "d1" })),
-  updateSavings: mock(async () => ({ id: "s1" })),
   deleteIncome: mock(async () => undefined),
   deleteCommitted: mock(async () => undefined),
   deleteDiscretionary: mock(async () => undefined),
@@ -69,7 +67,7 @@ mock.module("@/lib/toast", () => ({ showError: mock(() => {}), showSuccess: mock
 const hooks = await import("./useWaterfall");
 
 function makeWrapper() {
-  const qc = new QueryClient({
+  const qc = createQueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return ({ children }: { children: any }) =>
@@ -95,22 +93,6 @@ describe("useWaterfall query hooks", () => {
     expect(svc.getFinancialSummary).toHaveBeenCalled();
   });
 
-  it("useItemHistory fetches history when an id is provided", async () => {
-    const { result } = renderHook(() => hooks.useItemHistory("income_source", "i1"), {
-      wrapper: makeWrapper(),
-    });
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(svc.getHistory).toHaveBeenCalledWith("income_source", "i1");
-  });
-
-  it("useItemHistory stays disabled with an empty id", () => {
-    const { result } = renderHook(() => hooks.useItemHistory("income_source", ""), {
-      wrapper: makeWrapper(),
-    });
-    expect(result.current.fetchStatus).toBe("idle");
-    expect(svc.getHistory).not.toHaveBeenCalled();
-  });
-
   it("useSubcategories fetches subcategories for a tier", async () => {
     const { result } = renderHook(() => hooks.useSubcategories("committed"), {
       wrapper: makeWrapper(),
@@ -127,6 +109,12 @@ describe("useWaterfall query hooks", () => {
       expect(result.current.data?.[0]).toHaveProperty("lastReviewedAt");
     }
   );
+
+  it("useTierItems carries an income row's frequency through as its spendType", async () => {
+    const { result } = renderHook(() => hooks.useTierItems("income"), { wrapper: makeWrapper() });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data?.[0]?.spendType).toBe("yearly");
+  });
 
   it("usePeriods fetches periods for an item", async () => {
     const { result } = renderHook(() => hooks.usePeriods("income_source", "i1"), {
@@ -156,21 +144,14 @@ async function runMutation(
 }
 
 describe("useWaterfall mutation hooks", () => {
-  it("useUpdateItem routes each item type to the matching service call", async () => {
-    const { result } = renderHook(() => hooks.useUpdateItem(), { wrapper: makeWrapper() });
-    await runMutation(result, { type: "income_source", id: "i1", data: { name: "x" } });
-    await runMutation(result, { type: "yearly_bill", id: "y1", data: { name: "x" } });
-    await runMutation(result, { type: "savings_allocation", id: "s1", data: { name: "x" } });
-    expect(svc.updateIncome).toHaveBeenCalledWith("i1", { name: "x" });
-    expect(svc.updateYearly).toHaveBeenCalledWith("y1", { name: "x" });
-    expect(svc.updateSavings).toHaveBeenCalledWith("s1", { name: "x" });
-  });
-
   it("useCreateItem maps income spendType to frequency and routes committed/discretionary", async () => {
     const inc = renderHook(() => hooks.useCreateItem("income"), { wrapper: makeWrapper() });
-    await runMutation(inc.result, { spendType: "monthly", name: "Pay", amount: 1 });
+    await runMutation(inc.result, { spendType: "yearly", name: "Pay", amount: 1 });
     expect(svc.createIncome).toHaveBeenCalledWith(
-      expect.objectContaining({ name: "Pay", frequency: "monthly" })
+      expect.objectContaining({ name: "Pay", frequency: "yearly" })
+    );
+    expect(svc.createIncome).not.toHaveBeenCalledWith(
+      expect.objectContaining({ spendType: expect.anything() })
     );
 
     const com = renderHook(() => hooks.useCreateItem("committed"), { wrapper: makeWrapper() });
@@ -200,6 +181,14 @@ describe("useWaterfall mutation hooks", () => {
     });
     await runMutation(result, { name: "x" });
     expect(svc.updateDiscretionary).toHaveBeenCalledWith("d1", { name: "x" });
+  });
+
+  it("useTierUpdateItem sends an income item's spendType as its frequency", async () => {
+    const { result } = renderHook(() => hooks.useTierUpdateItem("income", "i1"), {
+      wrapper: makeWrapper(),
+    });
+    await runMutation(result, { spendType: "yearly", name: "Bonus" });
+    expect(svc.updateIncome).toHaveBeenCalledWith("i1", { name: "Bonus", frequency: "yearly" });
   });
 
   it("useCreateSubcategory creates a subcategory for the tier", async () => {

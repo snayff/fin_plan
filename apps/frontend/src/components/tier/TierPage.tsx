@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from "react";
-import { toMonthlyAmount, toGBP } from "@finplan/shared";
+import { splitMonthly, sumMonthly } from "@finplan/shared";
 import SubcategoryList from "./SubcategoryList";
 import ItemArea, { type LockedManager } from "./ItemArea";
 import { TwoPanelLayout } from "@/components/layout/TwoPanelLayout";
@@ -18,9 +18,10 @@ import {
 import { useGiftPlannerSettings } from "@/hooks/useGifts";
 import { useTierShortfall } from "@/hooks/useShortfall";
 import { useUrlSelection } from "@/hooks/useUrlSelection";
-import { TIER_CONFIGS, type TierKey } from "./tierConfig";
+import { TIERS, type TierKey } from "@/config/tiers";
 import { useFocusParam } from "@/features/search/useFocusParam";
 import { useAddParam } from "@/features/search/useAddParam";
+import { useShowPence } from "@/hooks/useFormatCurrency";
 
 interface TierPageProps {
   tier: TierKey;
@@ -34,7 +35,7 @@ interface SubcategorySummary {
 }
 
 export default function TierPage({ tier }: TierPageProps) {
-  const config = TIER_CONFIGS[tier];
+  const config = TIERS[tier];
   const {
     data: subcategories,
     isLoading: subsLoading,
@@ -49,7 +50,7 @@ export default function TierPage({ tier }: TierPageProps) {
   } = useTierItems(tier);
   const { data: members } = useHouseholdMembers();
   const { data: settings } = useSettings();
-  const showPence = settings?.showPence ?? false;
+  const showPence = useShowPence();
   const TIER_STALENESS: Record<TierKey, StalenessItemType> = {
     income: "income_source",
     committed: "committed_item",
@@ -78,14 +79,21 @@ export default function TierPage({ tier }: TierPageProps) {
           items: [],
         };
       }
-      const monthly = toMonthlyAmount(item.amount, item.spendType);
-      groups[sid].total += monthly;
       groups[sid].items.push(item);
     }
+    // The subcategory totals are parts of the tier total, so they add up to it.
+    const list = Object.values(groups);
+    const { parts } = splitMonthly(
+      list.map((g) => g.items),
+      (i) => i.spendType
+    );
+    list.forEach((group, i) => {
+      group.total = parts[i]!;
+    });
     return groups;
   }, [subcategories, allItems]);
 
-  const tierTotal = Object.values(subcategoryTotals).reduce((sum, s) => sum + s.total, 0);
+  const tierTotal = useMemo(() => sumMonthly(allItems ?? [], (i) => i.spendType), [allItems]);
 
   // URL is the single source of truth for selection.
   // Validator runs against loaded subcategories; invalid ids silently clear.
@@ -132,6 +140,7 @@ export default function TierPage({ tier }: TierPageProps) {
   return (
     <div data-page={tier} data-testid={`tier-page-${tier}`} className="h-full">
       <TwoPanelLayout
+        label={config.label}
         selectedKey={urlSelectedId}
         left={
           <div className="flex h-full flex-col">
@@ -186,7 +195,7 @@ export default function TierPage({ tier }: TierPageProps) {
                   >
                     <span className="text-foreground/50">Total</span>
                     <span className={`font-numeric font-semibold ${config.textClass}`}>
-                      <AnimatedCurrency value={toGBP(tierTotal)} />
+                      <AnimatedCurrency value={tierTotal} />
                     </span>
                   </div>
                 )}

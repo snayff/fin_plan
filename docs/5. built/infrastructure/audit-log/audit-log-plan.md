@@ -184,9 +184,7 @@ describe("UpdateMemberRoleSchema", () => {
     expect(result.role).toBe("admin");
   });
   it("rejects owner role assignment", () => {
-    expect(() =>
-      UpdateMemberRoleSchema.parse({ targetUserId: "u1", role: "owner" }),
-    ).toThrow();
+    expect(() => UpdateMemberRoleSchema.parse({ targetUserId: "u1", role: "owner" })).toThrow();
   });
 });
 ```
@@ -402,10 +400,7 @@ const ctx = {
 
 describe("computeDiff", () => {
   it("detects updated fields", () => {
-    const diff = computeDiff(
-      { amount: 100, name: "Salary" },
-      { amount: 200, name: "Salary" },
-    );
+    const diff = computeDiff({ amount: 100, name: "Salary" }, { amount: 200, name: "Salary" });
     expect(diff).toEqual([{ field: "amount", before: 100, after: 200 }]);
   });
 
@@ -481,7 +476,7 @@ describe("audited()", () => {
         resourceId: "inc_1",
         beforeFetch: async () => ({ amount: 100 }),
         mutation: async () => ({ id: "inc_1", amount: 200 }),
-      }),
+      })
     ).rejects.toThrow("DB error");
   });
 });
@@ -537,7 +532,7 @@ export type AuditChange = {
 
 export function computeDiff(
   before: Record<string, unknown> | null,
-  after: Record<string, unknown> | null,
+  after: Record<string, unknown> | null
 ): AuditChange[] {
   if (!before && !after) return [];
 
@@ -701,7 +696,7 @@ describe("queryAuditLog", () => {
     expect(prismaMock.auditLog.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({ actorId: "user_1" }),
-      }),
+      })
     );
   });
 
@@ -713,7 +708,7 @@ describe("queryAuditLog", () => {
     expect(prismaMock.auditLog.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({ householdId: "hh_1" }),
-      }),
+      })
     );
   });
 });
@@ -729,18 +724,12 @@ Expected: FAIL — "Cannot find module './audit-log.service'"
 ```typescript
 // apps/backend/src/services/audit-log.service.ts
 import type { PrismaClient } from "@prisma/client";
-import type {
-  AuditLogQuery,
-  AuditEntry,
-  AuditLogResponse,
-} from "@fin-plan/shared";
+import type { AuditLogQuery, AuditEntry, AuditLogResponse } from "@fin-plan/shared";
 
 type QueryParams = AuditLogQuery & { householdId: string };
 
 function encodeCursor(createdAt: Date, id: string): string {
-  return Buffer.from(
-    JSON.stringify({ createdAt: createdAt.toISOString(), id }),
-  ).toString("base64");
+  return Buffer.from(JSON.stringify({ createdAt: createdAt.toISOString(), id })).toString("base64");
 }
 
 function decodeCursor(cursor: string): { createdAt: string; id: string } {
@@ -749,10 +738,9 @@ function decodeCursor(cursor: string): { createdAt: string; id: string } {
 
 export async function queryAuditLog(
   db: PrismaClient,
-  params: QueryParams,
+  params: QueryParams
 ): Promise<AuditLogResponse> {
-  const { householdId, actorId, resource, dateFrom, dateTo, cursor, limit } =
-    params;
+  const { householdId, actorId, resource, dateFrom, dateTo, cursor, limit } = params;
 
   const where: Record<string, unknown> = { householdId };
   if (actorId) where.actorId = actorId;
@@ -796,10 +784,7 @@ export async function queryAuditLog(
   const entries = rows.slice(0, limit);
   const lastEntry = entries[entries.length - 1];
 
-  const nextCursor =
-    hasNext && lastEntry
-      ? encodeCursor(lastEntry.createdAt, lastEntry.id)
-      : null;
+  const nextCursor = hasNext && lastEntry ? encodeCursor(lastEntry.createdAt, lastEntry.id) : null;
 
   return {
     entries: entries.map((e) => ({
@@ -808,9 +793,7 @@ export async function queryAuditLog(
       action: e.action ?? "",
       resource: e.resource ?? "",
       resourceId: e.resourceId ?? null,
-      changes: Array.isArray(e.changes)
-        ? (e.changes as AuditEntry["changes"])
-        : null,
+      changes: Array.isArray(e.changes) ? (e.changes as AuditEntry["changes"]) : null,
       createdAt: e.createdAt.toISOString(),
     })),
     nextCursor,
@@ -863,9 +846,7 @@ function makeOwnerMember(role = "owner") {
 
 describe("GET /audit-log", () => {
   beforeEach(() => {
-    prismaMock.householdMember.findUnique.mockResolvedValue(
-      makeOwnerMember() as any,
-    );
+    prismaMock.householdMember.findUnique.mockResolvedValue(makeOwnerMember() as any);
     prismaMock.auditLog.findMany.mockResolvedValue([]);
   });
 
@@ -883,9 +864,7 @@ describe("GET /audit-log", () => {
   });
 
   it("returns 200 for admin", async () => {
-    prismaMock.householdMember.findUnique.mockResolvedValue(
-      makeOwnerMember("admin") as any,
-    );
+    prismaMock.householdMember.findUnique.mockResolvedValue(makeOwnerMember("admin") as any);
     const app = await buildApp();
     const res = await app.inject({
       method: "GET",
@@ -896,9 +875,7 @@ describe("GET /audit-log", () => {
   });
 
   it("returns 403 for member", async () => {
-    prismaMock.householdMember.findUnique.mockResolvedValue(
-      makeOwnerMember("member") as any,
-    );
+    prismaMock.householdMember.findUnique.mockResolvedValue(makeOwnerMember("member") as any);
     const app = await buildApp();
     const res = await app.inject({
       method: "GET",
@@ -957,43 +934,36 @@ import { queryAuditLog } from "../services/audit-log.service";
 import { AuditLogQuerySchema } from "@fin-plan/shared";
 
 export async function auditLogRoutes(app: FastifyInstance) {
-  app.get(
-    "/audit-log",
-    { preHandler: [app.authenticate] },
-    async (request, reply) => {
-      const { userId, activeHouseholdId } = request.user;
+  app.get("/audit-log", { preHandler: [app.authenticate] }, async (request, reply) => {
+    const { userId, activeHouseholdId } = request.user;
 
-      if (!activeHouseholdId) {
-        return reply.status(400).send({ error: "No active household" });
-      }
+    if (!activeHouseholdId) {
+      return reply.status(400).send({ error: "No active household" });
+    }
 
-      // Verify caller is owner or admin
-      const membership = await prisma.householdMember.findUnique({
-        where: {
-          householdId_userId: { householdId: activeHouseholdId, userId },
-        },
-      });
+    // Verify caller is owner or admin
+    const membership = await prisma.householdMember.findUnique({
+      where: {
+        householdId_userId: { householdId: activeHouseholdId, userId },
+      },
+    });
 
-      if (
-        !membership ||
-        (membership.role !== "owner" && membership.role !== "admin")
-      ) {
-        return reply.status(403).send({ error: "Forbidden" });
-      }
+    if (!membership || (membership.role !== "owner" && membership.role !== "admin")) {
+      return reply.status(403).send({ error: "Forbidden" });
+    }
 
-      const query = AuditLogQuerySchema.safeParse(request.query);
-      if (!query.success) {
-        return reply.status(400).send({ error: query.error.flatten() });
-      }
+    const query = AuditLogQuerySchema.safeParse(request.query);
+    if (!query.success) {
+      return reply.status(400).send({ error: query.error.flatten() });
+    }
 
-      const result = await queryAuditLog(prisma, {
-        householdId: activeHouseholdId,
-        ...query.data,
-      });
+    const result = await queryAuditLog(prisma, {
+      householdId: activeHouseholdId,
+      ...query.data,
+    });
 
-      return reply.send(result);
-    },
-  );
+    return reply.send(result);
+  });
 }
 ```
 
@@ -1071,7 +1041,7 @@ describe("updateMemberRole", () => {
     });
 
     expect(prismaMock.householdMember.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: { role: "admin" } }),
+      expect.objectContaining({ data: { role: "admin" } })
     );
   });
 
@@ -1120,7 +1090,7 @@ describe("updateMemberRole", () => {
         callerId: "user_1",
         targetUserId: "user_2",
         newRole: "member",
-      }),
+      })
     ).rejects.toThrow("Forbidden");
   });
 
@@ -1143,7 +1113,7 @@ describe("updateMemberRole", () => {
         callerId: "user_1",
         targetUserId: "user_2",
         newRole: "member",
-      }),
+      })
     ).rejects.toThrow("Forbidden");
   });
 });
@@ -1177,7 +1147,7 @@ type UpdateMemberRoleParams = {
 
 export async function updateMemberRole(
   db: PrismaClient,
-  { householdId, callerId, targetUserId, newRole }: UpdateMemberRoleParams,
+  { householdId, callerId, targetUserId, newRole }: UpdateMemberRoleParams
 ) {
   const [caller, target] = await Promise.all([
     db.householdMember.findUnique({
@@ -1233,8 +1203,7 @@ app.patch(
     }
 
     const body = UpdateMemberRoleSchema.safeParse(request.body);
-    if (!body.success)
-      return reply.status(400).send({ error: body.error.flatten() });
+    if (!body.success) return reply.status(400).send({ error: body.error.flatten() });
 
     const updated = await updateMemberRole(prisma, {
       householdId,
@@ -1244,7 +1213,7 @@ app.patch(
     });
 
     return reply.send(updated);
-  },
+  }
 );
 ```
 
@@ -1311,10 +1280,7 @@ describe("createIncome with audited()", () => {
     } as any);
     prismaMock.auditLog.create.mockResolvedValue({} as any);
 
-    await createIncome(
-      { householdId: "hh_1", name: "Salary", amount: 1000 },
-      actorCtx,
-    );
+    await createIncome({ householdId: "hh_1", name: "Salary", amount: 1000 }, actorCtx);
 
     expect(prismaMock.auditLog.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -1323,7 +1289,7 @@ describe("createIncome with audited()", () => {
           resource: "income-source",
           actorId: "user_1",
         }),
-      }),
+      })
     );
   });
 
@@ -1379,7 +1345,7 @@ export async function createIncome(
     amount: number;
     [key: string]: unknown;
   },
-  ctx?: ActorCtx,
+  ctx?: ActorCtx
 ) {
   if (!ctx) {
     // backward-compat: no audit
@@ -1400,11 +1366,7 @@ export async function createIncome(
   });
 }
 
-export async function updateIncome(
-  id: string,
-  data: Record<string, unknown>,
-  ctx?: ActorCtx,
-) {
+export async function updateIncome(id: string, data: Record<string, unknown>, ctx?: ActorCtx) {
   if (!ctx) {
     return prisma.incomeSource.update({ where: { id }, data });
   }
@@ -1457,8 +1419,7 @@ export async function endIncome(id: string, endsAt: Date, ctx?: ActorCtx) {
       const before = await tx.incomeSource.findUnique({ where: { id } });
       return before as Record<string, unknown> | null;
     },
-    mutation: async (tx) =>
-      tx.incomeSource.update({ where: { id }, data: { endsAt } }),
+    mutation: async (tx) => tx.incomeSource.update({ where: { id }, data: { endsAt } }),
   });
 }
 
@@ -1480,8 +1441,7 @@ export async function reactivateIncome(id: string, ctx?: ActorCtx) {
       const before = await tx.incomeSource.findUnique({ where: { id } });
       return before as Record<string, unknown> | null;
     },
-    mutation: async (tx) =>
-      tx.incomeSource.update({ where: { id }, data: { endsAt: null } }),
+    mutation: async (tx) => tx.incomeSource.update({ where: { id }, data: { endsAt: null } }),
   });
 }
 ```
@@ -1552,15 +1512,12 @@ describe("createCommittedItem with audited()", () => {
     prismaMock.committedItem.create.mockResolvedValue({ id: "ci_1" } as any);
     prismaMock.auditLog.create.mockResolvedValue({} as any);
 
-    await createCommittedItem(
-      { householdId: "hh_1", name: "Rent", amount: 1000 },
-      actorCtx,
-    );
+    await createCommittedItem({ householdId: "hh_1", name: "Rent", amount: 1000 }, actorCtx);
 
     expect(prismaMock.auditLog.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({ action: "CREATE_COMMITTED_ITEM" }),
-      }),
+      })
     );
   });
 });
@@ -1691,8 +1648,8 @@ describe("useAuditLog", () => {
             },
           ],
           nextCursor: null,
-        }),
-      ),
+        })
+      )
     );
 
     const { result } = renderHook(() => useAuditLog({}), {
@@ -1716,7 +1673,7 @@ import type { AuditLogQuery, AuditLogResponse } from "@fin-plan/shared";
 import { apiClient } from "./api";
 
 export async function fetchAuditLog(
-  params: AuditLogQuery & { cursor?: string },
+  params: AuditLogQuery & { cursor?: string }
 ): Promise<AuditLogResponse> {
   const query = new URLSearchParams();
   if (params.actorId) query.set("actorId", params.actorId);
@@ -1733,12 +1690,11 @@ export async function fetchAuditLog(
 export async function updateMemberRole(
   targetUserId: string,
   role: "member" | "admin",
-  householdId: string,
+  householdId: string
 ) {
-  const res = await apiClient.patch(
-    `/households/${householdId}/members/${targetUserId}/role`,
-    { role },
-  );
+  const res = await apiClient.patch(`/households/${householdId}/members/${targetUserId}/role`, {
+    role,
+  });
   return res.data;
 }
 ```
@@ -1746,11 +1702,7 @@ export async function updateMemberRole(
 Add to `apps/frontend/src/hooks/useSettings.ts`:
 
 ```typescript
-import {
-  useInfiniteQuery,
-  useMutation,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { fetchAuditLog, updateMemberRole } from "../services/auditLog.service";
 import type { AuditLogQuery } from "@fin-plan/shared";
 
@@ -1775,13 +1727,8 @@ export function useAuditLog(filters: Omit<AuditLogQuery, "cursor" | "limit">) {
 export function useUpdateMemberRole(householdId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({
-      targetUserId,
-      role,
-    }: {
-      targetUserId: string;
-      role: "member" | "admin";
-    }) => updateMemberRole(targetUserId, role, householdId),
+    mutationFn: ({ targetUserId, role }: { targetUserId: string; role: "member" | "admin" }) =>
+      updateMemberRole(targetUserId, role, householdId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["household-members"] });
     },
@@ -1806,7 +1753,7 @@ Update `inviteMember` to accept optional `role` parameter:
 export async function inviteMember(
   householdId: string,
   email: string,
-  role: "member" | "admin" = "member",
+  role: "member" | "admin" = "member"
 ) {
   const res = await apiClient.post(`/households/${householdId}/invites`, {
     email,
@@ -2260,9 +2207,7 @@ In `apps/frontend/src/components/settings/HouseholdSection.tsx`, add role badge 
   {canActOnMember(callerRole, member.role) && (
     <RoleSelector
       currentRole={member.role as "member" | "admin"}
-      onChange={(newRole) =>
-        updateRole({ targetUserId: member.userId, role: newRole })
-      }
+      onChange={(newRole) => updateRole({ targetUserId: member.userId, role: newRole })}
     />
   )}
 </div>

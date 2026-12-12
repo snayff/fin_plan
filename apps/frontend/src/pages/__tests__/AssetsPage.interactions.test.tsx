@@ -7,9 +7,10 @@
  * against the fully-rendered page — previously out of a11y scope.
  */
 import { describe, it, expect, mock } from "bun:test";
+import { createQueryClient } from "@/lib/queryClient";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { expectNoA11yViolations } from "@/test/helpers/axe";
 import AssetsPage from "../AssetsPage";
 
@@ -25,31 +26,31 @@ const createAssetMutate = mock(async (payload: Record<string, unknown>) => ({
   ...payload,
 }));
 
+const listQuery = () => ({
+  data: [],
+  isLoading: false,
+  isError: false,
+  refetch: async () => {},
+});
+const idle = () => ({ isPending: false, mutate: () => {}, mutateAsync: async () => {} });
+const kindHooks = (create: () => unknown) => ({
+  useByType: mock(listQuery),
+  useCreate: mock(create),
+  useUpdate: mock(idle),
+  useDelete: mock(idle),
+  useRecordBalance: mock(idle),
+  useConfirm: mock(idle),
+});
+const holdingHooks = {
+  asset: kindHooks(() => ({ isPending: false, mutateAsync: createAssetMutate })),
+  account: kindHooks(idle),
+};
+
 mock.module("../../hooks/useAssets.js", () => ({
   useAssetsSummary: mock(() => ({ data: null, isLoading: false })),
-  useAssetsByType: mock(() => ({
-    data: [],
-    isLoading: false,
-    isError: false,
-    refetch: async () => {},
-  })),
-  useAccountsByType: mock(() => ({
-    data: [],
-    isLoading: false,
-    isError: false,
-    refetch: async () => {},
-  })),
   useAllAccounts: mock(() => ({ data: [], isLoading: false })),
-  useCreateAsset: mock(() => ({ isPending: false, mutateAsync: createAssetMutate })),
-  useUpdateAsset: mock(() => ({ isPending: false, mutateAsync: async () => {} })),
-  useDeleteAsset: mock(() => ({ isPending: false, mutateAsync: async () => {} })),
-  useRecordAssetBalance: mock(() => ({ isPending: false, mutateAsync: async () => {} })),
-  useConfirmAsset: mock(() => ({ isPending: false, mutateAsync: async () => {} })),
-  useCreateAccount: mock(() => ({ isPending: false, mutateAsync: async () => {} })),
-  useUpdateAccount: mock(() => ({ isPending: false, mutateAsync: async () => {} })),
-  useDeleteAccount: mock(() => ({ isPending: false, mutateAsync: async () => {} })),
-  useRecordAccountBalance: mock(() => ({ isPending: false, mutateAsync: async () => {} })),
-  useConfirmAccount: mock(() => ({ isPending: false, mutateAsync: async () => {} })),
+  holdingHooks,
+  holdingHooksFor: (kind: "asset" | "account") => holdingHooks[kind],
 }));
 
 mock.module("@/hooks/useSettings", () => ({
@@ -64,7 +65,7 @@ mock.module("@/hooks/useHousehold", () => ({
 
 function renderAt(searchParams: URLSearchParams) {
   _searchParams = searchParams;
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const qc = createQueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
       <AssetsPage />

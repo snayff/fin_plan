@@ -1,8 +1,8 @@
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
-import { formatCurrency } from "@/utils/format";
-import { useSettings } from "@/hooks/useSettings";
 import { usePrefersReducedMotion } from "@/utils/motion";
 import type { SurplusPoint } from "@finplan/shared";
+import { useFormatCurrency } from "@/hooks/useFormatCurrency";
+import { chartAxisTick, chartColours, chartTooltipStyle } from "@/config/chartColours";
 
 interface SurplusAccumulationChartProps {
   data: SurplusPoint[];
@@ -10,13 +10,12 @@ interface SurplusAccumulationChartProps {
 
 export function SurplusAccumulationChart({ data }: SurplusAccumulationChartProps) {
   const prefersReducedMotion = usePrefersReducedMotion();
-  const { data: settings } = useSettings();
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
   const isEmpty = data.length < 2 || data.every((d) => d.cumulative === 0);
   const last = data[data.length - 1];
 
   return (
-    <div className="bg-surface border border-surface-elevated rounded-xl overflow-hidden">
+    <div className="border border-surface-elevated rounded-xl overflow-hidden">
       <div className="px-5 pt-4 pb-2">
         <span className="label-chart">Surplus Accumulation</span>
       </div>
@@ -33,36 +32,26 @@ export function SurplusAccumulationChart({ data }: SurplusAccumulationChartProps
             <AreaChart data={data} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
               <defs>
                 <linearGradient id="surplusGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#4adcd0" stopOpacity={0.2} />
-                  <stop offset="95%" stopColor="#4adcd0" stopOpacity={0} />
+                  <stop offset="5%" stopColor={chartColours.surplus} stopOpacity={0.2} />
+                  <stop offset="95%" stopColor={chartColours.surplus} stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <XAxis
-                dataKey="year"
-                tick={{ fontSize: 11, fill: "rgba(238,242,255,0.4)" }}
-                tickLine={false}
-                axisLine={false}
-              />
+              <XAxis dataKey="year" tick={chartAxisTick} tickLine={false} axisLine={false} />
               <YAxis
                 tickFormatter={(v: number) => `£${Math.round(v / 1000)}k`}
-                tick={{ fontSize: 11, fill: "rgba(238,242,255,0.4)" }}
+                tick={chartAxisTick}
                 tickLine={false}
                 axisLine={false}
                 width={48}
               />
               <Tooltip
-                formatter={(value: number) => [formatCurrency(value, showPence), "Accumulated"]}
-                contentStyle={{
-                  background: "#141b2e",
-                  border: "1px solid #222c45",
-                  borderRadius: 8,
-                  fontSize: 12,
-                }}
+                formatter={(value: number) => [formatCurrency(value), "Accumulated"]}
+                contentStyle={chartTooltipStyle}
               />
               <Area
                 type="monotone"
                 dataKey="cumulative"
-                stroke="#4adcd0"
+                stroke={chartColours.surplus}
                 strokeWidth={2}
                 fill="url(#surplusGrad)"
                 dot={false}
@@ -78,14 +67,12 @@ export function SurplusAccumulationChart({ data }: SurplusAccumulationChartProps
         <div className="px-5 py-3 border-t border-surface-elevated flex items-center gap-6">
           <div>
             <span className="text-xs text-text-tertiary">Today</span>
-            <p className="font-numeric text-sm text-text-primary tabular-nums">
-              {formatCurrency(0, showPence)}
-            </p>
+            <p className="font-numeric text-sm text-foreground tabular-nums">{formatCurrency(0)}</p>
           </div>
           <div>
             <span className="text-xs text-text-tertiary">Accumulated ({last.year})</span>
-            <p className="font-numeric text-sm text-text-primary tabular-nums">
-              {formatCurrency(last.cumulative, showPence)}
+            <p className="font-numeric text-sm text-foreground tabular-nums">
+              {formatCurrency(last.cumulative)}
             </p>
           </div>
         </div>

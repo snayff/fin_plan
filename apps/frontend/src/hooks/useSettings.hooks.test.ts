@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, mock } from "bun:test";
+import { createQueryClient } from "@/lib/queryClient";
 import { renderHook, waitFor, act } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
 
 const settingsService = {
@@ -8,30 +9,23 @@ const settingsService = {
   updateSettings: mock(async () => ({})),
   dismissWaterfallTip: mock(async () => ({})),
 };
-const snapshotService = {
-  listSnapshots: mock(async () => [{ id: "sn1" }]),
-  getSnapshot: mock(async () => ({ id: "sn1" })),
-  createSnapshot: mock(async () => ({ id: "sn1" })),
-  renameSnapshot: mock(async () => ({ id: "sn1" })),
-  deleteSnapshot: mock(async () => undefined),
-};
 const householdService = {
   getHouseholdDetails: mock(async () => ({
-    household: { memberProfiles: [{ id: "m1", userId: "u1", name: "Alex Smith", role: "owner" }] },
+    memberProfiles: [{ id: "m1", userId: "u1", name: "Alex Smith", role: "owner" }],
   })),
-  renameHousehold: mock(async () => ({ household: { id: "h1" } })),
+  renameHousehold: mock(async () => ({ id: "h1" })),
   inviteMember: mock(async () => ({ token: "t" })),
-  cancelInvite: mock(async () => ({ success: true })),
-  removeMember: mock(async () => ({ success: true })),
-  leaveHousehold: mock(async () => ({ success: true })),
+  cancelInvite: mock(async () => undefined),
+  removeMember: mock(async () => undefined),
+  leaveHousehold: mock(async () => undefined),
   deleteHousehold: mock(async () => undefined),
   createMember: mock(async () => ({ member: { id: "m2" } })),
   updateMember: mock(async () => ({ member: { id: "m1" } })),
-  deleteMember: mock(async () => ({ success: true })),
+  deleteMember: mock(async () => undefined),
 };
-const authService = { getCurrentUser: mock(async () => ({ user: { id: "u1" } })) };
+const authService = { getCurrentUser: mock(async () => ({ id: "u1" })) };
 const fetchAuditLog = mock(async () => ({ items: [], nextCursor: null }));
-const updateMemberRole = mock(async () => ({ success: true }));
+const updateMemberRole = mock(async () => ({}));
 const fetchSecurityActivity = mock(async () => ({ items: [], nextCursor: null }));
 
 const authState = {
@@ -41,7 +35,6 @@ const authState = {
 };
 
 mock.module("@/services/settings.service", () => ({ settingsService }));
-mock.module("@/services/snapshot.service", () => ({ snapshotService }));
 mock.module("@/services/household.service", () => ({ householdService }));
 mock.module("@/services/auth.service", () => ({ authService }));
 mock.module("@/services/auditLog.service", () => ({ fetchAuditLog, updateMemberRole }));
@@ -55,9 +48,10 @@ mock.module("@/stores/authStore", () => ({ useAuthStore }));
 mock.module("@/lib/toast", () => ({ showError: mock(() => {}), showSuccess: mock(() => {}) }));
 
 const hooks = await import("./useSettings");
+const { queryKeys } = await import("./queryKeys");
 
 function makeWrapper() {
-  const qc = new QueryClient({
+  const qc = createQueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return ({ children }: { children: any }) =>
@@ -73,7 +67,6 @@ async function run(result: { current: { mutateAsync: (v?: any) => Promise<unknow
 beforeEach(() => {
   const all = [
     ...Object.values(settingsService),
-    ...Object.values(snapshotService),
     ...Object.values(householdService),
     authService.getCurrentUser,
     fetchAuditLog,
@@ -84,20 +77,10 @@ beforeEach(() => {
 });
 
 describe("useSettings query hooks", () => {
-  it("useSettings + useSnapshots fetch", async () => {
-    const w = makeWrapper();
-    const s = renderHook(() => hooks.useSettings(), { wrapper: w });
-    const sn = renderHook(() => hooks.useSnapshots(), { wrapper: w });
+  it("useSettings fetches", async () => {
+    const s = renderHook(() => hooks.useSettings(), { wrapper: makeWrapper() });
     await waitFor(() => expect(s.result.current.isSuccess).toBe(true));
-    await waitFor(() => expect(sn.result.current.isSuccess).toBe(true));
     expect(settingsService.getSettings).toHaveBeenCalled();
-    expect(snapshotService.listSnapshots).toHaveBeenCalled();
-  });
-
-  it("useSnapshot is disabled when id is null", () => {
-    const { result } = renderHook(() => hooks.useSnapshot(null), { wrapper: makeWrapper() });
-    expect(result.current.fetchStatus).toBe("idle");
-    expect(snapshotService.getSnapshot).not.toHaveBeenCalled();
   });
 
   it("useHouseholdDetails fetches when an id is present", async () => {
@@ -126,7 +109,7 @@ describe("useSettings query hooks", () => {
 });
 
 describe("useSettings mutation hooks", () => {
-  it("settings + snapshot mutations", async () => {
+  it("settings mutations", async () => {
     const w = makeWrapper();
     await run(renderHook(() => hooks.useUpdateSettings(), { wrapper: w }).result, {
       showPence: true,
@@ -135,18 +118,6 @@ describe("useSettings mutation hooks", () => {
 
     await run(renderHook(() => hooks.useDismissWaterfallTip(), { wrapper: w }).result);
     expect(settingsService.dismissWaterfallTip).toHaveBeenCalled();
-
-    await run(renderHook(() => hooks.useCreateSnapshot(), { wrapper: w }).result, "Q1");
-    expect(snapshotService.createSnapshot).toHaveBeenCalledWith({ name: "Q1" });
-
-    await run(renderHook(() => hooks.useRenameSnapshot(), { wrapper: w }).result, {
-      id: "sn1",
-      name: "Q2",
-    });
-    expect(snapshotService.renameSnapshot).toHaveBeenCalledWith("sn1", { name: "Q2" });
-
-    await run(renderHook(() => hooks.useDeleteSnapshot(), { wrapper: w }).result, "sn1");
-    expect(snapshotService.deleteSnapshot).toHaveBeenCalledWith("sn1");
   });
 
   it("household + invite + member mutations", async () => {
@@ -208,7 +179,7 @@ describe("useSettings mutation hooks", () => {
   });
 
   it("leaving a household purges cached data from other queries", async () => {
-    const qc = new QueryClient({
+    const qc = createQueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
     qc.setQueryData(["waterfall", "summary"], { surplus: 100 });
@@ -223,7 +194,7 @@ describe("useSettings mutation hooks", () => {
   });
 
   it("deleting a household purges cached data from other queries", async () => {
-    const qc = new QueryClient({
+    const qc = createQueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
     qc.setQueryData(["forecast"], { years: [2026] });
@@ -238,7 +209,7 @@ describe("useSettings mutation hooks", () => {
   });
 
   it("still purges caches when the post-delete getCurrentUser fails (#146g)", async () => {
-    const qc = new QueryClient({
+    const qc = createQueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
     qc.setQueryData(["forecast"], { years: [2026] });
@@ -253,11 +224,11 @@ describe("useSettings mutation hooks", () => {
   });
 
   it("useUpdateMemberRole optimistically updates the cached role", async () => {
-    const qc = new QueryClient({
+    const qc = createQueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
-    qc.setQueryData(hooks.SETTINGS_KEYS.household("h1"), {
-      household: { memberProfiles: [{ id: "m1", userId: "u1", name: "Alex", role: "member" }] },
+    qc.setQueryData(queryKeys.settings.household("h1"), {
+      memberProfiles: [{ id: "m1", userId: "u1", name: "Alex", role: "member" }],
     });
     const wrapper = ({ children }: { children: any }) =>
       createElement(QueryClientProvider, { client: qc }, children);

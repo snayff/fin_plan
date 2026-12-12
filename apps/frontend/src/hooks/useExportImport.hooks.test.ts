@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, mock } from "bun:test";
+import { createQueryClient } from "@/lib/queryClient";
 import { renderHook, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
@@ -29,7 +30,7 @@ mock.module("@/lib/toast", () => ({ showError: mock(() => {}), showSuccess: mock
 const hooks = await import("./useExportImport");
 
 function makeClient() {
-  return new QueryClient({
+  return createQueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
 }

@@ -26,21 +26,17 @@ describe("GlossaryTermMarker", () => {
   it("shows popover content after mouseenter", async () => {
     renderMarker();
     const trigger = screen.getByText("Waterfall");
-    await act(async () => {
-      fireEvent.mouseEnter(trigger);
-      await new Promise((r) => setTimeout(r, 200)); // wait for 150ms delay
-    });
-    expect(screen.getByRole("dialog")).toBeTruthy();
+    fireEvent.mouseEnter(trigger);
+    // The popover opens after a 150ms hover delay.
+    expect(await screen.findByRole("dialog")).toBeTruthy();
     expect(screen.getByText(/income at the top/i)).toBeTruthy();
   });
 
   it("popover closes on Escape key", async () => {
     renderMarker();
     const trigger = screen.getByText("Waterfall");
-    await act(async () => {
-      fireEvent.mouseEnter(trigger);
-      await new Promise((r) => setTimeout(r, 200));
-    });
+    fireEvent.mouseEnter(trigger);
+    await screen.findByRole("dialog");
     await act(async () => {
       fireEvent.keyDown(document, { key: "Escape" });
     });
@@ -50,10 +46,8 @@ describe("GlossaryTermMarker", () => {
   it("does not show a Learn more link", async () => {
     renderMarker();
     const trigger = screen.getByText("Waterfall");
-    await act(async () => {
-      fireEvent.mouseEnter(trigger);
-      await new Promise((r) => setTimeout(r, 200));
-    });
+    fireEvent.mouseEnter(trigger);
+    await screen.findByRole("dialog");
     expect(screen.queryByText("Learn more")).toBeNull();
   });
 });

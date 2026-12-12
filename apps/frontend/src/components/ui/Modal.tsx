@@ -1,11 +1,14 @@
 /**
- * Modal Component (shadcn Dialog wrapper)
- *
- * Migration wrapper to maintain backward compatibility with existing code.
- * Uses shadcn Dialog component with our design tokens.
+ * Modal — the form modal, for content that is not a yes/no confirmation (use
+ * `ConfirmDialog` for those). It renders as a centred dialog on desktop and a
+ * bottom sheet on mobile (`ResponsiveDialogContent`). Radix Dialog traps focus, closes on Escape or an
+ * outside click, and is named by its title; `useReturnFocus` sends focus back
+ * to the element that opened it.
  */
 import { ReactNode } from "react";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./dialog";
+import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "./dialog";
+import { ResponsiveDialogContent } from "./responsive-dialog";
+import { useReturnFocus } from "./useReturnFocus";
 
 interface ModalProps {
   isOpen: boolean;
@@ -18,12 +21,29 @@ interface ModalProps {
    */
   description?: ReactNode;
   children: ReactNode;
+  className?: string;
 }
 
-export default function Modal({ isOpen, onClose, title, description, children }: ModalProps) {
+export default function Modal({
+  isOpen,
+  onClose,
+  title,
+  description,
+  children,
+  className,
+}: ModalProps) {
+  const returnFocus = useReturnFocus(isOpen);
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[500px]">
+    <Dialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <ResponsiveDialogContent
+        className={className ?? "sm:max-w-[500px]"}
+        onCloseAutoFocus={returnFocus}
+      >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {description ? (
@@ -33,7 +53,7 @@ export default function Modal({ isOpen, onClose, title, description, children }:
           )}
         </DialogHeader>
         <div className="mt-4">{children}</div>
-      </DialogContent>
+      </ResponsiveDialogContent>
     </Dialog>
   );
 }

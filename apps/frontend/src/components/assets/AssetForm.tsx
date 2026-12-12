@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useHouseholdMembers, useSettings } from "../../hooks/useSettings.js";
 import { useAllAccounts } from "../../hooks/useAssets.js";
-import { formatCurrency } from "@/utils/format";
 import type { AssetType } from "@finplan/shared";
+import { isoDateOnly, todayISO } from "@/utils/dates";
+import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 
 interface Props {
   mode: "add" | "edit";
@@ -32,16 +33,6 @@ interface Props {
 const labelClass = "label-chart";
 const inputClass =
   "rounded-md border border-foreground/10 bg-foreground/[0.04] px-3 py-1.5 text-sm text-text-secondary placeholder:italic placeholder:text-text-muted focus:outline-none focus:border-page-accent/60";
-
-function isoDateOnly(value: string | null | undefined): string {
-  if (!value) return "";
-  // Server returns full ISO; the <input type="date"> needs YYYY-MM-DD
-  return value.length >= 10 ? value.slice(0, 10) : value;
-}
-
-function todayISO(): string {
-  return new Date().toISOString().split("T")[0]!;
-}
 
 export function AssetForm({
   mode,
@@ -81,7 +72,7 @@ export function AssetForm({
   const { data: members } = useHouseholdMembers();
   const { data: settings } = useSettings();
   const { data: accounts } = useAllAccounts();
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
 
   const growthRatePlaceholder: string = (() => {
     if (!settings || !assetType) return "e.g. 3.5 or -15";
@@ -97,7 +88,7 @@ export function AssetForm({
     !valueFocused && initialValue
       ? (() => {
           const n = parseFloat(initialValue);
-          return isNaN(n) ? initialValue : formatCurrency(n, showPence);
+          return isNaN(n) ? initialValue : formatCurrency(n);
         })()
       : initialValue;
 
@@ -144,7 +135,7 @@ export function AssetForm({
   }
 
   return (
-    <div className="border-t border-foreground/5 bg-foreground/[0.02] py-3 pr-4 flex flex-col gap-3 border-l-2 border-page-accent pl-[30px]">
+    <div className="border-t border-foreground/5 bg-foreground/[0.02] py-3 pr-4 flex flex-col gap-3 border-l-2 border-page-accent pl-indent">
       <div className="grid grid-cols-2 gap-3">
         {/* Name */}
         <div className="col-span-2 flex flex-col gap-1">
@@ -312,7 +303,7 @@ export function AssetForm({
           <button
             type="button"
             onClick={onDeleteRequest}
-            className="text-xs text-text-muted hover:text-red-400 transition-colors"
+            className="text-xs text-text-muted hover:text-destructive transition-colors"
           >
             Delete
           </button>
@@ -322,7 +313,7 @@ export function AssetForm({
             type="button"
             onClick={onConfirm}
             disabled={isSavingConfirm}
-            className="rounded-md border border-teal-500/30 bg-teal-500/10 px-3 py-1 text-xs font-medium text-teal-400 hover:bg-teal-500/20 transition-colors disabled:opacity-40"
+            className="rounded-md border border-page-accent/40 bg-page-accent/15 px-3 py-1 text-xs font-medium text-page-accent hover:bg-page-accent/25 transition-colors disabled:opacity-40"
           >
             Still correct ✓
           </button>

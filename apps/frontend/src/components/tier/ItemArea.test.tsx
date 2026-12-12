@@ -1,9 +1,11 @@
 import { describe, it, expect, mock } from "bun:test";
+import { createQueryClient } from "@/lib/queryClient";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import ItemArea from "./ItemArea";
-import { TIER_CONFIGS } from "./tierConfig";
+import { TIERS } from "@/config/tiers";
+import type { TierItemRow } from "@/hooks/useWaterfall";
 
 mock.module("@/hooks/useWaterfall", () => ({
   useCreateItem: mock(() => ({ mutateAsync: mock(() => Promise.resolve()), isPending: false })),
@@ -23,29 +25,32 @@ const subcategory = {
   isLocked: false,
 };
 
-const items = [
+const items: TierItemRow[] = [
   {
     id: "item-rent",
     name: "Rent",
     amount: 1200,
-    spendType: "monthly" as const,
+    spendType: "monthly",
     subcategoryId: "sub-housing",
     notes: null,
+    dueDate: new Date("2026-01-01"),
     lastReviewedAt: new Date("2025-12-01"),
+    createdAt: new Date("2025-12-01"),
     sortOrder: 0,
+    memberId: null,
   },
 ];
 
 const subcategories = [{ id: "sub-housing", name: "Housing" }];
 
 function renderArea(itemList = items) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const qc = createQueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <MemoryRouter>
       <QueryClientProvider client={qc}>
         <ItemArea
           tier="committed"
-          config={TIER_CONFIGS.committed}
+          config={TIERS.committed}
           subcategory={subcategory}
           subcategories={subcategories}
           items={itemList}
@@ -94,14 +99,9 @@ describe("ItemArea", () => {
     });
   });
 
-  it("empty state CTA card uses correct gradient opacity", () => {
+  it("empty state CTA card uses the callout card gradient", () => {
     const { container } = renderArea([]);
-    const allElements = container.querySelectorAll("*");
-    const ctaCard = Array.from(allElements).find((el) =>
-      (el as HTMLElement).style?.background?.includes("linear-gradient")
-    ) as HTMLElement;
-    expect(ctaCard).toBeTruthy();
-    expect(ctaCard.style.background).toContain("0.08");
+    expect(container.querySelector(".callout-card")).toBeTruthy();
   });
 
   it("collapses accordion when same row is clicked again", async () => {
@@ -129,14 +129,14 @@ const giftsSubcategory = {
   isLocked: true,
 };
 
-function renderGifts(opts: { synced: boolean; itemList?: typeof items }) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function renderGifts(opts: { synced: boolean; itemList?: TierItemRow[] }) {
+  const qc = createQueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <MemoryRouter>
       <QueryClientProvider client={qc}>
         <ItemArea
           tier="discretionary"
-          config={TIER_CONFIGS.discretionary}
+          config={TIERS.discretionary}
           subcategory={giftsSubcategory}
           subcategories={[{ id: "sub-gifts", name: "Gifts" }]}
           items={opts.itemList ?? []}
@@ -197,14 +197,17 @@ describe("ItemArea — Gifts subcategory (Gift Planner independent)", () => {
 });
 
 describe("ItemArea — planner-owned item", () => {
-  const plannerItem = {
+  const plannerItem: TierItemRow = {
     id: "item-gifts",
     name: "Gifts",
     amount: 1200,
-    spendType: "yearly" as const,
+    spendType: "yearly",
     subcategoryId: "sub-gifts",
     notes: null,
+    dueDate: null,
     lastReviewedAt: new Date("2026-01-01"),
+    createdAt: new Date("2026-01-01"),
+    memberId: null,
     sortOrder: 0,
     isPlannerOwned: true,
   };

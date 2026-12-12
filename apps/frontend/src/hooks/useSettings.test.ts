@@ -1,6 +1,7 @@
 import { describe, it, expect, mock } from "bun:test";
+import { createQueryClient } from "@/lib/queryClient";
 import { renderHook, waitFor, act } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
 
 const mockUpdateSettings = mock(async () => ({}));
@@ -39,7 +40,7 @@ mock.module("@/services/household.service", () => ({
 }));
 
 mock.module("@/services/auth.service", () => ({
-  authService: { getCurrentUser: mock(async () => ({ user: {} })) },
+  authService: { getCurrentUser: mock(async () => ({})) },
 }));
 
 mock.module("@/services/auditLog.service", () => ({
@@ -85,7 +86,7 @@ describe("getStalenessMonths", () => {
 });
 
 function wrapper({ children }: { children: any }) {
-  const qc = new QueryClient({
+  const qc = createQueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return createElement(QueryClientProvider, { client: qc }, children);
@@ -119,16 +120,14 @@ describe("useUpdateSettings onError", () => {
 
 describe("useUpdateMemberRole optimistic", () => {
   it("flips role in household details cache before server resolves, rolls back on error", async () => {
-    const qc = new QueryClient({
+    const qc = createQueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
     qc.setQueryData(["household", "h1"], {
-      household: {
-        memberProfiles: [
-          { id: "m1", userId: "u1", name: "Alex", role: "member" },
-          { id: "m2", userId: "u2", name: "Sam", role: "admin" },
-        ],
-      },
+      memberProfiles: [
+        { id: "m1", userId: "u1", name: "Alex", role: "member" },
+        { id: "m2", userId: "u2", name: "Sam", role: "admin" },
+      ],
     });
 
     const mod = await import("@/services/auditLog.service");
@@ -153,7 +152,7 @@ describe("useUpdateMemberRole optimistic", () => {
 
     await waitFor(() => expect(result.current.isError).toBe(true));
     const data = qc.getQueryData<any>(["household", "h1"]);
-    const m1 = data.household.memberProfiles.find((m: any) => m.userId === "u1");
+    const m1 = data.memberProfiles.find((m: any) => m.userId === "u1");
     expect(m1.role).toBe("member"); // rolled back
     expect(mockShowError).toHaveBeenCalledWith("forbidden");
   });

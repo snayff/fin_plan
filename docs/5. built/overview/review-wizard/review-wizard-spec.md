@@ -9,6 +9,8 @@ implemented_date: 2026-03-25
 
 # Review Wizard
 
+> **Retired (#285).** The review wizard was never mounted and has been removed, with its routes and the `ReviewSession` table. Items are reviewed one at a time with Still correct. Future review work is tracked in #90. Kept for reference.
+
 ## Intention
 
 Financial plans go stale over time. The review wizard gives users a focused, structured process to work through every stale item in one session, keeping the plan accurate and closing with a new snapshot as a record.

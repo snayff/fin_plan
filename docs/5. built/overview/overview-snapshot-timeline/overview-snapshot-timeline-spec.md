@@ -10,6 +10,8 @@ implemented_date: 2026-07-05
 
 # Overview — Snapshot Timeline
 
+> **Retired (#285).** The snapshot timeline was never mounted and has been removed, with the snapshot list/create/rename/delete routes. Snapshots themselves remain: the yearly automatic ones feed the Overview trend lines. Future snapshot work is tracked in #93. Kept for reference.
+
 ## Intention
 
 Users accumulate a history of financial snapshots over time. The timeline lets them browse that history directly from the overview, loading any past snapshot in read-only mode for comparison against their current plan.

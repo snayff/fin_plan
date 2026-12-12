@@ -9,7 +9,7 @@ import type { CreateMemberInput, UpdateMemberInput } from "@finplan/shared";
 import { AuditAction } from "@finplan/shared";
 import { audited, auditEventTx } from "./audit.service.js";
 import type { ActorCtx } from "./audit.service.js";
-import { assertCallerOwnerOrAdmin } from "./household.service.js";
+import { requireOwnerOrAdmin } from "./authorisation.js";
 
 export const memberService = {
   async createMember(
@@ -18,7 +18,7 @@ export const memberService = {
     data: CreateMemberInput,
     ctx: ActorCtx
   ) {
-    await assertCallerOwnerOrAdmin(householdId, callerUserId);
+    await requireOwnerOrAdmin(householdId, callerUserId);
 
     try {
       const created = await audited({
@@ -28,8 +28,9 @@ export const memberService = {
         resource: "member-profile",
         resourceId: (after: { id: string }) => after.id,
         beforeFetch: async () => null,
-        mutation: (tx) =>
-          tx.member.create({
+        // The member and its gift-planner person commit together.
+        mutation: async (tx) => {
+          const member = await tx.member.create({
             data: {
               householdId,
               userId: null,
@@ -38,17 +39,17 @@ export const memberService = {
               retirementYear: data.retirementYear ?? null,
               role: "member",
             },
-          }),
+          });
+          // A gift person of the same name may already exist: leave it as it
+          // is. (An upsert, because a failed insert would abort the transaction.)
+          await tx.giftPerson.upsert({
+            where: { householdId_name: { householdId, name: member.name } },
+            create: { householdId, name: member.name, memberId: member.id },
+            update: {},
+          });
+          return member;
+        },
       });
-
-      // Also create gift person for the new member (outside the transaction)
-      try {
-        await prisma.giftPerson.create({
-          data: { householdId, name: created.name, memberId: created.id },
-        });
-      } catch (gpErr: unknown) {
-        if ((gpErr as { code?: string })?.code !== "P2002") throw gpErr;
-      }
 
       return created;
     } catch (err: unknown) {
@@ -85,7 +86,7 @@ export const memberService = {
     // owner-or-admin authority (the household capability matrix).
     const isSelf = member.userId !== null && member.userId === callerUserId;
     if (!isSelf) {
-      await assertCallerOwnerOrAdmin(householdId, callerUserId);
+      await requireOwnerOrAdmin(householdId, callerUserId);
     }
 
     try {
@@ -127,7 +128,7 @@ export const memberService = {
     ctx: ActorCtx,
     reassignToMemberId?: string
   ) {
-    await assertCallerOwnerOrAdmin(householdId, callerUserId);
+    await requireOwnerOrAdmin(householdId, callerUserId);
 
     const member = await prisma.member.findUnique({ where: { id: memberId } });
     if (!member || member.householdId !== householdId) {

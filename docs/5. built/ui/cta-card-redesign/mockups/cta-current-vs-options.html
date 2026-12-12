@@ -8,15 +8,15 @@
     --surface-elevated-border: #222c45;
     --text-primary: rgba(238, 242, 255, 0.92);
     --text-secondary: rgba(238, 242, 255, 0.65);
-    --text-tertiary: rgba(238, 242, 255, 0.40);
+    --text-tertiary: rgba(238, 242, 255, 0.4);
     --text-muted: rgba(238, 242, 255, 0.25);
     --tier-income: #0ea5e9;
     --tier-committed: #6366f1;
     --action: #7c3aed;
     --page-accent: #8b5cf6;
     --border: #1a1f35;
-    --ghost-bar: rgba(255,255,255,0.04);
-    --ghost-bar-dim: rgba(255,255,255,0.03);
+    --ghost-bar: rgba(255, 255, 255, 0.04);
+    --ghost-bar-dim: rgba(255, 255, 255, 0.03);
   }
 
   .demo-panel {
@@ -42,7 +42,7 @@
   }
 
   .panel-header h3 {
-    font-family: 'Outfit', sans-serif;
+    font-family: "Outfit", sans-serif;
     font-weight: 700;
     font-size: 16px;
     color: var(--text-primary);
@@ -50,19 +50,19 @@
   }
 
   .panel-header .meta {
-    font-family: 'Nunito Sans', sans-serif;
+    font-family: "Nunito Sans", sans-serif;
     font-size: 12px;
     color: var(--text-tertiary);
   }
 
   .panel-header .amount {
-    font-family: 'JetBrains Mono', monospace;
+    font-family: "JetBrains Mono", monospace;
     font-size: 14px;
     color: var(--tier-income);
   }
 
   .ghost-add-btn {
-    font-family: 'Nunito Sans', sans-serif;
+    font-family: "Nunito Sans", sans-serif;
     font-size: 13px;
     color: var(--text-muted);
     background: transparent;
@@ -106,13 +106,13 @@
     max-width: 384px;
     border-radius: 12px;
     padding: 24px;
-    background: linear-gradient(135deg, rgba(99,102,241,0.12) 0%, rgba(139,92,246,0.12) 100%);
-    border: 1px solid rgba(139,92,246,0.18);
+    background: linear-gradient(135deg, rgba(99, 102, 241, 0.12) 0%, rgba(139, 92, 246, 0.12) 100%);
+    border: 1px solid rgba(139, 92, 246, 0.18);
     margin: auto;
   }
 
   .cta-current h4 {
-    font-family: 'Outfit', sans-serif;
+    font-family: "Outfit", sans-serif;
     font-weight: 800;
     font-size: 16px;
     background: linear-gradient(90deg, #6366f1, #8b5cf6);
@@ -153,7 +153,7 @@
   }
 
   .cta-inline span {
-    font-family: 'Nunito Sans', sans-serif;
+    font-family: "Nunito Sans", sans-serif;
     font-size: 12.5px;
     color: var(--text-tertiary);
     line-height: 1.4;
@@ -165,7 +165,7 @@
     border-radius: 8px;
     background: var(--action);
     color: rgba(238, 242, 255, 0.92);
-    font-family: 'Outfit', sans-serif;
+    font-family: "Outfit", sans-serif;
     font-size: 13px;
     font-weight: 600;
     border: none;
@@ -183,7 +183,7 @@
   }
 
   .cta-ghost span {
-    font-family: 'Nunito Sans', sans-serif;
+    font-family: "Nunito Sans", sans-serif;
     font-size: 13px;
     color: var(--text-muted);
   }
@@ -193,7 +193,7 @@
     border-radius: 8px;
     background: transparent;
     color: var(--page-accent);
-    font-family: 'Nunito Sans', sans-serif;
+    font-family: "Nunito Sans", sans-serif;
     font-size: 13px;
     font-weight: 500;
     border: 1px dashed rgba(139, 92, 246, 0.25);
@@ -202,7 +202,7 @@
 
   .label-tag {
     display: inline-block;
-    font-family: 'Outfit', sans-serif;
+    font-family: "Outfit", sans-serif;
     font-size: 10px;
     font-weight: 700;
     text-transform: uppercase;
@@ -224,13 +224,16 @@
 </style>
 
 <h2>CTA Card Redesign</h2>
-<p class="subtitle">The current card uses heavy gradients and gradient text that feel out of place. Here are two alternatives that align with the design system.</p>
+<p class="subtitle">
+  The current card uses heavy gradients and gradient text that feel out of place. Here are two
+  alternatives that align with the design system.
+</p>
 
 <div class="cards">
   <!-- CURRENT -->
   <div class="card" data-choice="current" onclick="toggleSelect(this)">
-    <div class="card-image" style="padding: 0;">
-      <div class="demo-panel" style="margin: 0;">
+    <div class="card-image" style="padding: 0">
+      <div class="demo-panel" style="margin: 0">
         <div class="panel-header">
           <div class="panel-header-left">
             <h3>Salary</h3>
@@ -239,7 +242,7 @@
           </div>
           <span class="ghost-add-btn">+ Add</span>
         </div>
-        <div class="panel-body" style="align-items: center; justify-content: center;">
+        <div class="panel-body" style="align-items: center; justify-content: center">
           <div class="cta-current">
             <h4>Add your salary</h4>
             <p>Employment income, take-home pay</p>
@@ -251,14 +254,18 @@
     <div class="card-body">
       <span class="label-tag label-current">Current</span>
       <h3>Gradient Card (Current)</h3>
-      <p>Heavy gradient background (12% opacity), gradient text heading, centered and floating. Reads as decorative rather than functional — the gradient text and vivid background feel like "AI slop" and don't match the calm, restrained aesthetic elsewhere.</p>
+      <p>
+        Heavy gradient background (12% opacity), gradient text heading, centered and floating. Reads
+        as decorative rather than functional — the gradient text and vivid background feel like "AI
+        slop" and don't match the calm, restrained aesthetic elsewhere.
+      </p>
     </div>
   </div>
 
   <!-- OPTION A -->
   <div class="card" data-choice="a" onclick="toggleSelect(this)">
-    <div class="card-image" style="padding: 0;">
-      <div class="demo-panel" style="margin: 0;">
+    <div class="card-image" style="padding: 0">
+      <div class="demo-panel" style="margin: 0">
         <div class="panel-header">
           <div class="panel-header-left">
             <h3>Salary</h3>
@@ -267,18 +274,18 @@
           </div>
           <span class="ghost-add-btn">+ Add</span>
         </div>
-        <div class="panel-body" style="justify-content: flex-start;">
+        <div class="panel-body" style="justify-content: flex-start">
           <!-- Ghost skeleton rows -->
-          <div class="ghost-row" style="opacity: 1;">
-            <div class="ghost-bar-name" style="width: 100px;"></div>
+          <div class="ghost-row" style="opacity: 1">
+            <div class="ghost-bar-name" style="width: 100px"></div>
             <div class="ghost-bar-amount"></div>
           </div>
-          <div class="ghost-row" style="opacity: 0.8;">
-            <div class="ghost-bar-name" style="width: 140px;"></div>
+          <div class="ghost-row" style="opacity: 0.8">
+            <div class="ghost-bar-name" style="width: 140px"></div>
             <div class="ghost-bar-amount"></div>
           </div>
-          <div class="ghost-row" style="opacity: 0.5;">
-            <div class="ghost-bar-name" style="width: 80px;"></div>
+          <div class="ghost-row" style="opacity: 0.5">
+            <div class="ghost-bar-name" style="width: 80px"></div>
             <div class="ghost-bar-amount"></div>
           </div>
           <!-- Inline CTA -->
@@ -292,14 +299,18 @@
     <div class="card-body">
       <span class="label-tag label-option">Option A</span>
       <h3>Skeleton + Inline CTA</h3>
-      <p>Fading ghost rows teach the list structure. Subtle inline CTA card at design-system spec (7% gradient, 8px radius). Matches the <code>GhostedListEmpty</code> pattern already used in Wealth and Planner panels — consistent across the whole app.</p>
+      <p>
+        Fading ghost rows teach the list structure. Subtle inline CTA card at design-system spec (7%
+        gradient, 8px radius). Matches the <code>GhostedListEmpty</code> pattern already used in
+        Wealth and Planner panels — consistent across the whole app.
+      </p>
     </div>
   </div>
 
   <!-- OPTION B -->
   <div class="card" data-choice="b" onclick="toggleSelect(this)">
-    <div class="card-image" style="padding: 0;">
-      <div class="demo-panel" style="margin: 0;">
+    <div class="card-image" style="padding: 0">
+      <div class="demo-panel" style="margin: 0">
         <div class="panel-header">
           <div class="panel-header-left">
             <h3>Salary</h3>
@@ -308,18 +319,18 @@
           </div>
           <span class="ghost-add-btn">+ Add</span>
         </div>
-        <div class="panel-body" style="justify-content: flex-start;">
+        <div class="panel-body" style="justify-content: flex-start">
           <!-- Ghost skeleton rows -->
-          <div class="ghost-row" style="opacity: 1;">
-            <div class="ghost-bar-name" style="width: 100px;"></div>
+          <div class="ghost-row" style="opacity: 1">
+            <div class="ghost-bar-name" style="width: 100px"></div>
             <div class="ghost-bar-amount"></div>
           </div>
-          <div class="ghost-row" style="opacity: 0.8;">
-            <div class="ghost-bar-name" style="width: 140px;"></div>
+          <div class="ghost-row" style="opacity: 0.8">
+            <div class="ghost-bar-name" style="width: 140px"></div>
             <div class="ghost-bar-amount"></div>
           </div>
-          <div class="ghost-row" style="opacity: 0.5;">
-            <div class="ghost-bar-name" style="width: 80px;"></div>
+          <div class="ghost-row" style="opacity: 0.5">
+            <div class="ghost-bar-name" style="width: 80px"></div>
             <div class="ghost-bar-amount"></div>
           </div>
           <!-- Ghost prompt -->
@@ -333,7 +344,11 @@
     <div class="card-body">
       <span class="label-tag label-option">Option B</span>
       <h3>Skeleton + Ghost Prompt</h3>
-      <p>Same fading ghost rows, but the CTA is even more minimal — no card background at all. Just muted text and a dashed-border ghost button. Maximum restraint, almost invisible until you need it. The header's existing "+ Add" button already provides the primary action.</p>
+      <p>
+        Same fading ghost rows, but the CTA is even more minimal — no card background at all. Just
+        muted text and a dashed-border ghost button. Maximum restraint, almost invisible until you
+        need it. The header's existing "+ Add" button already provides the primary action.
+      </p>
     </div>
   </div>
 </div>

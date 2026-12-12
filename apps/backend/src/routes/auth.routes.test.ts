@@ -12,8 +12,6 @@ mock.module("../services/auth.service", () => {
     findUserByEmail: mock(() => Promise.resolve(null)),
     refreshAccessToken: mock(() => {}),
     revokeAllUserTokens: mock(() => Promise.resolve()),
-    getUserSessions: mock(() => Promise.resolve([])),
-    revokeSession: mock(() => Promise.resolve(true)),
     updateUserName: mock(() => {}),
     changePassword: mock(() => Promise.resolve()),
     createPasswordResetToken: mock(() => Promise.resolve(null)),
@@ -40,6 +38,8 @@ mock.module("../middleware/auth.middleware", () => ({
 const mockAuditLog = mock(() => Promise.resolve());
 mock.module("../services/audit.service", () => ({
   auditEvent: mockAuditLog,
+  actorFields: (ctx: object) => ctx,
+  computeDiff: () => [],
 }));
 
 import { authService } from "../services/auth.service";
@@ -99,6 +99,7 @@ const mockRefreshResponse = {
   expiresAt: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
   sessionExpiresAt: new Date(Date.now() + 25 * 24 * 60 * 60 * 1000),
   userId: "user-1",
+  user: { id: "user-1", email: "test@test.com", name: "Test User" },
 };
 
 /**
@@ -398,6 +399,25 @@ describe("POST /api/auth/login", () => {
     expect(failedCall).toBeDefined();
     expect(failedCall[0].userId).toBeUndefined();
   });
+
+  it("does not store the attempted email on the LOGIN_FAILED row", async () => {
+    (authService.login as any).mockRejectedValue(new AuthenticationError("Invalid credentials"));
+    (authService.findUserByEmail as any).mockResolvedValue({
+      id: "user-1",
+      email: "test@test.com",
+    });
+
+    await postWithCsrf("/api/auth/login", {
+      payload: { email: "test@test.com", password: "wrongpassword1" },
+    });
+
+    const failedCall = (mockAuditLog.mock.calls as any[]).find(
+      (c) => c[0]?.action === "LOGIN_FAILED"
+    );
+    expect(failedCall).toBeDefined();
+    expect(failedCall[0].metadata).toBeUndefined();
+    expect(JSON.stringify(failedCall[0])).not.toContain("test@test.com");
+  });
 });
 
 describe("GET /api/auth/me", () => {
@@ -412,7 +432,7 @@ describe("GET /api/auth/me", () => {
     });
 
     expect(response.statusCode).toBe(200);
-    expect(response.json().user).toEqual(user);
+    expect(response.json()).toEqual(user);
   });
 
   it("returns 401 without auth token", async () => {
@@ -451,6 +471,9 @@ describe("POST /api/auth/refresh", () => {
 
     expect(response.statusCode).toBe(200);
     expect(response.json().accessToken).toBe("new-token");
+    // The user rides along so a cold start needs no separate GET /me.
+    expect(response.json().user).toEqual(mockRefreshResponse.user);
+    expect(response.json().refreshToken).toBeUndefined();
     expect(authService.refreshAccessToken).toHaveBeenCalledWith(
       "valid-refresh-token",
       expect.any(Object)
@@ -557,8 +580,9 @@ describe("POST /api/auth/refresh", () => {
       payload: { refreshToken: "body-supplied-token" },
     });
 
-    expect(response.statusCode).toBe(400);
-    expect(response.json().error.code).toBe("VALIDATION_ERROR");
+    // Without a cookie there is no session, whatever the body says.
+    expect(response.statusCode).toBe(204);
+    expect(response.body).toBe("");
     expect(authService.refreshAccessToken).not.toHaveBeenCalled();
   });
 
@@ -599,7 +623,7 @@ describe("POST /api/auth/refresh", () => {
     expect(refreshCookie!.maxAge).toBeDefined();
   });
 
-  it("returns 400 when no refresh token provided", async () => {
+  it("returns 204 with no body and issues nothing when there is no refresh cookie", async () => {
     const csrf = await getCsrf();
 
     const response = await app.inject({
@@ -609,8 +633,27 @@ describe("POST /api/auth/refresh", () => {
       payload: {},
     });
 
-    expect(response.statusCode).toBe(400);
-    expect(response.json().error.code).toBe("VALIDATION_ERROR");
+    // A signed-out visit: nothing to resume, and not an error for the browser to log.
+    expect(response.statusCode).toBe(204);
+    expect(response.body).toBe("");
+    expect(response.cookies.find((c: any) => c.name === "refreshToken")).toBeUndefined();
+    expect(authService.refreshAccessToken).not.toHaveBeenCalled();
+  });
+
+  it("still rejects an invalid refresh cookie with 401", async () => {
+    (authService.refreshAccessToken as any).mockRejectedValueOnce(
+      new AuthenticationError("Invalid refresh token")
+    );
+    const csrf = await getCsrf("refreshToken=bogus");
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/auth/refresh",
+      headers: { "x-csrf-token": csrf.token, cookie: csrf.cookie },
+      payload: {},
+    });
+
+    expect(response.statusCode).toBe(401);
   });
 
   it("returns 401 for invalid refresh token", async () => {
@@ -631,7 +674,7 @@ describe("POST /api/auth/refresh", () => {
 });
 
 describe("POST /api/auth/logout", () => {
-  it("returns 200 when authenticated", async () => {
+  it("returns 204 with no body when authenticated", async () => {
     const csrf = await getCsrf();
 
     const response = await app.inject({
@@ -644,8 +687,8 @@ describe("POST /api/auth/logout", () => {
       },
     });
 
-    expect(response.statusCode).toBe(200);
-    expect(response.json().message).toContain("Logged out");
+    expect(response.statusCode).toBe(204);
+    expect(response.body).toBe("");
   });
 
   it("returns 403 when the CSRF token is missing", async () => {
@@ -703,7 +746,7 @@ describe("PATCH /api/auth/me", () => {
 
     expect(response.statusCode).toBe(200);
     const body = response.json();
-    expect(body.user.name).toBe("New Name");
+    expect(body.name).toBe("New Name");
     expect(authService.updateUserName).toHaveBeenCalledWith("user-1", "New Name");
   });
 
@@ -773,13 +816,13 @@ describe("PATCH /api/auth/me", () => {
 });
 
 describe("POST /api/auth/change-password", () => {
-  it("returns 200 and revokes sessions on success", async () => {
+  it("returns 204 and revokes sessions on success", async () => {
     const response = await postWithCsrf("/api/auth/change-password", {
       headers: { authorization: "Bearer valid-token" },
       payload: { currentPassword: "old-password-1", newPassword: "brand-new-password-1" },
     });
 
-    expect(response.statusCode).toBe(200);
+    expect(response.statusCode).toBe(204);
     expect(authService.changePassword).toHaveBeenCalledWith(
       "user-1",
       "old-password-1",
@@ -793,7 +836,7 @@ describe("POST /api/auth/change-password", () => {
       payload: { currentPassword: "old-password-1", newPassword: "brand-new-password-1" },
     });
 
-    expect(response.statusCode).toBe(200);
+    expect(response.statusCode).toBe(204);
     expect(mockAuditLog).toHaveBeenCalledWith(
       expect.objectContaining({
         userId: "user-1",
@@ -860,7 +903,7 @@ describe("POST /api/auth/change-password", () => {
 });
 
 describe("POST /api/auth/forgot-password", () => {
-  it("returns a generic 200 when the account exists and sends an email", async () => {
+  it("returns a generic 204 when the account exists and sends an email", async () => {
     (authService.createPasswordResetToken as any).mockResolvedValue({
       token: "signed-token",
       email: "user@test.com",
@@ -870,7 +913,7 @@ describe("POST /api/auth/forgot-password", () => {
       payload: { email: "user@test.com" },
     });
 
-    expect(response.statusCode).toBe(200);
+    expect(response.statusCode).toBe(204);
     expect(mockSendPasswordResetEmail).toHaveBeenCalledWith(
       "user@test.com",
       "signed-token",
@@ -878,7 +921,7 @@ describe("POST /api/auth/forgot-password", () => {
     );
   });
 
-  it("returns the SAME generic 200 when the account does not exist (no enumeration)", async () => {
+  it("returns the SAME generic 204 when the account does not exist (no enumeration)", async () => {
     (authService.createPasswordResetToken as any).mockResolvedValue(null);
 
     const existsRes = await postWithCsrf("/api/auth/forgot-password", {
@@ -889,11 +932,75 @@ describe("POST /api/auth/forgot-password", () => {
       payload: { email: "nobody@test.com" },
     });
 
-    expect(existsRes.statusCode).toBe(200);
-    expect(missingRes.statusCode).toBe(200);
+    expect(existsRes.statusCode).toBe(204);
+    expect(missingRes.statusCode).toBe(204);
     // Identical body — response must not reveal which emails have accounts.
-    expect(missingRes.json()).toEqual(existsRes.json());
+    expect(missingRes.body).toBe(existsRes.body);
     expect(mockSendPasswordResetEmail).not.toHaveBeenCalled();
+  });
+
+  it("audits the request whether or not the account exists", async () => {
+    (authService.createPasswordResetToken as any).mockResolvedValue({
+      token: "signed-token",
+      email: "user@test.com",
+    });
+    await postWithCsrf("/api/auth/forgot-password", { payload: { email: "user@test.com" } });
+    (authService.createPasswordResetToken as any).mockResolvedValue(null);
+    await postWithCsrf("/api/auth/forgot-password", { payload: { email: "nobody@test.com" } });
+
+    const resetAudits = mockAuditLog.mock.calls.filter(
+      (c: any[]) => c[0]?.action === "PASSWORD_RESET_REQUEST"
+    );
+    expect(resetAudits).toHaveLength(2);
+  });
+
+  it("does not store the entered email on the PASSWORD_RESET_REQUEST row", async () => {
+    (authService.createPasswordResetToken as any).mockResolvedValue({
+      token: "signed-token",
+      email: "user@test.com",
+      userId: "user-1",
+    });
+    await postWithCsrf("/api/auth/forgot-password", { payload: { email: "User@Test.com" } });
+    (authService.createPasswordResetToken as any).mockResolvedValue(null);
+    await postWithCsrf("/api/auth/forgot-password", { payload: { email: "nobody@test.com" } });
+
+    const [matched, unmatched] = (mockAuditLog.mock.calls as any[])
+      .filter((c) => c[0]?.action === "PASSWORD_RESET_REQUEST")
+      .map((c) => c[0]);
+    expect(matched.userId).toBe("user-1");
+    expect(unmatched.userId).toBeUndefined();
+    for (const entry of [matched, unmatched]) {
+      expect(entry.metadata).toBeUndefined();
+      expect(JSON.stringify(entry).toLowerCase()).not.toContain("@test.com");
+    }
+  });
+
+  it("does not wait for the email to send before responding", async () => {
+    (authService.createPasswordResetToken as any).mockResolvedValue({
+      token: "signed-token",
+      email: "user@test.com",
+    });
+    mockSendPasswordResetEmail.mockImplementationOnce(() => new Promise<void>(() => {}));
+
+    const response = await postWithCsrf("/api/auth/forgot-password", {
+      payload: { email: "user@test.com" },
+    });
+
+    expect(response.statusCode).toBe(204);
+  });
+
+  it("still returns the generic 204 when the email send fails", async () => {
+    (authService.createPasswordResetToken as any).mockResolvedValue({
+      token: "signed-token",
+      email: "user@test.com",
+    });
+    mockSendPasswordResetEmail.mockImplementationOnce(() => Promise.reject(new Error("smtp down")));
+
+    const response = await postWithCsrf("/api/auth/forgot-password", {
+      payload: { email: "user@test.com" },
+    });
+
+    expect(response.statusCode).toBe(204);
   });
 
   it("returns 400 for a malformed email", async () => {
@@ -917,14 +1024,14 @@ describe("POST /api/auth/forgot-password", () => {
 });
 
 describe("POST /api/auth/reset-password", () => {
-  it("returns 200 and revokes sessions on a valid token", async () => {
+  it("returns 204 and revokes sessions on a valid token", async () => {
     (authService.resetPassword as any).mockResolvedValue("user-1");
 
     const response = await postWithCsrf("/api/auth/reset-password", {
       payload: { token: "valid-token", newPassword: "brand-new-password-1" },
     });
 
-    expect(response.statusCode).toBe(200);
+    expect(response.statusCode).toBe(204);
     expect(authService.resetPassword).toHaveBeenCalledWith("valid-token", "brand-new-password-1");
   });
 
@@ -935,7 +1042,7 @@ describe("POST /api/auth/reset-password", () => {
       payload: { token: "valid-token", newPassword: "brand-new-password-1" },
     });
 
-    expect(response.statusCode).toBe(200);
+    expect(response.statusCode).toBe(204);
     expect(mockAuditLog).toHaveBeenCalledWith(
       expect.objectContaining({
         userId: "user-1",
@@ -974,5 +1081,29 @@ describe("POST /api/auth/reset-password", () => {
     });
 
     expect(response.statusCode).toBe(403);
+  });
+});
+
+describe("user-scoped auth routes work without an active household", () => {
+  beforeEach(() => {
+    (authMiddleware as any).mockImplementation(async () => {
+      throw new AuthenticationError("No active household");
+    });
+  });
+
+  it("POST /logout", async () => {
+    const response = await postWithCsrf("/api/auth/logout", {
+      headers: { authorization: "Bearer token" },
+    });
+    expect(response.statusCode).toBe(204);
+    expect(authService.revokeAllUserTokens).toHaveBeenCalledWith("user-1");
+  });
+
+  it("POST /change-password", async () => {
+    const response = await postWithCsrf("/api/auth/change-password", {
+      headers: { authorization: "Bearer token" },
+      payload: { currentPassword: "old-password-123", newPassword: "new-password-1234" },
+    });
+    expect(response.statusCode).toBe(204);
   });
 });

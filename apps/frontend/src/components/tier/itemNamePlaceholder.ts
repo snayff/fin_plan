@@ -1,6 +1,6 @@
 // Contextual name placeholder for ItemForm, keyed by subcategory.
 // Tone: "e.g. X, Y" — Title Case, two concrete examples, no fictitious brand names.
-import type { TierKey } from "./tierConfig";
+import type { TierKey } from "@/config/tiers";
 
 const PLACEHOLDERS: Record<string, string> = {
   // Income

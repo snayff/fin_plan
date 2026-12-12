@@ -3,6 +3,53 @@ import { toMonthlyAmount } from "@finplan/shared";
 import { extractDrillItems } from "./doughnutData";
 import type { WaterfallSummary } from "@finplan/shared";
 
+type Bill = WaterfallSummary["committed"]["bills"][number];
+type Category = WaterfallSummary["discretionary"]["categories"][number];
+type Allocation = WaterfallSummary["discretionary"]["savings"]["allocations"][number];
+
+const T = "2026-01-01T00:00:00.000Z";
+
+function bill(o: Pick<Bill, "id" | "name" | "amount"> & Partial<Bill>): Bill {
+  return {
+    householdId: "h1",
+    subcategoryId: "s1",
+    spendType: "monthly",
+    notes: null,
+    memberId: null,
+    dueDate: T,
+    sortOrder: 0,
+    lastReviewedAt: T,
+    createdAt: T,
+    updatedAt: T,
+    lifecycleState: "active",
+    ...o,
+  };
+}
+
+const discretionaryDefaults = {
+  householdId: "h1",
+  subcategoryId: "d1",
+  spendType: "monthly" as const,
+  notes: null,
+  memberId: null,
+  dueDate: null,
+  sortOrder: 0,
+  lastReviewedAt: T,
+  isPlannerOwned: false,
+  linkedAccountId: null,
+  createdAt: T,
+  updatedAt: T,
+  lifecycleState: "active" as const,
+};
+
+function category(o: Pick<Category, "id" | "name" | "monthlyBudget">): Category {
+  return { ...discretionaryDefaults, amount: o.monthlyBudget, ...o };
+}
+
+function allocation(o: Pick<Allocation, "id" | "name" | "monthlyAmount">): Allocation {
+  return { ...discretionaryDefaults, amount: o.monthlyAmount, ...o };
+}
+
 const baseSummary: WaterfallSummary = {
   income: {
     total: 5000,
@@ -25,35 +72,9 @@ const baseSummary: WaterfallSummary = {
         itemCount: 2,
       },
     ],
-    bills: [
-      {
-        id: "b1",
-        householdId: "h1",
-        name: "Mortgage",
-        amount: 1200,
-        memberId: null,
-        sortOrder: 0,
-        lastReviewedAt: new Date(),
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        subcategoryId: "s1",
-        spendType: "monthly",
-      },
-    ],
+    bills: [bill({ id: "b1", name: "Mortgage", amount: 1200 })],
     nonMonthlyBills: [
-      {
-        id: "y1",
-        householdId: "h1",
-        name: "Home Insurance",
-        amount: 3600,
-        dueMonth: 3,
-        sortOrder: 0,
-        lastReviewedAt: new Date(),
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        subcategoryId: "s1",
-        spendType: "yearly",
-      },
+      bill({ id: "y1", name: "Home Insurance", amount: 3600, spendType: "yearly" }),
     ],
   },
   discretionary: {
@@ -82,21 +103,7 @@ describe("extractDrillItems", () => {
       ...baseSummary,
       committed: {
         ...baseSummary.committed,
-        bills: [
-          {
-            id: "bw",
-            householdId: "h1",
-            name: "Cleaner",
-            amount: 50,
-            memberId: null,
-            sortOrder: 0,
-            lastReviewedAt: new Date(),
-            createdAt: new Date(),
-            updatedAt: new Date(),
-            subcategoryId: "s1",
-            spendType: "weekly" as const,
-          },
-        ],
+        bills: [bill({ id: "bw", name: "Cleaner", amount: 50, spendType: "weekly" })],
         nonMonthlyBills: [],
       },
     };
@@ -123,34 +130,10 @@ describe("extractDrillItems", () => {
             itemCount: 1,
           },
         ],
-        categories: [
-          {
-            id: "c1",
-            householdId: "h1",
-            name: "Dining Out",
-            monthlyBudget: 500,
-            sortOrder: 0,
-            lastReviewedAt: new Date(),
-            createdAt: new Date(),
-            updatedAt: new Date(),
-            subcategoryId: "d1",
-          },
-        ],
+        categories: [category({ id: "c1", name: "Dining Out", monthlyBudget: 500 })],
         savings: {
           total: 500,
-          allocations: [
-            {
-              id: "sa1",
-              householdId: "h1",
-              name: "Emergency Fund",
-              monthlyAmount: 500,
-              sortOrder: 0,
-              lastReviewedAt: new Date(),
-              createdAt: new Date(),
-              updatedAt: new Date(),
-              subcategoryId: "d1",
-            },
-          ],
+          allocations: [allocation({ id: "sa1", name: "Emergency Fund", monthlyAmount: 500 })],
         },
       },
     };
@@ -177,30 +160,5 @@ describe("extractDrillItems", () => {
   it("returns empty array when discretionary has no categories or savings", () => {
     const items = extractDrillItems("discretionary", baseSummary);
     expect(items).toHaveLength(0);
-  });
-
-  it("falls back to empty string when subcategoryId is undefined", () => {
-    const summary = {
-      ...baseSummary,
-      committed: {
-        ...baseSummary.committed,
-        bills: [
-          {
-            id: "b2",
-            householdId: "h1",
-            name: "No SubCat Bill",
-            amount: 100,
-            memberId: null,
-            sortOrder: 0,
-            lastReviewedAt: new Date(),
-            createdAt: new Date(),
-            updatedAt: new Date(),
-          },
-        ],
-        nonMonthlyBills: [],
-      },
-    };
-    const items = extractDrillItems("committed", summary);
-    expect(items[0]?.subcategoryId).toBe("");
   });
 });

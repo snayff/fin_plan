@@ -19,8 +19,6 @@ export const SearchQuerySchema = z
   })
   .strict();
 
-export type SearchQuery = z.infer<typeof SearchQuerySchema>;
-
 export const SearchResultSchema = z
   .object({
     kind: SearchResultKindEnum,

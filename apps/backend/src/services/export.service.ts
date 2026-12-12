@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../config/database.js";
-import { AuthorizationError, NotFoundError } from "../utils/errors.js";
+import { NotFoundError } from "../utils/errors.js";
+import { requireOwner } from "./authorisation.js";
 import {
   AuditAction,
   CURRENT_EXPORT_SCHEMA_VERSION,
@@ -14,10 +15,7 @@ import { auditEvent, type ActorCtx } from "./audit.service.js";
  * Export is owner-only — admins and members cannot trigger full data export.
  */
 async function assertExportAccess(householdId: string, userId: string): Promise<void> {
-  const member = await prisma.member.findFirst({ where: { householdId, userId } });
-  if (!member || member.role !== "owner") {
-    throw new AuthorizationError("Only household owners can export data");
-  }
+  await requireOwner(householdId, userId, "Only household owners can export data");
 }
 
 /**
@@ -42,8 +40,46 @@ export const exportService = {
   async exportHousehold(
     householdId: string,
     userId: string,
-    ctx?: ActorCtx
+    ctx: ActorCtx
   ): Promise<HouseholdExport> {
+    const result = await this.buildExport(householdId, userId);
+
+    // One audit row per user-requested export (read-only, so a durable awaited write).
+    await auditEvent({
+      userId: ctx.actorId,
+      actorId: ctx.actorId,
+      actorName: ctx.actorName,
+      householdId: ctx.householdId,
+      action: AuditAction.EXPORT_DATA,
+      resource: "household",
+      resourceId: householdId,
+      ipAddress: ctx.ipAddress,
+      userAgent: ctx.userAgent,
+      metadata: {
+        counts: {
+          members: result.members.length,
+          subcategories: result.subcategories.length,
+          incomeSources: result.incomeSources.length,
+          committedItems: result.committedItems.length,
+          discretionaryItems: result.discretionaryItems.length,
+          assets: result.assets.length,
+          accounts: result.accounts.length,
+          plannerYearBudgets: result.plannerYearBudgets.length,
+          giftPeople: result.gifts?.people.length ?? 0,
+          giftEvents: result.gifts?.events.length ?? 0,
+          giftAllocations: result.gifts?.allocations.length ?? 0,
+        },
+      },
+    });
+
+    return result;
+  },
+
+  /**
+   * Build the export without auditing it; `exportHousehold` audits the
+   * caller-facing export.
+   */
+  async buildExport(householdId: string, userId: string): Promise<HouseholdExport> {
     await assertExportAccess(householdId, userId);
 
     const result = await prisma.$transaction(
@@ -62,7 +98,6 @@ export const exportService = {
           discretionaryItems,
           assets,
           accounts,
-          purchaseItems,
           plannerYearBudgets,
           giftPlannerSettings,
           giftPeople,
@@ -86,7 +121,6 @@ export const exportService = {
           }),
           tx.asset.findMany({ where: { householdId }, include: { balances: true } }),
           tx.account.findMany({ where: { householdId }, include: { balances: true } }),
-          tx.purchaseItem.findMany({ where: { householdId } }),
           tx.plannerYearBudget.findMany({ where: { householdId } }),
           tx.giftPlannerSettings.findUnique({ where: { householdId } }),
           tx.giftPerson.findMany({ where: { householdId }, orderBy: { sortOrder: "asc" } }),
@@ -101,29 +135,22 @@ export const exportService = {
           memberNameByMemberId.set(m.id, m.name);
         }
 
-        // Collect all waterfall item IDs so we can fetch their periods and history
-        // in bulk (one query per table instead of N per item).
+        // Collect all waterfall item IDs so we can fetch their periods in bulk
+        // (one query instead of N per item).
         const incomeIds = incomeSources.map((i) => i.id);
         const committedIds = committedItems.map((i) => i.id);
         const discretionaryIds = discretionaryItems.map((i) => i.id);
         const allItemIds = [...incomeIds, ...committedIds, ...discretionaryIds];
 
-        const [periods, history] = await Promise.all([
+        const periods =
           allItemIds.length > 0
-            ? tx.itemAmountPeriod.findMany({
+            ? await tx.itemAmountPeriod.findMany({
                 where: { householdId, itemId: { in: allItemIds } },
                 orderBy: { startDate: "asc" },
               })
-            : Promise.resolve([] as Awaited<ReturnType<typeof tx.itemAmountPeriod.findMany>>),
-          allItemIds.length > 0
-            ? tx.waterfallHistory.findMany({
-                where: { householdId, itemId: { in: allItemIds } },
-                orderBy: { recordedAt: "asc" },
-              })
-            : Promise.resolve([] as Awaited<ReturnType<typeof tx.waterfallHistory.findMany>>),
-        ]);
+            : [];
 
-        // Build item name + type lookups for portable references in periods/history.
+        // Build item name + type lookups for portable references in periods.
         const itemNameById = new Map<string, string>();
         const itemTypeById = new Map<
           string,
@@ -168,8 +195,6 @@ export const exportService = {
             ? {
                 surplusBenchmarkPct: settings.surplusBenchmarkPct,
                 isaAnnualLimit: settings.isaAnnualLimit,
-                isaYearStartMonth: settings.isaYearStartMonth,
-                isaYearStartDay: settings.isaYearStartDay,
                 stalenessThresholds: settings.stalenessThresholds as {
                   income_source: number;
                   committed_item: number;
@@ -240,12 +265,6 @@ export const exportService = {
             amount: p.amount,
             dueDate: p.dueDate ? toDateString(p.dueDate) : null,
           })),
-          waterfallHistory: history.map((h) => ({
-            itemType: h.itemType,
-            itemName: itemNameById.get(h.itemId) ?? "",
-            value: h.value,
-            recordedAt: h.recordedAt.toISOString(),
-          })),
           assets: assets.map((a) => ({
             name: a.name,
             type: a.type,
@@ -273,21 +292,8 @@ export const exportService = {
               note: b.note,
             })),
           })),
-          purchaseItems: purchaseItems.map((p) => ({
-            yearAdded: p.yearAdded,
-            name: p.name,
-            estimatedCost: p.estimatedCost,
-            priority: p.priority,
-            scheduledThisYear: p.scheduledThisYear,
-            fundingSources: p.fundingSources,
-            fundingAccountId: p.fundingAccountId,
-            status: p.status,
-            reason: p.reason,
-            comment: p.comment,
-          })),
           plannerYearBudgets: plannerYearBudgets.map((b) => ({
             year: b.year,
-            purchaseBudget: b.purchaseBudget,
             giftBudget: b.giftBudget,
           })),
           gifts: {
@@ -332,37 +338,6 @@ export const exportService = {
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead }
     );
-
-    // Write a single audit row for this export (read-only operation — durable awaited write).
-    if (ctx) {
-      await auditEvent({
-        userId: ctx.actorId,
-        actorId: ctx.actorId,
-        actorName: ctx.actorName,
-        householdId: ctx.householdId,
-        action: AuditAction.EXPORT_DATA,
-        resource: "household",
-        resourceId: householdId,
-        ipAddress: ctx.ipAddress,
-        userAgent: ctx.userAgent,
-        metadata: {
-          counts: {
-            members: result.members.length,
-            subcategories: result.subcategories.length,
-            incomeSources: result.incomeSources.length,
-            committedItems: result.committedItems.length,
-            discretionaryItems: result.discretionaryItems.length,
-            assets: result.assets.length,
-            accounts: result.accounts.length,
-            purchaseItems: result.purchaseItems.length,
-            plannerYearBudgets: result.plannerYearBudgets.length,
-            giftPeople: result.gifts?.people.length ?? 0,
-            giftEvents: result.gifts?.events.length ?? 0,
-            giftAllocations: result.gifts?.allocations.length ?? 0,
-          },
-        },
-      });
-    }
 
     return result;
   },

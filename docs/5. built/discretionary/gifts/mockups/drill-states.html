@@ -8,7 +8,7 @@
     --border-elev: #222c45;
     --text-primary: rgba(238, 242, 255, 0.92);
     --text-secondary: rgba(238, 242, 255, 0.65);
-    --text-tertiary: rgba(238, 242, 255, 0.40);
+    --text-tertiary: rgba(238, 242, 255, 0.4);
     --text-muted: rgba(238, 242, 255, 0.25);
     --tier-discretionary: #a855f7;
     --page-accent: #8b5cf6;
@@ -16,9 +16,9 @@
     --action: #7c3aed;
     --bought-tint: rgba(168, 85, 247, 0.85);
     --planned-tint: rgba(238, 242, 255, 0.55);
-    --font-heading: 'Outfit', system-ui, sans-serif;
-    --font-body: 'Nunito Sans', system-ui, sans-serif;
-    --font-numeric: 'JetBrains Mono', ui-monospace, monospace;
+    --font-heading: "Outfit", system-ui, sans-serif;
+    --font-body: "Nunito Sans", system-ui, sans-serif;
+    --font-numeric: "JetBrains Mono", ui-monospace, monospace;
   }
   .gm-frame {
     background: var(--bg);
@@ -76,10 +76,25 @@
     font-weight: 600;
     color: var(--text-primary);
   }
-  .gm-sub-flex { display: flex; justify-content: space-between; align-items: baseline; margin-top: 6px; }
-  .gm-sub-label { font-family: var(--font-body); font-size: 11px; color: var(--text-tertiary); }
-  .gm-sub-val { font-family: var(--font-numeric); font-size: 12px; color: var(--text-secondary); }
-  .gm-amber { color: var(--attention); }
+  .gm-sub-flex {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-top: 6px;
+  }
+  .gm-sub-label {
+    font-family: var(--font-body);
+    font-size: 11px;
+    color: var(--text-tertiary);
+  }
+  .gm-sub-val {
+    font-family: var(--font-numeric);
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  .gm-amber {
+    color: var(--attention);
+  }
   .gm-amber-dot {
     display: inline-block;
     width: 6px;
@@ -94,7 +109,11 @@
     margin-top: 10px;
     line-height: 1.4;
   }
-  .gm-vtabs { display: flex; flex-direction: column; gap: 4px; }
+  .gm-vtabs {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
   .gm-vtab {
     width: 100%;
     padding: 12px 14px;
@@ -113,7 +132,10 @@
     justify-content: space-between;
     align-items: center;
   }
-  .gm-vtab:hover { background: rgba(255,255,255,0.03); color: var(--text-secondary); }
+  .gm-vtab:hover {
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--text-secondary);
+  }
   .gm-vtab.active {
     background: rgba(168, 85, 247, 0.1);
     border-color: rgba(168, 85, 247, 0.22);
@@ -128,7 +150,10 @@
     color: var(--text-tertiary);
     opacity: 0.8;
   }
-  .gm-vtab.active .count { color: var(--tier-discretionary); opacity: 1; }
+  .gm-vtab.active .count {
+    color: var(--tier-discretionary);
+    opacity: 1;
+  }
   /* breadcrumb */
   .gm-breadcrumb {
     font-family: var(--font-heading);
@@ -141,8 +166,14 @@
     align-items: center;
     gap: 8px;
   }
-  .gm-breadcrumb .back-arrow { color: var(--text-tertiary); cursor: pointer; font-size: 13px; }
-  .gm-breadcrumb .sep { color: var(--text-muted); }
+  .gm-breadcrumb .back-arrow {
+    color: var(--text-tertiary);
+    cursor: pointer;
+    font-size: 13px;
+  }
+  .gm-breadcrumb .sep {
+    color: var(--text-muted);
+  }
   .gm-breadcrumb .current {
     color: var(--text-secondary);
     text-transform: none;
@@ -168,8 +199,16 @@
     font-weight: 700;
     color: var(--text-primary);
   }
-  .gm-right-count { font-family: var(--font-body); font-size: 13px; color: var(--text-tertiary); }
-  .gm-right-total { font-family: var(--font-numeric); font-size: 14px; color: var(--page-accent); }
+  .gm-right-count {
+    font-family: var(--font-body);
+    font-size: 13px;
+    color: var(--text-tertiary);
+  }
+  .gm-right-total {
+    font-family: var(--font-numeric);
+    font-size: 14px;
+    color: var(--page-accent);
+  }
   .gm-btn {
     font-family: var(--font-body);
     font-size: 12px;
@@ -180,7 +219,9 @@
     color: var(--text-secondary);
     cursor: pointer;
   }
-  .gm-btn:hover { color: var(--text-primary); }
+  .gm-btn:hover {
+    color: var(--text-primary);
+  }
   .gm-btn-primary {
     background: rgba(124, 58, 237, 0.15);
     border-color: rgba(124, 58, 237, 0.4);
@@ -194,7 +235,10 @@
     border-top: 1px solid var(--border);
     border-bottom: 1px solid var(--border);
   }
-  .gm-filter-tabs { display: flex; gap: 4px; }
+  .gm-filter-tabs {
+    display: flex;
+    gap: 4px;
+  }
   .gm-filter-tab {
     font-family: var(--font-body);
     font-size: 12px;
@@ -235,14 +279,20 @@
     cursor: pointer;
     transition: background 120ms ease-out;
   }
-  .gm-item-row:hover { background: rgba(168, 85, 247, 0.04); }
+  .gm-item-row:hover {
+    background: rgba(168, 85, 247, 0.04);
+  }
   .gm-item-name {
     font-family: var(--font-body);
     font-size: 14px;
     color: var(--text-primary);
     font-weight: 500;
   }
-  .gm-item-sub { font-size: 11px; color: var(--text-tertiary); margin-top: 3px; }
+  .gm-item-sub {
+    font-size: 11px;
+    color: var(--text-tertiary);
+    margin-top: 3px;
+  }
   /* planned / bought counts in sub line */
   .gm-count-planned {
     color: var(--planned-tint);
@@ -259,9 +309,18 @@
     color: var(--text-muted);
     margin: 0 5px;
   }
-  .gm-item-right { text-align: right; font-family: var(--font-numeric); }
-  .gm-item-amt { font-size: 13px; color: var(--text-primary); }
-  .gm-item-chevron { color: var(--text-muted); font-size: 16px; }
+  .gm-item-right {
+    text-align: right;
+    font-family: var(--font-numeric);
+  }
+  .gm-item-amt {
+    font-size: 13px;
+    color: var(--text-primary);
+  }
+  .gm-item-chevron {
+    color: var(--text-muted);
+    font-size: 16px;
+  }
   .gm-household-badge {
     font-size: 9px;
     font-family: var(--font-body);
@@ -282,11 +341,30 @@
     align-items: center;
     border-bottom: 1px solid rgba(26, 31, 53, 0.5);
   }
-  .gm-event-name { font-family: var(--font-body); font-size: 13px; color: var(--text-primary); font-weight: 500; }
-  .gm-event-sub { font-size: 11px; color: var(--text-tertiary); margin-top: 3px; }
-  .gm-event-right { text-align: right; font-family: var(--font-numeric); }
-  .gm-event-planned { font-size: 13px; color: var(--text-primary); }
-  .gm-event-spent { font-size: 11px; color: var(--text-tertiary); margin-top: 3px; }
+  .gm-event-name {
+    font-family: var(--font-body);
+    font-size: 13px;
+    color: var(--text-primary);
+    font-weight: 500;
+  }
+  .gm-event-sub {
+    font-size: 11px;
+    color: var(--text-tertiary);
+    margin-top: 3px;
+  }
+  .gm-event-right {
+    text-align: right;
+    font-family: var(--font-numeric);
+  }
+  .gm-event-planned {
+    font-size: 13px;
+    color: var(--text-primary);
+  }
+  .gm-event-spent {
+    font-size: 11px;
+    color: var(--text-tertiary);
+    margin-top: 3px;
+  }
   /* upcoming */
   .gm-callouts {
     display: grid;
@@ -332,7 +410,11 @@
     display: flex;
     justify-content: space-between;
   }
-  .gm-month-total { font-family: var(--font-numeric); color: var(--text-secondary); font-weight: 400; }
+  .gm-month-total {
+    font-family: var(--font-numeric);
+    color: var(--text-secondary);
+    font-weight: 400;
+  }
   /* upcoming event group row — recipients listed inline */
   .gm-upc-event {
     display: grid;
@@ -393,13 +475,16 @@
 </style>
 
 <h2>Drill pattern — v2 with your corrections</h2>
-<p class="subtitle">Quick Add → Config. Gifts rows show planned/bought. Upcoming groups by event. Config Mode as drill target. "Non-household" label.</p>
+<p class="subtitle">
+  Quick Add → Config. Gifts rows show planned/bought. Upcoming groups by event. Config Mode as drill
+  target. "Non-household" label.
+</p>
 
 <!-- ============================================= -->
 <!-- GIFTS — STATE 2                               -->
 <!-- ============================================= -->
 
-<h3 style="margin-top: 28px;">Gifts · State 2 — People list</h3>
+<h3 style="margin-top: 28px">Gifts · State 2 — People list</h3>
 
 <div class="gm-frame">
   <div class="gm-grid">
@@ -408,9 +493,15 @@
       <div class="gm-budget-block">
         <div class="gm-label">Annual budget · 2026</div>
         <div class="gm-value">£2,400.00</div>
-        <div class="gm-sub-flex"><span class="gm-sub-label">Planned</span><span class="gm-sub-val">£2,523.54</span></div>
-        <div class="gm-sub-flex"><span class="gm-sub-label">Spent</span><span class="gm-sub-val">£450.29</span></div>
-        <div class="gm-amber gm-amber-line"><span class="gm-amber-dot"></span>planned more than budget by £123.54</div>
+        <div class="gm-sub-flex">
+          <span class="gm-sub-label">Planned</span><span class="gm-sub-val">£2,523.54</span>
+        </div>
+        <div class="gm-sub-flex">
+          <span class="gm-sub-label">Spent</span><span class="gm-sub-val">£450.29</span>
+        </div>
+        <div class="gm-amber gm-amber-line">
+          <span class="gm-amber-dot"></span>planned more than budget by £123.54
+        </div>
       </div>
       <div class="gm-vtabs">
         <button class="gm-vtab active">Gifts <span class="count">7</span></button>
@@ -444,7 +535,7 @@
       <div>
         <div class="gm-item-row">
           <div>
-            <div class="gm-item-name">Cat</div>
+            <div class="gm-item-name">Alex</div>
             <div class="gm-item-sub">
               <span class="gm-count-planned">1 planned</span>
             </div>
@@ -454,7 +545,7 @@
         </div>
         <div class="gm-item-row">
           <div>
-            <div class="gm-item-name">Josh</div>
+            <div class="gm-item-name">Jane</div>
             <div class="gm-item-sub">
               <span class="gm-count-planned">2 planned</span>
             </div>
@@ -486,7 +577,7 @@
         </div>
         <div class="gm-item-row">
           <div>
-            <div class="gm-item-name">Nix</div>
+            <div class="gm-item-name">Sam</div>
             <div class="gm-item-sub">
               <span class="gm-count-planned">2 planned</span>
             </div>
@@ -504,7 +595,7 @@
 <!-- UPCOMING — event-grouped timeline             -->
 <!-- ============================================= -->
 
-<h3 style="margin-top: 40px;">Upcoming · Timeline grouped by event</h3>
+<h3 style="margin-top: 40px">Upcoming · Timeline grouped by event</h3>
 
 <div class="gm-frame">
   <div class="gm-grid">
@@ -513,8 +604,12 @@
       <div class="gm-budget-block">
         <div class="gm-label">Annual budget · 2026</div>
         <div class="gm-value">£2,400.00</div>
-        <div class="gm-sub-flex"><span class="gm-sub-label">Planned</span><span class="gm-sub-val">£2,523.54</span></div>
-        <div class="gm-amber gm-amber-line"><span class="gm-amber-dot"></span>planned more than budget by £123.54</div>
+        <div class="gm-sub-flex">
+          <span class="gm-sub-label">Planned</span><span class="gm-sub-val">£2,523.54</span>
+        </div>
+        <div class="gm-amber gm-amber-line">
+          <span class="gm-amber-dot"></span>planned more than budget by £123.54
+        </div>
       </div>
       <div class="gm-vtabs">
         <button class="gm-vtab">Gifts <span class="count">7</span></button>
@@ -636,7 +731,7 @@
           <div>
             <div class="gm-upc-event-name">Christmas</div>
             <div class="gm-upc-recipients">
-              Josh, Mum, Dad, Cat, Nix, Jake, Andy
+              Jane, Mum, Dad, Alex, Sam, Chris, Pat
               <span class="gm-upc-recipient-more">· +19 more</span>
             </div>
             <div class="gm-upc-counts">
@@ -649,16 +744,16 @@
         </div>
 
         <!-- Dateless -->
-        <div class="gm-month-head" style="color: var(--text-muted);">
+        <div class="gm-month-head" style="color: var(--text-muted)">
           <span>Dateless</span>
           <span class="gm-month-total">£1,148.29 · 26 gifts</span>
         </div>
         <div class="gm-upc-event">
-          <span class="gm-upc-date" style="color: var(--text-muted);">—</span>
+          <span class="gm-upc-date" style="color: var(--text-muted)">—</span>
           <div>
             <div class="gm-upc-event-name">Birthday · needs date</div>
             <div class="gm-upc-recipients">
-              Josh, Dad, Nix, Jake, Andy
+              Jane, Dad, Sam, Chris, Pat
               <span class="gm-upc-recipient-more">· +21 more</span>
             </div>
             <div class="gm-upc-counts">
@@ -670,7 +765,10 @@
           </div>
         </div>
       </div>
-      <p class="note">Shared-date events (Christmas, Mothers Day…) group recipients on one row. Birthdays are per-person since dates differ, but grouped as "Dateless Birthdays" when dates aren't set.</p>
+      <p class="note">
+        Shared-date events (Christmas, Mothers Day…) group recipients on one row. Birthdays are
+        per-person since dates differ, but grouped as "Dateless Birthdays" when dates aren't set.
+      </p>
     </div>
   </div>
 </div>
@@ -679,7 +777,7 @@
 <!-- CONFIG — STATE 2                              -->
 <!-- ============================================= -->
 
-<h3 style="margin-top: 40px;">Config · State 2 — Landing (with Mode + Quick Add)</h3>
+<h3 style="margin-top: 40px">Config · State 2 — Landing (with Mode + Quick Add)</h3>
 
 <div class="gm-frame">
   <div class="gm-grid">
@@ -688,8 +786,12 @@
       <div class="gm-budget-block">
         <div class="gm-label">Annual budget · 2026</div>
         <div class="gm-value">£2,400.00</div>
-        <div class="gm-sub-flex"><span class="gm-sub-label">Planned</span><span class="gm-sub-val">£2,523.54</span></div>
-        <div class="gm-amber gm-amber-line"><span class="gm-amber-dot"></span>planned more than budget by £123.54</div>
+        <div class="gm-sub-flex">
+          <span class="gm-sub-label">Planned</span><span class="gm-sub-val">£2,523.54</span>
+        </div>
+        <div class="gm-amber gm-amber-line">
+          <span class="gm-amber-dot"></span>planned more than budget by £123.54
+        </div>
       </div>
       <div class="gm-vtabs">
         <button class="gm-vtab">Gifts <span class="count">7</span></button>
@@ -706,10 +808,10 @@
             <span class="gm-right-title">Configure gifts</span>
           </div>
         </div>
-        <button class="gm-btn gm-btn-primary" style="align-self: center;">Quick add</button>
+        <button class="gm-btn gm-btn-primary" style="align-self: center">Quick add</button>
       </div>
 
-      <div style="margin-top: 8px;">
+      <div style="margin-top: 8px">
         <div class="gm-item-row">
           <div>
             <div class="gm-item-name">People</div>
@@ -721,7 +823,9 @@
         <div class="gm-item-row">
           <div>
             <div class="gm-item-name">Events</div>
-            <div class="gm-item-sub">Manage the events you give gifts for (Birthday, Christmas, …)</div>
+            <div class="gm-item-sub">
+              Manage the events you give gifts for (Birthday, Christmas, …)
+            </div>
           </div>
           <div class="gm-item-right"><div class="gm-item-amt">5</div></div>
           <span class="gm-item-chevron">›</span>
@@ -731,11 +835,25 @@
             <div class="gm-item-name">Mode</div>
             <div class="gm-item-sub">Synced — Gifts planner owns the waterfall gift item</div>
           </div>
-          <div class="gm-item-right" style="color: var(--text-tertiary); font-size: 11px; font-family: var(--font-body); text-transform: uppercase; letter-spacing: 0.08em;">Synced</div>
+          <div
+            class="gm-item-right"
+            style="
+              color: var(--text-tertiary);
+              font-size: 11px;
+              font-family: var(--font-body);
+              text-transform: uppercase;
+              letter-spacing: 0.08em;
+            "
+          >
+            Synced
+          </div>
           <span class="gm-item-chevron">›</span>
         </div>
       </div>
-      <p class="note">Quick add launches a bulk entry flow (people + events + allocations). Click Mode to drill in and switch between Synced / Independent.</p>
+      <p class="note">
+        Quick add launches a bulk entry flow (people + events + allocations). Click Mode to drill in
+        and switch between Synced / Independent.
+      </p>
     </div>
   </div>
 </div>
@@ -744,7 +862,7 @@
 <!-- CONFIG → PEOPLE                               -->
 <!-- ============================================= -->
 
-<h3 style="margin-top: 40px;">Config · State 3 — People (filter renamed)</h3>
+<h3 style="margin-top: 40px">Config · State 3 — People (filter renamed)</h3>
 
 <div class="gm-frame">
   <div class="gm-grid">
@@ -753,8 +871,12 @@
       <div class="gm-budget-block">
         <div class="gm-label">Annual budget · 2026</div>
         <div class="gm-value">£2,400.00</div>
-        <div class="gm-sub-flex"><span class="gm-sub-label">Planned</span><span class="gm-sub-val">£2,523.54</span></div>
-        <div class="gm-amber gm-amber-line"><span class="gm-amber-dot"></span>planned more than budget by £123.54</div>
+        <div class="gm-sub-flex">
+          <span class="gm-sub-label">Planned</span><span class="gm-sub-val">£2,523.54</span>
+        </div>
+        <div class="gm-amber gm-amber-line">
+          <span class="gm-amber-dot"></span>planned more than budget by £123.54
+        </div>
       </div>
       <div class="gm-vtabs">
         <button class="gm-vtab">Gifts <span class="count">7</span></button>
@@ -777,7 +899,7 @@
             <span class="gm-right-count">7 people</span>
           </div>
         </div>
-        <button class="gm-btn" style="align-self: center;">+ Add person</button>
+        <button class="gm-btn" style="align-self: center">+ Add person</button>
       </div>
 
       <div class="gm-filter-row">
@@ -786,13 +908,15 @@
           <div class="gm-filter-tab">Household <span class="count">2</span></div>
           <div class="gm-filter-tab">Non-household <span class="count">5</span></div>
         </div>
-        <select class="gm-sort"><option>Name ↑</option></select>
+        <select class="gm-sort">
+          <option>Name ↑</option>
+        </select>
       </div>
 
       <div>
         <div class="gm-item-row">
           <div>
-            <div class="gm-item-name">Cat</div>
+            <div class="gm-item-name">Alex</div>
             <div class="gm-item-sub">
               <span class="gm-count-planned">1 planned</span>
             </div>
@@ -827,18 +951,35 @@
   </div>
 </div>
 
-<div class="section" style="margin-top: 32px;">
+<div class="section" style="margin-top: 32px">
   <h3>Colour coding — design-anchor check</h3>
-  <p class="subtitle" style="font-size: 13px;">I'm using subtle purple tint for "bought" counts, muted text-tertiary for "planned" counts. This avoids red/green (Anchor #10 — non-judgemental) and stays calm. <strong>Flag:</strong> the purple is close to the discretionary tier colour — tier colours are meant to be semantically protected (§1.2 of design-system). Two options:</p>
-  <ul style="color: var(--text-secondary); font-size: 13px; line-height: 1.8; margin-top: 10px;">
-    <li><strong>a)</strong> Keep as-is — the purple tint is subtle enough that it reads as "count that matters" rather than "this is a tier colour". Document as a scoped exception.</li>
-    <li><strong>b)</strong> Use weight/opacity only — bought is text-primary with weight 500, planned is text-tertiary with weight 400. No colour hue difference. Purely monochromatic distinction.</li>
-    <li><strong>c)</strong> Use a checkmark icon on bought, no colour — add a small ✓ symbol next to the bought count. Icon conveys state, text stays monochromatic.</li>
+  <p class="subtitle" style="font-size: 13px">
+    I'm using subtle purple tint for "bought" counts, muted text-tertiary for "planned" counts. This
+    avoids red/green (Anchor #10 — non-judgemental) and stays calm. <strong>Flag:</strong> the
+    purple is close to the discretionary tier colour — tier colours are meant to be semantically
+    protected (§1.2 of design-system). Two options:
+  </p>
+  <ul style="color: var(--text-secondary); font-size: 13px; line-height: 1.8; margin-top: 10px">
+    <li>
+      <strong>a)</strong> Keep as-is — the purple tint is subtle enough that it reads as "count that
+      matters" rather than "this is a tier colour". Document as a scoped exception.
+    </li>
+    <li>
+      <strong>b)</strong> Use weight/opacity only — bought is text-primary with weight 500, planned
+      is text-tertiary with weight 400. No colour hue difference. Purely monochromatic distinction.
+    </li>
+    <li>
+      <strong>c)</strong> Use a checkmark icon on bought, no colour — add a small ✓ symbol next to
+      the bought count. Icon conveys state, text stays monochromatic.
+    </li>
   </ul>
-  <p class="subtitle" style="font-size: 12px; margin-top: 10px;">My recommendation: <strong>b)</strong> — safest with the anchors, still visually distinct. Let me know and I'll update.</p>
+  <p class="subtitle" style="font-size: 12px; margin-top: 10px">
+    My recommendation: <strong>b)</strong> — safest with the anchors, still visually distinct. Let
+    me know and I'll update.
+  </p>
 </div>
 
-<div class="options" style="margin-top: 20px;">
+<div class="options" style="margin-top: 20px">
   <div class="option" data-choice="approve" onclick="toggleSelect(this)">
     <div class="letter">✓</div>
     <div class="content">

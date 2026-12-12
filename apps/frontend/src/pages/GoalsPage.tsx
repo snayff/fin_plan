@@ -13,15 +13,18 @@ import { useIsMobile } from "@/hooks/useIsMobile";
 const PLANNED_CAPABILITIES: Array<{ title: string; description: string }> = [
   {
     title: "Set targets",
-    description: "Name a goal and the amount you want to reach — an emergency fund, a deposit, a trip.",
+    description:
+      "Name a goal and the amount you want to reach — an emergency fund, a deposit, a trip.",
   },
   {
     title: "Fund from surplus",
-    description: "Direct part of your monthly surplus toward each goal so progress follows the waterfall.",
+    description:
+      "Direct part of your monthly surplus toward each goal so progress follows the waterfall.",
   },
   {
     title: "Track progress",
-    description: "See how close each goal is and when, at your current rate, you can expect to reach it.",
+    description:
+      "See how close each goal is and when, at your current rate, you can expect to reach it.",
   },
 ];
 
@@ -31,6 +34,7 @@ export default function GoalsPage() {
   return (
     <div data-page="goals" data-testid="goals-page" className="relative h-full">
       <TwoPanelLayout
+        label="Goals"
         left={
           <div className="flex flex-col h-full">
             <PageHeader title="Goals" />
@@ -43,10 +47,10 @@ export default function GoalsPage() {
                 <div className="flex flex-col divide-y divide-foreground/[0.07]">
                   {PLANNED_CAPABILITIES.map((cap) => (
                     <div key={cap.title} className="flex flex-col gap-1 py-3">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-foreground/70">
+                      <span className="text-2xs font-bold uppercase tracking-wider text-foreground/70">
                         {cap.title}
                       </span>
-                      <span className="text-[11px] text-foreground/50">{cap.description}</span>
+                      <span className="text-2xs text-foreground/50">{cap.description}</span>
                     </div>
                   ))}
                 </div>
@@ -56,11 +60,11 @@ export default function GoalsPage() {
         }
         right={
           <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
-            <span className="rounded-full border border-foreground/15 px-3 py-1 text-[11px] font-medium uppercase tracking-wider text-foreground/50">
+            <span className="rounded-full border border-foreground/15 px-3 py-1 text-2xs font-medium uppercase tracking-wider text-foreground/50">
               Planned
             </span>
             <p className="text-sm font-medium text-foreground/60">Goals are on the way</p>
-            <p className="max-w-xs text-xs text-foreground/40">
+            <p className="max-w-xs text-xs text-text-tertiary">
               You will be able to set savings targets, fund them from your monthly surplus, and
               track how close each one is. Nothing to set up yet — check back in a future update.
             </p>

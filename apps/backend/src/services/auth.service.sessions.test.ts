@@ -10,7 +10,6 @@ mock.module("../config/database", () => ({
 mock.module("../utils/password", () => ({
   hashPassword: mock(() => Promise.resolve("$2b$10$mockedHashValue")),
   verifyPassword: mock(() => {}),
-  MAX_PASSWORD_LENGTH: 128,
   TIMING_EQUALIZATION_HASH: "$2b$12$mockedTimingEqualizationHash",
 }));
 
@@ -159,54 +158,6 @@ describe("authService session revocation helpers", () => {
     expect(prismaMock.refreshToken.updateMany).toHaveBeenCalledWith({
       where: { familyId: "fam-9", userId: "user-1" },
       data: { isRevoked: true },
-    });
-  });
-
-  it("revokeSession returns true when a session row was updated", async () => {
-    prismaMock.refreshToken.updateMany.mockResolvedValue({ count: 2 } as any);
-    expect(await authService.revokeSession("fam-9", "user-1")).toBe(true);
-  });
-
-  it("revokeSession returns false when nothing matched", async () => {
-    prismaMock.refreshToken.updateMany.mockResolvedValue({ count: 0 } as any);
-    expect(await authService.revokeSession("fam-9", "user-1")).toBe(false);
-  });
-});
-
-describe("authService.getUserSessions", () => {
-  it("returns the most recent token per family, deduplicated", async () => {
-    prismaMock.refreshToken.findMany.mockResolvedValue([
-      { id: "t1", familyId: "fam-a" },
-      { id: "t2", familyId: "fam-a" },
-      { id: "t3", familyId: "fam-b" },
-    ] as any);
-
-    const sessions = await authService.getUserSessions("user-1");
-
-    expect(sessions.map((s) => s.id)).toEqual(["t1", "t3"]);
-    expect(prismaMock.refreshToken.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({ userId: "user-1", isRevoked: false }),
-        orderBy: { createdAt: "desc" },
-      })
-    );
-  });
-});
-
-describe("authService.cleanupExpiredTokens", () => {
-  it("deletes idle- or absolutely-expired tokens and returns the count", async () => {
-    prismaMock.refreshToken.deleteMany.mockResolvedValue({ count: 5 } as any);
-
-    const removed = await authService.cleanupExpiredTokens();
-
-    expect(removed).toBe(5);
-    expect(prismaMock.refreshToken.deleteMany).toHaveBeenCalledWith({
-      where: {
-        OR: [
-          { expiresAt: { lt: expect.any(Date) } },
-          { sessionExpiresAt: { lt: expect.any(Date) } },
-        ],
-      },
     });
   });
 });

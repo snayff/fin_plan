@@ -1,5 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { showError } from "@/lib/toast";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { waterfallService } from "@/services/waterfall.service";
 import { queryKeys } from "./queryKeys";
 import type {
@@ -8,50 +7,33 @@ import type {
   WaterfallTier,
 } from "@finplan/shared";
 
-/**
- * Re-exported for existing consumers. Sourced from the central `queryKeys`
- * module; values are unchanged.
- */
-export const SUBCATEGORY_SETTINGS_KEYS = {
-  counts: queryKeys.subcategorySettings.counts,
-};
-
 export function useSubcategoryCounts(tier: WaterfallTier) {
   return useQuery({
-    queryKey: SUBCATEGORY_SETTINGS_KEYS.counts(tier),
+    queryKey: queryKeys.subcategorySettings.counts(tier),
     queryFn: () => waterfallService.getSubcategoryCounts(tier),
   });
 }
 
+/**
+ * Saving or resetting subcategories can move items between them (and rename
+ * them), so every tier's subcategories, counts, items and the summary refresh.
+ */
+const subcategoryDependents = [
+  queryKeys.waterfall.all,
+  queryKeys.subcategorySettings.countsAll,
+] as const;
+
 export function useSaveSubcategories() {
-  const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ tier, data }: { tier: WaterfallTier; data: BatchSaveSubcategoriesInput }) =>
       waterfallService.saveSubcategories(tier, data),
-    onSuccess: (_data, { tier }) => {
-      void qc.invalidateQueries({ queryKey: queryKeys.waterfall.subcategories(tier) });
-      void qc.invalidateQueries({ queryKey: SUBCATEGORY_SETTINGS_KEYS.counts(tier) });
-      void qc.invalidateQueries({ queryKey: queryKeys.waterfall.summary });
-    },
-    onError: (error: unknown) => {
-      showError(error instanceof Error ? error.message : "Failed to save subcategories");
-    },
+    meta: { errorMessage: "Failed to save subcategories", invalidates: subcategoryDependents },
   });
 }
 
 export function useResetSubcategories() {
-  const qc = useQueryClient();
   return useMutation({
     mutationFn: (data: ResetSubcategoriesInput) => waterfallService.resetSubcategories(data),
-    onSuccess: () => {
-      for (const tier of ["income", "committed", "discretionary"]) {
-        void qc.invalidateQueries({ queryKey: queryKeys.waterfall.subcategories(tier) });
-        void qc.invalidateQueries({ queryKey: SUBCATEGORY_SETTINGS_KEYS.counts(tier) });
-      }
-      void qc.invalidateQueries({ queryKey: queryKeys.waterfall.summary });
-    },
-    onError: (error: unknown) => {
-      showError(error instanceof Error ? error.message : "Failed to reset subcategories");
-    },
+    meta: { errorMessage: "Failed to reset subcategories", invalidates: subcategoryDependents },
   });
 }

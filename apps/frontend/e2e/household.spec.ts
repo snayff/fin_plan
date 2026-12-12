@@ -52,10 +52,8 @@ test.describe("household flow", () => {
     if (!meRes.ok()) {
       throw new Error(`GET /api/auth/me failed: ${meRes.status()}`);
     }
-    const meData = (await meRes.json()) as {
-      user?: { activeHouseholdId?: string | null };
-    };
-    const householdId = meData.user?.activeHouseholdId ?? undefined;
+    const meData = (await meRes.json()) as { activeHouseholdId?: string | null };
+    const householdId = meData.activeHouseholdId ?? undefined;
     if (!householdId) {
       throw new Error("Could not determine householdId from /api/auth/me response");
     }

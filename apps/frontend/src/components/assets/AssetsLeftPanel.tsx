@@ -1,24 +1,15 @@
+import { ACCOUNT_TYPE_LABELS, ASSET_TYPE_LABELS } from "@finplan/shared";
 import type { AssetType, AccountType } from "@finplan/shared";
 import type { AssetsSummary } from "../../services/assets.service.js";
 import { PageHeader } from "@/components/common/PageHeader";
-import { formatCurrency } from "@/utils/format";
-import { useSettings } from "@/hooks/useSettings";
 import {
   ASSET_TYPES,
   ACCOUNT_TYPES,
   isSameSelection,
   type AssetsSelection,
 } from "./assetsSelection";
-
-const TYPE_LABELS: Record<AssetType | AccountType, string> = {
-  Property: "Property",
-  Vehicle: "Vehicle",
-  Other: "Other",
-  Current: "Current",
-  Savings: "Savings",
-  Pension: "Pension",
-  StocksAndShares: "Stocks & Shares",
-};
+import { useFormatCurrency } from "@/hooks/useFormatCurrency";
+import { LeftNavButton } from "@/components/common/LeftNavButton";
 
 interface Props {
   summary: AssetsSummary | undefined;
@@ -28,8 +19,7 @@ interface Props {
 }
 
 export function AssetsLeftPanel({ summary, selected, onSelect, staleCountByType = {} }: Props) {
-  const { data: settings } = useSettings();
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
   // The Assets page total reflects ALL holdings shown in the list (pensions
   // included). `summary.grandTotal` now means net worth EXCLUDING pensions (#164)
   // — used by the Overview/Forecast — so we sum the displayed type rows here to
@@ -51,31 +41,17 @@ export function AssetsLeftPanel({ summary, selected, onSelect, staleCountByType 
           const total = summary?.assetTotals[type] ?? 0;
           const staleCount = staleCountByType[type] ?? 0;
           return (
-            <button
+            <LeftNavButton
               key={type}
-              type="button"
+              selected={isSelected}
               onClick={() => onSelect({ kind: "asset", type })}
-              aria-current={isSelected ? "true" : undefined}
-              className={[
-                "relative flex w-full items-center justify-between px-4 py-2.5 text-left text-sm transition-colors",
-                isSelected
-                  ? "font-medium text-page-accent"
-                  : "text-foreground/60 hover:bg-page-accent/5",
-              ].join(" ")}
+              trailing={formatCurrency(total)}
             >
-              {isSelected && (
-                <div className="absolute inset-0 bg-page-accent/14 border-l-2 border-page-accent rounded-r-sm" />
+              <span>{ASSET_TYPE_LABELS[type]}</span>
+              {staleCount > 0 && (
+                <span className="text-3xs text-attention">● {staleCount} stale</span>
               )}
-              <div className="relative z-10 flex items-center gap-2">
-                <span>{TYPE_LABELS[type]}</span>
-                {staleCount > 0 && (
-                  <span className="text-[10px] text-attention">● {staleCount} stale</span>
-                )}
-              </div>
-              <span className="relative z-10 font-numeric text-xs text-foreground/50">
-                {formatCurrency(total, showPence)}
-              </span>
-            </button>
+            </LeftNavButton>
           );
         })}
 
@@ -86,31 +62,17 @@ export function AssetsLeftPanel({ summary, selected, onSelect, staleCountByType 
           const total = summary?.accountTotals[type] ?? 0;
           const staleCount = staleCountByType[type] ?? 0;
           return (
-            <button
+            <LeftNavButton
               key={type}
-              type="button"
+              selected={isSelected}
               onClick={() => onSelect({ kind: "account", type })}
-              aria-current={isSelected ? "true" : undefined}
-              className={[
-                "relative flex w-full items-center justify-between px-4 py-2.5 text-left text-sm transition-colors",
-                isSelected
-                  ? "font-medium text-page-accent"
-                  : "text-foreground/60 hover:bg-page-accent/5",
-              ].join(" ")}
+              trailing={formatCurrency(total)}
             >
-              {isSelected && (
-                <div className="absolute inset-0 bg-page-accent/14 border-l-2 border-page-accent rounded-r-sm" />
+              <span>{ACCOUNT_TYPE_LABELS[type]}</span>
+              {staleCount > 0 && (
+                <span className="text-3xs text-attention">● {staleCount} stale</span>
               )}
-              <div className="relative z-10 flex items-center gap-2">
-                <span>{TYPE_LABELS[type]}</span>
-                {staleCount > 0 && (
-                  <span className="text-[10px] text-attention">● {staleCount} stale</span>
-                )}
-              </div>
-              <span className="relative z-10 font-numeric text-xs text-foreground/50">
-                {formatCurrency(total, showPence)}
-              </span>
-            </button>
+            </LeftNavButton>
           );
         })}
       </nav>
@@ -119,7 +81,7 @@ export function AssetsLeftPanel({ summary, selected, onSelect, staleCountByType 
       <div className="border-t border-foreground/10 px-4 py-3 flex justify-between text-sm">
         <span className="text-foreground/50">Total</span>
         <span className="font-numeric font-semibold text-page-accent">
-          {formatCurrency(grandTotal, showPence)}
+          {formatCurrency(grandTotal)}
         </span>
       </div>
     </div>

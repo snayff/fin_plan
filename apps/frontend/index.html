@@ -1,14 +1,41 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
       content="finplan helps households plan income, committed spend, discretionary spend, and surplus."
     />
     <title>finplan — Personal financial planning for households</title>
+    <!-- First-paint fonts (self-hosted, see src/assets/fonts/README.md). Vite
+         rewrites these paths to the same hashed files index.css uses. -->
+    <link
+      rel="preload"
+      href="/src/assets/fonts/nunito-sans-latin-wght.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/src/assets/fonts/outfit-latin-wght.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/src/assets/fonts/jetbrains-mono-latin-wght.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <!-- Start-up runs the token refresh, a POST that needs a CSRF token. Fetch
+         the token alongside the JS instead of after it; ApiClient's fetch
+         (same URL, credentials included) picks up this response. -->
+    <link rel="preload" href="/api/auth/csrf-token" as="fetch" crossorigin="use-credentials" />
   </head>
   <body>
     <div id="root"></div>

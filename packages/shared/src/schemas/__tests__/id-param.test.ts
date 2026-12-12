@@ -1,5 +1,6 @@
 import { describe, it, expect } from "bun:test";
-import { idParamSchema, ID_MAX } from "../common.schemas";
+import { ID_MAX } from "../../constants";
+import { idParamSchema } from "../common.schemas";
 
 describe("idParamSchema", () => {
   it("accepts a normal id param", () => {

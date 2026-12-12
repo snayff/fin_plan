@@ -3,8 +3,9 @@ import type { FastifyInstance } from "fastify";
 import { buildTestApp } from "../test/helpers/fastify";
 import { errorHandler } from "../middleware/errorHandler";
 import { AuthenticationError } from "../utils/errors";
+import type { querySecurityActivity } from "../services/security-activity.service";
 
-const mockQuerySecurityActivity = mock(() => {});
+const mockQuerySecurityActivity = mock<typeof querySecurityActivity>();
 const mockAuthMiddleware = mock(() => {});
 
 mock.module("../services/security-activity.service", () => ({
@@ -98,7 +99,6 @@ describe("GET /api/security-activity", () => {
     });
 
     expect(mockQuerySecurityActivity).toHaveBeenCalledWith(
-      expect.anything(),
       expect.objectContaining({ userId: "user-1" })
     );
   });
@@ -126,10 +126,7 @@ describe("GET /api/security-activity", () => {
       headers: { authorization: "Bearer valid-token" },
     });
 
-    expect(mockQuerySecurityActivity).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ limit: 10 })
-    );
+    expect(mockQuerySecurityActivity).toHaveBeenCalledWith(expect.objectContaining({ limit: 10 }));
   });
 
   it("passes cursor query param to service", async () => {
@@ -142,7 +139,6 @@ describe("GET /api/security-activity", () => {
     });
 
     expect(mockQuerySecurityActivity).toHaveBeenCalledWith(
-      expect.anything(),
       expect.objectContaining({ cursor: "abc123" })
     );
   });

@@ -22,7 +22,7 @@ describe("schema: Account.isCashflowLinked", () => {
     prismaMock.account.findMany.mockResolvedValue([
       { id: "a1", isCashflowLinked: true, type: "Current" } as any,
     ]);
-    const accounts = await prismaMock.account.findMany();
+    const accounts = await prismaMock.account.findMany({});
     expect(accounts[0]).toHaveProperty("isCashflowLinked");
   });
 });
@@ -155,29 +155,29 @@ describe("cashflowService.updateAccountCashflowLink", () => {
 });
 
 describe("cashflowService.bulkUpdateLinkedAccounts", () => {
-  it("updates each account inside a transaction with per-account audit logs", async () => {
-    prismaMock.account.findMany.mockResolvedValue([
-      { id: "a1", householdId: "hh-1", type: "Current", isCashflowLinked: false },
-      { id: "a2", householdId: "hh-1", type: "Savings", isCashflowLinked: true },
-    ] as any);
+  it("updates the batch in a fixed number of writes, with one audit row per account", async () => {
+    prismaMock.account.findMany
+      // eligibility check
+      .mockResolvedValueOnce([
+        { id: "a1", householdId: "hh-1", type: "Current", isCashflowLinked: false },
+        { id: "a2", householdId: "hh-1", type: "Savings", isCashflowLinked: true },
+        { id: "a3", householdId: "hh-1", type: "Savings", isCashflowLinked: false },
+      ] as any)
+      // states before
+      .mockResolvedValueOnce([
+        { id: "a1", isCashflowLinked: false },
+        { id: "a2", isCashflowLinked: true },
+        { id: "a3", isCashflowLinked: false },
+      ] as any)
+      // rows after (any order)
+      .mockResolvedValueOnce([
+        { id: "a3", name: "Holiday Pot", type: "Savings", isCashflowLinked: true },
+        { id: "a2", name: "Emergency Pot", type: "Savings", isCashflowLinked: false },
+        { id: "a1", name: "Joint Current", type: "Current", isCashflowLinked: true },
+      ] as any);
     prismaMock.$transaction.mockImplementation(async (fn: any) => fn(prismaMock));
-    prismaMock.account.findUnique
-      .mockResolvedValueOnce({ isCashflowLinked: false } as any)
-      .mockResolvedValueOnce({ isCashflowLinked: true } as any);
-    prismaMock.account.update
-      .mockResolvedValueOnce({
-        id: "a1",
-        name: "Joint Current",
-        type: "Current",
-        isCashflowLinked: true,
-      } as any)
-      .mockResolvedValueOnce({
-        id: "a2",
-        name: "Emergency Pot",
-        type: "Savings",
-        isCashflowLinked: false,
-      } as any);
-    prismaMock.auditLog.create.mockResolvedValue({} as any);
+    prismaMock.account.updateMany.mockResolvedValue({ count: 1 } as any);
+    prismaMock.auditLog.createMany.mockResolvedValue({ count: 3 } as any);
 
     const result = await cashflowService.bulkUpdateLinkedAccounts(
       "hh-1",
@@ -185,16 +185,39 @@ describe("cashflowService.bulkUpdateLinkedAccounts", () => {
         updates: [
           { accountId: "a1", isCashflowLinked: true },
           { accountId: "a2", isCashflowLinked: false },
+          { accountId: "a3", isCashflowLinked: true },
         ],
       },
       fakeCtx
     );
 
-    expect(prismaMock.account.update).toHaveBeenCalledTimes(2);
-    expect(prismaMock.auditLog.create).toHaveBeenCalledTimes(2);
-    expect(result).toHaveLength(2);
-    expect(result[0]?.isCashflowLinked).toBe(true);
-    expect(result[1]?.isCashflowLinked).toBe(false);
+    expect(prismaMock.account.update).not.toHaveBeenCalled();
+    expect(prismaMock.account.updateMany).toHaveBeenCalledTimes(2);
+    expect(prismaMock.account.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ["a1", "a3"] }, householdId: "hh-1" },
+      data: { isCashflowLinked: true },
+    });
+    expect(prismaMock.account.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ["a2"] }, householdId: "hh-1" },
+      data: { isCashflowLinked: false },
+    });
+
+    expect(prismaMock.auditLog.createMany).toHaveBeenCalledTimes(1);
+    const audit = (prismaMock.auditLog.createMany.mock.calls[0]![0] as any).data as any[];
+    expect(audit.map((a) => a.resourceId)).toEqual(["a1", "a2", "a3"]);
+    expect(audit[0]).toMatchObject({
+      householdId: "hh-1",
+      action: "UPDATE_ACCOUNT_CASHFLOW_LINK",
+      resource: "account",
+      changes: [{ field: "isCashflowLinked", before: false, after: true }],
+    });
+
+    // Results follow the request order.
+    expect(result.map((r) => [r.id, r.isCashflowLinked])).toEqual([
+      ["a1", true],
+      ["a2", false],
+      ["a3", true],
+    ]);
   });
 
   it("rejects entire batch if any account is ineligible", async () => {
@@ -442,13 +465,13 @@ describe("cashflowService.getProjection", () => {
     expect(result.latestKnownBalance).toBe(3000);
   });
 
-  it("ignores annual bills whose first occurrence is in a future year", async () => {
-    // Annual bill scheduled to start in 2030 must not emit phantom 2026/2027/2028/2029 occurrences.
+  it("ignores yearly bills whose first occurrence is in a future year", async () => {
+    // Yearly bill scheduled to start in 2030 must not emit phantom 2026/2027/2028/2029 occurrences.
     prismaMock.incomeSource.findMany.mockResolvedValue([
       {
         id: "i1",
         name: "Future Bonus",
-        frequency: "annual",
+        frequency: "yearly",
         dueDate: new Date("2030-02-15"),
         householdId: "hh-1",
       },
@@ -779,6 +802,59 @@ describe("cashflowService.getProjection — disposal liquidation events", () => 
     expect(aug.netChange).toBeGreaterThan(10200);
     expect(aug.netChange).toBeLessThan(10600);
   });
+
+  it("account disposal without its own rate grows at the household's configured rate", async () => {
+    // Forecast uses the household's rate for an account with no rate of its
+    // own; cashflow must too, or the two views disagree on the proceeds.
+    setSystemTime(new Date("2026-07-01T00:00:00Z"));
+    prismaMock.account.findMany.mockResolvedValue([
+      {
+        id: "target-cur",
+        type: "Current",
+        isCashflowLinked: true,
+        disposedAt: null,
+        disposalAccountId: null,
+        linkedItems: [],
+        balances: [{ value: 0, date: new Date("2026-05-01"), createdAt: new Date("2026-05-01") }],
+      },
+      {
+        id: "src-sav",
+        type: "Savings",
+        isCashflowLinked: false,
+        growthRatePct: null,
+        disposedAt: new Date("2027-07-01"),
+        disposalAccountId: "target-cur",
+        linkedItems: [],
+        balances: [
+          { value: 10000, date: new Date("2026-07-01"), createdAt: new Date("2026-07-01") },
+        ],
+      },
+    ] as any);
+    prismaMock.asset.findMany.mockResolvedValue([]);
+    prismaMock.incomeSource.findMany.mockResolvedValue([]);
+    prismaMock.committedItem.findMany.mockResolvedValue([]);
+    prismaMock.discretionaryItem.findMany.mockResolvedValue([]);
+    prismaMock.itemAmountPeriod.findMany.mockResolvedValue([]);
+
+    const julyNetChange = async () => {
+      const result = await cashflowService.getProjection("hh-1", {
+        startYear: 2027,
+        startMonth: 7,
+        monthCount: 1,
+      });
+      return result.months[0]!.netChange;
+    };
+
+    // A household savings rate of 0% leaves the balance unchanged.
+    prismaMock.householdSettings.findUnique.mockResolvedValue({ savingsRatePct: 0 } as any);
+    expect(await julyNetChange()).toBe(10000);
+
+    // About a year at 12% (~£11,268), well clear of the 4% default (~£10,407).
+    prismaMock.householdSettings.findUnique.mockResolvedValue({ savingsRatePct: 12 } as any);
+    const grown = await julyNetChange();
+    expect(grown).toBeGreaterThan(11200);
+    expect(grown).toBeLessThan(11300);
+  });
 });
 
 describe("cashflowService.getProjection — avg monthly surplus excludes partial current month (#117)", () => {
@@ -892,6 +968,16 @@ describe("cashflowService.getMonthDetail", () => {
     // loadDisposalSources now queries asset.findMany — default to empty (no disposals)
     prismaMock.asset.findMany.mockResolvedValue([]);
     prismaMock.householdSettings.findUnique.mockResolvedValue(null);
+  });
+
+  it("loads its inputs once, not once for the projection and again for the month", async () => {
+    await cashflowService.getMonthDetail("hh-1", thisYear, thisMonth);
+    expect(prismaMock.incomeSource.findMany).toHaveBeenCalledTimes(1);
+    expect(prismaMock.committedItem.findMany).toHaveBeenCalledTimes(1);
+    expect(prismaMock.discretionaryItem.findMany).toHaveBeenCalledTimes(1);
+    expect(prismaMock.householdSettings.findUnique).toHaveBeenCalledTimes(1);
+    // Linked accounts, plus the disposing accounts.
+    expect(prismaMock.account.findMany).toHaveBeenCalledTimes(2);
   });
 
   it("returns events for the target month with running balance after each", async () => {

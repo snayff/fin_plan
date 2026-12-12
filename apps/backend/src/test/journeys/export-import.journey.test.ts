@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from "bun:test";
 import { buildApp } from "../../app";
+import { enforceContract } from "../helpers/contract";
 import { truncateAllTables } from "../helpers/test-db";
 import { prisma } from "../../config/database";
 import type { FastifyInstance } from "fastify";
@@ -9,6 +10,7 @@ describe("Export/Import Journey", () => {
 
   beforeAll(async () => {
     app = await buildApp();
+    enforceContract(app);
     await app.ready();
   });
 
@@ -76,7 +78,7 @@ describe("Export/Import Journey", () => {
       payload: { name },
     });
     expect(res.statusCode).toBe(201);
-    return { householdId: JSON.parse(res.body).household.id as string };
+    return { householdId: JSON.parse(res.body).id as string };
   }
 
   async function authedPost(accessToken: string, url: string, payload?: unknown) {
@@ -180,12 +182,11 @@ describe("Export/Import Journey", () => {
     );
     expect(importRes.statusCode).toBe(200);
     const importResult = JSON.parse(importRes.body);
-    expect(importResult.success).toBe(true);
     expect(importResult.householdId).toBeString();
 
     // Switch the importer to the newly-created household and verify the data.
     const switchRes = await switchHousehold(importer.accessToken, importResult.householdId);
-    expect(switchRes.statusCode).toBe(200);
+    expect(switchRes.statusCode).toBe(204);
 
     const income = JSON.parse(
       (await authedGet(importer.accessToken, "/api/waterfall/income")).body
@@ -214,6 +215,49 @@ describe("Export/Import Journey", () => {
 
   // ─── 2. Export is owner-only ──────────────────────────────────────────────
 
+  it("overwrite-imports a household's own export back into it", async () => {
+    const owner = await registerUser(uniqueEmail("ow-owner"), "Overwrite Owner");
+    const { householdId } = await createHousehold(owner.accessToken, "Own Household");
+    await seedHousehold(owner.accessToken);
+
+    // Renaming the account leaves the owner's member profile under the old
+    // name, so the export's owner member no longer matches the user's name.
+    const csrf = await getCsrfToken();
+    const renameRes = await app.inject({
+      method: "PATCH",
+      url: "/api/auth/me",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${owner.accessToken}`,
+        "x-csrf-token": csrf.token,
+        cookie: csrf.cookie,
+      },
+      payload: { name: "Overwrite Owner Renamed" },
+    });
+    expect(renameRes.statusCode).toBe(200);
+
+    const envelope = JSON.parse(
+      (await authedGet(owner.accessToken, "/api/households/export")).body
+    );
+    expect(envelope.members.map((m: { name: string }) => m.name)).toEqual(["Overwrite Owner"]);
+
+    const importRes = await authedPost(
+      owner.accessToken,
+      "/api/households/import?mode=overwrite",
+      envelope
+    );
+    expect(importRes.statusCode).toBe(200);
+    const result = JSON.parse(importRes.body);
+    expect(result.householdId).toBe(householdId);
+
+    // Same household, same data, and still exactly one owner member.
+    const income = JSON.parse((await authedGet(owner.accessToken, "/api/waterfall/income")).body);
+    expect(income.map((i: { name: string }) => i.name)).toEqual(["Salary"]);
+    const members = await prisma.member.findMany({ where: { householdId } });
+    expect(members.map((m) => m.role)).toEqual(["owner"]);
+    expect(members[0]?.userId).toBe(owner.userId);
+  });
+
   it("a non-owner member of the household cannot export", async () => {
     // Owner creates + seeds a household.
     const owner = await registerUser(uniqueEmail("owner2"), "Owner Two");
@@ -236,7 +280,7 @@ describe("Export/Import Journey", () => {
 
     // Switch the member into the shared household so it is their active one.
     const switchRes = await switchHousehold(member.accessToken, householdId);
-    expect(switchRes.statusCode).toBe(200);
+    expect(switchRes.statusCode).toBe(204);
 
     // Export must be rejected for the non-owner member (403).
     const exportRes = await authedGet(member.accessToken, "/api/households/export");
@@ -282,7 +326,6 @@ describe("Export/Import Journey", () => {
     envelope.committedItems = [];
     envelope.discretionaryItems = [];
     envelope.itemAmountPeriods = [];
-    envelope.waterfallHistory = [];
     envelope.assets = [];
     envelope.accounts = [];
 

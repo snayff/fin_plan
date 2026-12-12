@@ -1,15 +1,13 @@
 import { format } from "date-fns";
 import type { CashflowEvent } from "@finplan/shared";
-import { formatCurrency } from "@/utils/format";
-import { useSettings } from "@/hooks/useSettings";
+import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 
 interface CashflowEventListProps {
   events: CashflowEvent[];
 }
 
 export function CashflowEventList({ events }: CashflowEventListProps) {
-  const { data: settings } = useSettings();
-  const showPence = settings?.showPence ?? false;
+  const formatCurrency = useFormatCurrency();
   if (events.length === 0)
     return <p className="text-xs text-text-tertiary px-2 py-3">No dated events this month.</p>;
   return (
@@ -27,12 +25,9 @@ export function CashflowEventList({ events }: CashflowEventListProps) {
               <span className="text-text-tertiary w-12">{format(new Date(e.date), "d MMM")}</span>
               <span className="flex items-center gap-1.5">
                 {isLiquidation && (
-                  <span
-                    className="h-1.5 w-1.5 rounded-full bg-teal-400 shrink-0"
-                    aria-hidden
-                  />
+                  <span className="h-1.5 w-1.5 rounded-full bg-attention shrink-0" aria-hidden />
                 )}
-                <span className={isLiquidation ? "text-teal-300" : "text-foreground"}>
+                <span className={isLiquidation ? "text-attention" : "text-foreground"}>
                   {e.label}
                 </span>
               </span>
@@ -41,14 +36,14 @@ export function CashflowEventList({ events }: CashflowEventListProps) {
               <span
                 className={[
                   "font-numeric",
-                  isLiquidation ? "text-teal-400" : "text-text-secondary",
+                  isLiquidation ? "text-attention" : "text-text-secondary",
                 ].join(" ")}
               >
                 {sign}
-                {formatCurrency(Math.abs(e.amount), showPence)}
+                {formatCurrency(Math.abs(e.amount))}
               </span>
               <span className="font-numeric text-text-tertiary">
-                {formatCurrency(e.runningBalanceAfter, showPence)}
+                {formatCurrency(e.runningBalanceAfter)}
               </span>
             </span>
           </li>

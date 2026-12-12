@@ -4,7 +4,7 @@ import { describe, it, expect, beforeEach, mock } from "bun:test";
 // asserts the wrapper targets the right verb + URL (+ payload where it matters),
 // mirroring services/household.service.endpoints.test.ts.
 const api = {
-  get: mock(() => Promise.resolve({} as any)),
+  get: mock((_url: string) => Promise.resolve({} as any)),
   post: mock(() => Promise.resolve({} as any)),
   put: mock(() => Promise.resolve({} as any)),
   patch: mock(() => Promise.resolve({} as any)),
@@ -15,12 +15,9 @@ mock.module("@/lib/api", () => ({ apiClient: api }));
 const { waterfallService } = await import("./waterfall.service");
 const { assetsApiService, getIsaAllowance } = await import("./assets.service");
 const { giftsApi } = await import("./gifts.service");
-const { plannerService } = await import("./planner.service");
 const { cashflowService } = await import("./cashflow.service");
 const { forecastService } = await import("./forecast.service");
 const { settingsService } = await import("./settings.service");
-const { snapshotService } = await import("./snapshot.service");
-const { reviewSessionService } = await import("./review-session.service");
 const { fetchAuditLog, updateMemberRole } = await import("./auditLog.service");
 const { fetchSecurityActivity } = await import("./securityActivity.service");
 
@@ -48,7 +45,7 @@ describe("waterfallService endpoints", () => {
     expect(api.post).toHaveBeenCalledWith("/api/waterfall/income/i1/confirm");
   });
 
-  it("committed + yearly endpoints", () => {
+  it("committed endpoints", () => {
     waterfallService.listCommitted();
     expect(api.get).toHaveBeenCalledWith("/api/waterfall/committed");
     waterfallService.createCommitted({ name: "Rent" } as any);
@@ -59,20 +56,9 @@ describe("waterfallService endpoints", () => {
     expect(api.delete).toHaveBeenCalledWith("/api/waterfall/committed/c1");
     waterfallService.confirmCommitted("c1");
     expect(api.post).toHaveBeenCalledWith("/api/waterfall/committed/c1/confirm");
-
-    waterfallService.listYearly();
-    expect(api.get).toHaveBeenCalledWith("/api/waterfall/yearly");
-    waterfallService.createYearly({ name: "Insurance" } as any);
-    expect(api.post).toHaveBeenCalledWith("/api/waterfall/yearly", { name: "Insurance" });
-    waterfallService.updateYearly("y1", { name: "x" } as any);
-    expect(api.patch).toHaveBeenCalledWith("/api/waterfall/yearly/y1", { name: "x" });
-    waterfallService.deleteYearly("y1");
-    expect(api.delete).toHaveBeenCalledWith("/api/waterfall/yearly/y1");
-    waterfallService.confirmYearly("y1");
-    expect(api.post).toHaveBeenCalledWith("/api/waterfall/yearly/y1/confirm");
   });
 
-  it("discretionary + savings endpoints", () => {
+  it("discretionary endpoints", () => {
     waterfallService.listDiscretionary();
     expect(api.get).toHaveBeenCalledWith("/api/waterfall/discretionary");
     waterfallService.createDiscretionary({ name: "Food" } as any);
@@ -83,24 +69,9 @@ describe("waterfallService endpoints", () => {
     expect(api.delete).toHaveBeenCalledWith("/api/waterfall/discretionary/d1");
     waterfallService.confirmDiscretionary("d1");
     expect(api.post).toHaveBeenCalledWith("/api/waterfall/discretionary/d1/confirm");
-
-    waterfallService.listSavings();
-    expect(api.get).toHaveBeenCalledWith("/api/waterfall/savings");
-    waterfallService.createSavings({ name: "Pot" } as any);
-    expect(api.post).toHaveBeenCalledWith("/api/waterfall/savings", { name: "Pot" });
-    waterfallService.updateSavings("s1", { name: "x" } as any);
-    expect(api.patch).toHaveBeenCalledWith("/api/waterfall/savings/s1", { name: "x" });
-    waterfallService.deleteSavings("s1");
-    expect(api.delete).toHaveBeenCalledWith("/api/waterfall/savings/s1");
-    waterfallService.confirmSavings("s1");
-    expect(api.post).toHaveBeenCalledWith("/api/waterfall/savings/s1/confirm");
   });
 
-  it("history, batch, subcategory, period, budget endpoints", () => {
-    waterfallService.getHistory("income_source", "i1");
-    expect(api.get).toHaveBeenCalledWith("/api/waterfall/history/income_source/i1");
-    waterfallService.confirmBatch({ items: [] } as any);
-    expect(api.post).toHaveBeenCalledWith("/api/waterfall/confirm-batch", { items: [] });
+  it("subcategory and period endpoints", () => {
     waterfallService.deleteAll();
     expect(api.delete).toHaveBeenCalledWith("/api/waterfall/all", { confirm: true });
 
@@ -119,10 +90,6 @@ describe("waterfallService endpoints", () => {
     waterfallService.resetSubcategories({ tier: "income" } as any);
     expect(api.post).toHaveBeenCalledWith("/api/waterfall/subcategories/reset", { tier: "income" });
 
-    waterfallService.getYearBudget(2026);
-    expect(api.get).toHaveBeenCalledWith("/api/planner/budget/2026");
-    waterfallService.upsertYearBudget(2026, { giftBudget: 1 } as any);
-    expect(api.put).toHaveBeenCalledWith("/api/planner/budget/2026", { giftBudget: 1 });
     waterfallService.getFinancialSummary();
     expect(api.get).toHaveBeenCalledWith("/api/waterfall/financial-summary");
 
@@ -229,19 +196,6 @@ describe("giftsApi endpoints", () => {
   });
 });
 
-describe("plannerService endpoints", () => {
-  it("purchase endpoints", () => {
-    plannerService.listPurchases(2026);
-    expect(api.get).toHaveBeenCalledWith("/api/planner/purchases?year=2026");
-    plannerService.createPurchase({ name: "TV" } as any);
-    expect(api.post).toHaveBeenCalledWith("/api/planner/purchases", { name: "TV" });
-    plannerService.updatePurchase("pu1", { name: "x" } as any);
-    expect(api.patch).toHaveBeenCalledWith("/api/planner/purchases/pu1", { name: "x" });
-    plannerService.deletePurchase("pu1");
-    expect(api.delete).toHaveBeenCalledWith("/api/planner/purchases/pu1");
-  });
-});
-
 describe("cashflowService endpoints", () => {
   it("builds query strings and targets the right routes", () => {
     cashflowService.getProjection();
@@ -282,35 +236,11 @@ describe("misc service endpoints", () => {
     expect(api.patch).toHaveBeenCalledWith("/api/settings", { waterfallTipDismissed: true });
   });
 
-  it("snapshotService", () => {
-    snapshotService.listSnapshots();
-    expect(api.get).toHaveBeenCalledWith("/api/snapshots");
-    snapshotService.getSnapshot("sn1");
-    expect(api.get).toHaveBeenCalledWith("/api/snapshots/sn1");
-    snapshotService.createSnapshot({ label: "x" } as any);
-    expect(api.post).toHaveBeenCalledWith("/api/snapshots", { label: "x" });
-    snapshotService.renameSnapshot("sn1", { label: "y" } as any);
-    expect(api.patch).toHaveBeenCalledWith("/api/snapshots/sn1", { label: "y" });
-    snapshotService.deleteSnapshot("sn1");
-    expect(api.delete).toHaveBeenCalledWith("/api/snapshots/sn1");
-  });
-
-  it("reviewSessionService", () => {
-    reviewSessionService.getSession();
-    expect(api.get).toHaveBeenCalledWith("/api/review-session");
-    reviewSessionService.createSession();
-    expect(api.post).toHaveBeenCalledWith("/api/review-session", {});
-    reviewSessionService.updateSession({ currentStep: 2 });
-    expect(api.patch).toHaveBeenCalledWith("/api/review-session", { currentStep: 2 });
-    reviewSessionService.deleteSession();
-    expect(api.delete).toHaveBeenCalledWith("/api/review-session");
-  });
-
   it("auditLog service builds filtered query strings", () => {
     fetchAuditLog({});
     expect(api.get).toHaveBeenCalledWith("/api/audit-log");
     fetchAuditLog({ actorId: "u1", resource: "asset", limit: 50, cursor: "c1" });
-    const url = api.get.mock.calls.at(-1)![0] as string;
+    const url = api.get.mock.calls.at(-1)![0];
     expect(url.startsWith("/api/audit-log?")).toBe(true);
     expect(url).toContain("actorId=u1");
     expect(url).toContain("resource=asset");
@@ -325,7 +255,7 @@ describe("misc service endpoints", () => {
     fetchSecurityActivity({});
     expect(api.get).toHaveBeenCalledWith("/api/security-activity");
     fetchSecurityActivity({ cursor: "c1", limit: 25 });
-    const url = api.get.mock.calls.at(-1)![0] as string;
+    const url = api.get.mock.calls.at(-1)![0];
     expect(url).toContain("cursor=c1");
     expect(url).toContain("limit=25");
   });

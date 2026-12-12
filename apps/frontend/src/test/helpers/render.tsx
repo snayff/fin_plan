@@ -1,10 +1,11 @@
-import { render, type RenderOptions } from "@testing-library/react";
+import { render, type RenderOptions, type RenderResult } from "@testing-library/react";
+import { createQueryClient } from "@/lib/queryClient";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import type { ReactNode } from "react";
 
 function createTestQueryClient() {
-  return new QueryClient({
+  return createQueryClient({
     defaultOptions: {
       queries: { retry: false, gcTime: 0 },
       mutations: { retry: false },
@@ -31,7 +32,7 @@ function createWrapper({ initialEntries = ["/"], queryClient }: WrapperOptions =
 export function renderWithProviders(
   ui: ReactNode,
   options?: WrapperOptions & Omit<RenderOptions, "wrapper">
-) {
+): RenderResult {
   const { initialEntries, queryClient, ...renderOptions } = options || {};
   return render(ui, {
     wrapper: createWrapper({ initialEntries, queryClient }),

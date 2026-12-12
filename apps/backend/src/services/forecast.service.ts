@@ -1,37 +1,17 @@
 import { prisma } from "../config/database.js";
 import { waterfallService } from "./waterfall.service.js";
-import { toMonthlyAmount, futureValueMonthly } from "@finplan/shared";
+import { futureValueMonthly } from "@finplan/shared";
+import {
+  accountEffectiveRate,
+  assetEffectiveRate,
+  latestBalanceInclude,
+  loadMonthlyContributions,
+  resolveGrowthRates,
+  type GrowthRates,
+} from "./holdings.js";
 import type { ForecastProjection, ForecastHorizon } from "@finplan/shared";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
-
-function accountEffectiveRate(
-  account: { growthRatePct: number | null; type: string },
-  settings: {
-    currentRatePct: number;
-    savingsRatePct: number;
-    investmentRatePct: number;
-    pensionRatePct: number;
-  }
-): number {
-  if (account.growthRatePct != null) return account.growthRatePct / 100;
-  switch (account.type) {
-    case "Current":
-      return settings.currentRatePct / 100;
-    case "Savings":
-      return settings.savingsRatePct / 100;
-    case "StocksAndShares":
-      return settings.investmentRatePct / 100;
-    case "Pension":
-      return settings.pensionRatePct / 100;
-    default:
-      return 0;
-  }
-}
-
-function assetEffectiveRate(asset: { growthRatePct: number | null }): number {
-  return asset.growthRatePct != null ? asset.growthRatePct / 100 : 0;
-}
 
 /**
  * Convert a disposal date into "year offset from now". Returns:
@@ -120,12 +100,7 @@ type ProjectableAsset = {
 };
 
 interface SeriesContext {
-  settings: {
-    currentRatePct: number;
-    savingsRatePct: number;
-    investmentRatePct: number;
-    pensionRatePct: number;
-  };
+  settings: GrowthRates;
   /** Aggregated proceeds inflows keyed by destination account id. */
   inflowsByAccountId: Map<string, Array<{ yearOffset: number; amount: number }>>;
 }
@@ -212,14 +187,6 @@ function sumAssetSeries(assets: ProjectableAsset[], years: number): number[] {
   return sums;
 }
 
-const DEFAULT_SETTINGS = {
-  currentRatePct: 0,
-  savingsRatePct: 4,
-  investmentRatePct: 7,
-  pensionRatePct: 6,
-  inflationRatePct: 2.5,
-};
-
 // ─── Service ─────────────────────────────────────────────────────────────────
 
 export const forecastService = {
@@ -227,15 +194,14 @@ export const forecastService = {
     householdId: string,
     horizonYears: ForecastHorizon
   ): Promise<ForecastProjection> {
-    const balanceInclude = { balances: { orderBy: { date: "desc" as const }, take: 1 } };
     const linkedItemsInclude = { linkedItems: { select: { id: true, spendType: true } } };
 
     const [accounts, assets, settingsRow, members, waterfallSummary] = await Promise.all([
       prisma.account.findMany({
         where: { householdId },
-        include: { ...balanceInclude, ...linkedItemsInclude },
+        include: { ...latestBalanceInclude, ...linkedItemsInclude },
       }),
-      prisma.asset.findMany({ where: { householdId }, include: balanceInclude }),
+      prisma.asset.findMany({ where: { householdId }, include: latestBalanceInclude }),
       prisma.householdSettings.findUnique({ where: { householdId } }),
       prisma.member.findMany({
         where: { householdId },
@@ -244,41 +210,15 @@ export const forecastService = {
       waterfallService.getWaterfallSummary(householdId),
     ]);
 
-    // Derive monthly contributions per account from linked discretionary items
-    const allLinkedItemIds = accounts.flatMap((a) => a.linkedItems.map((i) => i.id));
+    // Monthly contributions per account, from its linked discretionary items.
     const now = new Date();
-    const activePeriods =
-      allLinkedItemIds.length > 0
-        ? await prisma.itemAmountPeriod.findMany({
-            where: {
-              householdId,
-              itemType: "discretionary_item",
-              itemId: { in: allLinkedItemIds },
-              startDate: { lte: now },
-              OR: [{ endDate: null }, { endDate: { gt: now } }],
-            },
-          })
-        : [];
-    const amountByItemId = new Map<string, number>();
-    for (const period of activePeriods) {
-      amountByItemId.set(period.itemId, period.amount);
-    }
-    const monthlyContributionByAccountId = new Map<string, number>();
-    for (const acc of accounts) {
-      const total = acc.linkedItems.reduce(
-        (sum, item) => sum + toMonthlyAmount(amountByItemId.get(item.id) ?? 0, item.spendType),
-        0
-      );
-      monthlyContributionByAccountId.set(acc.id, total);
-    }
-
-    const settings = {
-      currentRatePct: settingsRow?.currentRatePct ?? DEFAULT_SETTINGS.currentRatePct,
-      savingsRatePct: settingsRow?.savingsRatePct ?? DEFAULT_SETTINGS.savingsRatePct,
-      investmentRatePct: settingsRow?.investmentRatePct ?? DEFAULT_SETTINGS.investmentRatePct,
-      pensionRatePct: settingsRow?.pensionRatePct ?? DEFAULT_SETTINGS.pensionRatePct,
-      inflationRatePct: settingsRow?.inflationRatePct ?? DEFAULT_SETTINGS.inflationRatePct,
-    };
+    const monthlyContributionByAccountId = await loadMonthlyContributions(
+      prisma,
+      householdId,
+      accounts,
+      now
+    );
+    const settings = resolveGrowthRates(settingsRow);
     const currentYear = new Date().getFullYear();
 
     // Normalise to projectable shapes
@@ -442,23 +382,6 @@ export const forecastService = {
 };
 
 // ─── Exports for cashflow service / tests ────────────────────────────────────
-
-/**
- * Compound a starting balance forward by an arbitrary fractional number of years
- * using monthly compounding (no contributions).
- *
- * Retained for callers that only need pure growth; for disposal proceeds use
- * `computeDisposalProceeds` so growth AND contribution accrual stay consistent
- * between forecast and cashflow (#128).
- */
-export function compoundForwardYears(
-  initialBalance: number,
-  annualRate: number,
-  years: number
-): number {
-  if (years <= 0) return initialBalance;
-  return futureValueMonthly(initialBalance, 0, annualRate * 100, years);
-}
 
 const YEAR_MS = 365.25 * 24 * 60 * 60 * 1000;
 

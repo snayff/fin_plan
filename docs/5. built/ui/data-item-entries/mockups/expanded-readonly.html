@@ -1,5 +1,7 @@
 <h2>Expanded Item — Aligned, No Divider</h2>
-<p class="subtitle">Accordion content left-aligns with the item name. No divider between notes and staleness.</p>
+<p class="subtitle">
+  Accordion content left-aligns with the item name. No divider between notes and staleness.
+</p>
 
 <style>
   .fp-mock {
@@ -7,11 +9,13 @@
     border: 1px solid #1a1f35;
     border-radius: 8px;
     overflow: hidden;
-    font-family: 'Nunito Sans', system-ui, sans-serif;
+    font-family: "Nunito Sans", system-ui, sans-serif;
     max-width: 620px;
     margin: 0 auto;
   }
-  .fp-mock * { box-sizing: border-box; }
+  .fp-mock * {
+    box-sizing: border-box;
+  }
 
   .fp-row {
     display: flex;
@@ -22,8 +26,12 @@
     transition: background 0.15s ease-out;
     gap: 8px;
   }
-  .fp-row:hover { background: rgba(99, 102, 241, 0.05); }
-  .fp-row + .fp-row { border-top: 1px solid rgba(238, 242, 255, 0.05); }
+  .fp-row:hover {
+    background: rgba(99, 102, 241, 0.05);
+  }
+  .fp-row + .fp-row {
+    border-top: 1px solid rgba(238, 242, 255, 0.05);
+  }
 
   .fp-row-selected {
     background: rgba(99, 102, 241, 0.08);
@@ -31,16 +39,54 @@
     padding-left: 14px;
   }
 
-  .fp-dot { width: 8px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; margin-top: 5px; }
-  .fp-dot-amber { width: 5px; height: 5px; border-radius: 50%; background: #f59e0b; }
+  .fp-dot {
+    width: 8px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 5px;
+  }
+  .fp-dot-amber {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: #f59e0b;
+  }
 
-  .fp-left { flex: 1; display: flex; flex-direction: column; gap: 1px; }
-  .fp-name { color: rgba(238, 242, 255, 0.65); font-size: 13px; }
-  .fp-meta { font-size: 11px; color: rgba(238, 242, 255, 0.3); }
+  .fp-left {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .fp-name {
+    color: rgba(238, 242, 255, 0.65);
+    font-size: 13px;
+  }
+  .fp-meta {
+    font-size: 11px;
+    color: rgba(238, 242, 255, 0.3);
+  }
 
-  .fp-right { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
-  .fp-amount-top { font-family: 'JetBrains Mono', monospace; font-size: 13px; color: rgba(238, 242, 255, 0.7); white-space: nowrap; }
-  .fp-amount-bottom { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: rgba(238, 242, 255, 0.3); white-space: nowrap; }
+  .fp-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 1px;
+  }
+  .fp-amount-top {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 13px;
+    color: rgba(238, 242, 255, 0.7);
+    white-space: nowrap;
+  }
+  .fp-amount-bottom {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    color: rgba(238, 242, 255, 0.3);
+    white-space: nowrap;
+  }
 
   .fp-accordion {
     border-top: 1px solid rgba(238, 242, 255, 0.05);
@@ -87,7 +133,11 @@
     gap: 6px;
   }
   .fp-stale-dot {
-    width: 5px; height: 5px; border-radius: 50%; background: #f59e0b; flex-shrink: 0;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: #f59e0b;
+    flex-shrink: 0;
   }
 
   .fp-btn {
@@ -98,7 +148,7 @@
     border-radius: 6px;
     font-size: 12px;
     cursor: pointer;
-    font-family: 'Nunito Sans', system-ui, sans-serif;
+    font-family: "Nunito Sans", system-ui, sans-serif;
     white-space: nowrap;
     flex-shrink: 0;
     align-self: flex-start;
@@ -112,14 +162,14 @@
     color: rgba(238, 242, 255, 0.3);
     font-weight: 600;
     border-bottom: 1px solid rgba(238, 242, 255, 0.05);
-    font-family: 'Outfit', system-ui, sans-serif;
+    font-family: "Outfit", system-ui, sans-serif;
   }
 </style>
 
 <div class="split">
-  <div class="mockup" style="max-width: 620px;">
+  <div class="mockup" style="max-width: 620px">
     <div class="mockup-header">Stale Item — With Notes</div>
-    <div class="mockup-body" style="padding: 0;">
+    <div class="mockup-body" style="padding: 0">
       <div class="fp-mock">
         <div class="fp-row">
           <span class="fp-dot"></span>
@@ -177,9 +227,9 @@
     </div>
   </div>
 
-  <div class="mockup" style="max-width: 620px;">
+  <div class="mockup" style="max-width: 620px">
     <div class="mockup-header">Current Item — No Staleness</div>
-    <div class="mockup-body" style="padding: 0;">
+    <div class="mockup-body" style="padding: 0">
       <div class="fp-mock">
         <div class="fp-row">
           <span class="fp-dot"></span>

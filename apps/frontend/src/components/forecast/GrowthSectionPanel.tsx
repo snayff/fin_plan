@@ -8,6 +8,7 @@ import { RetirementSummary } from "@/components/forecast/RetirementSummary";
 import { GlossaryTermMarker } from "@/components/help/GlossaryTermMarker";
 import { PanelError } from "@/components/common/PanelError";
 import { useForecast } from "@/hooks/useForecast";
+import { chartColours } from "@/config/chartColours";
 
 const CHART_SKELETON = (
   <div className="bg-card border border-border rounded-xl h-48 animate-pulse" />
@@ -66,7 +67,7 @@ export function GrowthSectionPanel() {
                   label="Savings Accumulation"
                   data={data?.savings ?? []}
                   monthlyContributions={data?.monthlyContributionsByScope?.savings}
-                  accent={{ stroke: "#6366f1", gradId: "savingsGrad" }}
+                  accent={{ stroke: chartColours.savings, gradId: "savingsGrad" }}
                   emptyMessage={
                     <>
                       Add a savings account to see your{" "}
@@ -78,7 +79,7 @@ export function GrowthSectionPanel() {
                   label="Stocks & Shares Accumulation"
                   data={data?.stocksAndShares ?? []}
                   monthlyContributions={data?.monthlyContributionsByScope?.stocksAndShares}
-                  accent={{ stroke: "#0ea5e9", gradId: "ssGrad" }}
+                  accent={{ stroke: chartColours.stocksAndShares, gradId: "ssGrad" }}
                   emptyMessage="Add a stocks & shares account to see your projection"
                 />
               </>

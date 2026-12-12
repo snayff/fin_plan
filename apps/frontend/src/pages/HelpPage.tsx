@@ -42,6 +42,7 @@ function HelpPageBody() {
     <GlossaryPopoverProvider>
       <div data-page="help" className="relative h-full">
         <TwoPanelLayout
+          label="Help"
           left={
             <div className="flex flex-col h-full">
               <PageHeader title="Help" />

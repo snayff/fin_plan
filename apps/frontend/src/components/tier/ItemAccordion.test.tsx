@@ -1,9 +1,12 @@
 import { describe, it, expect } from "bun:test";
 import { render, screen, fireEvent } from "@testing-library/react";
 import ItemAccordion from "./ItemAccordion";
-import { TIER_CONFIGS } from "./tierConfig";
+import { TIERS } from "@/config/tiers";
+import type { ComponentProps } from "react";
 
-const freshItem = {
+type AccordionItem = ComponentProps<typeof ItemAccordion>["item"];
+
+const freshItem: AccordionItem = {
   id: "item-1",
   name: "Rent",
   amount: 1200,
@@ -15,7 +18,7 @@ const freshItem = {
   sortOrder: 0,
 };
 
-const staleItem = {
+const staleItem: AccordionItem = {
   ...freshItem,
   lastReviewedAt: new Date("2024-01-01T00:00:00Z"),
 };
@@ -24,7 +27,7 @@ function renderAccordion(item = freshItem, onEdit = () => {}) {
   return render(
     <ItemAccordion
       item={item}
-      config={TIER_CONFIGS.committed}
+      config={TIERS.committed}
       onEdit={onEdit}
       now={new Date("2026-01-15T00:00:00Z")}
       stalenessMonths={6}

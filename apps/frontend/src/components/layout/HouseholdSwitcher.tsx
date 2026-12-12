@@ -4,17 +4,15 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Check, ChevronDown, Plus, Settings } from "lucide-react";
 import { householdService } from "@/services/household.service";
-import { authService } from "@/services/auth.service";
 import { useAuthStore } from "@/stores/authStore";
-import { purgeStaleQueries } from "@/lib/queryClient";
+import { refreshHouseholdContext } from "@/lib/householdContext";
+import { queryKeys } from "@/hooks/queryKeys";
 import { CreateHouseholdDialog } from "./CreateHouseholdDialog";
 
 export function HouseholdSwitcher() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
-  const accessToken = useAuthStore((s) => s.accessToken);
-  const setUser = useAuthStore((s) => s.setUser);
   const [isOpen, setIsOpen] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -22,7 +20,7 @@ export function HouseholdSwitcher() {
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   const { data } = useQuery({
-    queryKey: ["households"],
+    queryKey: queryKeys.settings.householdsList,
     queryFn: () => householdService.getHouseholds(),
     enabled: !!user,
   });
@@ -30,47 +28,25 @@ export function HouseholdSwitcher() {
   const switchMutation = useMutation({
     mutationFn: (id: string) => householdService.switchHousehold(id),
     onSuccess: async () => {
-      if (accessToken) {
-        try {
-          const { user: updatedUser } = await authService.getCurrentUser(accessToken);
-          setUser(updatedUser, accessToken);
-        } catch {
-          // /me failed transiently — still purge caches and navigate; auth
-          // state resyncs on the next request.
-        }
-      }
-      purgeStaleQueries(qc);
+      await refreshHouseholdContext(qc);
       navigate("/overview");
       setIsOpen(false);
     },
-    onError: (error: Error) => {
-      toast.error(error.message || "Failed to switch household");
-    },
+    meta: { errorMessage: "Failed to switch household" },
   });
 
   const createMutation = useMutation({
     mutationFn: (name: string) => householdService.createHousehold(name),
     onSuccess: async () => {
-      if (accessToken) {
-        try {
-          const { user: updatedUser } = await authService.getCurrentUser(accessToken);
-          setUser(updatedUser, accessToken);
-        } catch {
-          // /me failed transiently — still purge caches and navigate; auth
-          // state resyncs on the next request.
-        }
-      }
-      purgeStaleQueries(qc);
+      await refreshHouseholdContext(qc);
       navigate("/overview");
       setShowCreate(false);
       toast.success("Household created");
     },
-    onError: (error: Error) => {
-      toast.error(error.message || "Failed to create household");
-    },
+    meta: { errorMessage: "Failed to create household" },
   });
 
-  const households = data?.households ?? [];
+  const households = data ?? [];
   const activeId = user?.activeHouseholdId;
   const activeName =
     households.find((h) => h.household.id === activeId)?.household.name ?? "My household";
@@ -108,7 +84,7 @@ export function HouseholdSwitcher() {
         type="button"
         aria-expanded={isOpen}
         aria-haspopup="menu"
-        className="flex items-center gap-1 text-sm font-medium text-foreground hover:text-foreground/80 transition-colors truncate max-w-[180px] px-2 py-1 rounded border border-transparent hover:bg-white/[0.02]"
+        className="flex items-center gap-1 text-sm font-medium text-foreground hover:text-foreground/80 transition-colors truncate max-w-[180px] px-2 py-1 rounded border border-transparent hover:bg-foreground/[0.02]"
         onClick={() => setIsOpen(!isOpen)}
       >
         <span className="truncate">{activeName}</span>
@@ -168,7 +144,7 @@ export function HouseholdSwitcher() {
               navigate("/settings/household");
             }}
           >
-            <Settings className="h-3.5 w-3.5 text-foreground/40" aria-hidden="true" />
+            <Settings className="h-3.5 w-3.5 text-text-tertiary" aria-hidden="true" />
             Household settings
           </button>
           <button

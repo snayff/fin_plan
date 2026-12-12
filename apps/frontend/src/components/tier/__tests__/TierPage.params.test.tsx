@@ -1,6 +1,7 @@
 import { describe, it, expect, mock } from "bun:test";
+import { createQueryClient } from "@/lib/queryClient";
 import { render, screen } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import TierPage from "../TierPage";
 
 // Control searchParams directly to avoid cross-file mock interference from
@@ -8,7 +9,12 @@ import TierPage from "../TierPage";
 let _searchParams = new URLSearchParams();
 
 mock.module("react-router-dom", () => ({
-  useSearchParams: () => [_searchParams, (_next: URLSearchParams) => { _searchParams = _next; }],
+  useSearchParams: () => [
+    _searchParams,
+    (_next: URLSearchParams) => {
+      _searchParams = _next;
+    },
+  ],
   useNavigate: () => () => {},
   Link: ({
     to,
@@ -53,7 +59,7 @@ mock.module("@/hooks/useShortfall", () => ({
 
 function renderAt(searchParams: URLSearchParams) {
   _searchParams = searchParams;
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const qc = createQueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
       <TierPage tier="committed" />

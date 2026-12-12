@@ -1,10 +1,13 @@
 <h2>Where should the shortfall nudge appear?</h2>
-<p class="subtitle">All three options use the same data — total linked-account balance dipping below £0 within 30 days. The question is which surface(s) display it.</p>
+<p class="subtitle">
+  All three options use the same data — total linked-account balance dipping below £0 within 30
+  days. The question is which surface(s) display it.
+</p>
 
 <style>
   .panel {
     background: #0e1220;
-    border: 1px solid rgba(255,255,255,0.06);
+    border: 1px solid rgba(255, 255, 255, 0.06);
     border-radius: 6px;
     width: 280px;
     font-family: ui-sans-serif, system-ui, sans-serif;
@@ -29,10 +32,18 @@
     font-weight: 600;
     font-size: 14px;
   }
-  .ind { color: #6366f1; }
-  .dis { color: #a855f7; }
-  .income { color: #0ea5e9; }
-  .teal { color: #4adcd0; }
+  .ind {
+    color: #6366f1;
+  }
+  .dis {
+    color: #a855f7;
+  }
+  .income {
+    color: #0ea5e9;
+  }
+  .teal {
+    color: #4adcd0;
+  }
   .row {
     padding: 10px 16px;
     display: flex;
@@ -41,17 +52,23 @@
     font-size: 13px;
   }
   .row.selected {
-    background: rgba(99,102,241,0.14);
+    background: rgba(99, 102, 241, 0.14);
     border-left: 2px solid #6366f1;
   }
   .row.dis-sel {
-    background: rgba(168,85,247,0.14);
+    background: rgba(168, 85, 247, 0.14);
     border-left: 2px solid #a855f7;
   }
-  .muted { color: rgba(230,232,238,0.6); }
-  .num { font-variant-numeric: tabular-nums; font-size: 12px; color: rgba(230,232,238,0.5); }
+  .muted {
+    color: rgba(230, 232, 238, 0.6);
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
+    font-size: 12px;
+    color: rgba(230, 232, 238, 0.5);
+  }
   .footer {
-    border-top: 1px solid rgba(255,255,255,0.1);
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
     padding: 12px 16px;
     display: flex;
     justify-content: space-between;
@@ -65,7 +82,11 @@
     justify-content: space-between;
     align-items: center;
   }
-  .tier-row .left { display: flex; align-items: center; gap: 8px; }
+  .tier-row .left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
   .badge {
     display: inline-flex;
     align-items: center;
@@ -76,12 +97,13 @@
   }
   .badge::before {
     content: "";
-    width: 5px; height: 5px;
+    width: 5px;
+    height: 5px;
     border-radius: 50%;
     background: #f59e0b;
   }
   .connector {
-    color: rgba(230,232,238,0.4);
+    color: rgba(230, 232, 238, 0.4);
     font-size: 11px;
     padding: 4px 16px 4px 24px;
     font-style: italic;
@@ -90,8 +112,8 @@
   /* Banner strip */
   .strip {
     padding: 8px 16px;
-    background: rgba(245,158,11,0.04);
-    border-bottom: 1px solid rgba(245,158,11,0.18);
+    background: rgba(245, 158, 11, 0.04);
+    border-bottom: 1px solid rgba(245, 158, 11, 0.18);
     display: flex;
     align-items: center;
     gap: 8px;
@@ -100,7 +122,8 @@
   }
   .strip::before {
     content: "";
-    width: 5px; height: 5px;
+    width: 5px;
+    height: 5px;
     border-radius: 50%;
     background: #f59e0b;
   }
@@ -113,20 +136,22 @@
   }
   .col-label {
     text-align: center;
-    color: rgba(230,232,238,0.7);
+    color: rgba(230, 232, 238, 0.7);
     font-size: 13px;
     margin-bottom: 12px;
     font-weight: 600;
   }
   .col-desc {
     text-align: center;
-    color: rgba(230,232,238,0.5);
+    color: rgba(230, 232, 238, 0.5);
     font-size: 11px;
     margin-top: 12px;
     line-height: 1.5;
     padding: 0 8px;
   }
-  .options { margin-top: 28px; }
+  .options {
+    margin-top: 28px;
+  }
 </style>
 
 <div class="columns">
@@ -134,14 +159,17 @@
     <div class="col-label">Option A — Overview waterfall</div>
     <div class="panel">
       <div class="tier-row">
-        <div class="left"><span class="income">●</span> <span style="font-weight:800;letter-spacing:0.09em;color:#0ea5e9">INCOME</span></div>
+        <div class="left">
+          <span class="income">●</span>
+          <span style="font-weight: 800; letter-spacing: 0.09em; color: #0ea5e9">INCOME</span>
+        </div>
         <span class="num">£8,856</span>
       </div>
       <div class="connector">↓ minus committed spend</div>
       <div class="tier-row">
         <div class="left">
           <span class="ind">●</span>
-          <span style="font-weight:800;letter-spacing:0.09em;color:#6366f1">COMMITTED</span>
+          <span style="font-weight: 800; letter-spacing: 0.09em; color: #6366f1">COMMITTED</span>
           <span class="badge">shortfall</span>
         </div>
         <span class="num">£4,817</span>
@@ -150,18 +178,28 @@
       <div class="tier-row">
         <div class="left">
           <span class="dis">●</span>
-          <span style="font-weight:800;letter-spacing:0.09em;color:#a855f7">DISCRETIONARY</span>
+          <span style="font-weight: 800; letter-spacing: 0.09em; color: #a855f7"
+            >DISCRETIONARY</span
+          >
           <span class="badge">shortfall</span>
         </div>
         <span class="num">£3,830</span>
       </div>
       <div class="connector">═ equals</div>
       <div class="tier-row">
-        <div class="left"><span class="teal">●</span> <span style="font-weight:800;letter-spacing:0.09em;color:#4adcd0">SURPLUS</span></div>
+        <div class="left">
+          <span class="teal">●</span>
+          <span style="font-weight: 800; letter-spacing: 0.09em; color: #4adcd0">SURPLUS</span>
+        </div>
         <span class="num">£209</span>
       </div>
     </div>
-    <div class="col-desc">Inline amber badge on the Committed and Discretionary tier rows in the Overview waterfall. Reuses the existing <code>WaterfallTierRow</code> attention-badge pattern (<code>● 3 stale</code>). Visible whenever the user is on the Overview page.</div>
+    <div class="col-desc">
+      Inline amber badge on the Committed and Discretionary tier rows in the Overview waterfall.
+      Reuses the existing <code>WaterfallTierRow</code> attention-badge pattern (<code
+        >● 3 stale</code
+      >). Visible whenever the user is on the Overview page.
+    </div>
   </div>
 
   <div>
@@ -176,19 +214,27 @@
       <div class="row"><span class="muted">Mortgage</span><span class="num">£1,800</span></div>
       <div class="row"><span class="muted">Utilities</span><span class="num">£280</span></div>
       <div class="row"><span class="muted">Insurance</span><span class="num">£420</span></div>
-      <div class="footer"><span class="muted">Total</span><span class="ind" style="font-weight:600;">£4,817</span></div>
+      <div class="footer">
+        <span class="muted">Total</span><span class="ind" style="font-weight: 600">£4,817</span>
+      </div>
     </div>
-    <div class="col-desc">Slim amber strip below <code>PageHeader</code> on the Committed and Discretionary pages. Visible only when the user is on those pages. Modelled on <code>StaleDataBanner</code>. Hover the strip for the full explanation.</div>
+    <div class="col-desc">
+      Slim amber strip below <code>PageHeader</code> on the Committed and Discretionary pages.
+      Visible only when the user is on those pages. Modelled on <code>StaleDataBanner</code>. Hover
+      the strip for the full explanation.
+    </div>
   </div>
 
   <div>
     <div class="col-label">Option C — Both surfaces</div>
-    <div class="panel" style="margin-bottom:14px;">
-      <div class="tier-row" style="padding:10px 16px;">
+    <div class="panel" style="margin-bottom: 14px">
+      <div class="tier-row" style="padding: 10px 16px">
         <div class="left">
           <span class="ind">●</span>
-          <span style="font-weight:800;letter-spacing:0.09em;color:#6366f1;font-size:12px;">COMMITTED</span>
-          <span class="badge" style="font-size:10px;">shortfall</span>
+          <span style="font-weight: 800; letter-spacing: 0.09em; color: #6366f1; font-size: 12px"
+            >COMMITTED</span
+          >
+          <span class="badge" style="font-size: 10px">shortfall</span>
         </div>
         <span class="num">£4,817</span>
       </div>
@@ -201,9 +247,15 @@
       <div class="strip">Projected shortfall in 12 days</div>
       <div class="row selected"><span>Yearly Bills</span><span class="num">£420</span></div>
       <div class="row"><span class="muted">Mortgage</span><span class="num">£1,800</span></div>
-      <div class="footer"><span class="muted">Total</span><span class="ind" style="font-weight:600;">£4,817</span></div>
+      <div class="footer">
+        <span class="muted">Total</span><span class="ind" style="font-weight: 600">£4,817</span>
+      </div>
     </div>
-    <div class="col-desc">Both surfaces show the signal: the Overview waterfall flags it from the high level, and the tier page strip explains it in context. Single source of truth — same arithmetic, two presentations.</div>
+    <div class="col-desc">
+      Both surfaces show the signal: the Overview waterfall flags it from the high level, and the
+      tier page strip explains it in context. Single source of truth — same arithmetic, two
+      presentations.
+    </div>
   </div>
 </div>
 
@@ -212,21 +264,30 @@
     <div class="letter">A</div>
     <div class="content">
       <h3>Overview waterfall only</h3>
-      <p>Inline amber badge on Committed and Discretionary tier rows. Stays close to the existing attention-badge pattern.</p>
+      <p>
+        Inline amber badge on Committed and Discretionary tier rows. Stays close to the existing
+        attention-badge pattern.
+      </p>
     </div>
   </div>
   <div class="option" data-choice="b" onclick="toggleSelect(this)">
     <div class="letter">B</div>
     <div class="content">
       <h3>Tier page strip only</h3>
-      <p>Slim amber banner below the page header on the dedicated Committed and Discretionary pages. Matches your original framing.</p>
+      <p>
+        Slim amber banner below the page header on the dedicated Committed and Discretionary pages.
+        Matches your original framing.
+      </p>
     </div>
   </div>
   <div class="option" data-choice="c" onclick="toggleSelect(this)">
     <div class="letter">C</div>
     <div class="content">
       <h3>Both surfaces</h3>
-      <p>Overview surfaces it at a glance; the tier pages explain it in context. Two presentations, one signal.</p>
+      <p>
+        Overview surfaces it at a glance; the tier pages explain it in context. Two presentations,
+        one signal.
+      </p>
     </div>
   </div>
 </div>

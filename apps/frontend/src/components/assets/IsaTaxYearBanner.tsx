@@ -1,9 +1,10 @@
+import type { AccountType } from "@finplan/shared";
 import { formatCurrency } from "@/utils/format";
 
 interface Props {
   account: {
     id: string;
-    type: "Savings" | "Current" | "Pension" | "StocksAndShares" | "Other";
+    type: AccountType;
     isISA: boolean;
     isaYearContribution: number | null;
     updatedAt: string | Date;
@@ -46,7 +47,7 @@ export function IsaTaxYearBanner({ account, today = new Date(), onZero, showPenc
       <button
         type="button"
         onClick={onZero}
-        className="mt-2 rounded-md border border-attention/30 bg-attention/10 px-2.5 py-1 text-[11px] font-medium text-attention hover:bg-attention/20 transition-colors"
+        className="mt-2 rounded-md border border-attention/30 bg-attention/10 px-2.5 py-1 text-2xs font-medium text-attention hover:bg-attention/20 transition-colors"
       >
         Zero this year&apos;s contribution
       </button>

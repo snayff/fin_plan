@@ -1,5 +1,6 @@
 import { useMemo, useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { queryKeys } from "@/hooks/queryKeys";
 import { searchService } from "../../services/search.service";
 import type { SearchResult } from "@finplan/shared";
 import { ALL_ACTIONS, type PaletteAction } from "./actions";
@@ -25,10 +26,13 @@ export function useSearchQuery(query: string) {
   const debounced = useDebounced(q, 150);
 
   const dataQuery = useQuery({
-    queryKey: ["search", debounced],
+    queryKey: queryKeys.search.results(debounced),
     queryFn: () => searchService.search(debounced),
     enabled: debounced.length > 0,
     staleTime: 15_000,
+    // Keep the last results listed while the next query loads, so typing
+    // refines the list instead of blanking it.
+    placeholderData: keepPreviousData,
   });
 
   const groups = useMemo<SearchGroups>(() => {

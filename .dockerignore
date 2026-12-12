@@ -1,0 +1,47 @@
+# Every image that builds from this repo uses the repo root as its build
+# context (see docker-compose.yml and docker-compose.dev.yml), so this is the
+# only .dockerignore that applies. Patterns are relative to the repo root;
+# `**/` matches at any depth.
+
+# Dependencies and build output: images install and build their own.
+**/node_modules
+**/dist
+**/build
+**/.turbo
+**/*.tsbuildinfo
+
+# Version control, CI and editor/agent config
+.git
+.github
+.husky
+.claude
+.agents
+.vscode
+.idea
+
+# Env files hold secrets; the example is safe to keep.
+**/.env
+**/.env.*
+!**/.env.example
+
+# Tests, coverage and their output
+**/*.test.ts
+**/*.test.tsx
+**/coverage
+coverage-current.json
+**/test-results
+**/playwright-report
+**/.lighthouseci
+
+# Docs, root tooling scripts (including the gitignored privacy denylist) and
+# local scratch
+docs
+scripts
+**/*.log
+**/.DS_Store
+**/.cache
+temp
+tmp
+.worktrees
+.superpowers
+dogfood-output

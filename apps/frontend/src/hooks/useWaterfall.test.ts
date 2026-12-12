@@ -1,6 +1,7 @@
 import { describe, it, expect, mock } from "bun:test";
+import { createQueryClient } from "@/lib/queryClient";
 import { renderHook, waitFor, act } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
 
 const mockConfirmIncome = mock(async () => ({ id: "x" }));
@@ -10,14 +11,10 @@ mock.module("@/services/waterfall.service", () => ({
   waterfallService: {
     confirmIncome: mockConfirmIncome,
     confirmCommitted: mock(async () => ({ id: "x" })),
-    confirmYearly: mock(async () => ({ id: "x" })),
     confirmDiscretionary: mock(async () => ({ id: "x" })),
-    confirmSavings: mock(async () => ({ id: "x" })),
     updateIncome: mock(async () => ({ id: "x" })),
     updateCommitted: mock(async () => ({ id: "x" })),
-    updateYearly: mock(async () => ({ id: "x" })),
     updateDiscretionary: mock(async () => ({ id: "x" })),
-    updateSavings: mock(async () => ({ id: "x" })),
   },
 }));
 
@@ -26,12 +23,11 @@ mock.module("@/lib/toast", () => ({
   showSuccess: mock(() => {}),
 }));
 
-const { useConfirmItem, useUpdateItem, useConfirmWaterfallItem, useTierUpdateItem } =
-  await import("./useWaterfall");
+const { useConfirmWaterfallItem, useTierUpdateItem } = await import("./useWaterfall");
 
 /** Build a QueryClient whose invalidateQueries records every invalidated key. */
 function makeSpyClient() {
-  const qc = new QueryClient({
+  const qc = createQueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   const keys: unknown[][] = [];
@@ -51,32 +47,6 @@ function hasKey(keys: unknown[][], key: unknown[]): boolean {
   );
 }
 
-function wrapper({ children }: { children: any }) {
-  const qc = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
-  return createElement(QueryClientProvider, { client: qc }, children);
-}
-
-describe("useConfirmItem onError", () => {
-  it("calls showError with the API error message when the mutation fails", async () => {
-    mockConfirmIncome.mockRejectedValueOnce(new Error("Network down"));
-    mockShowError.mockClear();
-
-    const { result } = renderHook(() => useConfirmItem(), { wrapper });
-    await act(async () => {
-      try {
-        await result.current.mutateAsync({ type: "income_source", id: "i1" });
-      } catch {
-        /* expected */
-      }
-    });
-
-    await waitFor(() => expect(result.current.isError).toBe(true));
-    expect(mockShowError).toHaveBeenCalledWith("Network down");
-  });
-});
-
 describe("waterfallService.createSubcategory", () => {
   it("exists as a function (preserved from prior smoke test)", async () => {
     const mod = await import("@/services/waterfall.service");
@@ -86,7 +56,7 @@ describe("waterfallService.createSubcategory", () => {
 
 describe("useConfirmWaterfallItem optimistic", () => {
   it("bumps lastReviewedAt for the targeted row before server resolves", async () => {
-    const qc = new QueryClient({
+    const qc = createQueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
     const before = new Date("2026-01-01T00:00:00.000Z");
@@ -125,26 +95,6 @@ describe("useConfirmWaterfallItem optimistic", () => {
 });
 
 describe("useWaterfall cache invalidation (PERF-3)", () => {
-  it("edit mutation invalidates the full cashflow set (projection + month + shortfall)", async () => {
-    const { qc, keys } = makeSpyClient();
-    const localWrapper = ({ children }: { children: any }) =>
-      createElement(QueryClientProvider, { client: qc }, children);
-
-    const { result } = renderHook(() => useUpdateItem(), { wrapper: localWrapper });
-    await act(async () => {
-      await result.current.mutateAsync({ type: "income_source", id: "i1", data: { name: "New" } });
-    });
-
-    // Under-invalidation fix: editing income/bills must refresh the cashflow
-    // projection and month views, not just the shortfall.
-    expect(hasKey(keys, ["cashflow", "projection"])).toBe(true);
-    expect(hasKey(keys, ["cashflow", "month"])).toBe(true);
-    expect(hasKey(keys, ["cashflow", "shortfall"])).toBe(true);
-    // Existing waterfall/forecast invalidations still fire.
-    expect(hasKey(keys, ["waterfall", "summary"])).toBe(true);
-    expect(hasKey(keys, ["forecast"])).toBe(true);
-  });
-
   it("tier edit mutation invalidates the full cashflow set", async () => {
     const { qc, keys } = makeSpyClient();
     const localWrapper = ({ children }: { children: any }) =>
@@ -160,27 +110,6 @@ describe("useWaterfall cache invalidation (PERF-3)", () => {
     expect(hasKey(keys, ["cashflow", "projection"])).toBe(true);
     expect(hasKey(keys, ["cashflow", "month"])).toBe(true);
     expect(hasKey(keys, ["cashflow", "shortfall"])).toBe(true);
-  });
-
-  it("confirm mutation (useConfirmItem) does NOT invalidate forecast/financial-summary/cashflow", async () => {
-    const { qc, keys } = makeSpyClient();
-    const localWrapper = ({ children }: { children: any }) =>
-      createElement(QueryClientProvider, { client: qc }, children);
-
-    const { result } = renderHook(() => useConfirmItem(), { wrapper: localWrapper });
-    await act(async () => {
-      await result.current.mutateAsync({ type: "income_source", id: "i1" });
-    });
-
-    // Over-invalidation fix: confirm only touches lastReviewedAt — no numbers
-    // change, so downstream projections must NOT be invalidated.
-    expect(hasKey(keys, ["forecast"])).toBe(false);
-    expect(hasKey(keys, ["waterfall", "financial-summary"])).toBe(false);
-    expect(hasKey(keys, ["cashflow", "shortfall"])).toBe(false);
-    expect(hasKey(keys, ["cashflow", "projection"])).toBe(false);
-    expect(hasKey(keys, ["cashflow", "month"])).toBe(false);
-    // The review-state surfaces still refresh.
-    expect(hasKey(keys, ["waterfall", "summary"])).toBe(true);
   });
 
   it("confirm mutation (useConfirmWaterfallItem) does NOT invalidate forecast/financial-summary/cashflow", async () => {

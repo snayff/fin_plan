@@ -1,4 +1,5 @@
-import type { IncomeType, WaterfallSummary } from "@finplan/shared";
+import { INCOME_TYPE_LABELS, IncomeTypeEnum } from "@finplan/shared";
+import type { IncomeType, WaterfallSummary, WaterfallTier } from "@finplan/shared";
 
 /**
  * Composite URL param schema for the Overview right panel:
@@ -12,37 +13,20 @@ import type { IncomeType, WaterfallSummary } from "@finplan/shared";
  * § Decision 5 + Item 1 amendment.
  */
 
-export const INCOME_TYPES: IncomeType[] = [
-  "salary",
-  "dividends",
-  "freelance",
-  "rental",
-  "benefits",
-  "other",
-];
+export const INCOME_TYPES: readonly IncomeType[] = IncomeTypeEnum.options;
 
-export interface SelectedItem {
+/** An item the right panel shows: enough to find it in its tier's item list. */
+export interface OverviewItemRef {
   id: string;
-  type: string;
+  tier: WaterfallTier;
   name: string;
-  amount: number;
-  lastReviewedAt: Date;
 }
 
 export type ResolvedView =
   | { type: "none" }
-  | { type: "item"; item: SelectedItem }
+  | { type: "item"; item: OverviewItemRef }
   | { type: "income_type"; incomeType: IncomeType; label: string }
   | { type: "committed_bills" };
-
-const INCOME_TYPE_LABEL: Record<IncomeType, string> = {
-  salary: "Salary",
-  dividends: "Dividends",
-  freelance: "Freelance",
-  rental: "Rental",
-  benefits: "Benefits",
-  other: "Other",
-};
 
 /**
  * Resolve `?view=...` URL value into the right-panel discriminated union.
@@ -62,47 +46,34 @@ export function resolveOverviewView(
   if (raw.startsWith("type:")) {
     const t = raw.slice("type:".length) as IncomeType;
     if (INCOME_TYPES.includes(t)) {
-      return { type: "income_type", incomeType: t, label: INCOME_TYPE_LABEL[t] };
+      return { type: "income_type", incomeType: t, label: INCOME_TYPE_LABELS[t] };
     }
     return { type: "none" };
   }
 
   if (raw.startsWith("item:") && summary) {
-    const id = raw.slice("item:".length);
-
-    // Search across income sources, committed bills, and discretionary items.
-    for (const group of summary.income.byType) {
-      const source = group.sources.find((s) => s.id === id);
-      if (source) {
-        return {
-          type: "item",
-          item: {
-            id: source.id,
-            type: "income",
-            name: source.name,
-            amount: source.amount,
-            lastReviewedAt: new Date(source.lastReviewedAt),
-          },
-        };
-      }
-    }
-    const bill = summary.committed.bills.find((b) => b.id === id);
-    if (bill) {
-      return {
-        type: "item",
-        item: {
-          id: bill.id,
-          type: "committed",
-          name: bill.name,
-          amount: bill.amount,
-          lastReviewedAt: new Date(bill.lastReviewedAt),
-        },
-      };
-    }
-    return { type: "none" };
+    const item = findItem(summary, raw.slice("item:".length));
+    return item ? { type: "item", item } : { type: "none" };
   }
 
   return { type: "none" };
+}
+
+/** Finds an item of any tier in the summary by id. */
+function findItem(summary: WaterfallSummary, id: string): OverviewItemRef | null {
+  const candidates: [WaterfallTier, { id: string; name: string }[]][] = [
+    ["income", summary.income.byType.flatMap((g) => g.sources)],
+    ["committed", [...summary.committed.bills, ...summary.committed.nonMonthlyBills]],
+    [
+      "discretionary",
+      [...summary.discretionary.categories, ...summary.discretionary.savings.allocations],
+    ],
+  ];
+  for (const [tier, items] of candidates) {
+    const found = items.find((i) => i.id === id);
+    if (found) return { id: found.id, tier, name: found.name };
+  }
+  return null;
 }
 
 export function encodeViewParam(view: ResolvedView): string | null {

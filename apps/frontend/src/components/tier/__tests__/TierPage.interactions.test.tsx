@@ -8,9 +8,10 @@
  * fully-rendered page (previously out of a11y scope).
  */
 import { describe, it, expect, mock } from "bun:test";
+import { createQueryClient } from "@/lib/queryClient";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { expectNoA11yViolations } from "@/test/helpers/axe";
 import TierPage from "../TierPage";
 
@@ -80,7 +81,7 @@ mock.module("@/hooks/useGifts", () => ({
 
 function renderTier(searchParams = new URLSearchParams()) {
   _searchParams = searchParams;
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const qc = createQueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
       <TierPage tier="committed" />

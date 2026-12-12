@@ -1,8 +1,6 @@
 import { FastifyInstance } from "fastify";
-import { z } from "zod";
 import { householdService, updateMemberRole } from "../services/household.service";
 import { authMiddleware, userOnlyAuth } from "../middleware/auth.middleware";
-import { prisma } from "../config/database.js";
 import { memberService } from "../services/member.service.js";
 import {
   createHouseholdSchema,
@@ -13,30 +11,26 @@ import {
   updateMemberSchema,
   deleteMemberSchema,
   idParamSchema,
-  idSchema,
+  memberParamsSchema,
+  inviteParamsSchema,
+  memberRoleParamsSchema,
 } from "@finplan/shared";
-
-// Route-param schemas — malformed ids surface as a consistent 400 via the shared
-// error handler instead of an untyped `request.params as { … }` cast reaching the
-// service/Prisma layer (#SEC-6).
-const memberParamsSchema = z.object({ id: idSchema, memberId: idSchema });
-const inviteParamsSchema = z.object({ id: idSchema, inviteId: idSchema });
-const memberRoleParamsSchema = z.object({ householdId: idSchema, userId: idSchema });
-import { AuthorizationError, NotFoundError } from "../utils/errors.js";
-import { actorCtx } from "../lib/actor-ctx.js";
+import { actorCtx, actorCtxFor, actorIdentity } from "../lib/actor-ctx.js";
+import { assertActiveHousehold } from "../services/authorisation.js";
 import { exportImportRoutes } from "./export-import.routes.js";
 
-/**
- * Asserts that the household id supplied in the URL matches the caller's
- * active household resolved by authMiddleware. Data scoping must never trust
- * URL params; a mismatch is masked as NotFoundError so resource existence is
- * not revealed to callers outside the household.
+/*
+ * How /households/:id routes treat the URL id — one of two rules, never a third:
+ *
+ *  - Active-household routes (details, delete, invite, members, invites, role,
+ *    member profiles) run behind authMiddleware. The URL id must equal the
+ *    caller's active household (`assertActiveHousehold`, else 404) and data is
+ *    scoped by `request.householdId!`, never the URL.
+ *  - Target routes (switch, rename, leave) name a household the caller acts
+ *    on, active or not. They run behind userOnlyAuth, the service checks the
+ *    caller's membership of that household (`requireMembership`, 404 for both
+ *    "not found" and "not a member"), and audit rows land in that household.
  */
-function assertActiveHousehold(urlHouseholdId: string, activeHouseholdId: string | undefined) {
-  if (!activeHouseholdId || urlHouseholdId !== activeHouseholdId) {
-    throw new NotFoundError("Household not found");
-  }
-}
 
 export async function householdRoutes(fastify: FastifyInstance) {
   // Co-locate the export/import household routes here so the entire household
@@ -48,49 +42,54 @@ export async function householdRoutes(fastify: FastifyInstance) {
   fastify.get("/households", { preHandler: [userOnlyAuth] }, async (request, reply) => {
     const userId = request.user!.userId;
     const memberships = await householdService.getUserHouseholds(userId);
-    return reply.send({ households: memberships });
+    return reply.send(memberships);
   });
 
   // Create a new household
   fastify.post("/households", { preHandler: [userOnlyAuth] }, async (request, reply) => {
     const userId = request.user!.userId;
     const { name } = createHouseholdSchema.parse(request.body);
-    const household = await householdService.createHousehold(userId, name);
-    return reply.status(201).send({ household });
+    const household = await householdService.createHousehold(userId, name, actorIdentity(request));
+    return reply.status(201).send(household);
   });
 
-  // Switch active household
-  fastify.post(
-    "/households/:id/switch",
-    { preHandler: [authMiddleware] },
-    async (request, reply) => {
-      const userId = request.user!.userId;
-      const { id } = idParamSchema.parse(request.params);
-      await householdService.switchHousehold(userId, id);
-      return reply.send({ success: true });
-    }
-  );
+  // Switch active household (target route). User-scoped auth, so a user whose
+  // active household is gone can still switch to one they belong to.
+  fastify.post("/households/:id/switch", { preHandler: [userOnlyAuth] }, async (request, reply) => {
+    const userId = request.user!.userId;
+    const { id } = idParamSchema.parse(request.params);
+    await householdService.switchHousehold(userId, id, actorCtxFor(request, id));
+    return reply.status(204).send();
+  });
 
   // Get household details (members + pending invites)
   fastify.get("/households/:id", { preHandler: [authMiddleware] }, async (request, reply) => {
     const userId = request.user!.userId;
     const { id } = idParamSchema.parse(request.params);
-    const household = await householdService.getHouseholdDetails(id, userId);
-    return reply.send({ household });
+    assertActiveHousehold(id, request.householdId);
+    const household = await householdService.getHouseholdDetails(request.householdId, userId);
+    return reply.send(household);
   });
 
-  // Rename household (owner only)
-  fastify.patch("/households/:id", { preHandler: [authMiddleware] }, async (request, reply) => {
+  // Rename household (owner/admin; target route)
+  fastify.patch("/households/:id", { preHandler: [userOnlyAuth] }, async (request, reply) => {
     const userId = request.user!.userId;
     const { id } = idParamSchema.parse(request.params);
     const { name } = renameHouseholdSchema.parse(request.body);
-    const household = await householdService.renameHousehold(id, userId, name, actorCtx(request));
-    return reply.send({ household });
+    const household = await householdService.renameHousehold(
+      id,
+      userId,
+      name,
+      actorCtxFor(request, id)
+    );
+    return reply.send(household);
   });
 
   // Delete household (owner only) — cascades all household data
   fastify.delete("/households/:id", { preHandler: [authMiddleware] }, async (request, reply) => {
-    await householdService.delete(request.householdId!, actorCtx(request));
+    const { id } = idParamSchema.parse(request.params);
+    assertActiveHousehold(id, request.householdId);
+    await householdService.delete(request.householdId, actorCtx(request));
     return reply.status(204).send();
   });
 
@@ -113,9 +112,10 @@ export async function householdRoutes(fastify: FastifyInstance) {
     async (request, reply) => {
       const userId = request.user!.userId;
       const { id } = idParamSchema.parse(request.params);
+      assertActiveHousehold(id, request.householdId);
       const { email, name, role } = createHouseholdInviteSchema.parse(request.body ?? {});
       const { token, email: invitedEmail } = await householdService.inviteMember(
-        id,
+        request.householdId,
         userId,
         email,
         name,
@@ -133,8 +133,9 @@ export async function householdRoutes(fastify: FastifyInstance) {
     async (request, reply) => {
       const userId = request.user!.userId;
       const { id, memberId } = memberParamsSchema.parse(request.params);
-      await householdService.removeMember(id, userId, memberId, actorCtx(request));
-      return reply.send({ success: true });
+      assertActiveHousehold(id, request.householdId);
+      await householdService.removeMember(request.householdId, userId, memberId, actorCtx(request));
+      return reply.status(204).send();
     }
   );
 
@@ -145,20 +146,21 @@ export async function householdRoutes(fastify: FastifyInstance) {
     async (request, reply) => {
       const userId = request.user!.userId;
       const { id, inviteId } = inviteParamsSchema.parse(request.params);
-      await householdService.cancelInvite(id, userId, inviteId, actorCtx(request));
-      return reply.send({ success: true });
+      assertActiveHousehold(id, request.householdId);
+      await householdService.cancelInvite(request.householdId, userId, inviteId, actorCtx(request));
+      return reply.status(204).send();
     }
   );
 
-  // Leave household (self-removal)
+  // Leave household (self-removal; target route)
   fastify.delete(
     "/households/:id/leave",
-    { preHandler: [authMiddleware] },
+    { preHandler: [userOnlyAuth] },
     async (request, reply) => {
       const userId = request.user!.userId;
       const { id } = idParamSchema.parse(request.params);
-      await householdService.leaveHousehold(id, userId, actorCtx(request));
-      return reply.send({ success: true });
+      await householdService.leaveHousehold(id, userId, actorCtxFor(request, id));
+      return reply.status(204).send();
     }
   );
 
@@ -169,21 +171,22 @@ export async function householdRoutes(fastify: FastifyInstance) {
     async (request, reply) => {
       const { householdId, userId: targetUserId } = memberRoleParamsSchema.parse(request.params);
 
-      // Security: caller must belong to the active household matching the route
-      // param. This guard also makes the route active-household-scoped, so the
-      // role attached by the auth middleware is the caller's role here.
-      if (householdId !== request.householdId) {
-        throw new AuthorizationError("Forbidden");
-      }
+      // Active-household route: the role attached by the auth middleware is the
+      // caller's role in this household only because the ids match.
+      assertActiveHousehold(householdId, request.householdId);
 
       const { role: newRole } = updateMemberRoleSchema.parse(request.body);
 
       const updated = await updateMemberRole(
-        prisma,
-        { householdId, callerRole: request.user!.role, targetUserId, newRole },
+        {
+          householdId: request.householdId,
+          callerRole: request.user!.role,
+          targetUserId,
+          newRole,
+        },
         actorCtx(request)
       );
-      return reply.send({ member: updated });
+      return reply.send(updated);
     }
   );
 
@@ -194,8 +197,8 @@ export async function householdRoutes(fastify: FastifyInstance) {
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       assertActiveHousehold(id, request.householdId);
-      const members = await memberService.listMembers(request.householdId!);
-      return reply.send({ members });
+      const members = await memberService.listMembers(request.householdId);
+      return reply.send(members);
     }
   );
 
@@ -209,12 +212,12 @@ export async function householdRoutes(fastify: FastifyInstance) {
       assertActiveHousehold(id, request.householdId);
       const data = createMemberSchema.parse(request.body);
       const member = await memberService.createMember(
-        request.householdId!,
+        request.householdId,
         userId,
         data,
         actorCtx(request)
       );
-      return reply.status(201).send({ member });
+      return reply.status(201).send(member);
     }
   );
 
@@ -228,13 +231,13 @@ export async function householdRoutes(fastify: FastifyInstance) {
       assertActiveHousehold(id, request.householdId);
       const data = updateMemberSchema.parse(request.body);
       const member = await memberService.updateMember(
-        request.householdId!,
+        request.householdId,
         userId,
         memberId,
         data,
         actorCtx(request)
       );
-      return reply.send({ member });
+      return reply.send(member);
     }
   );
 
@@ -248,13 +251,13 @@ export async function householdRoutes(fastify: FastifyInstance) {
       assertActiveHousehold(id, request.householdId);
       const { reassignToMemberId } = deleteMemberSchema.parse(request.body ?? {});
       await memberService.deleteMember(
-        request.householdId!,
+        request.householdId,
         userId,
         memberId,
         actorCtx(request),
         reassignToMemberId
       );
-      return reply.send({ success: true });
+      return reply.status(204).send();
     }
   );
 }

@@ -1,8 +1,21 @@
 import { z } from "zod";
-import { IncomeFrequencyEnum, SpendTypeEnum } from "./waterfall.schemas";
+import {
+  IncomeTypeEnum,
+  PeriodItemTypeEnum,
+  FrequencyEnum,
+  WaterfallTierEnum,
+} from "./waterfall.schemas";
+import { HouseholdRoleEnum } from "./household.schemas";
+import { accountTypeSchema, assetTypeSchema } from "./assets.schemas";
+import { GiftAllocationStatusEnum, GiftDateTypeEnum, GiftPlannerModeEnum } from "./gifts.schemas";
 import { MONEY_MAX, boundedDate } from "./common.schemas";
 
-const CURRENT_SCHEMA_VERSION = 2;
+// Version history (bump when an export written now would not parse as before):
+//   2 — gifts section in its matrix form.
+//   3 — one frequency vocabulary: income `frequency` says "yearly", as committed
+//       and discretionary `spendType` always did (version 2 said "annual").
+// Older files still import: `householdImportSchema` upgrades them first.
+const CURRENT_SCHEMA_VERSION = 3;
 
 // Import files are user input. Bounds are deliberately more generous than the
 // live create/update schemas so older exports remain importable, but still
@@ -15,13 +28,13 @@ const importSortOrder = z.number().int().min(-1_000_000).max(1_000_000);
 
 const exportMemberSchema = z.object({
   name: importName,
-  role: z.enum(["owner", "admin", "member"]),
+  role: HouseholdRoleEnum,
   dateOfBirth: z.string().datetime().nullable().optional(),
   retirementYear: importYear.nullable().optional(),
 });
 
 const exportSubcategorySchema = z.object({
-  tier: z.enum(["income", "committed", "discretionary"]),
+  tier: WaterfallTierEnum,
   name: importName,
   sortOrder: importSortOrder,
   isLocked: z.boolean(),
@@ -32,8 +45,8 @@ const exportSubcategorySchema = z.object({
 const exportIncomeSourceSchema = z.object({
   subcategoryName: importName,
   name: importName,
-  frequency: IncomeFrequencyEnum,
-  incomeType: z.enum(["salary", "dividends", "freelance", "rental", "benefits", "other"]),
+  frequency: FrequencyEnum,
+  incomeType: IncomeTypeEnum,
   dueDate: boundedDate,
   ownerName: importName.nullable().optional(),
   sortOrder: importSortOrder,
@@ -52,7 +65,7 @@ const exportIncomeSourceSchema = z.object({
 const exportCommittedItemSchema = z.object({
   subcategoryName: importName,
   name: importName,
-  spendType: SpendTypeEnum,
+  spendType: FrequencyEnum,
   notes: importNotes.nullable().optional(),
   ownerName: importName.nullable().optional(),
   dueDate: boundedDate,
@@ -71,7 +84,7 @@ const exportCommittedItemSchema = z.object({
 const exportDiscretionaryItemSchema = z.object({
   subcategoryName: importName,
   name: importName,
-  spendType: SpendTypeEnum,
+  spendType: FrequencyEnum,
   notes: importNotes.nullable().optional(),
   ownerName: importName.nullable().optional(),
   dueDate: boundedDate.nullable(),
@@ -88,7 +101,7 @@ const exportDiscretionaryItemSchema = z.object({
 });
 
 const exportItemAmountPeriodSchema = z.object({
-  itemType: z.enum(["income_source", "committed_item", "discretionary_item"]),
+  itemType: PeriodItemTypeEnum,
   itemName: importName,
   startDate: z.string().max(40),
   endDate: z.string().max(40).nullable().optional(),
@@ -96,16 +109,9 @@ const exportItemAmountPeriodSchema = z.object({
   dueDate: z.string().max(40).nullable().optional(),
 });
 
-const exportWaterfallHistorySchema = z.object({
-  itemType: z.enum(["income_source", "committed_item", "discretionary_item"]),
-  itemName: importName,
-  value: importMoney,
-  recordedAt: z.string().datetime(),
-});
-
 const exportAssetSchema = z.object({
   name: importName,
-  type: z.enum(["Property", "Vehicle", "Other"]),
+  type: assetTypeSchema,
   ownerName: importName.nullable().optional(),
   growthRatePct: z.number().finite().min(-100).max(100).nullable().optional(),
   lastReviewedAt: z.string().datetime().nullable().optional(),
@@ -120,7 +126,7 @@ const exportAssetSchema = z.object({
 
 const exportAccountSchema = z.object({
   name: importName,
-  type: z.enum(["Current", "Savings", "Pension", "StocksAndShares", "Other"]),
+  type: accountTypeSchema,
   ownerName: importName.nullable().optional(),
   growthRatePct: z.number().finite().min(-100).max(100).nullable().optional(),
   isCashflowLinked: z.boolean().default(false),
@@ -136,22 +142,11 @@ const exportAccountSchema = z.object({
   ),
 });
 
-const exportPurchaseItemSchema = z.object({
-  yearAdded: importYear,
-  name: importName,
-  estimatedCost: importMoney,
-  priority: z.enum(["lowest", "low", "medium", "high"]),
-  scheduledThisYear: z.boolean(),
-  fundingSources: z.array(z.string().max(100)).max(50),
-  fundingAccountId: z.string().max(64).nullable().optional(),
-  status: z.enum(["not_started", "in_progress", "done"]),
-  reason: importNotes.nullable().optional(),
-  comment: importNotes.nullable().optional(),
-});
-
+// A year's gift budget. Not strict: exports from before the purchases planner
+// was removed also carry `purchaseBudget`, which is stripped and ignored, and a
+// top-level `purchaseItems` list, which is stripped the same way.
 const exportPlannerYearBudgetSchema = z.object({
   year: importYear,
-  purchaseBudget: importMoney,
   giftBudget: importMoney,
 });
 
@@ -164,7 +159,7 @@ const exportGiftPersonSchemaV2 = z.object({
 
 const exportGiftEventSchemaV2 = z.object({
   name: importName,
-  dateType: z.enum(["shared", "personal"]),
+  dateType: GiftDateTypeEnum,
   dateMonth: z.number().int().min(1).max(12).nullable().optional(),
   dateDay: z.number().int().min(1).max(31).nullable().optional(),
   isLocked: z.boolean(),
@@ -177,14 +172,14 @@ const exportGiftAllocationSchemaV2 = z.object({
   year: importYear,
   planned: importMoney,
   spent: importMoney.nullable().optional(),
-  status: z.enum(["planned", "bought", "skipped"]),
+  status: GiftAllocationStatusEnum,
   notes: importNotes.nullable().optional(),
   dateMonth: z.number().int().min(1).max(12).nullable().optional(),
   dateDay: z.number().int().min(1).max(31).nullable().optional(),
 });
 
 const exportGiftPlannerSettingsSchemaV2 = z.object({
-  mode: z.enum(["synced", "independent"]),
+  mode: GiftPlannerModeEnum,
   syncedDiscretionaryItemId: z.string().max(64).nullable(),
 });
 
@@ -203,11 +198,11 @@ const stalenessThresholdsSchema = z.object({
   account_item: z.number().int().nonnegative().max(36500),
 });
 
+// Not strict: unknown keys are stripped, so exports that still carry the
+// retired isaYearStartMonth / isaYearStartDay settings import unchanged.
 const exportSettingsSchema = z.object({
   surplusBenchmarkPct: z.number().finite().min(0).max(100).optional(),
   isaAnnualLimit: importMoney.optional(),
-  isaYearStartMonth: z.number().int().min(1).max(12).optional(),
-  isaYearStartDay: z.number().int().min(1).max(31).optional(),
   stalenessThresholds: stalenessThresholdsSchema.optional(),
   currentRatePct: z.number().finite().min(0).max(100).optional(),
   savingsRatePct: z.number().finite().min(0).max(100).optional(),
@@ -217,6 +212,9 @@ const exportSettingsSchema = z.object({
   showPence: z.boolean().optional(),
 });
 
+// Not strict: exports from before the item-history table was retired carry a
+// `waterfallHistory` section, which is stripped and ignored (amount history now
+// comes from itemAmountPeriods).
 export const householdExportSchema = z.object({
   schemaVersion: z.literal(CURRENT_SCHEMA_VERSION),
   exportedAt: z.string().datetime(),
@@ -228,23 +226,49 @@ export const householdExportSchema = z.object({
   committedItems: z.array(exportCommittedItemSchema),
   discretionaryItems: z.array(exportDiscretionaryItemSchema),
   itemAmountPeriods: z.array(exportItemAmountPeriodSchema),
-  waterfallHistory: z.array(exportWaterfallHistorySchema),
   assets: z.array(exportAssetSchema),
   accounts: z.array(exportAccountSchema),
-  purchaseItems: z.array(exportPurchaseItemSchema),
   plannerYearBudgets: z.array(exportPlannerYearBudgetSchema),
   gifts: exportGiftsSectionSchema,
 });
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * Brings a version 2 export up to version 3 by renaming each income source's
+ * "annual" frequency to "yearly". Any other input is returned unchanged for
+ * the schema to judge, so a file that is not a version 2 envelope fails or
+ * passes exactly as it would without this step.
+ */
+function upgradeFromVersion2(data: unknown): unknown {
+  if (!isRecord(data) || data.schemaVersion !== 2) return data;
+  const { incomeSources } = data;
+  return {
+    ...data,
+    schemaVersion: 3,
+    incomeSources: Array.isArray(incomeSources)
+      ? incomeSources.map((source) =>
+          isRecord(source) && source.frequency === "annual"
+            ? { ...source, frequency: "yearly" }
+            : source
+        )
+      : incomeSources,
+  };
+}
+
+/**
+ * What an import accepts: a current export, or one from an older version that
+ * is still supported (version 2), upgraded to the current shape before it is
+ * validated. New exports are written, and checked, with `householdExportSchema`.
+ */
+export const householdImportSchema = z.preprocess(upgradeFromVersion2, householdExportSchema);
 
 export const importOptionsSchema = z.object({
   mode: z.enum(["overwrite", "create_new"]),
 });
 
-export const importResultSchema = z.object({
-  success: z.boolean(),
-  householdId: z.string(),
-  backupId: z.string().optional(),
-});
+export const importResultSchema = z.object({ householdId: z.string() });
 
 export const CURRENT_EXPORT_SCHEMA_VERSION = CURRENT_SCHEMA_VERSION;
 

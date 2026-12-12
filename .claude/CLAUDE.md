@@ -1,8 +1,8 @@
 # finplan — Claude Code Context
 
-Household financial planning SaaS built around a **Waterfall** model: income → committed spend → discretionary spend → surplus. Multi-member household support, goals, forecasting, and asset/liability tracking.
+Household financial planning SaaS built around a **Waterfall** model: income → committed spend → discretionary spend → surplus. Multi-member households, forecasting and cashflow, gifts, and asset/account tracking. Goals is a planned page only; there are no liability models.
 
-Full-stack TypeScript monorepo: Fastify backend + React/Vite frontend + shared Zod schemas. Currently in active rebuild phase (`feature/renew_finplan` branch).
+Full-stack TypeScript monorepo: Fastify REST backend + React/Vite frontend + shared Zod schemas. Work branches off `stage` (see Git Workflow). Current-state architecture: `docs/3. architecture/system/architecture.md`.
 
 ---
 
@@ -27,7 +27,7 @@ Work is tracked on GitHub issues. Full reference: `docs/3. architecture/issue-wo
 
 ## Code Quality
 
-- After every edit, run `bun run lint && bun run type-check` before committing. (Never use npm — see Commands.)
+- After every edit, run `bun run lint && bun run type-check` before committing. (Never use npm — see Commands.) The pre-commit hook formats staged files with Prettier; CI fails on unformatted files (`bun run format:check`, fix with `bun run format`).
 - Fix **all** lint errors, including unused imports. No partial fixes left behind.
 - When investigating CI failures, read the **full** CI output — don't stop at the first error.
 - **Implement batch changes incrementally.** After each file or logical group of changes, run lint and type-check before continuing. If anything fails, fix it before moving on.
@@ -50,7 +50,7 @@ bun run dev            # all apps via Turbo watch mode
 bun run db:migrate / db:seed / db:studio
 
 # Quality — lint has zero warnings policy
-bun run lint / type-check / test / build
+bun run lint / type-check / format:check / test / build
 ```
 
 ---
@@ -59,7 +59,7 @@ bun run lint / type-check / test / build
 
 ```
 apps/
-  backend/    # Fastify + Prisma + tRPC + JWT auth
+  backend/    # Fastify + Prisma + JWT auth
   frontend/   # React 18 + Vite + Tailwind + TanStack Query + Zustand
 packages/
   shared/     # Zod schemas and TypeScript types — imported by both apps
@@ -78,7 +78,8 @@ docs/
 
 - **Package manager:** Bun — use `bun add`, `bun install`, `bun run`
 - **TypeScript:** Strict mode with `noUnusedLocals`, `noUnusedParameters`, `noUncheckedIndexedAccess`. Prefix intentionally unused vars with `_`
-- **Linting:** ESLint zero warnings — always run `bun run lint` before committing
+- **Linting:** ESLint zero warnings — always run `bun run lint` before committing. Each app's `src/` uses its own `eslint.config.js`; everything else (shared, e2e, scripts, tooling configs) uses the root `eslint.config.js`. Coverage map: `docs/3. architecture/dev-tooling.md`.
+- **Line endings:** LF everywhere, enforced by `.gitattributes`.
 - **Shared schemas:** Zod schemas live in `packages/shared/src/schemas/` — never duplicate between apps
 - **Database changes:** Always use `bun run db:migrate` (interactive Prisma migrations) — never edit schema without a migration
 - **No hardcoded colours:** Always use Tailwind design tokens — never hex values or `rgba()` in component code
@@ -94,9 +95,10 @@ All pages use `TwoPanelLayout`. Panel headers follow strict patterns defined in 
 - **Left panel headers** must use the `PageHeader` component — never inline markup
 - **Left panel scroll structure:** Every left panel must use `flex flex-col h-full` with `PageHeader` as the first child and a `<div className="flex-1 overflow-y-auto">` wrapping all scrollable content below it. Page wrappers must use `h-full` (never `min-h-screen`) to maintain the height constraint chain.
 - **Left panel content** (nav lists, summaries, selectors) uses `px-4` horizontal padding to align with `PageHeader`
-- **Left panel nav buttons:** `px-4 py-2.5`, accent indicator pattern (`bg-{accent}/14 border-l-2 border-{accent} rounded-r-sm`)
+- **Left panel nav buttons:** use `LeftNavButton` (`components/common/LeftNavButton.tsx`) — `px-4 py-2.5`, accent indicator pattern (`bg-{accent}/14 border-l-2 border-{accent} rounded-r-sm`)
 - **Left panel footer:** `border-t border-foreground/10 px-4 py-3`
-- **Right panel headers:** `px-4 py-3 border-b border-foreground/5`, title in `<h2>` with `font-heading text-base font-bold text-foreground`
+- **Right panel headers:** use `RightPanelHeader` (`px-4 py-3 border-b border-foreground/5`, title in `<h2>` with `font-heading text-base font-bold text-foreground`); breadcrumb trails use `Breadcrumb`
+- **Panel states:** loading, error and empty states come from `PanelState`; confirmations go through `ConfirmDialog`, form modals through `Modal`
 - **Right panel add buttons:** use `GhostAddButton` pattern (`components/tier/GhostAddButton.tsx`) — never custom button styles
 
 ---
@@ -117,18 +119,21 @@ See `docs/2. design/design-system.md` for full details. Key invariants:
 
 Structural layout is in **Architecture** above. Domain rules:
 
-- **Contributions** flow from the Discretionary waterfall — never directly from account forms.
+- **Contributions** flow from the Discretionary waterfall — never directly from account forms. One exception: an ISA account form records the amount already paid in this tax year (`isaYearContribution`), a starting point for the allowance bar, not a recurring contribution.
 - **Household members always exist** (at minimum, the current user). Never branch on "empty household".
 - **`formatCurrency` requires the `showPence` setting** — verify the prop is threaded through to every sub-component that calls it.
+- **Money is rounded with `toGBP`** from `@finplan/shared`, once at a calculation's output (as cashflow and snapshots do) — don't add ad-hoc `Math.round`/`toFixed` rounding.
+- **Day-based backend calculations use UTC calendar days** (cashflow `utcDay`, snapshot `utcDateKey`).
 
 ---
 
 ## Security Conventions
 
-- **Auth middleware required:** Every new route must use `authMiddleware` in `preHandler` unless explicitly public
+- **Auth middleware required:** Every new route must use `authMiddleware` (active-household scoped) or `userOnlyAuth` (user scoped, e.g. logout, sessions, switching household) in `preHandler` unless explicitly public. Public routes are listed in `docs/3. architecture/system/authorisation-model.md`.
+- **One authorisation module:** Household membership and role checks go through `services/authorisation.ts` (`assertActiveHousehold`, `requireMembership`, `requireOwner`, `requireOwnerOrAdmin`, `assertOwnerOrAdmin`) — never query `member` and compare roles inline
 - **householdId from middleware only:** Never accept householdId from URL params for data scoping — always use `req.householdId!`
 - **Throw, don't inline errors:** Use error class hierarchy (`NotFoundError`, `AuthenticationError`, etc.), never `reply.status().send()` for errors
-- **Audit all actions:** Wrap mutations in `audited()` with `actorCtx(req)`. For mutationless events (login attempts, logout, refresh) use `auditEvent()` from `audit.service.ts`. Never call `auditLog.create` directly (on `prisma` or a transaction client) — enforced by ESLint.
+- **Audit all actions:** Wrap mutations in `audited()` with `actorCtx(req)`. Inside a transaction a service already manages, use `auditEventTx(tx, …)`. For mutationless events (login attempts, logout, refresh) use `auditEvent()` from `audit.service.ts`. Never call `auditLog.create` directly (on `prisma` or a transaction client) — enforced by ESLint.
 - **No `any` in security paths:** Auth middleware, token handling, and API client must be fully typed
 - **Generic auth messages:** Login/register errors must never reveal whether an account exists
 - **Error masking:** Use `NotFoundError` for both "not found" and "not owned" — never reveal resource existence to unauthorised callers
@@ -169,7 +174,16 @@ Before implementing any feature, read the relevant specs in `docs/`:
 
 ## CI/CD
 
-GitHub Actions (`.github/workflows/ci.yml`) runs on PRs to `stage` and on pushes to `stage`/`production`: lint + type-check, test (real postgres service), compile check, and security audit run in parallel. **Deploy runs only on push to `production`** — the `deploy` job `needs` lint-and-typecheck + test + check-compile + security-audit, then triggers Coolify over SSH (`environment: PROD`). CodeQL (`.github/workflows/codeql.yml`) scans `main` and PRs into `main`/`stage`.
+GitHub Actions (`.github/workflows/ci.yml`) runs on PRs to `stage` and on pushes to `stage`/`production`: lint + format check + type-check + knip, test (real postgres service, plus the root `scripts/*.test.ts`), privacy scan, compile check, a Docker build of the production images (no push), bundle size and Lighthouse; E2E runs on PRs only.
+
+- **One setup, one build:** every job sets up through `.github/actions/setup` (Bun from `packageManager` in the root `package.json`, cached frozen-lockfile install, Prisma client). Check Compile is the only build; bundle size and Lighthouse download its `frontend-dist` artefact. Lint and build keep a Turbo cache. Never pin a literal `bun-version` — `scripts/bun-version.test.ts` fails on drift, including the Dockerfiles' `oven/bun` tags.
+
+- **Security audit** (`.github/workflows/security-audit.yml`) runs daily, on PRs and `stage` pushes that change a `package.json`, `bun.lock` or the audit gate, and from `ci.yml` on push to `production`. It deliberately does not run on every PR, so a new upstream advisory doesn't turn unrelated PRs red.
+- **Deploy is disabled** (`if: false`) until the self-hosted runner in `docs/4. planning/_future/ci-self-hosted-runner/plan.md` exists. When re-enabled it runs on push to `production` and `needs` all eight check jobs: lint-and-typecheck, test, check-compile, docker-build, security-audit, privacy-scan, frontend-perf-size, frontend-perf-lhci.
+- **Release** (`.github/workflows/release.yml`) runs via `workflow_run` only after CI succeeds on a `production` push.
+- **Actions are pinned by commit SHA** with a `# vX.Y.Z` comment; Renovate keeps the digests current.
+
+CodeQL (`.github/workflows/codeql.yml`) scans pushes to `main`/`stage`/`production` and PRs into them.
 
 Frontend perf budgets (bundle size + Lighthouse): see `docs/3. architecture/frontend-perf.md`. Local: `cd apps/frontend && bun run size` (bundle) or `bun run lhci` (Lighthouse, needs full stack running).
 

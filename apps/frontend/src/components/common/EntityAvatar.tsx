@@ -2,8 +2,8 @@ import { getInitials, getAvatarColor, getLogoUrl } from "@/utils/avatar";
 import { cn } from "@/lib/utils";
 
 const SIZE_CLASSES = {
-  sm: "h-6 w-6 text-[9px]",
-  md: "h-8 w-8 text-[11px]",
+  sm: "h-6 w-6 text-4xs",
+  md: "h-8 w-8 text-2xs",
   lg: "h-12 w-12 text-sm",
 } as const;
 
@@ -40,7 +40,7 @@ export function EntityAvatar({
   return (
     <div
       className={base}
-      style={{ backgroundColor: getAvatarColor(name), color: "#fff" }}
+      style={{ backgroundColor: getAvatarColor(name), color: "hsl(var(--primary-foreground))" }}
       aria-label={name}
     >
       {getInitials(name)}

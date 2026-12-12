@@ -1,13 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { getIsaAllowance } from "@/services/assets.service";
-import { ISA_ALLOWANCE_KEY } from "./queryKeys.js";
+import { queryKeys } from "./queryKeys.js";
 
-export { ISA_ALLOWANCE_KEY };
-
-export function useIsaAllowance() {
+/** `enabled: false` skips the fetch, for a component that only needs it sometimes. */
+export function useIsaAllowance({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
-    queryKey: ISA_ALLOWANCE_KEY,
+    queryKey: queryKeys.isaAllowance,
     queryFn: getIsaAllowance,
     staleTime: 60 * 1000,
+    enabled,
   });
 }

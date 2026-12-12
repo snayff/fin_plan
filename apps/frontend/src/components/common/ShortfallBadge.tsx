@@ -8,7 +8,7 @@ interface ShortfallBadgeProps {
   items: ShortfallItem[];
   balanceToday: number;
   lowest: { value: number; date: string };
-  showPence?: boolean;
+  showPence: boolean;
 }
 
 export function ShortfallBadge({
@@ -17,7 +17,7 @@ export function ShortfallBadge({
   items,
   balanceToday,
   lowest,
-  showPence = false,
+  showPence,
 }: ShortfallBadgeProps) {
   const label = `Cashflow shortfall: ${count} item${count === 1 ? "" : "s"} in the next 30 days`;
   return (
@@ -32,7 +32,7 @@ export function ShortfallBadge({
             className="inline-flex items-center gap-1 text-xs text-attention focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring rounded-sm"
           >
             <span
-              className="inline-block h-[5px] w-[5px] rounded-full shrink-0 bg-attention"
+              className="inline-block size-dot rounded-full shrink-0 bg-attention"
               aria-hidden
             />
             shortfall in {daysToFirst}d

@@ -11,10 +11,11 @@ import { GhostedListEmpty } from "@/components/ui/GhostedListEmpty";
 import { getEmptyStateCopy } from "./emptyStateCopy";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { useCreateItem, useDeleteItem, type TierItemRow } from "@/hooks/useWaterfall";
-import { toGBP, toMonthlyAmount } from "@finplan/shared";
+import { sumMonthly, toMonthlyAmount } from "@finplan/shared";
 import type { ItemLifecycleState } from "@finplan/shared";
 import { AnimatedCurrency } from "@/components/common/AnimatedCurrency";
-import type { TierConfig, TierKey } from "./tierConfig";
+import type { TierConfig, TierKey } from "@/config/tiers";
+import { RightPanelHeader } from "@/components/common/RightPanelHeader";
 
 interface SubcategoryOption {
   id: string;
@@ -137,9 +138,7 @@ export default function ItemArea({
   }, [filteredItems, sortField, sortDir, recentlyAddedItemId]);
 
   // Monthly-equivalent total
-  const total = items.reduce((sum, item) => {
-    return sum + toMonthlyAmount(item.amount, item.spendType);
-  }, 0);
+  const total = sumMonthly(items, (item) => item.spendType);
 
   const deletingItem = items.find((it) => it.id === deletingItemId);
 
@@ -159,9 +158,10 @@ export default function ItemArea({
   return (
     <div className="flex flex-col h-full max-w-3xl">
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/5">
-        <div className="flex items-center gap-3">
-          {showBack && (
+      <RightPanelHeader
+        title={subcategory.name}
+        leading={
+          showBack && (
             <button
               type="button"
               onClick={onBack}
@@ -170,49 +170,54 @@ export default function ItemArea({
             >
               <ChevronLeft className="h-5 w-5" aria-hidden="true" />
             </button>
-          )}
-          <h2 className="font-heading text-base font-bold text-foreground">{subcategory.name}</h2>
-          {lockedManager && (
-            <Lock className="h-3.5 w-3.5 text-foreground/40" aria-label="Synced subcategory" />
-          )}
-          <span className="text-xs text-foreground/40">
-            {items.length} {items.length === 1 ? "item" : "items"}
-          </span>
-          <span className={`font-numeric text-sm ${config.textClass}`}>
-            <AnimatedCurrency value={toGBP(total)} />
-          </span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          {/* "View all" links to FullWaterfall which is soft-blocked on mobile;
-              hide the link to avoid landing the user on a dead end. */}
-          {!isMobile && (
-            <Link
-              to={`/waterfall#${tier}`}
-              className="rounded-md border border-foreground/20 px-3 py-1 text-xs font-medium text-foreground/60 hover:border-page-accent/40 hover:bg-page-accent/8 hover:text-foreground/80 transition-all duration-150"
-            >
-              View all
-            </Link>
-          )}
-          {!lockedManager && (
-            <GhostAddButton
-              onClick={() => {
-                setIsAddingItem(true);
-                setExpandedItemId(null);
-                setEditingItemId(null);
-              }}
-              disabled={isAddingItem}
-            />
-          )}
-          {lockedManager && (
-            <Link
-              to={lockedManager.path}
-              className="rounded-md border border-foreground/20 px-3 py-1 text-xs font-medium text-foreground/60 hover:border-page-accent/40 hover:bg-page-accent/8 hover:text-foreground/80 transition-all duration-150"
-            >
-              Open {lockedManager.label}
-            </Link>
-          )}
-        </div>
-      </div>
+          )
+        }
+        meta={
+          <>
+            {lockedManager && (
+              <Lock className="h-3.5 w-3.5 text-text-tertiary" aria-label="Synced subcategory" />
+            )}
+            <span className="text-xs text-text-tertiary">
+              {items.length} {items.length === 1 ? "item" : "items"}
+            </span>
+            <span className={`font-numeric text-sm ${config.textClass}`}>
+              <AnimatedCurrency value={total} />
+            </span>
+          </>
+        }
+        actions={
+          <>
+            {/* "View all" links to FullWaterfall which is soft-blocked on mobile;
+                hide the link to avoid landing the user on a dead end. */}
+            {!isMobile && (
+              <Link
+                to={`/waterfall#${tier}`}
+                className="rounded-md border border-foreground/20 px-3 py-1 text-xs font-medium text-foreground/60 hover:border-page-accent/40 hover:bg-page-accent/8 hover:text-foreground/80 transition-all duration-150"
+              >
+                View all
+              </Link>
+            )}
+            {!lockedManager && (
+              <GhostAddButton
+                onClick={() => {
+                  setIsAddingItem(true);
+                  setExpandedItemId(null);
+                  setEditingItemId(null);
+                }}
+                disabled={isAddingItem}
+              />
+            )}
+            {lockedManager && (
+              <Link
+                to={lockedManager.path}
+                className="rounded-md border border-foreground/20 px-3 py-1 text-xs font-medium text-foreground/60 hover:border-page-accent/40 hover:bg-page-accent/8 hover:text-foreground/80 transition-all duration-150"
+              >
+                Open {lockedManager.label}
+              </Link>
+            )}
+          </>
+        }
+      />
 
       {/* Lifecycle filter + sort */}
       <div className="flex items-center justify-between px-4 py-2 border-b border-foreground/5">
@@ -240,7 +245,7 @@ export default function ItemArea({
                 setSortDir(sortDir === "asc" ? "desc" : "asc");
                 setRecentlyAddedItemId(null);
               }}
-              className="text-foreground/40 hover:text-foreground/70 transition-colors text-xs w-5 h-5 flex items-center justify-center"
+              className="text-text-tertiary hover:text-foreground/70 transition-colors text-xs w-5 h-5 flex items-center justify-center"
               title={sortDir === "asc" ? "Ascending" : "Descending"}
             >
               {sortDir === "asc" ? "↑" : "↓"}

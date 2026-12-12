@@ -1,12 +1,18 @@
 import { describe, it, expect, beforeEach } from "bun:test";
 import { mock } from "bun:test";
 import { prismaMock, resetPrismaMocks } from "../test/mocks/prisma";
+import type { Prisma } from "@prisma/client";
 
 mock.module("../config/database.js", () => ({ prisma: prismaMock }));
 
 const { giftsService } = await import("./gifts.service.js");
 
-beforeEach(() => resetPrismaMocks());
+const CTX = { householdId: "hh-1", actorId: "user-1", actorName: "Alice" };
+
+beforeEach(() => {
+  resetPrismaMocks();
+  prismaMock.auditLog.create.mockResolvedValue({} as any);
+});
 
 describe("schema: new gift models exist on prisma client", () => {
   it("exposes giftAllocation, giftPlannerSettings, giftRolloverDismissal", () => {
@@ -237,14 +243,14 @@ describe("giftsService.upsertAllocation status transitions", () => {
   it("rejects when year is in the past", async () => {
     const lastYear = new Date().getFullYear() - 1;
     await expect(
-      giftsService.upsertAllocation("hh-1", "p1", "e1", lastYear, { planned: 10 })
+      giftsService.upsertAllocation("hh-1", "p1", "e1", lastYear, { planned: 10 }, CTX)
     ).rejects.toMatchObject({ name: "ValidationError" });
   });
 
   it("setting spent to a number flips status to bought", async () => {
     const year = new Date().getFullYear();
-    prismaMock.giftAllocation.upsert.mockResolvedValue({} as any);
-    await giftsService.upsertAllocation("hh-1", "p1", "e1", year, { spent: 25 });
+    prismaMock.giftAllocation.upsert.mockResolvedValue({ id: "a1" } as any);
+    await giftsService.upsertAllocation("hh-1", "p1", "e1", year, { spent: 25 }, CTX);
     const args = (prismaMock.giftAllocation.upsert.mock.calls[0] as any)[0];
     expect(args.create.status).toBe("bought");
     expect(args.update.status).toBe("bought");
@@ -252,16 +258,16 @@ describe("giftsService.upsertAllocation status transitions", () => {
 
   it("spent of 0 still flips status to bought", async () => {
     const year = new Date().getFullYear();
-    prismaMock.giftAllocation.upsert.mockResolvedValue({} as any);
-    await giftsService.upsertAllocation("hh-1", "p1", "e1", year, { spent: 0 });
+    prismaMock.giftAllocation.upsert.mockResolvedValue({ id: "a1" } as any);
+    await giftsService.upsertAllocation("hh-1", "p1", "e1", year, { spent: 0 }, CTX);
     const args = (prismaMock.giftAllocation.upsert.mock.calls[0] as any)[0];
     expect(args.update.status).toBe("bought");
   });
 
   it("clearing spent (null) reverts to planned", async () => {
     const year = new Date().getFullYear();
-    prismaMock.giftAllocation.upsert.mockResolvedValue({} as any);
-    await giftsService.upsertAllocation("hh-1", "p1", "e1", year, { spent: null });
+    prismaMock.giftAllocation.upsert.mockResolvedValue({ id: "a1" } as any);
+    await giftsService.upsertAllocation("hh-1", "p1", "e1", year, { spent: null }, CTX);
     const args = (prismaMock.giftAllocation.upsert.mock.calls[0] as any)[0];
     expect(args.update.status).toBe("planned");
     expect(args.update.spent).toBe(null);
@@ -269,11 +275,18 @@ describe("giftsService.upsertAllocation status transitions", () => {
 
   it("explicit status: skipped is honoured even when spent provided", async () => {
     const year = new Date().getFullYear();
-    prismaMock.giftAllocation.upsert.mockResolvedValue({} as any);
-    await giftsService.upsertAllocation("hh-1", "p1", "e1", year, {
-      spent: null,
-      status: "skipped",
-    });
+    prismaMock.giftAllocation.upsert.mockResolvedValue({ id: "a1" } as any);
+    await giftsService.upsertAllocation(
+      "hh-1",
+      "p1",
+      "e1",
+      year,
+      {
+        spent: null,
+        status: "skipped",
+      },
+      CTX
+    );
     const args = (prismaMock.giftAllocation.upsert.mock.calls[0] as any)[0];
     expect(args.update.status).toBe("skipped");
   });
@@ -282,14 +295,14 @@ describe("giftsService.upsertAllocation status transitions", () => {
     prismaMock.giftPerson.findUnique.mockResolvedValue({ id: "p1", householdId: "other" } as any);
     const year = new Date().getFullYear();
     await expect(
-      giftsService.upsertAllocation("hh-1", "p1", "e1", year, { planned: 10 })
+      giftsService.upsertAllocation("hh-1", "p1", "e1", year, { planned: 10 }, CTX)
     ).rejects.toMatchObject({ name: "NotFoundError" });
   });
 
   it("scopes the upsert where-clause to the household", async () => {
     const year = new Date().getFullYear();
-    prismaMock.giftAllocation.upsert.mockResolvedValue({} as any);
-    await giftsService.upsertAllocation("hh-1", "p1", "e1", year, { planned: 10 });
+    prismaMock.giftAllocation.upsert.mockResolvedValue({ id: "a1" } as any);
+    await giftsService.upsertAllocation("hh-1", "p1", "e1", year, { planned: 10 }, CTX);
     const args = (prismaMock.giftAllocation.upsert.mock.calls[0] as any)[0];
     expect(args.where.householdId).toBe("hh-1");
     expect(args.where.giftPersonId_giftEventId_year).toEqual({
@@ -301,8 +314,8 @@ describe("giftsService.upsertAllocation status transitions", () => {
 
   it("runs resolve and write inside a transaction", async () => {
     const year = new Date().getFullYear();
-    prismaMock.giftAllocation.upsert.mockResolvedValue({} as any);
-    await giftsService.upsertAllocation("hh-1", "p1", "e1", year, { planned: 10 });
+    prismaMock.giftAllocation.upsert.mockResolvedValue({ id: "a1" } as any);
+    await giftsService.upsertAllocation("hh-1", "p1", "e1", year, { planned: 10 }, CTX);
     expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
   });
 });
@@ -335,7 +348,6 @@ describe("giftsService.bulkUpsertAllocations", () => {
     ] as any);
     prismaMock.giftEvent.findMany.mockResolvedValue([{ id: "e1", householdId: "hh-1" }] as any);
     prismaMock.giftAllocation.findMany.mockResolvedValue([] as any);
-    prismaMock.giftAllocation.upsert.mockResolvedValue({} as any);
 
     await giftsService.bulkUpsertAllocations(
       "hh-1",
@@ -349,7 +361,34 @@ describe("giftsService.bulkUpsertAllocations", () => {
     );
 
     expect(prismaMock.$transaction).toHaveBeenCalled();
-    expect(prismaMock.giftAllocation.upsert).toHaveBeenCalledTimes(2);
+    // One statement for every cell, not one upsert each.
+    expect(prismaMock.giftAllocation.upsert).not.toHaveBeenCalled();
+    expect(prismaMock.$executeRaw).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the last value when a cell is given twice", async () => {
+    const year = new Date().getFullYear();
+    prismaMock.giftPerson.findMany.mockResolvedValue([{ id: "p1", householdId: "hh-1" }] as any);
+    prismaMock.giftEvent.findMany.mockResolvedValue([{ id: "e1", householdId: "hh-1" }] as any);
+    prismaMock.giftAllocation.findMany.mockResolvedValue([] as any);
+
+    const result = await giftsService.bulkUpsertAllocations(
+      "hh-1",
+      {
+        cells: [
+          { personId: "p1", eventId: "e1", year, planned: 25 },
+          { personId: "p1", eventId: "e1", year, planned: 40 },
+        ],
+      },
+      ctx
+    );
+
+    // Postgres rejects an INSERT ... ON CONFLICT that touches one row twice.
+    expect(result).toEqual({ count: 1 });
+    // Tagged-template call: (strings, VALUES list, householdId).
+    const valuesList = prismaMock.$executeRaw.mock.calls[0]![1] as Prisma.Sql;
+    expect(valuesList.values).toContain(40);
+    expect(valuesList.values).not.toContain(25);
   });
 
   it("rejects cells with mismatched household ids", async () => {
@@ -373,7 +412,7 @@ describe("giftsService.setAnnualBudget", () => {
   it("rejects past years", async () => {
     const lastYear = new Date().getFullYear() - 1;
     await expect(
-      giftsService.setAnnualBudget("hh-1", lastYear, { annualBudget: 1500 })
+      giftsService.setAnnualBudget("hh-1", lastYear, { annualBudget: 1500 }, CTX)
     ).rejects.toMatchObject({ name: "ValidationError" });
   });
 
@@ -385,9 +424,9 @@ describe("giftsService.setAnnualBudget", () => {
       mode: "independent",
       syncedDiscretionaryItemId: null,
     } as any);
-    prismaMock.plannerYearBudget.upsert.mockResolvedValue({} as any);
+    prismaMock.plannerYearBudget.upsert.mockResolvedValue({ id: "b1" } as any);
 
-    await giftsService.setAnnualBudget("hh-1", year, { annualBudget: 1500 });
+    await giftsService.setAnnualBudget("hh-1", year, { annualBudget: 1500 }, CTX);
 
     expect(prismaMock.plannerYearBudget.upsert).toHaveBeenCalledWith({
       where: { householdId_year: { householdId: "hh-1", year } },
@@ -404,7 +443,7 @@ describe("giftsService.setAnnualBudget", () => {
       mode: "synced",
       syncedDiscretionaryItemId: null,
     } as any);
-    prismaMock.plannerYearBudget.upsert.mockResolvedValue({} as any);
+    prismaMock.plannerYearBudget.upsert.mockResolvedValue({ id: "b1" } as any);
     prismaMock.subcategory.findFirst.mockResolvedValue({
       id: "sub-gifts",
       householdId: "hh-1",
@@ -417,7 +456,7 @@ describe("giftsService.setAnnualBudget", () => {
     prismaMock.subcategory.update.mockResolvedValue({} as any);
     prismaMock.giftPlannerSettings.update.mockResolvedValue({} as any);
 
-    await giftsService.setAnnualBudget("hh-1", year, { annualBudget: 1500 });
+    await giftsService.setAnnualBudget("hh-1", year, { annualBudget: 1500 }, CTX);
 
     expect(prismaMock.discretionaryItem.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
@@ -454,10 +493,10 @@ describe("giftsService.setAnnualBudget", () => {
       mode: "synced",
       syncedDiscretionaryItemId: "d1",
     } as any);
-    prismaMock.plannerYearBudget.upsert.mockResolvedValue({} as any);
+    prismaMock.plannerYearBudget.upsert.mockResolvedValue({ id: "b1" } as any);
     prismaMock.itemAmountPeriod.upsert.mockResolvedValue({} as any);
 
-    await giftsService.setAnnualBudget("hh-1", year, { annualBudget: 1500 });
+    await giftsService.setAnnualBudget("hh-1", year, { annualBudget: 1500 }, CTX);
 
     expect(prismaMock.itemAmountPeriod.upsert).toHaveBeenCalledTimes(1);
     const call = (prismaMock.itemAmountPeriod.upsert.mock.calls[0] as any)[0];
@@ -488,7 +527,7 @@ describe("giftsService.setMode", () => {
     prismaMock.subcategory.update.mockResolvedValue({} as any);
     prismaMock.giftPlannerSettings.update.mockResolvedValue({} as any);
 
-    await giftsService.setMode("hh-1", { mode: "independent" });
+    await giftsService.setMode("hh-1", { mode: "independent" }, CTX);
 
     expect(prismaMock.itemAmountPeriod.deleteMany).toHaveBeenCalledWith({
       where: { householdId: "hh-1", itemType: "discretionary_item", itemId: "d1" },
@@ -523,7 +562,7 @@ describe("giftsService.setMode", () => {
     prismaMock.subcategory.update.mockResolvedValue({} as any);
     prismaMock.giftPlannerSettings.update.mockResolvedValue({} as any);
 
-    await giftsService.setMode("hh-1", { mode: "synced" });
+    await giftsService.setMode("hh-1", { mode: "synced" }, CTX);
 
     expect(prismaMock.discretionaryItem.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
@@ -554,7 +593,7 @@ describe("giftsService.setMode", () => {
       mode: "synced",
       syncedDiscretionaryItemId: "d1",
     } as any);
-    await giftsService.setMode("hh-1", { mode: "synced" });
+    await giftsService.setMode("hh-1", { mode: "synced" }, CTX);
     expect(prismaMock.discretionaryItem.create).not.toHaveBeenCalled();
     expect(prismaMock.discretionaryItem.delete).not.toHaveBeenCalled();
   });
@@ -784,7 +823,7 @@ describe("giftsService.getUpcoming", () => {
 
     const dateless = view.groups.find((g) => g.month === 0);
     expect(dateless).toBeDefined();
-    expect(dateless!.rows[0].eventId).toBe("e3");
+    expect(dateless!.rows[0]?.eventId).toBe("e3");
   });
 
   it("computes the four callout totals", async () => {
@@ -941,8 +980,8 @@ describe("giftsService.runRolloverIfNeeded", () => {
 
   it("dismissRolloverNotification persists per-user record", async () => {
     const year = new Date().getFullYear();
-    prismaMock.giftRolloverDismissal.upsert.mockResolvedValue({} as any);
-    await giftsService.dismissRolloverNotification("hh-1", "user-1", year);
+    prismaMock.giftRolloverDismissal.upsert.mockResolvedValue({ id: "dis-1" } as any);
+    await giftsService.dismissRolloverNotification("hh-1", "user-1", year, CTX);
     expect(prismaMock.giftRolloverDismissal.upsert).toHaveBeenCalledWith({
       where: { householdId_userId_year: { householdId: "hh-1", userId: "user-1", year } },
       create: { householdId: "hh-1", userId: "user-1", year },
@@ -1022,6 +1061,9 @@ describe("giftsService — audit logging for person CRUD", () => {
 
 describe("giftsService.bulkUpsertAllocations — audit summary", () => {
   const ctx = { householdId: "hh-1", actorId: "user-1", actorName: "Alice" };
+  // Prior years are read-only, so write to the current one (a fixed year here
+  // would start failing on 1 January).
+  const year = new Date().getFullYear();
 
   beforeEach(() => {
     prismaMock.auditLog.create.mockResolvedValue({} as any);
@@ -1039,16 +1081,15 @@ describe("giftsService.bulkUpsertAllocations — audit summary", () => {
     // First cell: no existing allocation (new)
     // Second cell: existing allocation (update)
     prismaMock.giftAllocation.findMany.mockResolvedValue([
-      { giftPersonId: "gp-2", giftEventId: "ge-1" }, // gp-2 exists, so it's an update
+      { giftPersonId: "gp-2", giftEventId: "ge-1", year }, // gp-2 exists, so it's an update
     ] as any);
-    prismaMock.giftAllocation.upsert.mockResolvedValue({} as any);
 
     await giftsService.bulkUpsertAllocations(
       "hh-1",
       {
         cells: [
-          { personId: "gp-1", eventId: "ge-1", year: 2026, planned: 20 },
-          { personId: "gp-2", eventId: "ge-1", year: 2026, planned: 15 },
+          { personId: "gp-1", eventId: "ge-1", year, planned: 20 },
+          { personId: "gp-2", eventId: "ge-1", year, planned: 15 },
         ],
       },
       ctx
@@ -1141,5 +1182,101 @@ describe("giftsService — audit logging for event CRUD", () => {
         }),
       })
     );
+  });
+});
+
+describe("giftsService — audit rows for budget, mode, allocation and rollover", () => {
+  const auditActions = () => (prismaMock.auditLog.create.mock.calls as any[]).map((c) => c[0].data);
+
+  it("setAnnualBudget writes SET_GIFT_BUDGET with the budget row id, in one transaction", async () => {
+    const year = new Date().getFullYear();
+    prismaMock.giftPlannerSettings.findUnique.mockResolvedValue({
+      id: "s1",
+      householdId: "hh-1",
+      mode: "independent",
+      syncedDiscretionaryItemId: null,
+    } as any);
+    prismaMock.plannerYearBudget.findUnique.mockResolvedValue({ id: "b1", giftBudget: 900 } as any);
+    prismaMock.plannerYearBudget.upsert.mockResolvedValue({ id: "b1" } as any);
+
+    await giftsService.setAnnualBudget("hh-1", year, { annualBudget: 1500 }, CTX);
+
+    expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
+    expect(auditActions()).toEqual([
+      expect.objectContaining({
+        action: "SET_GIFT_BUDGET",
+        resource: "year-budget",
+        resourceId: "b1",
+        actorId: "user-1",
+        changes: [{ field: "giftBudget", before: 900, after: 1500 }],
+      }),
+    ]);
+  });
+
+  it("setMode writes UPDATE_GIFT_MODE with the old and new mode", async () => {
+    prismaMock.giftPlannerSettings.findUnique.mockResolvedValue({
+      id: "s1",
+      householdId: "hh-1",
+      mode: "synced",
+      syncedDiscretionaryItemId: "d1",
+    } as any);
+    prismaMock.subcategory.findFirst.mockResolvedValue({ id: "sub-gifts" } as any);
+
+    await giftsService.setMode("hh-1", { mode: "independent" }, CTX);
+
+    expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
+    expect(auditActions()).toEqual([
+      expect.objectContaining({
+        action: "UPDATE_GIFT_MODE",
+        resource: "gift-settings",
+        resourceId: "s1",
+        changes: [{ field: "mode", before: "synced", after: "independent" }],
+      }),
+    ]);
+  });
+
+  it("setMode writes no audit row when the mode is unchanged", async () => {
+    prismaMock.giftPlannerSettings.findUnique.mockResolvedValue({
+      id: "s1",
+      householdId: "hh-1",
+      mode: "synced",
+      syncedDiscretionaryItemId: "d1",
+    } as any);
+    await giftsService.setMode("hh-1", { mode: "synced" }, CTX);
+    expect(prismaMock.auditLog.create).not.toHaveBeenCalled();
+  });
+
+  it("upsertAllocation writes UPSERT_GIFT_ALLOCATION with the allocation id and diff", async () => {
+    const year = new Date().getFullYear();
+    prismaMock.giftPerson.findUnique.mockResolvedValue({ id: "p1", householdId: "hh-1" } as any);
+    prismaMock.giftEvent.findUnique.mockResolvedValue({ id: "e1", householdId: "hh-1" } as any);
+    prismaMock.giftAllocation.findUnique.mockResolvedValue({ id: "a1", planned: 10 } as any);
+    prismaMock.giftAllocation.upsert.mockResolvedValue({ id: "a1", planned: 50 } as any);
+
+    await giftsService.upsertAllocation("hh-1", "p1", "e1", year, { planned: 50 }, CTX);
+
+    expect(auditActions()).toEqual([
+      expect.objectContaining({
+        action: "UPSERT_GIFT_ALLOCATION",
+        resource: "gift-allocation",
+        resourceId: "a1",
+        changes: [{ field: "planned", before: 10, after: 50 }],
+      }),
+    ]);
+  });
+
+  it("dismissRolloverNotification writes DISMISS_GIFT_ROLLOVER with the dismissal id", async () => {
+    const year = new Date().getFullYear();
+    prismaMock.giftRolloverDismissal.upsert.mockResolvedValue({ id: "dis-1" } as any);
+
+    await giftsService.dismissRolloverNotification("hh-1", "user-1", year, CTX);
+
+    expect(auditActions()).toEqual([
+      expect.objectContaining({
+        action: "DISMISS_GIFT_ROLLOVER",
+        resource: "gift-settings",
+        resourceId: "dis-1",
+      }),
+    ]);
   });
 });

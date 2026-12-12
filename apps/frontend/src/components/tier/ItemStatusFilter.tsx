@@ -25,7 +25,7 @@ export default function ItemStatusFilter({ counts, selected, onChange }: Props) 
   }
 
   return (
-    <div className="flex gap-1 rounded-lg bg-surface border border-surface-border p-0.5 w-fit">
+    <div className="flex gap-1 rounded-lg border border-border p-0.5 w-fit">
       {(["active", "future", "expired"] as const).map((state) => {
         const isEmpty = counts[state] === 0;
         return (
@@ -39,12 +39,12 @@ export default function ItemStatusFilter({ counts, selected, onChange }: Props) 
               isEmpty
                 ? "text-text-muted/40 cursor-not-allowed"
                 : selected.has(state)
-                  ? "bg-surface-elevated border border-surface-elevated-border text-text-primary"
+                  ? "bg-surface-elevated border border-surface-elevated-border text-foreground"
                   : "text-text-tertiary hover:text-text-secondary",
             ].join(" ")}
           >
             {LABELS[state]}
-            <span className="font-numeric text-[10px] opacity-50">{counts[state]}</span>
+            <span className="font-numeric text-3xs opacity-50">{counts[state]}</span>
           </button>
         );
       })}

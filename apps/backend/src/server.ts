@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { buildApp } from "./app";
 import { config } from "./config/env";
 import { prisma } from "./config/database";
+import { isSmtpConfigured } from "./utils/mailer";
 
 /** Minimal Prisma surface the shutdown path depends on (kept narrow for testability). */
 type Disconnectable = { $disconnect: () => Promise<void> };
@@ -117,6 +118,9 @@ async function start(): Promise<void> {
     server.log.info(`Server listening on http://localhost:${config.PORT}`);
     server.log.info(`Environment: ${config.NODE_ENV}`);
     server.log.info(`CORS Origin: ${config.CORS_ORIGIN}`);
+    if (config.NODE_ENV === "production" && !isSmtpConfigured()) {
+      server.log.warn("SMTP is not configured: password-reset emails cannot be sent");
+    }
   } catch (err) {
     server.log.error(err);
     process.exit(1);

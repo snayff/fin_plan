@@ -16,13 +16,10 @@ model User {
   createdAt              DateTime                @default(now()) @map("created_at")
   updatedAt              DateTime                @updatedAt @map("updated_at")
   preferences            Json?                   @default("{}")
-  twoFactorEnabled       Boolean                 @default(false) @map("two_factor_enabled")
-  twoFactorSecret        String?                 @map("two_factor_secret")
   activeHouseholdId      String?                 @map("active_household_id")
   activeHousehold        Household?              @relation("UserActiveHousehold", fields: [activeHouseholdId], references: [id])
   memberProfiles         Member[]                @relation("MemberUser")
   createdInvites         HouseholdInvite[]
-  devices                Device[]
   refreshTokens          RefreshToken[]
   giftRolloverDismissals GiftRolloverDismissal[]
 
@@ -86,7 +83,6 @@ model Member {
 
   @@unique([householdId, userId])
   @@unique([householdId, name])
-  @@index([householdId])
   @@index([userId])
   @@map("members")
 }
@@ -135,10 +131,10 @@ model AuditLog {
   household   Household? @relation(fields: [householdId], references: [id], onDelete: SetNull)
 
   @@index([userId, createdAt])
-  @@index([action])
-  @@index([householdId])
   @@index([actorId])
   @@index([householdId, createdAt])
+  // The daily retention purge deletes by age across every household.
+  @@index([createdAt])
   @@map("audit_logs")
 }
 
@@ -159,6 +155,9 @@ model RefreshToken {
 
   @@index([userId])
   @@index([familyId])
+  // The daily retention purge deletes rows past either expiry.
+  @@index([expiresAt])
+  @@index([sessionExpiresAt])
   @@map("refresh_tokens")
 }
 
@@ -174,27 +173,6 @@ model RevokedAccessToken {
   @@map("revoked_access_tokens")
 }
 
-model Device {
-  id         String     @id @default(uuid())
-  userId     String     @map("user_id")
-  deviceName String     @map("device_name")
-  deviceType DeviceType @map("device_type")
-  lastSyncAt DateTime?  @map("last_sync_at")
-  syncToken  String     @map("sync_token")
-  isActive   Boolean    @default(true) @map("is_active")
-  createdAt  DateTime   @default(now()) @map("created_at")
-  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
-  @@map("devices")
-}
-
-enum DeviceType {
-  web
-  mobile
-  desktop
-}
-
 // ─── Settings ────────────────────────────────────────────────────────────────
 
 model HouseholdSettings {
@@ -202,8 +180,6 @@ model HouseholdSettings {
   householdId           String    @unique
   surplusBenchmarkPct   Float     @default(10)
   isaAnnualLimit        Float     @default(20000)
-  isaYearStartMonth     Int       @default(4)
-  isaYearStartDay       Int       @default(6)
   stalenessThresholds   Json      @default("{\"income_source\":12,\"committed_item\":6,\"discretionary_item\":12,\"asset_item\":12,\"account_item\":3}")
   currentRatePct        Float     @default(0)
   savingsRatePct        Float     @default(4)
@@ -222,21 +198,15 @@ model HouseholdSettings {
 
 // ─── Waterfall ────────────────────────────────────────────────────────────────
 
-enum IncomeFrequency {
-  monthly
-  annual
-  one_off
-  weekly
-  quarterly
-}
-
 enum WaterfallTier {
   income
   committed
   discretionary
 }
 
-enum SpendType {
+// How often an item's amount recurs. Shared by income (`frequency`) and by
+// committed and discretionary items (`spendType`).
+enum Frequency {
   monthly
   yearly
   one_off
@@ -274,22 +244,22 @@ model Subcategory {
 }
 
 model IncomeSource {
-  id             String          @id @default(cuid())
+  id             String      @id @default(cuid())
   householdId    String
   subcategoryId  String
   name           String
-  frequency      IncomeFrequency
-  incomeType     IncomeType      @default(other)
-  dueDate        DateTime        @db.Date
+  frequency      Frequency
+  incomeType     IncomeType  @default(other)
+  dueDate        DateTime    @db.Date
   memberId       String?
-  sortOrder      Int             @default(0)
-  lastReviewedAt DateTime        @default(now())
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
+  sortOrder      Int         @default(0)
+  lastReviewedAt DateTime    @default(now())
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
   notes          String?
-  subcategory    Subcategory     @relation(fields: [subcategoryId], references: [id])
-  member         Member?         @relation(fields: [memberId], references: [id], onDelete: SetNull)
-  household      Household       @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  subcategory    Subcategory @relation(fields: [subcategoryId], references: [id])
+  member         Member?     @relation(fields: [memberId], references: [id], onDelete: SetNull)
+  household      Household   @relation(fields: [householdId], references: [id], onDelete: Cascade)
 
   @@index([householdId])
   @@index([memberId])
@@ -301,7 +271,7 @@ model CommittedItem {
   householdId    String
   subcategoryId  String
   name           String
-  spendType      SpendType   @default(monthly)
+  spendType      Frequency   @default(monthly)
   notes          String?
   memberId       String?
   dueDate        DateTime    @db.Date
@@ -323,7 +293,7 @@ model DiscretionaryItem {
   householdId     String
   subcategoryId   String
   name            String
-  spendType       SpendType   @default(monthly)
+  spendType       Frequency   @default(monthly)
   notes           String?
   memberId        String?
   dueDate         DateTime?   @db.Date
@@ -380,7 +350,6 @@ model ItemAmountPeriod {
   household   Household         @relation(fields: [householdId], references: [id], onDelete: Cascade)
 
   @@unique([itemType, itemId, startDate])
-  @@index([itemType, itemId])
   @@index([householdId])
   @@map("item_amount_periods")
 }
@@ -565,7 +534,6 @@ model GiftPerson {
   member      Member?          @relation(fields: [memberId], references: [id], onDelete: SetNull)
 
   @@unique([householdId, name])
-  @@index([householdId])
   @@index([memberId])
 }
 
@@ -584,7 +552,6 @@ model GiftEvent {
   household   Household        @relation(fields: [householdId], references: [id], onDelete: Cascade)
 
   @@unique([householdId, name])
-  @@index([householdId])
 }
 
 model GiftAllocation {
@@ -625,15 +592,23 @@ model GiftRolloverDismissal {
 // ─── Snapshots ────────────────────────────────────────────────────────────────
 
 model Snapshot {
-  id          String    @id @default(cuid())
-  householdId String
-  name        String
-  isAuto      Boolean   @default(false)
-  data        Json
-  createdAt   DateTime  @default(now())
-  household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  id            String    @id @default(cuid())
+  householdId   String
+  name          String
+  isAuto        Boolean   @default(false)
+  data          Json
+  // The summary totals the sparklines read, kept beside the payload so the
+  // read never loads it. Null where an old payload lacked the figure.
+  income        Float?
+  committed     Float?
+  discretionary Float?
+  surplus       Float?
+  assetsTotal   Float?
+  createdAt     DateTime  @default(now())
+  household     Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
 
   @@unique([householdId, name])
+  @@index([householdId, isAuto, createdAt])
 }
 
 model ImportBackup {
