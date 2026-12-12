@@ -44,17 +44,17 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "bun-types": "^1.4.4",
+    "bun-types": "^1.4.5",
     "chokidar": "^5.0.0",
     "eslint": "^9.39.5",
     "globals": "^17.15.0",
     "husky": "^9.1.7",
     "knip": "^6.55.0",
-    "lint-staged": "^17.6.0",
-    "prettier": "^3.9.10",
-    "turbo": "^2.11.10",
+    "lint-staged": "^17.7.0",
+    "prettier": "^3.10.2",
+    "turbo": "^2.11.14",
     "typescript": "^5.9.3",
-    "typescript-eslint": "^8.72.1"
+    "typescript-eslint": "^8.75.0"
   },
   "overrides": {
     "ws": "^8.23.1",
