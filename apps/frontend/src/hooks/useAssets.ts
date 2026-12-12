@@ -1,6 +1,11 @@
 import { useQueries, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { QueryKey } from "@tanstack/react-query";
-import { assetsApiService, type AccountItem } from "../services/assets.service.js";
+import {
+  assetsApiService,
+  balanceEntriesApiService,
+  type AccountItem,
+  type BalanceOwnerKind,
+} from "../services/assets.service.js";
 import { accountTypeSchema } from "@finplan/shared";
 import type {
   AssetType,
@@ -15,6 +20,7 @@ import type {
 } from "@finplan/shared";
 import { queryKeys } from "./queryKeys.js";
 import { assetDependents, accountDependents } from "./invalidation.js";
+import { todayISO } from "@/utils/dates";
 
 export function useAssetsSummary() {
   return useQuery({
@@ -197,4 +203,57 @@ export type HoldingHooks<K extends HoldingKind> = ReturnType<typeof makeHoldingH
  */
 export function holdingHooksFor(kind: HoldingKind): HoldingHooks<HoldingKind> {
   return holdingHooks[kind] as unknown as HoldingHooks<HoldingKind>;
+}
+
+// ── Balance entries (valuation history) ─────────────────────────────────────
+
+/** Asset and account balances feed the same summaries; accounts also feed ISA/discretionary. */
+function balanceDependents(kind: BalanceOwnerKind) {
+  return kind === "asset" ? assetDependents : accountDependents;
+}
+
+export function useBalanceHistory(kind: BalanceOwnerKind, ownerId: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.assets.balanceHistory(kind, ownerId),
+    queryFn: () => balanceEntriesApiService.list(kind, ownerId),
+    enabled,
+  });
+}
+
+export function useAddBalanceEntry(kind: BalanceOwnerKind, ownerId: string) {
+  return useMutation({
+    mutationFn: (data: { value: number; date: string; note?: string | null }) =>
+      balanceEntriesApiService.record(kind, ownerId, data),
+    meta: { errorMessage: "Failed to add valuation", invalidates: balanceDependents(kind) },
+  });
+}
+
+export function useDeleteBalanceEntry(kind: BalanceOwnerKind, ownerId: string) {
+  return useMutation({
+    mutationFn: (balanceId: string) => balanceEntriesApiService.remove(kind, ownerId, balanceId),
+    meta: { errorMessage: "Failed to remove valuation", invalidates: balanceDependents(kind) },
+  });
+}
+
+/**
+ * Applies an edited "current value" from an Edit form: corrects the latest valuation
+ * in place (mirroring how a waterfall Amount edit rewrites the current period), or
+ * records a first valuation dated today when the item has none.
+ */
+export function useSetCurrentValue(kind: BalanceOwnerKind) {
+  return useMutation({
+    mutationFn: ({
+      ownerId,
+      latestBalanceId,
+      value,
+    }: {
+      ownerId: string;
+      latestBalanceId: string | null;
+      value: number;
+    }) =>
+      latestBalanceId
+        ? balanceEntriesApiService.update(kind, ownerId, latestBalanceId, { value })
+        : balanceEntriesApiService.record(kind, ownerId, { value, date: todayISO() }),
+    meta: { errorMessage: "Failed to update value", invalidates: balanceDependents(kind) },
+  });
 }

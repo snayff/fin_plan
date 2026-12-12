@@ -247,6 +247,23 @@ describe("API contract journey", () => {
         params: { id: asset.id },
         body: { value: 260000, date: `${year}-01-02` },
       });
+      // Balance history: list, correct one entry, remove a throwaway entry.
+      const assetExtra = json(
+        await call(owner, "POST /api/assets/assets/:id/balance", {
+          params: { id: asset.id },
+          body: { value: 1, date: `${year}-01-01` },
+        })
+      );
+      const assetHistory = json<{ id: string }[]>(
+        await call(owner, "GET /api/assets/assets/:id/balances", { params: { id: asset.id } })
+      );
+      await call(owner, "PATCH /api/assets/assets/:id/balances/:balanceId", {
+        params: { id: asset.id, balanceId: assetHistory[0]!.id },
+        body: { note: "Corrected" },
+      });
+      await call(owner, "DELETE /api/assets/assets/:id/balances/:balanceId", {
+        params: { id: asset.id, balanceId: assetExtra.id },
+      });
       await call(owner, "POST /api/assets/assets/:id/confirm", { params: { id: asset.id } });
 
       const account = json(
@@ -273,6 +290,23 @@ describe("API contract journey", () => {
       await call(owner, "POST /api/assets/accounts/:id/balance", {
         params: { id: account.id },
         body: { value: 5200, date: `${year}-01-02` },
+      });
+      // Balance history: list, correct one entry, remove a throwaway entry.
+      const accountExtra = json(
+        await call(owner, "POST /api/assets/accounts/:id/balance", {
+          params: { id: account.id },
+          body: { value: 1, date: `${year}-01-01` },
+        })
+      );
+      const accountHistory = json<{ id: string }[]>(
+        await call(owner, "GET /api/assets/accounts/:id/balances", { params: { id: account.id } })
+      );
+      await call(owner, "PATCH /api/assets/accounts/:id/balances/:balanceId", {
+        params: { id: account.id, balanceId: accountHistory[0]!.id },
+        body: { note: "Corrected" },
+      });
+      await call(owner, "DELETE /api/assets/accounts/:id/balances/:balanceId", {
+        params: { id: account.id, balanceId: accountExtra.id },
       });
       await call(owner, "POST /api/assets/accounts/:id/confirm", { params: { id: account.id } });
       await call(owner, "GET /api/assets/accounts/isa-allowance");

@@ -43,8 +43,10 @@ export const handlers = [
   // Assets
   mockRoute("GET /api/assets/summary", f.assetsSummaryFixture),
   mockRoute("GET /api/assets/assets/:type", []),
+  mockRoute("GET /api/assets/assets/:id/balances", []),
   mockRoute("GET /api/assets/accounts/isa-allowance", f.isaAllowanceFixture),
   mockRoute("GET /api/assets/accounts/:type", []),
+  mockRoute("GET /api/assets/accounts/:id/balances", []),
 
   // Cashflow and forecast
   mockRoute("GET /api/cashflow/projection", f.cashflowProjectionFixture),

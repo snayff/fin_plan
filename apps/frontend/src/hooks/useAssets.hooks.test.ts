@@ -19,7 +19,16 @@ const svc = {
   confirmAsset: mock(async (..._args: unknown[]) => ({ id: "a1" })),
   confirmAccount: mock(async (..._args: unknown[]) => ({ id: "ac1" })),
 };
-mock.module("../services/assets.service.js", () => ({ assetsApiService: svc }));
+const balances = {
+  list: mock(async () => [{ id: "b1" }]),
+  record: mock(async () => ({ id: "b2" })),
+  update: mock(async () => ({ id: "b1" })),
+  remove: mock(async () => undefined),
+};
+mock.module("../services/assets.service.js", () => ({
+  assetsApiService: svc,
+  balanceEntriesApiService: balances,
+}));
 mock.module("@/lib/toast", () => ({ showError: mock(() => {}), showSuccess: mock(() => {}) }));
 
 const hooks = await import("./useAssets");
@@ -41,6 +50,7 @@ async function run(result: { current: { mutateAsync: (v?: any) => Promise<unknow
 
 beforeEach(() => {
   for (const fn of Object.values(svc)) (fn as any).mockClear();
+  for (const fn of Object.values(balances)) (fn as any).mockClear();
 });
 
 describe("useAssets query hooks", () => {
@@ -183,5 +193,58 @@ describe("useAssets mutation hooks", () => {
       await result.current.mutateAsync({ type: "Property", name: "x" }).catch(() => {});
     });
     await waitFor(() => expect(result.current.isError).toBe(true));
+  });
+});
+
+describe("balance entry hooks", () => {
+  it("useBalanceHistory loads the history for one owner", async () => {
+    const { result } = renderHook(() => hooks.useBalanceHistory("asset", "a1"), {
+      wrapper: makeWrapper(),
+    });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(balances.list).toHaveBeenCalledWith("asset", "a1");
+  });
+
+  it("useBalanceHistory stays idle when disabled", () => {
+    renderHook(() => hooks.useBalanceHistory("asset", "a1", false), { wrapper: makeWrapper() });
+    expect(balances.list).not.toHaveBeenCalled();
+  });
+
+  it("add / delete forward to the entry service", async () => {
+    const add = renderHook(() => hooks.useAddBalanceEntry("account", "ac1"), {
+      wrapper: makeWrapper(),
+    });
+    await run(add.result, { value: 10, date: "2026-01-01" });
+    expect(balances.record).toHaveBeenCalledWith("account", "ac1", {
+      value: 10,
+      date: "2026-01-01",
+    });
+
+    const del = renderHook(() => hooks.useDeleteBalanceEntry("account", "ac1"), {
+      wrapper: makeWrapper(),
+    });
+    await run(del.result, "b1");
+    expect(balances.remove).toHaveBeenCalledWith("account", "ac1", "b1");
+  });
+
+  it("useSetCurrentValue corrects the latest entry in place", async () => {
+    const { result } = renderHook(() => hooks.useSetCurrentValue("asset"), {
+      wrapper: makeWrapper(),
+    });
+    await run(result, { ownerId: "a1", latestBalanceId: "b1", value: 500 });
+    expect(balances.update).toHaveBeenCalledWith("asset", "a1", "b1", { value: 500 });
+    expect(balances.record).not.toHaveBeenCalled();
+  });
+
+  it("useSetCurrentValue records a first valuation when none exists", async () => {
+    const { result } = renderHook(() => hooks.useSetCurrentValue("asset"), {
+      wrapper: makeWrapper(),
+    });
+    await run(result, { ownerId: "a1", latestBalanceId: null, value: 500 });
+    expect(balances.record).toHaveBeenCalledWith("asset", "a1", {
+      value: 500,
+      date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+    });
+    expect(balances.update).not.toHaveBeenCalled();
   });
 });

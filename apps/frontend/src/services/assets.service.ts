@@ -8,6 +8,8 @@ import type {
   CreateAccountInput,
   UpdateAccountInput,
   RecordAccountBalanceInput,
+  UpdateBalanceEntryInput,
+  BalanceEntryResponse,
   IsaAllowanceSummary,
   AssetItem,
   AssetResponse,
@@ -23,6 +25,30 @@ import type {
 // A list returns items with their balances; create, update and confirm
 // return the stored row.
 export type { AssetItem, AccountItem, AssetsSummary } from "@finplan/shared";
+
+/** Which parent a balance entry belongs to — maps to the /assets or /accounts route family. */
+export type BalanceOwnerKind = "asset" | "account";
+
+const balanceBase = (kind: BalanceOwnerKind, ownerId: string) =>
+  `/api/assets/${kind === "asset" ? "assets" : "accounts"}/${ownerId}`;
+
+export const balanceEntriesApiService = {
+  list: (kind: BalanceOwnerKind, ownerId: string) =>
+    apiClient.get<BalanceEntryResponse[]>(`${balanceBase(kind, ownerId)}/balances`),
+
+  record: (kind: BalanceOwnerKind, ownerId: string, data: RecordAssetBalanceInput) =>
+    apiClient.post(`${balanceBase(kind, ownerId)}/balance`, data),
+
+  update: (
+    kind: BalanceOwnerKind,
+    ownerId: string,
+    balanceId: string,
+    data: UpdateBalanceEntryInput
+  ) => apiClient.patch(`${balanceBase(kind, ownerId)}/balances/${balanceId}`, data),
+
+  remove: (kind: BalanceOwnerKind, ownerId: string, balanceId: string) =>
+    apiClient.delete(`${balanceBase(kind, ownerId)}/balances/${balanceId}`),
+};
 
 export const assetsApiService = {
   getSummary: () => apiClient.get<AssetsSummary>("/api/assets/summary"),

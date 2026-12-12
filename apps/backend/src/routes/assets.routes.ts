@@ -13,6 +13,8 @@ import {
   accountTypeParamSchema,
   listDisposedQuerySchema,
   idParamSchema,
+  updateBalanceEntrySchema,
+  balanceEntryParamSchema,
 } from "@finplan/shared";
 
 export async function assetsRoutes(fastify: FastifyInstance) {
@@ -66,6 +68,31 @@ export async function assetsRoutes(fastify: FastifyInstance) {
     return reply.status(201).send(balance);
   });
 
+  fastify.get("/assets/:id/balances", pre, async (req, reply) => {
+    const { id } = idParamSchema.parse(req.params);
+    const balances = await assetsService.listAssetBalances(req.householdId!, id);
+    return reply.send(balances);
+  });
+
+  fastify.patch("/assets/:id/balances/:balanceId", pre, async (req, reply) => {
+    const { id, balanceId } = balanceEntryParamSchema.parse(req.params);
+    const data = updateBalanceEntrySchema.parse(req.body);
+    const balance = await assetsService.updateAssetBalance(
+      req.householdId!,
+      id,
+      balanceId,
+      data,
+      actorCtx(req)
+    );
+    return reply.send(balance);
+  });
+
+  fastify.delete("/assets/:id/balances/:balanceId", pre, async (req, reply) => {
+    const { id, balanceId } = balanceEntryParamSchema.parse(req.params);
+    await assetsService.deleteAssetBalance(req.householdId!, id, balanceId, actorCtx(req));
+    return reply.status(204).send();
+  });
+
   fastify.post("/assets/:id/confirm", pre, async (req, reply) => {
     const { id } = idParamSchema.parse(req.params);
     const result = await assetsService.confirmAsset(req.householdId!, id, actorCtx(req));
@@ -117,6 +144,31 @@ export async function assetsRoutes(fastify: FastifyInstance) {
       actorCtx(req)
     );
     return reply.status(201).send(balance);
+  });
+
+  fastify.get("/accounts/:id/balances", pre, async (req, reply) => {
+    const { id } = idParamSchema.parse(req.params);
+    const balances = await assetsService.listAccountBalances(req.householdId!, id);
+    return reply.send(balances);
+  });
+
+  fastify.patch("/accounts/:id/balances/:balanceId", pre, async (req, reply) => {
+    const { id, balanceId } = balanceEntryParamSchema.parse(req.params);
+    const data = updateBalanceEntrySchema.parse(req.body);
+    const balance = await assetsService.updateAccountBalance(
+      req.householdId!,
+      id,
+      balanceId,
+      data,
+      actorCtx(req)
+    );
+    return reply.send(balance);
+  });
+
+  fastify.delete("/accounts/:id/balances/:balanceId", pre, async (req, reply) => {
+    const { id, balanceId } = balanceEntryParamSchema.parse(req.params);
+    await assetsService.deleteAccountBalance(req.householdId!, id, balanceId, actorCtx(req));
+    return reply.status(204).send();
   });
 
   fastify.post("/accounts/:id/confirm", pre, async (req, reply) => {

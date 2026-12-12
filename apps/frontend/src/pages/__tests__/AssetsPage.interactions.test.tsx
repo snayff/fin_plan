@@ -85,7 +85,7 @@ describe("AssetsPage — add-asset flow (userEvent)", () => {
     expect((saveButton as HTMLButtonElement).disabled).toBe(true);
 
     await user.type(screen.getByLabelText("Name"), "Family Home");
-    await user.type(screen.getByLabelText("Current value"), "350000");
+    await user.type(screen.getByLabelText("Equity value"), "350000");
     await user.type(screen.getByLabelText("Growth rate"), "3.5");
 
     expect((saveButton as HTMLButtonElement).disabled).toBe(false);

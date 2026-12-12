@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ACCOUNT_TYPE_LABELS, ASSET_TYPE_LABELS } from "@finplan/shared";
-import { holdingHooksFor } from "../../hooks/useAssets.js";
+import { holdingHooksFor, useSetCurrentValue } from "../../hooks/useAssets.js";
 import type { AccountItem, AssetItem } from "../../services/assets.service.js";
 import { AssetAccountRow } from "./AssetAccountRow.js";
 import type { AssetsSelection } from "./assetsSelection.js";
@@ -31,6 +31,8 @@ interface HoldingFormData {
   disposalAccountId: string | null;
   initialValue?: number;
   initialValueDate?: string;
+  /** Edit mode only: the edited value, sent only when it changed. */
+  currentValue?: number;
 }
 
 type Props = AssetsSelection & { initialIsAdding?: boolean };
@@ -100,6 +102,7 @@ export function HoldingItemArea(props: Props) {
   const remove = hooks.useDelete();
   const recordBalance = hooks.useRecordBalance();
   const confirm = hooks.useConfirm();
+  const setCurrentValue = useSetCurrentValue(kind);
 
   const label =
     props.kind === "asset" ? ASSET_TYPE_LABELS[props.type] : ACCOUNT_TYPE_LABELS[props.type];
@@ -154,11 +157,11 @@ export function HoldingItemArea(props: Props) {
       () => setIsAddingItem(false)
     );
 
-  const saveEdit = (id: string, d: HoldingFormData) =>
+  const saveEdit = (item: AssetItem | AccountItem, d: HoldingFormData) =>
     run(
-      () =>
-        update.mutateAsync({
-          id,
+      async () => {
+        await update.mutateAsync({
+          id: item.id,
           data: {
             name: d.name,
             memberId: d.memberId,
@@ -175,7 +178,16 @@ export function HoldingItemArea(props: Props) {
                 }
               : {}),
           },
-        }),
+        });
+        // An edited value corrects the latest valuation (or records a first one).
+        if (d.currentValue !== undefined) {
+          await setCurrentValue.mutateAsync({
+            ownerId: item.id,
+            latestBalanceId: item.balances[0]?.id ?? null,
+            value: d.currentValue,
+          });
+        }
+      },
       () => setEditingId(null)
     );
 
@@ -265,7 +277,7 @@ export function HoldingItemArea(props: Props) {
               isExpanded={expandedId === item.id}
               isEditing={editingId === item.id}
               isRecording={recordingId === item.id}
-              isSavingEdit={update.isPending}
+              isSavingEdit={update.isPending || setCurrentValue.isPending}
               isSavingRecord={recordBalance.isPending}
               isSavingConfirm={confirm.isPending}
               onToggle={() => {
@@ -293,7 +305,7 @@ export function HoldingItemArea(props: Props) {
                   () => setEditingId(null)
                 )
               }
-              onSaveEdit={(d) => void saveEdit(item.id, d)}
+              onSaveEdit={(d) => void saveEdit(item, d)}
               onZeroIsaContribution={
                 kind === "account"
                   ? () => update.mutate({ id: item.id, data: { isaYearContribution: 0 } })

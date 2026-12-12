@@ -153,6 +153,9 @@ export const apiContract = {
   "PATCH /api/assets/assets/:id": assetResponseSchema,
   "DELETE /api/assets/assets/:id": noContent,
   "POST /api/assets/assets/:id/balance": assetBalanceResponseSchema,
+  "GET /api/assets/assets/:id/balances": list(assetBalanceResponseSchema),
+  "PATCH /api/assets/assets/:id/balances/:balanceId": assetBalanceResponseSchema,
+  "DELETE /api/assets/assets/:id/balances/:balanceId": noContent,
   "POST /api/assets/assets/:id/confirm": assetResponseSchema,
   "GET /api/assets/accounts/isa-allowance": isaAllowanceResponseSchema,
   "GET /api/assets/accounts/:type": list(accountItemResponseSchema),
@@ -160,6 +163,9 @@ export const apiContract = {
   "PATCH /api/assets/accounts/:id": accountResponseSchema,
   "DELETE /api/assets/accounts/:id": noContent,
   "POST /api/assets/accounts/:id/balance": accountBalanceResponseSchema,
+  "GET /api/assets/accounts/:id/balances": list(accountBalanceResponseSchema),
+  "PATCH /api/assets/accounts/:id/balances/:balanceId": accountBalanceResponseSchema,
+  "DELETE /api/assets/accounts/:id/balances/:balanceId": noContent,
   "POST /api/assets/accounts/:id/confirm": accountResponseSchema,
 
   // ── Cashflow and forecast ───────────────────────────────────────────────
