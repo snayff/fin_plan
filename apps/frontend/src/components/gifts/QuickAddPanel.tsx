@@ -6,41 +6,11 @@ import {
   useQuickAddMatrix,
   useSetGiftBudget,
 } from "@/hooks/useGifts";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import GhostAddButton from "@/components/tier/GhostAddButton";
-import type { GiftDateType, CreateGiftEventInput } from "@finplan/shared";
 import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 import { PanelState } from "@/components/common/PanelState";
-
-const MONTHS = [
-  { value: "1", label: "January" },
-  { value: "2", label: "February" },
-  { value: "3", label: "March" },
-  { value: "4", label: "April" },
-  { value: "5", label: "May" },
-  { value: "6", label: "June" },
-  { value: "7", label: "July" },
-  { value: "8", label: "August" },
-  { value: "9", label: "September" },
-  { value: "10", label: "October" },
-  { value: "11", label: "November" },
-  { value: "12", label: "December" },
-];
-
-function daysForMonth(month: number): { value: string; label: string }[] {
-  const count = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1] ?? 31;
-  return Array.from({ length: count }, (_, i) => ({
-    value: String(i + 1),
-    label: String(i + 1),
-  }));
-}
+import { AddGiftEventForm, AddGiftPersonForm } from "./GiftAddForms";
 
 type Props = {
   year: number;
@@ -64,12 +34,6 @@ export function QuickAddPanel({ year, readOnly, onDirtyChange }: Props) {
 
   // Inline add form state
   const [addForm, setAddForm] = useState<AddForm>(null);
-  const [personName, setPersonName] = useState("");
-  const [eventName, setEventName] = useState("");
-  const [eventDateType, setEventDateType] = useState<GiftDateType>("personal");
-  const [eventMonth, setEventMonth] = useState("");
-  const [eventDay, setEventDay] = useState("");
-  const [personNameError, setPersonNameError] = useState("");
 
   // Pre-populate cells from existing allocations once data loads
   useEffect(() => {
@@ -200,55 +164,6 @@ export function QuickAddPanel({ year, readOnly, onDirtyChange }: Props) {
     }
   };
 
-  // Add person
-  const isPersonDuplicate = (n: string) =>
-    people.some((p) => p.name.toLowerCase() === n.toLowerCase());
-
-  const submitPerson = () => {
-    const trimmed = personName.trim();
-    if (!trimmed) return;
-    if (isPersonDuplicate(trimmed)) {
-      setPersonNameError("A person with that name already exists");
-      return;
-    }
-    createPerson.mutate({ name: trimmed });
-    setPersonName("");
-    setPersonNameError("");
-    setAddForm(null);
-  };
-
-  // Add event
-  const submitEvent = () => {
-    if (!eventName.trim()) return;
-    const payload: CreateGiftEventInput = { name: eventName.trim(), dateType: eventDateType };
-    if (eventDateType === "shared") {
-      payload.dateMonth = parseInt(eventMonth, 10);
-      payload.dateDay = parseInt(eventDay, 10);
-    }
-    createEvent.mutate(payload);
-    setEventName("");
-    setEventDateType("personal");
-    setEventMonth("");
-    setEventDay("");
-    setAddForm(null);
-  };
-
-  const cancelAddForm = () => {
-    setPersonName("");
-    setPersonNameError("");
-    setEventName("");
-    setEventDateType("personal");
-    setEventMonth("");
-    setEventDay("");
-    setAddForm(null);
-  };
-
-  const labelClass = "label-chart";
-  const inputClass =
-    "rounded-md border border-foreground/10 bg-foreground/[0.04] px-3 py-1.5 text-sm text-text-secondary placeholder:italic placeholder:text-text-muted focus:outline-none focus:border-page-accent/60";
-  const selectTriggerClass =
-    "h-auto rounded-md border-foreground/10 bg-foreground/[0.04] py-1.5 text-sm focus:ring-page-accent/40";
-
   if (!matrix.data) {
     return (
       <PanelState query={matrix} variant="detail" errorMessage="Couldn't load the gift matrix." />
@@ -283,152 +198,25 @@ export function QuickAddPanel({ year, readOnly, onDirtyChange }: Props) {
               </div>
             )}
 
-            {/* Add person form */}
             {addForm === "person" && (
-              <div className="border-t border-foreground/5 bg-foreground/[0.02] py-3 pr-4 flex flex-col gap-3 border-l-2 border-tier-discretionary pl-indent">
-                <div className="flex flex-col gap-1">
-                  <span className={labelClass}>
-                    Name <span className="text-text-tertiary">*</span>
-                  </span>
-                  <input
-                    autoFocus
-                    type="text"
-                    placeholder="e.g. Mum, Best friend"
-                    aria-label="Person name"
-                    value={personName}
-                    onChange={(e) => {
-                      setPersonName(e.target.value);
-                      setPersonNameError("");
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") submitPerson();
-                      if (e.key === "Escape") cancelAddForm();
-                    }}
-                    className={[
-                      "rounded-md border bg-foreground/[0.04] px-3 py-1.5 text-sm text-text-secondary placeholder:italic placeholder:text-text-muted focus:outline-none focus:border-page-accent/60",
-                      personNameError ? "border-attention/60" : "border-foreground/10",
-                    ].join(" ")}
-                  />
-                  {personNameError && <p className="text-2xs text-attention">{personNameError}</p>}
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={cancelAddForm}
-                    className="rounded-md border border-foreground/10 px-3 py-1 text-xs text-text-tertiary hover:bg-foreground/5 transition-colors"
-                  >
-                    Cancel
-                  </button>
-                  <span className="flex-1" />
-                  <button
-                    type="button"
-                    onClick={submitPerson}
-                    disabled={!personName.trim()}
-                    className="rounded-md px-3 py-1 text-xs font-medium bg-page-accent/20 text-page-accent hover:bg-page-accent/30 disabled:cursor-not-allowed disabled:opacity-40 transition-colors"
-                  >
-                    Save
-                  </button>
-                </div>
-              </div>
+              <AddGiftPersonForm
+                existingNames={people.map((p) => p.name)}
+                onSubmit={(name) => {
+                  createPerson.mutate({ name });
+                  setAddForm(null);
+                }}
+                onCancel={() => setAddForm(null)}
+              />
             )}
 
-            {/* Add event form */}
             {addForm === "event" && (
-              <div className="border-t border-foreground/5 bg-foreground/[0.02] py-3 pr-4 flex flex-col gap-3 border-l-2 border-tier-discretionary pl-indent">
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="col-span-2 flex flex-col gap-1">
-                    <span className={labelClass}>
-                      Name <span className="text-text-tertiary">*</span>
-                    </span>
-                    <input
-                      type="text"
-                      placeholder="e.g. Halloween, Anniversary"
-                      value={eventName}
-                      onChange={(e) => setEventName(e.target.value)}
-                      aria-label="Event name"
-                      autoFocus
-                      onKeyDown={(e) => {
-                        if (e.key === "Escape") cancelAddForm();
-                      }}
-                      className={inputClass}
-                    />
-                  </div>
-
-                  <div className="col-span-2 flex flex-col gap-1">
-                    <span className={labelClass}>Date type</span>
-                    <Select
-                      value={eventDateType}
-                      onValueChange={(v) => setEventDateType(v as GiftDateType)}
-                    >
-                      <SelectTrigger aria-label="Date type" className={selectTriggerClass}>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="shared">
-                          Same date every year (e.g. Christmas)
-                        </SelectItem>
-                        <SelectItem value="personal">
-                          Different per person (e.g. Birthday)
-                        </SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  {eventDateType === "shared" && (
-                    <>
-                      <div className="flex flex-col gap-1">
-                        <span className={labelClass}>Month</span>
-                        <Select value={eventMonth} onValueChange={setEventMonth}>
-                          <SelectTrigger aria-label="Month" className={selectTriggerClass}>
-                            <SelectValue placeholder="Month" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {MONTHS.map((m) => (
-                              <SelectItem key={m.value} value={m.value}>
-                                {m.label}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div className="flex flex-col gap-1">
-                        <span className={labelClass}>Day</span>
-                        <Select value={eventDay} onValueChange={setEventDay}>
-                          <SelectTrigger aria-label="Day" className={selectTriggerClass}>
-                            <SelectValue placeholder="Day" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {daysForMonth(parseInt(eventMonth, 10) || 1).map((d) => (
-                              <SelectItem key={d.value} value={d.value}>
-                                {d.label}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    </>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={cancelAddForm}
-                    className="rounded-md border border-foreground/10 px-3 py-1 text-xs text-text-tertiary hover:bg-foreground/5 transition-colors"
-                  >
-                    Cancel
-                  </button>
-                  <span className="flex-1" />
-                  <button
-                    type="button"
-                    onClick={submitEvent}
-                    disabled={!eventName.trim()}
-                    className="rounded-md px-3 py-1 text-xs font-medium bg-page-accent/20 text-page-accent hover:bg-page-accent/30 disabled:cursor-not-allowed disabled:opacity-40 transition-colors"
-                  >
-                    Save
-                  </button>
-                </div>
-              </div>
+              <AddGiftEventForm
+                onSubmit={(event) => {
+                  createEvent.mutate(event);
+                  setAddForm(null);
+                }}
+                onCancel={() => setAddForm(null)}
+              />
             )}
           </div>
         )}

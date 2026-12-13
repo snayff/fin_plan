@@ -2,16 +2,9 @@ import { useState } from "react";
 import { useConfigEvents, useCreateGiftEvent, useDeleteGiftEvent } from "@/hooks/useGifts";
 import GhostAddButton from "@/components/tier/GhostAddButton";
 import { useFocusParam } from "@/features/search/useFocusParam";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { GlossaryTermMarker } from "@/components/help/GlossaryTermMarker";
-import type { GiftDateType, CreateGiftEventInput } from "@finplan/shared";
-import { MONTHS, daysForMonth } from "./giftDates";
+import type { GiftDateType } from "@finplan/shared";
+import { AddGiftEventForm } from "./GiftAddForms";
 import { PanelState } from "@/components/common/PanelState";
 
 type Props = {
@@ -40,33 +33,7 @@ export function ConfigEventsPanel({ readOnly, initialAdding = false }: Props) {
   useFocusParam({ ready: !isLoading });
   const create = useCreateGiftEvent();
   const remove = useDeleteGiftEvent();
-  const [name, setName] = useState("");
-  const [dateType, setDateType] = useState<GiftDateType>("personal");
-  const [month, setMonth] = useState("");
-  const [day, setDay] = useState("");
   const [showForm, setShowForm] = useState(initialAdding && !readOnly);
-
-  const submit = () => {
-    if (!name.trim()) return;
-    const payload: CreateGiftEventInput = { name: name.trim(), dateType };
-    if (dateType === "shared") {
-      payload.dateMonth = parseInt(month, 10);
-      payload.dateDay = parseInt(day, 10);
-    }
-    create.mutate(payload);
-    setName("");
-    setMonth("");
-    setDay("");
-    setShowForm(false);
-  };
-
-  const cancel = () => {
-    setName("");
-    setMonth("");
-    setDay("");
-    setDateType("personal");
-    setShowForm(false);
-  };
 
   if (!data) {
     return (
@@ -81,10 +48,6 @@ export function ConfigEventsPanel({ readOnly, initialAdding = false }: Props) {
   const custom = (data as ConfigEvent[]).filter((e) => !e.isLocked);
 
   const labelClass = "label-chart";
-  const inputClass =
-    "rounded-md border border-foreground/10 bg-foreground/[0.04] px-3 py-1.5 text-sm text-text-secondary placeholder:italic placeholder:text-text-muted focus:outline-none focus:border-page-accent/60";
-  const selectTriggerClass =
-    "h-auto rounded-md border-foreground/10 bg-foreground/[0.04] py-1.5 text-sm focus:ring-page-accent/40";
 
   return (
     <div className="flex h-full flex-col">
@@ -162,95 +125,14 @@ export function ConfigEventsPanel({ readOnly, initialAdding = false }: Props) {
           )}
 
           {!readOnly && showForm && (
-            <div className="mt-3 border-t border-foreground/5 bg-foreground/[0.02] py-3 pr-4 flex flex-col gap-3 border-l-2 border-tier-discretionary pl-indent">
-              <div className="grid grid-cols-2 gap-3">
-                {/* Event name */}
-                <div className="col-span-2 flex flex-col gap-1">
-                  <span className={labelClass}>
-                    Name <span className="text-text-muted">*</span>
-                  </span>
-                  <input
-                    type="text"
-                    placeholder="e.g. Halloween, Anniversary"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    aria-label="Event name"
-                    autoFocus
-                    className={inputClass}
-                  />
-                </div>
-
-                {/* Date type */}
-                <div className="col-span-2 flex flex-col gap-1">
-                  <span className={labelClass}>Date type</span>
-                  <Select value={dateType} onValueChange={(v) => setDateType(v as GiftDateType)}>
-                    <SelectTrigger aria-label="Date type" className={selectTriggerClass}>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="shared">Same date every year (e.g. Christmas)</SelectItem>
-                      <SelectItem value="personal">Different per person (e.g. Birthday)</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                {/* Month & Day selects for shared-date events */}
-                {dateType === "shared" && (
-                  <>
-                    <div className="flex flex-col gap-1">
-                      <span className={labelClass}>Month</span>
-                      <Select value={month} onValueChange={setMonth}>
-                        <SelectTrigger aria-label="Month" className={selectTriggerClass}>
-                          <SelectValue placeholder="Month" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {MONTHS.map((m) => (
-                            <SelectItem key={m.value} value={m.value}>
-                              {m.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="flex flex-col gap-1">
-                      <span className={labelClass}>Day</span>
-                      <Select value={day} onValueChange={setDay}>
-                        <SelectTrigger aria-label="Day" className={selectTriggerClass}>
-                          <SelectValue placeholder="Day" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {daysForMonth(parseInt(month, 10) || 1).map((d) => (
-                            <SelectItem key={d.value} value={d.value}>
-                              {d.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </>
-                )}
-              </div>
-
-              {/* Actions */}
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={cancel}
-                  className="rounded-md border border-foreground/10 px-3 py-1 text-xs text-text-tertiary hover:bg-foreground/5 transition-colors"
-                >
-                  Cancel
-                </button>
-                <span className="flex-1" />
-                <button
-                  type="button"
-                  onClick={submit}
-                  disabled={!name.trim()}
-                  className="rounded-md px-3 py-1 text-xs font-medium bg-page-accent/20 text-page-accent hover:bg-page-accent/30 disabled:cursor-not-allowed disabled:opacity-40 transition-colors"
-                >
-                  Save
-                </button>
-              </div>
-            </div>
+            <AddGiftEventForm
+              className="mt-3"
+              onSubmit={(event) => {
+                create.mutate(event);
+                setShowForm(false);
+              }}
+              onCancel={() => setShowForm(false)}
+            />
           )}
         </section>
       </div>

@@ -72,44 +72,26 @@ export function ChangePasswordSection() {
       description="Update your password. For your security, changing it signs you out of all sessions."
     >
       <form onSubmit={handleSubmit} className="flex flex-col gap-4 max-w-sm">
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="current-password" className="text-xs font-medium text-foreground/75">
-            Current password
-          </label>
-          <Input
-            id="current-password"
-            type="password"
-            autoComplete="current-password"
-            value={currentPassword}
-            onChange={(e) => setCurrentPassword(e.target.value)}
-          />
-        </div>
-
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="new-password" className="text-xs font-medium text-foreground/75">
-            New password
-          </label>
-          <Input
-            id="new-password"
-            type="password"
-            autoComplete="new-password"
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-          />
-        </div>
-
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="confirm-new-password" className="text-xs font-medium text-foreground/75">
-            Confirm new password
-          </label>
-          <Input
-            id="confirm-new-password"
-            type="password"
-            autoComplete="new-password"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-          />
-        </div>
+        {(
+          [
+            ["current-password", "Current password", currentPassword, setCurrentPassword],
+            ["new-password", "New password", newPassword, setNewPassword],
+            ["confirm-new-password", "Confirm new password", confirmPassword, setConfirmPassword],
+          ] as const
+        ).map(([id, label, value, setValue]) => (
+          <div key={id} className="flex flex-col gap-1.5">
+            <label htmlFor={id} className="text-xs font-medium text-foreground/75">
+              {label}
+            </label>
+            <Input
+              id={id}
+              type="password"
+              autoComplete={id === "current-password" ? "current-password" : "new-password"}
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+            />
+          </div>
+        ))}
 
         {error && (
           <p role="alert" className="text-2xs font-medium text-destructive">

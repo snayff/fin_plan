@@ -3,8 +3,11 @@ import { useHouseholdMembers, useSettings } from "../../hooks/useSettings.js";
 import { useAllAccounts } from "../../hooks/useAssets.js";
 import { GlossaryTermMarker } from "@/components/help/GlossaryTermMarker";
 import type { AssetType } from "@finplan/shared";
-import { isoDateOnly, todayISO } from "@/utils/dates";
-import { useFormatCurrency } from "@/hooks/useFormatCurrency";
+import { FormActions, FormField } from "@/components/common/FormField";
+import { fieldClass, formPanelClass, inputClass } from "@/components/common/formStyles";
+import { useFieldErrors } from "@/hooks/useFormFields";
+import { useHoldingValue, usePlannedDisposal } from "./holdingFormState";
+import { HoldingValueFields, PlannedDisposalFields } from "./HoldingFormFields";
 
 interface Props {
   mode: "add" | "edit";
@@ -37,10 +40,6 @@ interface Props {
   onConfirm?: () => void;
 }
 
-const labelClass = "label-chart";
-const inputClass =
-  "rounded-md border border-foreground/10 bg-foreground/[0.04] px-3 py-1.5 text-sm text-text-secondary placeholder:italic placeholder:text-text-muted focus:outline-none focus:border-page-accent/60";
-
 export function AssetForm({
   mode,
   assetType,
@@ -64,27 +63,13 @@ export function AssetForm({
   const [growthRatePct, setGrowthRatePct] = useState<string>(
     initialGrowthRatePct != null ? String(initialGrowthRatePct) : ""
   );
-  const [initialValue, setInitialValue] = useState<string>(
-    mode === "edit" && initialCurrentValue != null ? String(initialCurrentValue) : ""
-  );
-  const [valueError, setValueError] = useState<string | null>(null);
-  const [initialValueDate, setInitialValueDate] = useState<string>(todayISO());
-  const [valueFocused, setValueFocused] = useState(false);
-  const [nameError, setNameError] = useState<string | null>(null);
-  const [dateError, setDateError] = useState<string | null>(null);
-
-  // Disposal state — start expanded if the asset already has a disposal date.
-  const [disposalOpen, setDisposalOpen] = useState<boolean>(initialDisposedAt != null);
-  const [disposedAt, setDisposedAt] = useState<string>(isoDateOnly(initialDisposedAt));
-  const [disposalAccountId, setDisposalAccountId] = useState<string | null>(
-    initialDisposalAccountId
-  );
-  const [disposalError, setDisposalError] = useState<string | null>(null);
+  const holding = useHoldingValue(mode, initialCurrentValue);
+  const disposal = usePlannedDisposal(initialDisposedAt, initialDisposalAccountId);
+  const { errors, clearError, report } = useFieldErrors<"name" | "value" | "date">();
 
   const { data: members } = useHouseholdMembers();
   const { data: settings } = useSettings();
   const { data: accounts } = useAllAccounts();
-  const formatCurrency = useFormatCurrency();
 
   const growthRatePlaceholder: string = (() => {
     if (!settings || !assetType) return "e.g. 3.5 or -15";
@@ -96,137 +81,55 @@ export function AssetForm({
     return `Default: ${rateMap[assetType]}`;
   })();
 
-  const displayValue =
-    !valueFocused && initialValue
-      ? (() => {
-          const n = parseFloat(initialValue);
-          return isNaN(n) ? initialValue : formatCurrency(n);
-        })()
-      : initialValue;
-
-  function parseValue(raw: string): number {
-    return parseFloat(raw.replace(/[£,\s]/g, ""));
-  }
-
+  // Checks run in order and stop at the first failure, so only one error shows.
   function handleSave() {
-    if (!name.trim()) {
-      setNameError("Name is required");
-      return;
-    }
-    setNameError(null);
-
-    // Disposal validation: a proceeds account needs a date; a date alone just closes the item.
-    const dateSet = disposalOpen && disposedAt.trim() !== "";
-    const acctSet = disposalOpen && disposalAccountId != null && disposalAccountId !== "";
-    if (acctSet && !dateSet) {
-      setDisposalError("Set a disposal date, or clear the proceeds account.");
-      return;
-    }
-    setDisposalError(null);
-
-    const parsedGrowth = growthRatePct.trim() === "" ? null : Number(growthRatePct);
-    const parsedValue = initialValue.trim() === "" ? undefined : parseValue(initialValue);
-
-    // An opening value must be positive; an edited value may be corrected to £0.
-    const minValue = mode === "add" ? 0.01 : 0;
-    if (parsedValue !== undefined && (isNaN(parsedValue) || parsedValue < minValue)) {
-      setValueError(mode === "add" ? "Value must be greater than 0" : "Value must be 0 or more");
-      return;
-    }
-    setValueError(null);
-    const valueChanged =
-      mode === "edit" && parsedValue !== undefined && parsedValue !== initialCurrentValue;
-
-    // Initial-value date only applies when an opening value is being recorded.
-    if (mode === "add" && parsedValue !== undefined && initialValueDate > todayISO()) {
-      setDateError("Date cannot be in the future");
-      return;
-    }
-    setDateError(null);
+    if (!report(name.trim() ? {} : { name: "Name is required" })) return;
+    if (!disposal.validate()) return;
+    const { errors: valueErrors, values } = holding.validate();
+    const first = valueErrors.value ? { value: valueErrors.value } : valueErrors;
+    if (!report(first)) return;
 
     onSave({
       name: name.trim(),
       memberId,
-      growthRatePct: parsedGrowth,
-      disposedAt: dateSet ? disposedAt : null,
-      disposalAccountId: acctSet ? disposalAccountId : null,
-      ...(mode === "add" && parsedValue !== undefined
-        ? { initialValue: parsedValue, initialValueDate }
-        : {}),
-      ...(valueChanged ? { currentValue: parsedValue } : {}),
+      growthRatePct: growthRatePct.trim() === "" ? null : Number(growthRatePct),
+      ...disposal.values,
+      ...values,
     });
   }
 
   return (
-    <div className="border-t border-foreground/5 bg-foreground/[0.02] py-3 pr-4 flex flex-col gap-3 border-l-2 border-page-accent pl-indent">
+    <div className={`${formPanelClass} border-page-accent`}>
       <div className="grid grid-cols-2 gap-3">
-        {/* Name */}
-        <div className="col-span-2 flex flex-col gap-1">
-          <span className={labelClass}>
-            Name <span className="text-text-muted">*</span>
-          </span>
+        <FormField label="Name" required error={errors.name} className="col-span-2">
           <input
             type="text"
             placeholder="e.g. Family Home"
             value={name}
             onChange={(e) => {
               setName(e.target.value);
-              setNameError(null);
+              clearError("name");
             }}
             aria-label="Name"
             autoFocus={mode === "add"}
-            className={[inputClass, "col-span-2", nameError ? "border-attention/60" : ""].join(" ")}
+            className={fieldClass(errors.name, "col-span-2")}
           />
-          {nameError && <p className="-mt-0.5 text-xs text-attention">{nameError}</p>}
-        </div>
+        </FormField>
 
-        {/* Equity value (+ as-of date when adding). Assets are recorded at equity —
-            what is owned outright, net of secured debt. In edit mode the field corrects
-            the latest valuation; dated changes go through the history below. */}
-        <div className={["flex flex-col gap-1", mode === "edit" ? "col-span-2" : ""].join(" ")}>
-          <span className={labelClass}>
-            <GlossaryTermMarker entryId="equity-value">Equity value</GlossaryTermMarker>{" "}
-            {mode === "add" && <span className="text-text-muted">*</span>}
-          </span>
-          <input
-            type="text"
-            inputMode="decimal"
-            placeholder="£0.00"
-            value={displayValue}
-            onChange={(e) => {
-              setInitialValue(e.target.value);
-              setValueError(null);
-            }}
-            onFocus={() => setValueFocused(true)}
-            onBlur={() => setValueFocused(false)}
-            aria-label="Equity value"
-            className={[inputClass, "font-numeric", valueError ? "border-attention/60" : ""].join(
-              " "
-            )}
-          />
-          {valueError && <p className="-mt-0.5 text-xs text-attention">{valueError}</p>}
-        </div>
-        {mode === "add" && (
-          <div className="flex flex-col gap-1">
-            <span className={labelClass}>As of</span>
-            <input
-              type="date"
-              max={todayISO()}
-              value={initialValueDate}
-              onChange={(e) => {
-                setInitialValueDate(e.target.value);
-                setDateError(null);
-              }}
-              aria-label="Initial value date"
-              className={[inputClass, dateError ? "border-attention/60" : ""].join(" ")}
-            />
-            {dateError && <p className="-mt-0.5 text-xs text-attention">{dateError}</p>}
-          </div>
-        )}
+        {/* Assets are recorded at equity — what is owned outright, net of secured
+            debt. In edit mode the field corrects the latest valuation; dated
+            changes go through the history below. */}
+        <HoldingValueFields
+          mode={mode}
+          holding={holding}
+          label={<GlossaryTermMarker entryId="equity-value">Equity value</GlossaryTermMarker>}
+          ariaLabel="Equity value"
+          required={mode === "add"}
+          errors={errors}
+          onEdit={clearError}
+        />
 
-        {/* Growth rate */}
-        <div className="flex flex-col gap-1 col-span-2">
-          <span className={labelClass}>Growth rate (% p.a.)</span>
+        <FormField label="Growth rate (% p.a.)" className="col-span-2">
           <input
             type="text"
             inputMode="decimal"
@@ -236,11 +139,9 @@ export function AssetForm({
             aria-label="Growth rate"
             className={inputClass}
           />
-        </div>
+        </FormField>
 
-        {/* Assigned to */}
-        <div className="col-span-2 flex flex-col gap-1">
-          <span className={labelClass}>Assigned to</span>
+        <FormField label="Assigned to" className="col-span-2">
           <select
             value={memberId ?? ""}
             onChange={(e) => setMemberId(e.target.value || null)}
@@ -254,115 +155,21 @@ export function AssetForm({
               </option>
             ))}
           </select>
-        </div>
+        </FormField>
 
-        {/* Planned disposal — collapsible */}
-        <div className="col-span-2 flex flex-col gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              const next = !disposalOpen;
-              setDisposalOpen(next);
-              if (!next) {
-                setDisposedAt("");
-                setDisposalAccountId(null);
-                setDisposalError(null);
-              }
-            }}
-            className="self-start text-xs text-text-tertiary hover:text-text-secondary transition-colors"
-            aria-expanded={disposalOpen}
-          >
-            {disposalOpen ? "− Planned disposal" : "+ Planned disposal"}
-          </button>
-
-          {disposalOpen && (
-            <div className="grid grid-cols-2 gap-3 pl-1">
-              <div className="flex flex-col gap-1">
-                <span className={labelClass}>Disposal date</span>
-                <input
-                  type="date"
-                  value={disposedAt}
-                  onChange={(e) => {
-                    setDisposedAt(e.target.value);
-                    setDisposalError(null);
-                  }}
-                  aria-label="Disposal date"
-                  className={inputClass}
-                />
-              </div>
-              <div className="flex flex-col gap-1">
-                <span className={labelClass}>Proceeds go to</span>
-                <select
-                  value={disposalAccountId ?? ""}
-                  onChange={(e) => {
-                    setDisposalAccountId(e.target.value || null);
-                    setDisposalError(null);
-                  }}
-                  aria-label="Proceeds go to"
-                  className={inputClass}
-                >
-                  <option value="">None — just close</option>
-                  {accounts.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name} ({a.type})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              {disposalError && (
-                <p className="col-span-2 -mt-1 text-xs text-attention">{disposalError}</p>
-              )}
-            </div>
-          )}
-        </div>
+        <PlannedDisposalFields disposal={disposal} accounts={accounts} />
       </div>
 
       {mode === "edit" && historySlot}
 
-      {/* Actions: Cancel · [spacer] · Delete · Still correct · Save */}
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="rounded-md border border-foreground/10 px-3 py-1 text-xs text-text-tertiary hover:bg-foreground/5 transition-colors"
-        >
-          Cancel
-        </button>
-
-        <span className="flex-1" />
-
-        {mode === "edit" && onDeleteRequest && (
-          <button
-            type="button"
-            onClick={onDeleteRequest}
-            className="text-xs text-text-muted hover:text-destructive transition-colors"
-          >
-            Delete
-          </button>
-        )}
-        {mode === "edit" && onConfirm && isStale && (
-          <button
-            type="button"
-            onClick={onConfirm}
-            disabled={isSavingConfirm}
-            className="rounded-md border border-page-accent/40 bg-page-accent/15 px-3 py-1 text-xs font-medium text-page-accent hover:bg-page-accent/25 transition-colors disabled:opacity-40"
-          >
-            Still correct ✓
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={handleSave}
-          disabled={isSaving || !name.trim()}
-          className={[
-            "rounded-md px-3 py-1 text-xs font-medium transition-colors",
-            "bg-page-accent/20 text-page-accent hover:bg-page-accent/30",
-            "disabled:cursor-not-allowed disabled:opacity-40",
-          ].join(" ")}
-        >
-          Save
-        </button>
-      </div>
+      <FormActions
+        onCancel={onCancel}
+        onDelete={mode === "edit" ? onDeleteRequest : undefined}
+        onConfirm={mode === "edit" && isStale ? onConfirm : undefined}
+        confirmDisabled={isSavingConfirm}
+        onSave={handleSave}
+        saveDisabled={isSaving || !name.trim()}
+      />
     </div>
   );
 }
