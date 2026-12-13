@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { cashflowService } from "@/services/cashflow.service";
+import { api } from "@/lib/api";
 import { queryKeys } from "./queryKeys";
 import { utcDaysUntil } from "@/utils/dates";
 import type {
@@ -10,10 +10,13 @@ import type {
   ShortfallTierKey,
 } from "@finplan/shared";
 
+const fetchShortfall = (windowDays: number | undefined) =>
+  api("GET /api/cashflow/shortfall", { query: { windowDays } });
+
 export function useShortfall(query: CashflowShortfallQuery = { windowDays: 30 }) {
   return useQuery({
     queryKey: queryKeys.cashflow.shortfallQuery(query),
-    queryFn: () => cashflowService.getShortfall(query),
+    queryFn: () => fetchShortfall(query.windowDays),
     placeholderData: keepPreviousData,
   });
 }
@@ -42,7 +45,7 @@ export function useTierShortfall(
 
   const query = useQuery({
     queryKey: queryKeys.cashflow.shortfallQuery({ windowDays }),
-    queryFn: () => cashflowService.getShortfall({ windowDays }),
+    queryFn: () => fetchShortfall(windowDays),
     enabled,
   });
 

@@ -1,18 +1,15 @@
-import { describe, it, expect, mock, beforeEach } from "bun:test";
+import { describe, it, expect, beforeEach } from "bun:test";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../test/helpers/render";
+import { mockApi } from "../../test/mockApi";
 
-const resetPassword = mock(() => Promise.resolve({ message: "ok" }));
-mock.module("../../services/auth.service", () => ({
-  authService: { resetPassword },
-}));
+const api = mockApi();
 
 import ResetPasswordPage from "./ResetPasswordPage";
 
 beforeEach(() => {
-  resetPassword.mockClear();
-  resetPassword.mockResolvedValue({ message: "ok" });
+  api.mockClear();
 });
 
 function renderWithToken(token = "valid-token") {
@@ -28,7 +25,7 @@ describe("ResetPasswordPage", () => {
     expect(screen.getByLabelText(/confirm new password/i)).toBeTruthy();
   });
 
-  it("calls resetPassword with the token from the URL and the new password", async () => {
+  it("posts the token from the URL and the new password", async () => {
     const user = userEvent.setup();
     renderWithToken("token-abc");
 
@@ -37,9 +34,8 @@ describe("ResetPasswordPage", () => {
     await user.click(screen.getByRole("button", { name: /reset password/i }));
 
     await waitFor(() => {
-      expect(resetPassword).toHaveBeenCalledWith({
-        token: "token-abc",
-        newPassword: "brand-new-password-1",
+      expect(api).toHaveBeenCalledWith("POST /api/auth/reset-password", {
+        body: { token: "token-abc", newPassword: "brand-new-password-1" },
       });
     });
   });
@@ -71,12 +67,12 @@ describe("ResetPasswordPage", () => {
     await waitFor(() => {
       expect(screen.getByText(/passwords do not match/i)).toBeTruthy();
     });
-    expect(resetPassword).not.toHaveBeenCalled();
+    expect(api).not.toHaveBeenCalled();
   });
 
   it("shows a generic error when the reset request fails", async () => {
     const user = userEvent.setup();
-    resetPassword.mockRejectedValue({ message: "This reset link is invalid or has expired" });
+    api.mockRejectedValueOnce({ message: "This reset link is invalid or has expired" });
     renderWithToken();
 
     await user.type(screen.getByLabelText(/^new password$/i), "brand-new-password-1");
@@ -99,6 +95,6 @@ describe("ResetPasswordPage", () => {
     await waitFor(() => {
       expect(screen.getByText(/invalid or has expired/i)).toBeTruthy();
     });
-    expect(resetPassword).not.toHaveBeenCalled();
+    expect(api).not.toHaveBeenCalled();
   });
 });

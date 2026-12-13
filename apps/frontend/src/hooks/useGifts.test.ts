@@ -3,25 +3,10 @@ import { createQueryClient } from "@/lib/queryClient";
 import { renderHook, waitFor, act } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
+import { mockApi } from "@/test/mockApi";
 
-const mockCreatePerson = mock(async () => ({ id: "p1" }));
+const api = mockApi();
 const mockShowError = mock((_msg: string) => {});
-
-mock.module("@/services/gifts.service", () => ({
-  giftsApi: {
-    createPerson: mockCreatePerson,
-    updatePerson: mock(async () => ({})),
-    deletePerson: mock(async () => undefined),
-    createEvent: mock(async () => ({})),
-    updateEvent: mock(async () => ({})),
-    deleteEvent: mock(async () => undefined),
-    upsertAllocation: mock(async () => ({})),
-    bulkUpsert: mock(async () => ({ count: 0 })),
-    setBudget: mock(async () => ({})),
-    setMode: mock(async () => ({})),
-    dismissRollover: mock(async () => undefined),
-  },
-}));
 
 mock.module("@/lib/toast", () => ({
   showError: mockShowError,
@@ -39,7 +24,7 @@ function wrapper({ children }: { children: any }) {
 
 describe("useCreateGiftPerson onError", () => {
   it("calls showError with the API error message on failure", async () => {
-    mockCreatePerson.mockRejectedValueOnce(new Error("Person already exists"));
+    api.mockRejectedValueOnce(new Error("Person already exists"));
     mockShowError.mockClear();
 
     const { result } = renderHook(() => useCreateGiftPerson(), { wrapper });
@@ -69,10 +54,7 @@ describe("useUpsertAllocation optimistic", () => {
     });
 
     let resolveUpsert: (v: unknown) => void;
-    const mod = await import("@/services/gifts.service");
-    (mod.giftsApi.upsertAllocation as any).mockImplementationOnce(
-      () => new Promise((r) => (resolveUpsert = r))
-    );
+    api.mockImplementationOnce(() => new Promise((r) => (resolveUpsert = r)));
 
     const localWrapper = ({ children }: { children: any }) =>
       createElement(QueryClientProvider, { client: qc }, children);
@@ -110,8 +92,7 @@ describe("useUpsertAllocation optimistic", () => {
       budget: { annual: 500, currentPlanned: 20 },
     });
 
-    const mod = await import("@/services/gifts.service");
-    (mod.giftsApi.upsertAllocation as any).mockRejectedValueOnce(new Error("nope"));
+    api.mockRejectedValueOnce(new Error("nope"));
 
     const localWrapper = ({ children }: { children: any }) =>
       createElement(QueryClientProvider, { client: qc }, children);
@@ -194,8 +175,7 @@ describe("useSetGiftMode optimistic", () => {
     });
     qc.setQueryData(["gifts", "settings"], { mode: "quick" });
 
-    const mod = await import("@/services/gifts.service");
-    (mod.giftsApi.setMode as any).mockRejectedValueOnce(new Error("denied"));
+    api.mockRejectedValueOnce(new Error("denied"));
 
     const localWrapper = ({ children }: { children: any }) =>
       createElement(QueryClientProvider, { client: qc }, children);

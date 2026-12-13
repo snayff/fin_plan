@@ -1,69 +1,55 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { waterfallService } from "@/services/waterfall.service";
+import { api } from "@/lib/api";
 import { queryKeys } from "./queryKeys";
 import { periodDependents, tierItemDependents, allWaterfallDependents } from "./invalidation";
 import type {
   CreatePeriodInput,
   UpdatePeriodInput,
   Frequency,
-  CreateIncomeSourceInput,
-  UpdateIncomeSourceInput,
-  CreateCommittedItemInput,
-  UpdateCommittedItemInput,
-  CreateDiscretionaryItemInput,
-  UpdateDiscretionaryItemInput,
   IncomeSourceResponse,
   CommittedItemResponse,
   DiscretionaryItemResponse,
   WaterfallTier,
+  ApiInput,
 } from "@finplan/shared";
 
-/**
- * Union of tier item response shapes. The waterfall mutation hooks below switch
- * across tiers, so React Query cannot infer a single `TData`. None of them
- * consume the mutation result (they only invalidate queries), so `TData` is
- * pinned to this union.
- */
-type WaterfallItemResponse =
-  IncomeSourceResponse | CommittedItemResponse | DiscretionaryItemResponse;
+/** The body a tier item route takes, whichever tier it is called for. */
+type CreateTierBody = ApiInput<`POST /api/waterfall/${WaterfallTier}`, "body">;
+type UpdateTierBody = ApiInput<`PATCH /api/waterfall/${WaterfallTier}/:id`, "body">;
 
 export function useWaterfallSummary() {
   return useQuery({
     queryKey: queryKeys.waterfall.summary,
-    queryFn: waterfallService.getSummary,
+    queryFn: () => api("GET /api/waterfall"),
   });
 }
 
 export function useFinancialSummary() {
   return useQuery({
     queryKey: queryKeys.waterfall.financialSummary,
-    queryFn: waterfallService.getFinancialSummary,
+    queryFn: () => api("GET /api/waterfall/financial-summary"),
   });
 }
 
 export function useSubcategories(tier: WaterfallTier) {
   return useQuery({
     queryKey: queryKeys.waterfall.subcategories(tier),
-    queryFn: () => waterfallService.getSubcategories(tier),
+    queryFn: () => api("GET /api/waterfall/subcategories/:tier", { params: { tier } }),
     staleTime: 10 * 60 * 1000,
   });
 }
 
 export function useCreateItem(tier: WaterfallTier) {
-  return useMutation<WaterfallItemResponse, Error, Record<string, unknown>>({
-    mutationFn: (data) => {
-      if (tier === "income") {
-        // The shared item form emits `spendType`; income stores the same
-        // frequency values under `frequency`.
-        const { spendType, ...rest } = data;
-        return waterfallService.createIncome({
-          ...rest,
-          frequency: (spendType as Frequency | undefined) ?? "monthly",
-        } as CreateIncomeSourceInput);
-      }
-      if (tier === "committed")
-        return waterfallService.createCommitted(data as CreateCommittedItemInput);
-      return waterfallService.createDiscretionary(data as CreateDiscretionaryItemInput);
+  return useMutation({
+    mutationFn: (data: Record<string, unknown>) => {
+      // The shared item form emits `spendType`; income stores the same
+      // frequency values under `frequency`.
+      const { spendType, ...rest } = data;
+      const body =
+        tier === "income"
+          ? { ...rest, frequency: (spendType as Frequency | undefined) ?? "monthly" }
+          : data;
+      return api(`POST /api/waterfall/${tier}`, { body: body as CreateTierBody });
     },
     meta: { errorMessage: "Failed to save item", invalidates: tierItemDependents(tier) },
   });
@@ -71,12 +57,8 @@ export function useCreateItem(tier: WaterfallTier) {
 
 export function useConfirmWaterfallItem(tier: WaterfallTier, id: string) {
   const qc = useQueryClient();
-  return useMutation<WaterfallItemResponse, Error, void, { snapshot: TierItemRow[] | undefined }>({
-    mutationFn: () => {
-      if (tier === "income") return waterfallService.confirmIncome(id);
-      if (tier === "committed") return waterfallService.confirmCommitted(id);
-      return waterfallService.confirmDiscretionary(id);
-    },
+  return useMutation({
+    mutationFn: () => api(`POST /api/waterfall/${tier}/:id/confirm`, { params: { id } }),
     onMutate: async () => {
       const itemsKey = queryKeys.waterfall.tierItems(tier);
       await qc.cancelQueries({ queryKey: itemsKey });
@@ -109,30 +91,27 @@ export function useDeleteItem(tier: WaterfallTier, id: string) {
   return useMutation({
     mutationFn: () => {
       if (!id) return Promise.reject(new Error("No item ID provided for delete"));
-      if (tier === "income") return waterfallService.deleteIncome(id);
-      if (tier === "committed") return waterfallService.deleteCommitted(id);
-      return waterfallService.deleteDiscretionary(id);
+      return api(`DELETE /api/waterfall/${tier}/:id`, { params: { id } });
     },
     meta: { errorMessage: "Failed to delete item", invalidates: tierItemDependents(tier) },
   });
 }
 
 export function useTierUpdateItem(tier: WaterfallTier, id: string) {
-  return useMutation<WaterfallItemResponse, Error, Record<string, unknown>>({
-    mutationFn: (data) => {
-      if (tier === "income") {
-        // Income stores the frequency as `frequency`, but the shared item form
-        // emits `spendType`. Rename it so the change is not silently dropped by
-        // the income update schema (which has no `spendType` field).
-        const { spendType, ...rest } = data;
-        return waterfallService.updateIncome(id, {
-          ...rest,
-          ...(spendType !== undefined ? { frequency: spendType as Frequency } : {}),
-        } as UpdateIncomeSourceInput);
-      }
-      if (tier === "committed")
-        return waterfallService.updateCommitted(id, data as UpdateCommittedItemInput);
-      return waterfallService.updateDiscretionary(id, data as UpdateDiscretionaryItemInput);
+  return useMutation({
+    mutationFn: (data: Record<string, unknown>) => {
+      // Income stores the frequency as `frequency`, but the shared item form
+      // emits `spendType`. Rename it so the change is not silently dropped by
+      // the income update schema (which has no `spendType` field).
+      const { spendType, ...rest } = data;
+      const body =
+        tier === "income"
+          ? { ...rest, ...(spendType !== undefined ? { frequency: spendType as Frequency } : {}) }
+          : data;
+      return api(`PATCH /api/waterfall/${tier}/:id`, {
+        params: { id },
+        body: body as UpdateTierBody,
+      });
     },
     meta: { errorMessage: "Failed to update item", invalidates: tierItemDependents(tier) },
   });
@@ -218,17 +197,8 @@ function mapTierItem(r: TierItemSource, spendType: Frequency): TierItemRow {
 }
 
 async function fetchTierItems(tier: WaterfallTier): Promise<TierItemRow[]> {
-  if (tier === "income") {
-    const rows = await waterfallService.listIncome();
-    return rows.map((r) => mapTierItem(r, r.frequency));
-  }
-  if (tier === "committed") {
-    const rows = await waterfallService.listCommitted();
-    return rows.map((r) => mapTierItem(r, r.spendType));
-  }
-  // discretionary
-  const rows = await waterfallService.listDiscretionary();
-  return rows.map((r) => mapTierItem(r, r.spendType));
+  const rows = await api(`GET /api/waterfall/${tier}`);
+  return rows.map((r) => mapTierItem(r, "frequency" in r ? r.frequency : r.spendType));
 }
 
 export function useTierItems(tier: WaterfallTier) {
@@ -240,7 +210,8 @@ export function useTierItems(tier: WaterfallTier) {
 
 export function useCreateSubcategory(tier: WaterfallTier) {
   return useMutation({
-    mutationFn: (name: string) => waterfallService.createSubcategory(tier, name),
+    mutationFn: (name: string) =>
+      api("POST /api/waterfall/subcategories/:tier", { params: { tier }, body: { name } }),
     meta: {
       errorMessage: "Failed to create subcategory",
       invalidates: [queryKeys.waterfall.subcategories(tier), queryKeys.waterfall.summary],
@@ -293,7 +264,8 @@ export function useFullWaterfall() {
 export function usePeriods(itemType: string, itemId: string) {
   return useQuery({
     queryKey: queryKeys.periods.list(itemType, itemId),
-    queryFn: () => waterfallService.listPeriods(itemType, itemId),
+    queryFn: () =>
+      api("GET /api/waterfall/periods/:itemType/:itemId", { params: { itemType, itemId } }),
     enabled: !!itemId,
   });
 }
@@ -301,7 +273,9 @@ export function usePeriods(itemType: string, itemId: string) {
 export function useCreatePeriod(itemType: string, itemId: string) {
   return useMutation({
     mutationFn: (data: Omit<CreatePeriodInput, "itemType" | "itemId">) =>
-      waterfallService.createPeriod({ ...data, itemType, itemId } as CreatePeriodInput),
+      api("POST /api/waterfall/periods", {
+        body: { ...data, itemType, itemId } as CreatePeriodInput,
+      }),
     meta: {
       errorMessage: "Failed to create period",
       invalidates: periodDependents(itemType, itemId),
@@ -312,7 +286,7 @@ export function useCreatePeriod(itemType: string, itemId: string) {
 export function useUpdatePeriod(itemType: string, itemId: string) {
   return useMutation({
     mutationFn: ({ id, data }: { id: string; data: UpdatePeriodInput }) =>
-      waterfallService.updatePeriod(id, data),
+      api("PATCH /api/waterfall/periods/:id", { params: { id }, body: data }),
     meta: {
       errorMessage: "Failed to update period",
       invalidates: periodDependents(itemType, itemId),
@@ -322,7 +296,8 @@ export function useUpdatePeriod(itemType: string, itemId: string) {
 
 export function useDeletePeriod(itemType: string, itemId: string) {
   return useMutation({
-    mutationFn: (periodId: string) => waterfallService.deletePeriod(periodId),
+    mutationFn: (periodId: string) =>
+      api("DELETE /api/waterfall/periods/:id", { params: { id: periodId } }),
     meta: {
       errorMessage: "Failed to delete period",
       invalidates: periodDependents(itemType, itemId),
@@ -332,7 +307,7 @@ export function useDeletePeriod(itemType: string, itemId: string) {
 
 export function useDeleteAllWaterfall() {
   return useMutation({
-    mutationFn: () => waterfallService.deleteAll(),
+    mutationFn: () => api("DELETE /api/waterfall/all", { body: { confirm: true } }),
     meta: { invalidates: allWaterfallDependents },
   });
 }

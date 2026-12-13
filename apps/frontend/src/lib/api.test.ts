@@ -1,12 +1,13 @@
-import { describe, it, expect, mock, beforeEach } from "bun:test";
-import { useAuthStore } from "../stores/authStore";
+import { describe, it, expect, mock, beforeEach, spyOn } from "bun:test";
 import { mockUser } from "../test/helpers/auth";
-import { authService } from "../services/auth.service";
 
 const refreshTokenMock = mock(() => Promise.resolve({ accessToken: "new-token", user: mockUser }));
-const getCurrentUserMock = mock(() => Promise.resolve(mockUser));
+mock.module("./session", () => ({ NO_SESSION: "NO_SESSION", refreshToken: refreshTokenMock }));
 
-import { apiClient } from "./api";
+const { useAuthStore } = await import("../stores/authStore");
+const { apiClient } = await import("./api");
+// The refresh carries the user, so no request (e.g. GET /me) should follow it.
+const fetchSpy = spyOn(globalThis, "fetch");
 
 describe("ApiClient token refresh", () => {
   beforeEach(() => {
@@ -14,11 +15,8 @@ describe("ApiClient token refresh", () => {
     (apiClient as any).isRefreshing = false;
     (apiClient as any).refreshPromise = null;
     refreshTokenMock.mockReset();
-    getCurrentUserMock.mockReset();
     refreshTokenMock.mockResolvedValue({ accessToken: "new-token", user: mockUser });
-    getCurrentUserMock.mockResolvedValue(mockUser);
-    (authService as any).refreshToken = refreshTokenMock;
-    (authService as any).getCurrentUser = getCurrentUserMock;
+    fetchSpy.mockClear();
   });
 
   it("updates access token when user is already loaded", async () => {
@@ -34,7 +32,7 @@ describe("ApiClient token refresh", () => {
     expect(token).toBe("new-token");
     expect(useAuthStore.getState().accessToken).toBe("new-token");
     expect(useAuthStore.getState().user).toEqual(mockUser);
-    expect(getCurrentUserMock).not.toHaveBeenCalled();
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("takes the user from the refresh response on cold start", async () => {
@@ -51,7 +49,7 @@ describe("ApiClient token refresh", () => {
     expect(useAuthStore.getState().user).toEqual(mockUser);
     expect(useAuthStore.getState().accessToken).toBe("new-token");
     expect(useAuthStore.getState().isAuthenticated).toBe(true);
-    expect(getCurrentUserMock).not.toHaveBeenCalled();
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });
 
@@ -72,11 +70,7 @@ describe("ApiClient.resolveAccessToken (proactive pre-flight)", () => {
     (apiClient as any).isRefreshing = false;
     (apiClient as any).refreshPromise = null;
     refreshTokenMock.mockReset();
-    getCurrentUserMock.mockReset();
     refreshTokenMock.mockResolvedValue({ accessToken: "refreshed-token", user: mockUser });
-    getCurrentUserMock.mockResolvedValue(mockUser);
-    (authService as any).refreshToken = refreshTokenMock;
-    (authService as any).getCurrentUser = getCurrentUserMock;
   });
 
   it("returns null when no token is supplied and does not refresh", async () => {

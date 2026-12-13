@@ -3,34 +3,23 @@ import { createQueryClient } from "@/lib/queryClient";
 import { renderHook, waitFor, act } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
+import { mockApi } from "@/test/mockApi";
 
-const api = {
-  getState: mock(async () => ({ year: 2026 })),
-  getSettings: mock(async () => ({ mode: "synced" })),
-  getPerson: mock(async () => ({ person: { id: "p1" } })),
-  getUpcoming: mock(async () => ({ callouts: {}, groups: [] })),
-  listYears: mock(async () => [2026]),
-  listConfigPeople: mock(async () => []),
-  listConfigEvents: mock(async () => []),
-  getQuickAddMatrix: mock(async () => ({
+const api = mockApi({
+  "GET /api/gifts/state": { year: 2026 },
+  "GET /api/gifts/settings": { mode: "synced" },
+  "GET /api/gifts/people/:id": { person: { id: "p1" } },
+  "GET /api/gifts/upcoming": { callouts: {}, groups: [] },
+  "GET /api/gifts/years": [2026],
+  "GET /api/gifts/config/people": [],
+  "GET /api/gifts/config/events": [],
+  "GET /api/gifts/config/quick-add-matrix": {
     people: [],
     events: [],
     allocations: [],
     budget: { annual: 0, currentPlanned: 0 },
-  })),
-  createPerson: mock(async () => ({ id: "p1" })),
-  updatePerson: mock(async () => ({ id: "p1" })),
-  deletePerson: mock(async () => undefined),
-  createEvent: mock(async () => ({ id: "e1" })),
-  updateEvent: mock(async () => ({ id: "e1" })),
-  deleteEvent: mock(async () => undefined),
-  upsertAllocation: mock(async () => ({ id: "al1" })),
-  bulkUpsert: mock(async () => ({ count: 1 })),
-  setBudget: mock(async () => ({ annualBudget: 500 })),
-  setMode: mock(async () => ({ mode: "independent" })),
-  dismissRollover: mock(async () => undefined),
-};
-mock.module("@/services/gifts.service", () => ({ giftsApi: api }));
+  },
+});
 mock.module("@/lib/toast", () => ({ showError: mock(() => {}), showSuccess: mock(() => {}) }));
 
 const hooks = await import("./useGifts");
@@ -50,15 +39,13 @@ async function run(result: { current: { mutateAsync: (v?: any) => Promise<unknow
   });
 }
 
-beforeEach(() => {
-  for (const fn of Object.values(api)) (fn as any).mockClear();
-});
+beforeEach(() => api.mockClear());
 
 describe("useGifts query hooks", () => {
   it("useGiftsState fetches state for a year", async () => {
     const { result } = renderHook(() => hooks.useGiftsState(2026), { wrapper: makeWrapper() });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(api.getState).toHaveBeenCalledWith(2026);
+    expect(api).toHaveBeenCalledWith("GET /api/gifts/state", { query: { year: 2026 } });
   });
 
   it("useGiftPlannerSettings respects the enabled option", () => {
@@ -66,7 +53,7 @@ describe("useGifts query hooks", () => {
       wrapper: makeWrapper(),
     });
     expect(result.current.fetchStatus).toBe("idle");
-    expect(api.getSettings).not.toHaveBeenCalled();
+    expect(api).not.toHaveBeenCalled();
   });
 
   it("useGiftPerson is disabled with an empty id and enabled otherwise", async () => {
@@ -75,7 +62,10 @@ describe("useGifts query hooks", () => {
 
     const on = renderHook(() => hooks.useGiftPerson("p1", 2026), { wrapper: makeWrapper() });
     await waitFor(() => expect(on.result.current.isSuccess).toBe(true));
-    expect(api.getPerson).toHaveBeenCalledWith("p1", 2026);
+    expect(api).toHaveBeenCalledWith("GET /api/gifts/people/:id", {
+      params: { id: "p1" },
+      query: { year: 2026 },
+    });
   });
 
   it("upcoming/years/configPeople/configEvents/quickAddMatrix fetch", async () => {
@@ -90,7 +80,15 @@ describe("useGifts query hooks", () => {
     await waitFor(() => expect(cp.result.current.isSuccess).toBe(true));
     await waitFor(() => expect(ce.result.current.isSuccess).toBe(true));
     await waitFor(() => expect(qa.result.current.isSuccess).toBe(true));
-    expect(api.listConfigPeople).toHaveBeenCalledWith("all", 2026);
+    expect(api).toHaveBeenCalledWith("GET /api/gifts/upcoming", { query: { year: 2026 } });
+    expect(api).toHaveBeenCalledWith("GET /api/gifts/years");
+    expect(api).toHaveBeenCalledWith("GET /api/gifts/config/people", {
+      query: { filter: "all", year: 2026 },
+    });
+    expect(api).toHaveBeenCalledWith("GET /api/gifts/config/events");
+    expect(api).toHaveBeenCalledWith("GET /api/gifts/config/quick-add-matrix", {
+      query: { year: 2026 },
+    });
   });
 });
 
@@ -98,29 +96,35 @@ describe("useGifts person/event mutations", () => {
   it("person CRUD", async () => {
     const c = renderHook(() => hooks.useCreateGiftPerson(), { wrapper: makeWrapper() });
     await run(c.result, { name: "Mum" });
-    expect(api.createPerson).toHaveBeenCalledWith({ name: "Mum" });
+    expect(api).toHaveBeenCalledWith("POST /api/gifts/people", { body: { name: "Mum" } });
 
     const u = renderHook(() => hooks.useUpdateGiftPerson(), { wrapper: makeWrapper() });
     await run(u.result, { id: "p1", data: { name: "x" } });
-    expect(api.updatePerson).toHaveBeenCalledWith("p1", { name: "x" });
+    expect(api).toHaveBeenCalledWith("PATCH /api/gifts/people/:id", {
+      params: { id: "p1" },
+      body: { name: "x" },
+    });
 
     const d = renderHook(() => hooks.useDeleteGiftPerson(), { wrapper: makeWrapper() });
     await run(d.result, "p1");
-    expect(api.deletePerson).toHaveBeenCalledWith("p1");
+    expect(api).toHaveBeenCalledWith("DELETE /api/gifts/people/:id", { params: { id: "p1" } });
   });
 
   it("event CRUD", async () => {
     const c = renderHook(() => hooks.useCreateGiftEvent(), { wrapper: makeWrapper() });
     await run(c.result, { name: "Bday" });
-    expect(api.createEvent).toHaveBeenCalledWith({ name: "Bday" });
+    expect(api).toHaveBeenCalledWith("POST /api/gifts/events", { body: { name: "Bday" } });
 
     const u = renderHook(() => hooks.useUpdateGiftEvent(), { wrapper: makeWrapper() });
     await run(u.result, { id: "e1", data: { name: "x" } });
-    expect(api.updateEvent).toHaveBeenCalledWith("e1", { name: "x" });
+    expect(api).toHaveBeenCalledWith("PATCH /api/gifts/events/:id", {
+      params: { id: "e1" },
+      body: { name: "x" },
+    });
 
     const d = renderHook(() => hooks.useDeleteGiftEvent(), { wrapper: makeWrapper() });
     await run(d.result, "e1");
-    expect(api.deleteEvent).toHaveBeenCalledWith("e1");
+    expect(api).toHaveBeenCalledWith("DELETE /api/gifts/events/:id", { params: { id: "e1" } });
   });
 });
 
@@ -139,7 +143,10 @@ describe("useGifts allocation/budget/mode/rollover mutations", () => {
       createElement(QueryClientProvider, { client: qc }, children);
     const { result } = renderHook(() => hooks.useUpsertAllocation(), { wrapper });
     await run(result, { personId: "p1", eventId: "e1", year: 2026, data: { planned: 25 } });
-    expect(api.upsertAllocation).toHaveBeenCalledWith("p1", "e1", 2026, { planned: 25 });
+    expect(api).toHaveBeenCalledWith("PUT /api/gifts/allocations/:personId/:eventId/:year", {
+      params: { personId: "p1", eventId: "e1", year: 2026 },
+      body: { planned: 25 },
+    });
     const matrix = qc.getQueryData<any>(queryKeys.gifts.quickAddMatrix(2026));
     expect(matrix.budget.currentPlanned).toBe(25);
   });
@@ -149,13 +156,18 @@ describe("useGifts allocation/budget/mode/rollover mutations", () => {
       wrapper: makeWrapper(),
     });
     await run(result, { allocations: [] });
-    expect(api.bulkUpsert).toHaveBeenCalledWith({ allocations: [] });
+    expect(api).toHaveBeenCalledWith("POST /api/gifts/allocations/bulk", {
+      body: { allocations: [] },
+    });
   });
 
   it("useSetGiftBudget sets the budget for a year", async () => {
     const { result } = renderHook(() => hooks.useSetGiftBudget(), { wrapper: makeWrapper() });
     await run(result, { year: 2026, data: { annualBudget: 500 } });
-    expect(api.setBudget).toHaveBeenCalledWith(2026, { annualBudget: 500 });
+    expect(api).toHaveBeenCalledWith("PUT /api/gifts/budget/:year", {
+      params: { year: 2026 },
+      body: { annualBudget: 500 },
+    });
   });
 
   it("useSetGiftBudget invalidates waterfall/forecast/cashflow caches (#142)", async () => {
@@ -220,13 +232,15 @@ describe("useGifts allocation/budget/mode/rollover mutations", () => {
       createElement(QueryClientProvider, { client: qc }, children);
     const { result } = renderHook(() => hooks.useSetGiftMode(), { wrapper });
     await run(result, { mode: "independent" });
-    expect(api.setMode).toHaveBeenCalledWith({ mode: "independent" });
+    expect(api).toHaveBeenCalledWith("PUT /api/gifts/mode", { body: { mode: "independent" } });
   });
 
   it("useDismissRollover dismisses the banner for a year", async () => {
     const { result } = renderHook(() => hooks.useDismissRollover(), { wrapper: makeWrapper() });
     await run(result, 2026);
-    expect(api.dismissRollover).toHaveBeenCalledWith(2026);
+    expect(api).toHaveBeenCalledWith("DELETE /api/gifts/rollover-banner/:year", {
+      params: { year: 2026 },
+    });
   });
 
   it("rolls back the matrix and toasts when an allocation upsert fails", async () => {
@@ -242,7 +256,7 @@ describe("useGifts allocation/budget/mode/rollover mutations", () => {
     qc.setQueryData(queryKeys.gifts.quickAddMatrix(2026), original);
     const wrapper = ({ children }: { children: any }) =>
       createElement(QueryClientProvider, { client: qc }, children);
-    api.upsertAllocation.mockRejectedValueOnce(new Error("nope"));
+    api.mockRejectedValueOnce(new Error("nope"));
     const { result } = renderHook(() => hooks.useUpsertAllocation(), { wrapper });
     await act(async () => {
       await result.current

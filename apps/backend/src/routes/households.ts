@@ -1,21 +1,10 @@
-import { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest, RouteShorthandOptions } from "fastify";
+import { paramsSchema, type ApiRoute } from "@finplan/shared";
 import { householdService, updateMemberRole } from "../services/household.service";
 import { authMiddleware, userOnlyAuth } from "../middleware/auth.middleware";
 import { memberService } from "../services/member.service.js";
-import {
-  createHouseholdSchema,
-  createHouseholdInviteSchema,
-  renameHouseholdSchema,
-  updateMemberRoleSchema,
-  createMemberSchema,
-  updateMemberSchema,
-  deleteMemberSchema,
-  idParamSchema,
-  memberParamsSchema,
-  inviteParamsSchema,
-  memberRoleParamsSchema,
-} from "@finplan/shared";
 import { actorCtx, actorCtxFor, actorIdentity } from "../lib/actor-ctx.js";
+import { defineRoute, type RouteInput } from "../lib/define-route.js";
 import { assertActiveHousehold } from "../services/authorisation.js";
 import { exportImportRoutes } from "./export-import.routes.js";
 
@@ -25,7 +14,7 @@ import { exportImportRoutes } from "./export-import.routes.js";
  *  - Active-household routes (details, delete, invite, members, invites, role,
  *    member profiles) run behind authMiddleware. The URL id must equal the
  *    caller's active household (`assertActiveHousehold`, else 404) and data is
- *    scoped by `request.householdId!`, never the URL.
+ *    scoped by `req.householdId!`, never the URL.
  *  - Target routes (switch, rename, leave) name a household the caller acts
  *    on, active or not. They run behind userOnlyAuth, the service checks the
  *    caller's membership of that household (`requireMembership`, 404 for both
@@ -38,66 +27,90 @@ export async function householdRoutes(fastify: FastifyInstance) {
   // emitted paths (/api/households/export, /import, …) are unchanged.
   await fastify.register(exportImportRoutes);
 
+  const user = { preHandler: [userOnlyAuth] };
+
+  /**
+   * An active-household route. The URL params are validated (400) and the
+   * household checked (404) in a preHandler, before the handler parses the
+   * body: a caller cannot tell whether a foreign household exists from a
+   * validation-error differential.
+   */
+  function activeRoute<K extends ApiRoute>(
+    key: K,
+    handler: (input: RouteInput<K>) => Promise<unknown>,
+    opts: RouteShorthandOptions = {}
+  ) {
+    const schema = paramsSchema(key)!;
+    const assertUrlHousehold = async (req: FastifyRequest) => {
+      const params = schema.parse(req.params) as { id: string; householdId?: string };
+      assertActiveHousehold(params.householdId ?? params.id, req.householdId);
+    };
+    defineRoute(
+      fastify,
+      key,
+      { ...opts, preHandler: [authMiddleware, assertUrlHousehold] },
+      handler
+    );
+  }
+
   // List all households the current user belongs to
-  fastify.get("/households", { preHandler: [userOnlyAuth] }, async (request, reply) => {
-    const userId = request.user!.userId;
-    const memberships = await householdService.getUserHouseholds(userId);
-    return reply.send(memberships);
-  });
+  defineRoute(fastify, "GET /api/households", user, async ({ req }) =>
+    householdService.getUserHouseholds(req.user!.userId)
+  );
 
   // Create a new household
-  fastify.post("/households", { preHandler: [userOnlyAuth] }, async (request, reply) => {
-    const userId = request.user!.userId;
-    const { name } = createHouseholdSchema.parse(request.body);
-    const household = await householdService.createHousehold(userId, name, actorIdentity(request));
+  defineRoute(fastify, "POST /api/households", user, async ({ req, reply, body }) => {
+    const household = await householdService.createHousehold(
+      req.user!.userId,
+      body.name,
+      actorIdentity(req)
+    );
     return reply.status(201).send(household);
   });
 
   // Switch active household (target route). User-scoped auth, so a user whose
   // active household is gone can still switch to one they belong to.
-  fastify.post("/households/:id/switch", { preHandler: [userOnlyAuth] }, async (request, reply) => {
-    const userId = request.user!.userId;
-    const { id } = idParamSchema.parse(request.params);
-    await householdService.switchHousehold(userId, id, actorCtxFor(request, id));
-    return reply.status(204).send();
-  });
+  defineRoute(
+    fastify,
+    "POST /api/households/:id/switch",
+    user,
+    async ({ req, reply, params: { id } }) => {
+      await householdService.switchHousehold(req.user!.userId, id, actorCtxFor(req, id));
+      return reply.status(204).send();
+    }
+  );
 
   // Get household details (members + pending invites)
-  fastify.get("/households/:id", { preHandler: [authMiddleware] }, async (request, reply) => {
-    const userId = request.user!.userId;
-    const { id } = idParamSchema.parse(request.params);
-    assertActiveHousehold(id, request.householdId);
-    const household = await householdService.getHouseholdDetails(request.householdId, userId);
-    return reply.send(household);
-  });
+  activeRoute("GET /api/households/:id", async ({ req }) =>
+    householdService.getHouseholdDetails(req.householdId!, req.user!.userId)
+  );
 
   // Rename household (owner/admin; target route)
-  fastify.patch("/households/:id", { preHandler: [userOnlyAuth] }, async (request, reply) => {
-    const userId = request.user!.userId;
-    const { id } = idParamSchema.parse(request.params);
-    const { name } = renameHouseholdSchema.parse(request.body);
-    const household = await householdService.renameHousehold(
-      id,
-      userId,
-      name,
-      actorCtxFor(request, id)
-    );
-    return reply.send(household);
-  });
+  defineRoute(fastify, "PATCH /api/households/:id", user, async ({ req, params: { id }, body }) =>
+    householdService.renameHousehold(id, req.user!.userId, body.name, actorCtxFor(req, id))
+  );
 
   // Delete household (owner only) — cascades all household data
-  fastify.delete("/households/:id", { preHandler: [authMiddleware] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    assertActiveHousehold(id, request.householdId);
-    await householdService.delete(request.householdId, actorCtx(request));
+  activeRoute("DELETE /api/households/:id", async ({ req, reply }) => {
+    await householdService.delete(req.householdId!, actorCtx(req));
     return reply.status(204).send();
   });
 
   // Invite a member (owner only) — rate limited: 5 invites per hour per household
-  fastify.post(
-    "/households/:id/invite",
+  activeRoute(
+    "POST /api/households/:id/invite",
+    async ({ req, reply, body }) => {
+      const { token, email: invitedEmail } = await householdService.inviteMember(
+        req.householdId!,
+        req.user!.userId,
+        body.email,
+        body.name,
+        body.role,
+        actorCtx(req)
+      );
+      return reply.status(201).send({ token, invitedEmail });
+    },
     {
-      preHandler: [authMiddleware],
       config: {
         rateLimit: {
           max: 5,
@@ -108,154 +121,98 @@ export async function householdRoutes(fastify: FastifyInstance) {
           },
         },
       },
-    },
-    async (request, reply) => {
-      const userId = request.user!.userId;
-      const { id } = idParamSchema.parse(request.params);
-      assertActiveHousehold(id, request.householdId);
-      const { email, name, role } = createHouseholdInviteSchema.parse(request.body ?? {});
-      const { token, email: invitedEmail } = await householdService.inviteMember(
-        request.householdId,
-        userId,
-        email,
-        name,
-        role,
-        actorCtx(request)
-      );
-      return reply.status(201).send({ token, invitedEmail });
     }
   );
 
   // Remove a member (owner only)
-  fastify.delete(
-    "/households/:id/members/:memberId",
-    { preHandler: [authMiddleware] },
-    async (request, reply) => {
-      const userId = request.user!.userId;
-      const { id, memberId } = memberParamsSchema.parse(request.params);
-      assertActiveHousehold(id, request.householdId);
-      await householdService.removeMember(request.householdId, userId, memberId, actorCtx(request));
-      return reply.status(204).send();
-    }
-  );
+  activeRoute("DELETE /api/households/:id/members/:memberId", async ({ req, reply, params }) => {
+    await householdService.removeMember(
+      req.householdId!,
+      req.user!.userId,
+      params.memberId,
+      actorCtx(req)
+    );
+    return reply.status(204).send();
+  });
 
   // Cancel a pending invite (owner only)
-  fastify.delete(
-    "/households/:id/invites/:inviteId",
-    { preHandler: [authMiddleware] },
-    async (request, reply) => {
-      const userId = request.user!.userId;
-      const { id, inviteId } = inviteParamsSchema.parse(request.params);
-      assertActiveHousehold(id, request.householdId);
-      await householdService.cancelInvite(request.householdId, userId, inviteId, actorCtx(request));
-      return reply.status(204).send();
-    }
-  );
+  activeRoute("DELETE /api/households/:id/invites/:inviteId", async ({ req, reply, params }) => {
+    await householdService.cancelInvite(
+      req.householdId!,
+      req.user!.userId,
+      params.inviteId,
+      actorCtx(req)
+    );
+    return reply.status(204).send();
+  });
 
   // Leave household (self-removal; target route)
-  fastify.delete(
-    "/households/:id/leave",
-    { preHandler: [userOnlyAuth] },
-    async (request, reply) => {
-      const userId = request.user!.userId;
-      const { id } = idParamSchema.parse(request.params);
-      await householdService.leaveHousehold(id, userId, actorCtxFor(request, id));
+  defineRoute(
+    fastify,
+    "DELETE /api/households/:id/leave",
+    user,
+    async ({ req, reply, params: { id } }) => {
+      await householdService.leaveHousehold(id, req.user!.userId, actorCtxFor(req, id));
       return reply.status(204).send();
     }
   );
 
-  // Update a member's role (owner/admin only)
-  fastify.patch(
-    "/households/:householdId/members/:userId/role",
-    { preHandler: [authMiddleware] },
-    async (request, reply) => {
-      const { householdId, userId: targetUserId } = memberRoleParamsSchema.parse(request.params);
-
-      // Active-household route: the role attached by the auth middleware is the
-      // caller's role in this household only because the ids match.
-      assertActiveHousehold(householdId, request.householdId);
-
-      const { role: newRole } = updateMemberRoleSchema.parse(request.body);
-
-      const updated = await updateMemberRole(
+  // Update a member's role (owner/admin only). Active-household route: the role
+  // attached by the auth middleware is the caller's role in this household only
+  // because the ids match.
+  activeRoute(
+    "PATCH /api/households/:householdId/members/:userId/role",
+    async ({ req, params, body }) =>
+      updateMemberRole(
         {
-          householdId: request.householdId,
-          callerRole: request.user!.role,
-          targetUserId,
-          newRole,
+          householdId: req.householdId!,
+          callerRole: req.user!.role,
+          targetUserId: params.userId,
+          newRole: body.role,
         },
-        actorCtx(request)
-      );
-      return reply.send(updated);
-    }
+        actorCtx(req)
+      )
   );
 
   // List member profiles for a household
-  fastify.get(
-    "/households/:id/member-profiles",
-    { preHandler: [authMiddleware] },
-    async (request, reply) => {
-      const { id } = idParamSchema.parse(request.params);
-      assertActiveHousehold(id, request.householdId);
-      const members = await memberService.listMembers(request.householdId);
-      return reply.send(members);
-    }
+  activeRoute("GET /api/households/:id/member-profiles", async ({ req }) =>
+    memberService.listMembers(req.householdId!)
   );
 
   // Create a new member profile (owner only)
-  fastify.post(
-    "/households/:id/member-profiles",
-    { preHandler: [authMiddleware] },
-    async (request, reply) => {
-      const userId = request.user!.userId;
-      const { id } = idParamSchema.parse(request.params);
-      assertActiveHousehold(id, request.householdId);
-      const data = createMemberSchema.parse(request.body);
-      const member = await memberService.createMember(
-        request.householdId,
-        userId,
-        data,
-        actorCtx(request)
-      );
-      return reply.status(201).send(member);
-    }
-  );
+  activeRoute("POST /api/households/:id/member-profiles", async ({ req, reply, body }) => {
+    const member = await memberService.createMember(
+      req.householdId!,
+      req.user!.userId,
+      body,
+      actorCtx(req)
+    );
+    return reply.status(201).send(member);
+  });
 
   // Update a member profile (owner only)
-  fastify.patch(
-    "/households/:id/member-profiles/:memberId",
-    { preHandler: [authMiddleware] },
-    async (request, reply) => {
-      const userId = request.user!.userId;
-      const { id, memberId } = memberParamsSchema.parse(request.params);
-      assertActiveHousehold(id, request.householdId);
-      const data = updateMemberSchema.parse(request.body);
-      const member = await memberService.updateMember(
-        request.householdId,
-        userId,
-        memberId,
-        data,
-        actorCtx(request)
-      );
-      return reply.send(member);
-    }
+  activeRoute(
+    "PATCH /api/households/:id/member-profiles/:memberId",
+    async ({ req, params, body }) =>
+      memberService.updateMember(
+        req.householdId!,
+        req.user!.userId,
+        params.memberId,
+        body,
+        actorCtx(req)
+      )
   );
 
   // Delete a member profile (owner only, with optional reassignment)
-  fastify.delete(
-    "/households/:id/member-profiles/:memberId",
-    { preHandler: [authMiddleware] },
-    async (request, reply) => {
-      const userId = request.user!.userId;
-      const { id, memberId } = memberParamsSchema.parse(request.params);
-      assertActiveHousehold(id, request.householdId);
-      const { reassignToMemberId } = deleteMemberSchema.parse(request.body ?? {});
+  activeRoute(
+    "DELETE /api/households/:id/member-profiles/:memberId",
+    async ({ req, reply, params, body }) => {
       await memberService.deleteMember(
-        request.householdId,
-        userId,
-        memberId,
-        actorCtx(request),
-        reassignToMemberId
+        req.householdId!,
+        req.user!.userId,
+        params.memberId,
+        actorCtx(req),
+        body?.reassignToMemberId
       );
       return reply.status(204).send();
     }

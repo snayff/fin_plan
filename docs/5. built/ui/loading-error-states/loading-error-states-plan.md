@@ -12,7 +12,7 @@ status: pending
 **Goal:** Establish consistent loading, error, and empty states across all query-driven panels so users never see blank space or silent failures.
 **Spec:** `docs/4. planning/loading-error-states/loading-error-states-spec.md`
 **Architecture:** One new `PanelError` component handles first-load failures; `StaleDataBanner` wired once into `Layout.tsx` covers stale-data failures globally; eight panels updated to check `isLoading`/`isError`/empty conditions. No backend or schema changes.
-**Tech Stack:** Fastify · Prisma · tRPC · Zod · React 18 · TanStack Query · Zustand · Tailwind
+**Tech Stack:** Fastify · Prisma · Zod · React 18 · TanStack Query · Zustand · Tailwind
 
 ## Pre-conditions
 

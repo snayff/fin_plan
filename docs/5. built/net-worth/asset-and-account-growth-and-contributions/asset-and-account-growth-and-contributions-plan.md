@@ -17,7 +17,7 @@ implemented_date: 2026-07-05
 
 **Architecture:** Adds a nullable `DiscretionaryItem.linkedAccountId` FK scoped to Savings/S&S/Pension accounts, drops the free-typed `Account.monthlyContribution`, and derives the account's monthly contribution at read time by summing linked items (normalised with existing `toMonthlyAmount`). Extends `HouseholdSettings` with three asset-class defaults. Seeds/backfills the Discretionary "Savings" subcategory as locked. Extends the Forecast projection response with `monthlyContributionsByScope` to power the Growth chart stat row. Frontend: `DiscretionaryItemForm` gets a `LinkedAccountPicker`, `AssetAccountRow` grows a subtitle + `LinkedContributionsPopover`, `GrowthRatesSection` grows three inputs, `NetWorthChart` grows a contributions stat.
 
-**Tech Stack:** Fastify · Prisma · tRPC · Zod · React 18 · TanStack Query · Zustand · Tailwind
+**Tech Stack:** Fastify · Prisma · Zod · React 18 · TanStack Query · Zustand · Tailwind
 
 **Infrastructure Impact:**
 

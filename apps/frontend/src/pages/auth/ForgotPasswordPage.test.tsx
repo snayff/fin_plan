@@ -1,18 +1,15 @@
-import { describe, it, expect, mock, beforeEach } from "bun:test";
+import { describe, it, expect, beforeEach } from "bun:test";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../test/helpers/render";
+import { mockApi } from "../../test/mockApi";
 
-const forgotPassword = mock(() => Promise.resolve({ message: "generic" }));
-mock.module("../../services/auth.service", () => ({
-  authService: { forgotPassword },
-}));
+const api = mockApi();
 
 import ForgotPasswordPage from "./ForgotPasswordPage";
 
 beforeEach(() => {
-  forgotPassword.mockClear();
-  forgotPassword.mockResolvedValue({ message: "generic" });
+  api.mockClear();
 });
 
 describe("ForgotPasswordPage", () => {
@@ -29,7 +26,7 @@ describe("ForgotPasswordPage", () => {
     );
   });
 
-  it("calls forgotPassword with the email on submit", async () => {
+  it("posts the email on submit", async () => {
     const user = userEvent.setup();
     renderWithProviders(<ForgotPasswordPage />);
 
@@ -37,7 +34,9 @@ describe("ForgotPasswordPage", () => {
     await user.click(screen.getByRole("button", { name: /send reset link/i }));
 
     await waitFor(() => {
-      expect(forgotPassword).toHaveBeenCalledWith("user@test.com");
+      expect(api).toHaveBeenCalledWith("POST /api/auth/forgot-password", {
+        body: { email: "user@test.com" },
+      });
     });
   });
 

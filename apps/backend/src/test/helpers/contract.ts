@@ -64,7 +64,7 @@ export function contractViolation(
   const key = matchRoute(method, url);
   if (!key) return `${where}: no response contract for this route (add it to apiContract)`;
 
-  const parsed = apiContract[key].safeParse(body);
+  const parsed = apiContract[key].res.safeParse(body);
   if (parsed.success) return null;
   const issues = parsed.error.issues
     .slice(0, 5)

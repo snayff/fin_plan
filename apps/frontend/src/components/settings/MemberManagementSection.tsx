@@ -1,4 +1,4 @@
-import type { AssignableRole } from "@finplan/shared";
+import type { AssignableRole, MemberWithUserResponse as Member } from "@finplan/shared";
 import { useState } from "react";
 import { Plus, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -15,7 +15,6 @@ import {
   useUpdateMemberRole,
   useRemoveMember,
 } from "@/hooks/useSettings";
-import type { Member } from "@/services/household.service";
 import type { ApiError } from "@/lib/api";
 import { ReassignmentPrompt } from "./ReassignmentPrompt";
 import { countLabel } from "@/utils/format";

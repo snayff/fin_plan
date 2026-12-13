@@ -19,7 +19,7 @@ implemented_date: 2026-07-05
 
 **Architecture:** Two new fields on `Account` (`isISA`, `isaYearContribution`). A pure forecast utility counts scheduled occurrences of linked `DiscretionaryItem`s between today and 5 April; a new `getIsaAllowanceSummary` service method aggregates by Member. Frontend renders the indicator inside the existing `AccountItemArea` for Savings, alongside small extensions to `AccountForm`, `AssetAccountRow`, and `AccountDetailPanel`. No new external dependencies.
 
-**Tech Stack:** Fastify · Prisma · tRPC · Zod · React 18 · TanStack Query · Zustand · Tailwind
+**Tech Stack:** Fastify · Prisma · Zod · React 18 · TanStack Query · Zustand · Tailwind
 
 **Infrastructure Impact:**
 

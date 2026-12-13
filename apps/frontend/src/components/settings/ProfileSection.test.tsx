@@ -1,6 +1,7 @@
 import { describe, it, expect, mock } from "bun:test";
 import { screen } from "@testing-library/react";
 import { renderWithProviders } from "@/test/helpers/render";
+import { mockApi } from "@/test/mockApi";
 import { ProfileSection } from "./ProfileSection";
 
 function useAuthStoreMock(selector: (state: unknown) => unknown) {
@@ -15,9 +16,7 @@ useAuthStoreMock.setState = () => {};
 
 mock.module("@/stores/authStore", () => ({ useAuthStore: useAuthStoreMock }));
 
-mock.module("@/services/auth.service", () => ({
-  authService: { updateProfile: async () => ({ user: { name: "New" } }) },
-}));
+mockApi({ "PATCH /api/auth/me": { name: "New" } });
 
 describe("ProfileSection", () => {
   it("renders without a Save button (auto-save)", () => {

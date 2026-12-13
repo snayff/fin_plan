@@ -15,7 +15,7 @@ status: implemented
 **Goal:** Bring the 11 frontend mutation hooks to a consistent baseline (every mutation has `onError → showError`, no coarse `["gifts"]` invalidation), then layer optimistic updates onto the five highest-UX-payoff hooks identified in the audit.
 **Spec:** n/a — derived from audit at `C:\Users\Gabriel\.claude\plans\audit-tanstack-query-usage-sprightly-creek.md`
 **Architecture:** Frontend-only refactor. No backend, schema, or shared-Zod changes. Tasks split per hook file so each is reviewable in isolation. Optimistic updates use the canonical TanStack Query v5 pattern: `cancelQueries` → snapshot → `setQueryData` → rollback on error → `invalidateQueries` on settle.
-**Tech Stack:** Fastify · Prisma · tRPC · Zod · React 18 · TanStack Query · Zustand · Tailwind
+**Tech Stack:** Fastify · Prisma · Zod · React 18 · TanStack Query · Zustand · Tailwind
 **Infrastructure Impact:**
 
 - Touches `packages/shared/`: no

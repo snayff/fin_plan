@@ -3,36 +3,31 @@ import { authMiddleware } from "../middleware/auth.middleware.js";
 import { exportService } from "../services/export.service.js";
 import { importService } from "../services/import.service.js";
 import { actorCtx } from "../lib/actor-ctx.js";
-import { importOptionsSchema } from "@finplan/shared";
+import { defineRoute } from "../lib/define-route.js";
 
 const FIVE_MB = 5 * 1024 * 1024;
 
 export async function exportImportRoutes(fastify: FastifyInstance) {
   // Export household data (owner only — enforced inside exportService)
-  fastify.get(
-    "/households/export",
+  defineRoute(
+    fastify,
+    "GET /api/households/export",
     {
       preHandler: [authMiddleware],
       config: {
         rateLimit: { max: 10, timeWindow: "1 hour" },
       },
     },
-    async (request, reply) => {
-      const userId = request.user!.userId;
-      const data = await exportService.exportHousehold(
-        request.householdId!,
-        userId,
-        actorCtx(request)
-      );
-      return reply.send(data);
-    }
+    async ({ req }) =>
+      exportService.exportHousehold(req.householdId!, req.user!.userId, actorCtx(req))
   );
 
   // Import household data
   // - overwrite mode: owner-of-target check enforced inside importService
   // - create_new mode: any authenticated user can create a fresh household
-  fastify.post(
-    "/households/import",
+  defineRoute(
+    fastify,
+    "POST /api/households/import",
     {
       preHandler: [authMiddleware],
       bodyLimit: FIVE_MB,
@@ -40,23 +35,20 @@ export async function exportImportRoutes(fastify: FastifyInstance) {
         rateLimit: { max: 10, timeWindow: "1 hour" },
       },
     },
-    async (request, reply) => {
-      const userId = request.user!.userId;
-      const { mode } = importOptionsSchema.parse(request.query);
-      const result = await importService.importHousehold(
-        request.householdId!,
-        userId,
-        request.body,
-        mode,
-        actorCtx(request)
-      );
-      return reply.send(result);
-    }
+    async ({ req, query, body }) =>
+      importService.importHousehold(
+        req.householdId!,
+        req.user!.userId,
+        body,
+        query.mode,
+        actorCtx(req)
+      )
   );
 
   // Validate import file (no write, stateless)
-  fastify.post(
-    "/households/validate-import",
+  defineRoute(
+    fastify,
+    "POST /api/households/validate-import",
     {
       preHandler: [authMiddleware],
       bodyLimit: FIVE_MB,
@@ -64,9 +56,6 @@ export async function exportImportRoutes(fastify: FastifyInstance) {
         rateLimit: { max: 30, timeWindow: "1 hour" },
       },
     },
-    async (request, reply) => {
-      const result = importService.validateImportData(request.body);
-      return reply.send(result);
-    }
+    async ({ body }) => importService.validateImportData(body)
   );
 }

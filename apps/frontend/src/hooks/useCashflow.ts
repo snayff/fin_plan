@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { cashflowService } from "@/services/cashflow.service";
+import { api } from "@/lib/api";
 import type { BulkUpdateLinkedAccountsInput, CashflowProjectionQuery } from "@finplan/shared";
 import { queryKeys } from "./queryKeys";
 
@@ -9,14 +9,21 @@ export function useCashflowProjection(query: CashflowProjectionQuery = { monthCo
     // The query changes with the chosen window; keep the last result on screen
     // while the next one loads instead of dropping to a skeleton.
     placeholderData: keepPreviousData,
-    queryFn: () => cashflowService.getProjection(query),
+    queryFn: () =>
+      api("GET /api/cashflow/projection", {
+        query: {
+          startYear: query.startYear,
+          startMonth: query.startMonth,
+          monthCount: query.monthCount,
+        },
+      }),
   });
 }
 
 export function useCashflowMonth(year: number, month: number, enabled = true) {
   return useQuery({
     queryKey: queryKeys.cashflow.month(year, month),
-    queryFn: () => cashflowService.getMonthDetail(year, month),
+    queryFn: () => api("GET /api/cashflow/month", { query: { year, month } }),
     enabled,
     placeholderData: keepPreviousData,
   });
@@ -25,7 +32,7 @@ export function useCashflowMonth(year: number, month: number, enabled = true) {
 export function useLinkableAccounts() {
   return useQuery({
     queryKey: queryKeys.cashflow.linkable,
-    queryFn: () => cashflowService.listLinkableAccounts(),
+    queryFn: () => api("GET /api/cashflow/linkable-accounts"),
   });
 }
 
@@ -40,7 +47,11 @@ export function useUpdateLinkedAccount() {
     }: {
       accountId: string;
       isCashflowLinked: boolean;
-    }) => cashflowService.updateLinkedAccount(accountId, isCashflowLinked),
+    }) =>
+      api("PATCH /api/cashflow/linkable-accounts/:accountId", {
+        params: { accountId },
+        body: { isCashflowLinked },
+      }),
     onMutate: async ({ accountId, isCashflowLinked }) => {
       await qc.cancelQueries({ queryKey: queryKeys.cashflow.linkable });
       const snapshot = qc.getQueryData<LinkableAccount[]>(queryKeys.cashflow.linkable);
@@ -66,8 +77,8 @@ export function useUpdateLinkedAccount() {
 export function useBulkUpdateLinkedAccounts() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: BulkUpdateLinkedAccountsInput) =>
-      cashflowService.bulkUpdateLinkedAccounts(input),
+    mutationFn: (body: BulkUpdateLinkedAccountsInput) =>
+      api("POST /api/cashflow/linkable-accounts/bulk", { body }),
     onMutate: async (input) => {
       await qc.cancelQueries({ queryKey: queryKeys.cashflow.linkable });
       const snapshot = qc.getQueryData<LinkableAccount[]>(queryKeys.cashflow.linkable);

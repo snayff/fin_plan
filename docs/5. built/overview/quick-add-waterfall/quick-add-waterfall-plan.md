@@ -17,7 +17,7 @@ implemented_date: 2026-07-05
 
 **Architecture:** Reuses the existing Fastify waterfall routes and services verbatim (item CRUD, period CRUD, subcategory list). Adds one new backend endpoint (`POST /api/waterfall/subcategories/:tier`) for inline subcategory creation and one new settings field (`HouseholdSettings.waterfallTipDismissed`). Introduces a new React route at `/waterfall` hosting a stack of per-tier editable tables that auto-save per cell via the existing period and item update endpoints, with client-side save coalescing.
 
-**Tech Stack:** Fastify · Prisma · tRPC · Zod · React 18 · TanStack Query · Zustand · Tailwind
+**Tech Stack:** Fastify · Prisma · Zod · React 18 · TanStack Query · Zustand · Tailwind
 
 **Infrastructure Impact:**
 

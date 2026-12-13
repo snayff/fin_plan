@@ -1,12 +1,12 @@
-import { describe, it, expect, mock } from "bun:test";
+import { describe, it, expect } from "bun:test";
 import { createQueryClient } from "@/lib/queryClient";
 import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
-import { useSecurityActivity } from "./useSettings";
+import { mockApi } from "@/test/mockApi";
 
-mock.module("@/services/securityActivity.service", () => ({
-  fetchSecurityActivity: mock(async () => ({
+const api = mockApi({
+  "GET /api/security-activity": {
     entries: [
       {
         id: "sa-1",
@@ -16,8 +16,9 @@ mock.module("@/services/securityActivity.service", () => ({
       },
     ],
     nextCursor: null,
-  })),
-}));
+  },
+});
+const { useSecurityActivity } = await import("./useSettings");
 
 function wrapper({ children }: { children: any }) {
   const qc = createQueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -33,6 +34,9 @@ describe("useSecurityActivity", () => {
     expect(pages[0]!.entries).toHaveLength(1);
     expect(pages[0]!.entries[0]!.action).toBe("LOGIN_SUCCESS");
     expect(pages[0]!.nextCursor).toBeNull();
+    expect(api).toHaveBeenCalledWith("GET /api/security-activity", {
+      query: { cursor: undefined, limit: 50 },
+    });
   });
 
   it("returns undefined data while loading", () => {

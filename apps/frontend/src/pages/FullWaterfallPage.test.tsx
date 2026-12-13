@@ -2,6 +2,7 @@ import { describe, it, expect, mock } from "bun:test";
 import { createQueryClient } from "@/lib/queryClient";
 import { renderWithProviders } from "@/test/helpers/render";
 import { screen, waitFor, fireEvent } from "@testing-library/react";
+import { mockApi } from "@/test/mockApi";
 import FullWaterfallPage from "./FullWaterfallPage";
 
 // Mutable holder so individual tests can supply a populated summary.
@@ -25,18 +26,7 @@ mock.module("@/hooks/useWaterfall", () => ({
   useCreateSubcategory: () => ({ mutateAsync: async () => {} }),
 }));
 
-const createPeriodMock = mock(async () => ({ ok: true }));
-mock.module("@/services/waterfall.service", () => ({
-  waterfallService: {
-    createPeriod: createPeriodMock,
-    updateIncome: async () => ({}),
-    updateCommitted: async () => ({}),
-    updateDiscretionary: async () => ({}),
-    deleteIncome: async () => ({}),
-    deleteCommitted: async () => ({}),
-    deleteDiscretionary: async () => ({}),
-  },
-}));
+const api = mockApi();
 
 // Render buttons per tier that trigger the page's save and delete callbacks.
 mock.module("@/components/waterfall/WaterfallTierTable", () => ({
@@ -117,7 +107,7 @@ describe("FullWaterfallPage", () => {
     });
     const invalidateSpy = mock(qc.invalidateQueries.bind(qc));
     qc.invalidateQueries = invalidateSpy as typeof qc.invalidateQueries;
-    createPeriodMock.mockClear();
+    api.mockClear();
 
     renderWithProviders(<FullWaterfallPage />, {
       initialEntries: ["/waterfall"],
@@ -127,7 +117,14 @@ describe("FullWaterfallPage", () => {
     fireEvent.click(committedBtn);
 
     await waitFor(() => {
-      expect(createPeriodMock).toHaveBeenCalledTimes(1);
+      expect(api).toHaveBeenCalledTimes(1);
+      expect(api).toHaveBeenCalledWith("POST /api/waterfall/periods", {
+        body: expect.objectContaining({
+          itemType: "committed_item",
+          itemId: "item-1",
+          amount: 250,
+        }),
+      });
     });
     await waitFor(() => {
       const keys = invalidateSpy.mock.calls.map((c) => JSON.stringify(c[0]?.queryKey));
@@ -140,11 +137,16 @@ describe("FullWaterfallPage", () => {
   });
 
   it.each([
-    ["rename", "income", ["waterfall", "tier-items", "income"]],
-    ["delete", "discretionary", ["waterfall", "tier-items", "discretionary"]],
+    ["rename", "income", ["waterfall", "tier-items", "income"], "PATCH /api/waterfall/income/:id"],
+    [
+      "delete",
+      "discretionary",
+      ["waterfall", "tier-items", "discretionary"],
+      "DELETE /api/waterfall/discretionary/:id",
+    ],
   ])(
     "invalidates the tier's caches after a service-layer %s (%s)",
-    async (action, tier, tierKey) => {
+    async (action, tier, tierKey, route) => {
       const qc = createQueryClient({
         defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } },
       });
@@ -162,6 +164,7 @@ describe("FullWaterfallPage", () => {
         expect(keys).toContain(JSON.stringify(["waterfall", "summary"]));
         expect(keys).toContain(JSON.stringify(tierKey));
       });
+      expect(api.mock.calls.map((c): string => c[0])).toContain(route);
     }
   );
 

@@ -35,7 +35,7 @@ The project is a Bun + Turborepo monorepo:
 ### Layering Pattern
 
 1. **Routes layer** (`src/routes`)
-   - HTTP concerns only: auth preHandler, parse params, query and body with schemas from `@finplan/shared`, call one service, shape the reply and status code, and set or clear cookies
+   - HTTP concerns only: each route is registered with `defineRoute` from its `apiContract` key, which parses params, query and body with the contract's schemas; the handler adds the auth preHandler, calls one service, shape the reply and status code, and set or clear cookies
    - no Prisma calls and no business rules; the only checks left in routes are role gates (`assertOwnerOrAdmin`) that apply before any work starts
    - build the audit context with `actorCtx(req)` and pass it to the service
    - side effects that wrap every request of a plugin stay as route hooks (the waterfall snapshot baseline), because `snapshot.service` depends on the waterfall service
@@ -136,12 +136,12 @@ There is no sync layer. The frontend talks to the REST API over HTTP only: no We
 - Server state: TanStack Query
 - Client state: Zustand (`src/stores/authStore.ts`)
 - Charts: Recharts and `d3-shape`; motion with `framer-motion`; drag and drop with `@dnd-kit`; the command palette with `cmdk`
-- API transport: the shared `apiClient` (`src/lib/api.ts`)
+- API transport: `api()` over the shared `apiClient` (`src/lib/api.ts`), typed from the shared API contract
 
 ### Frontend Patterns
 
-- `src/services/*` wrap the HTTP calls for each domain
-- `src/hooks/*` wrap those services in TanStack Query hooks; query keys come from `src/hooks/queryKeys.ts`
+- `api(key, { params, query, body })` calls a route by its key in the shared `apiContract` ([api-contract.md](../testing/api-contract.md)). There is no per-domain service layer.
+- `src/hooks/*` wrap those calls in TanStack Query hooks; query keys come from `src/hooks/queryKeys.ts`
 - `src/pages/*`, `src/components/*` and `src/features/*` hold the UI, organised by feature
 - `src/lib/api.ts` handles, in one place:
   - cookies and credentials

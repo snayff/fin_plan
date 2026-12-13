@@ -2,160 +2,127 @@ import type { FastifyInstance } from "fastify";
 import { authMiddleware } from "../middleware/auth.middleware.js";
 import { giftsService } from "../services/gifts.service.js";
 import { actorCtx } from "../lib/actor-ctx.js";
-import {
-  createGiftPersonSchema,
-  updateGiftPersonSchema,
-  createGiftEventSchema,
-  updateGiftEventSchema,
-  upsertGiftAllocationSchema,
-  bulkUpsertAllocationsSchema,
-  setGiftBudgetSchema,
-  setGiftPlannerModeSchema,
-  giftAllocationParamsSchema,
-  giftConfigPeopleQuerySchema,
-  idParamSchema,
-  yearParamSchema,
-  yearQuerySchema,
-} from "@finplan/shared";
+import { defineRoute } from "../lib/define-route.js";
 
 export async function giftsRoutes(fastify: FastifyInstance) {
   const pre = { preHandler: [authMiddleware] };
 
   // ─── Reads ──────────────────────────────────────────────────────────────────
 
-  fastify.get("/settings", pre, async (req, reply) => {
-    return reply.send(await giftsService.getPlannerSettings(req.householdId!));
-  });
+  defineRoute(fastify, "GET /api/gifts/settings", pre, async ({ req }) =>
+    giftsService.getPlannerSettings(req.householdId!)
+  );
 
-  fastify.get("/state", pre, async (req, reply) => {
-    const { year } = yearQuerySchema.parse(req.query);
-    const state = await giftsService.openPlannerState(req.householdId!, year, req.user!.userId);
-    return reply.send(state);
-  });
+  defineRoute(fastify, "GET /api/gifts/state", pre, async ({ req, query }) =>
+    giftsService.openPlannerState(req.householdId!, query.year, req.user!.userId)
+  );
 
-  fastify.get("/people/:id", pre, async (req, reply) => {
-    const { id } = idParamSchema.parse(req.params);
-    const { year } = yearQuerySchema.parse(req.query);
-    return reply.send(await giftsService.getPersonDetail(req.householdId!, id, year));
-  });
+  defineRoute(fastify, "GET /api/gifts/people/:id", pre, async ({ req, params, query }) =>
+    giftsService.getPersonDetail(req.householdId!, params.id, query.year)
+  );
 
-  fastify.get("/upcoming", pre, async (req, reply) => {
-    const { year } = yearQuerySchema.parse(req.query);
-    return reply.send(await giftsService.getUpcoming(req.householdId!, year));
-  });
+  defineRoute(fastify, "GET /api/gifts/upcoming", pre, async ({ req, query }) =>
+    giftsService.getUpcoming(req.householdId!, query.year)
+  );
 
-  fastify.get("/years", pre, async (req, reply) => {
-    return reply.send(await giftsService.listYearsWithData(req.householdId!));
-  });
+  defineRoute(fastify, "GET /api/gifts/years", pre, async ({ req }) =>
+    giftsService.listYearsWithData(req.householdId!)
+  );
 
-  fastify.get("/config/people", pre, async (req, reply) => {
-    const { filter, year } = giftConfigPeopleQuerySchema.parse(req.query);
-    const list = await giftsService.listPeopleForConfig(req.householdId!, filter ?? "all", year);
-    return reply.send(list);
-  });
+  defineRoute(fastify, "GET /api/gifts/config/people", pre, async ({ req, query }) =>
+    giftsService.listPeopleForConfig(req.householdId!, query.filter ?? "all", query.year)
+  );
 
-  fastify.get("/config/events", pre, async (req, reply) => {
-    return reply.send(await giftsService.listEventsForConfig(req.householdId!));
-  });
+  defineRoute(fastify, "GET /api/gifts/config/events", pre, async ({ req }) =>
+    giftsService.listEventsForConfig(req.householdId!)
+  );
 
-  fastify.get("/config/quick-add-matrix", pre, async (req, reply) => {
-    const { year } = yearQuerySchema.parse(req.query);
-    return reply.send(await giftsService.getQuickAddMatrix(req.householdId!, year));
-  });
+  defineRoute(fastify, "GET /api/gifts/config/quick-add-matrix", pre, async ({ req, query }) =>
+    giftsService.getQuickAddMatrix(req.householdId!, query.year)
+  );
 
   // ─── People mutations ───────────────────────────────────────────────────────
 
-  fastify.post("/people", pre, async (req, reply) => {
-    const data = createGiftPersonSchema.parse(req.body);
-    const person = await giftsService.createPerson(req.householdId!, data, actorCtx(req));
+  defineRoute(fastify, "POST /api/gifts/people", pre, async ({ req, reply, body }) => {
+    const person = await giftsService.createPerson(req.householdId!, body, actorCtx(req));
     return reply.status(201).send(person);
   });
 
-  fastify.patch("/people/:id", pre, async (req, reply) => {
-    const { id } = idParamSchema.parse(req.params);
-    const data = updateGiftPersonSchema.parse(req.body);
-    const person = await giftsService.updatePerson(req.householdId!, id, data, actorCtx(req));
-    return reply.send(person);
-  });
+  defineRoute(fastify, "PATCH /api/gifts/people/:id", pre, async ({ req, params, body }) =>
+    giftsService.updatePerson(req.householdId!, params.id, body, actorCtx(req))
+  );
 
-  fastify.delete("/people/:id", pre, async (req, reply) => {
-    const { id } = idParamSchema.parse(req.params);
-    await giftsService.deletePerson(req.householdId!, id, actorCtx(req));
+  defineRoute(fastify, "DELETE /api/gifts/people/:id", pre, async ({ req, reply, params }) => {
+    await giftsService.deletePerson(req.householdId!, params.id, actorCtx(req));
     return reply.status(204).send();
   });
 
   // ─── Event mutations ────────────────────────────────────────────────────────
 
-  fastify.post("/events", pre, async (req, reply) => {
-    const data = createGiftEventSchema.parse(req.body);
-    const event = await giftsService.createEvent(req.householdId!, data, actorCtx(req));
+  defineRoute(fastify, "POST /api/gifts/events", pre, async ({ req, reply, body }) => {
+    const event = await giftsService.createEvent(req.householdId!, body, actorCtx(req));
     return reply.status(201).send(event);
   });
 
-  fastify.patch("/events/:id", pre, async (req, reply) => {
-    const { id } = idParamSchema.parse(req.params);
-    const data = updateGiftEventSchema.parse(req.body);
-    const event = await giftsService.updateEvent(req.householdId!, id, data, actorCtx(req));
-    return reply.send(event);
-  });
+  defineRoute(fastify, "PATCH /api/gifts/events/:id", pre, async ({ req, params, body }) =>
+    giftsService.updateEvent(req.householdId!, params.id, body, actorCtx(req))
+  );
 
-  fastify.delete("/events/:id", pre, async (req, reply) => {
-    const { id } = idParamSchema.parse(req.params);
-    await giftsService.deleteEvent(req.householdId!, id, actorCtx(req));
+  defineRoute(fastify, "DELETE /api/gifts/events/:id", pre, async ({ req, reply, params }) => {
+    await giftsService.deleteEvent(req.householdId!, params.id, actorCtx(req));
     return reply.status(204).send();
   });
 
   // ─── Allocation mutations ───────────────────────────────────────────────────
 
-  fastify.put("/allocations/:personId/:eventId/:year", pre, async (req, reply) => {
-    const { personId, eventId, year } = giftAllocationParamsSchema.parse(req.params);
-    const data = upsertGiftAllocationSchema.parse(req.body);
-    const result = await giftsService.upsertAllocation(
-      req.householdId!,
-      personId,
-      eventId,
-      year,
-      data,
-      actorCtx(req)
-    );
-    return reply.send(result);
-  });
+  defineRoute(
+    fastify,
+    "PUT /api/gifts/allocations/:personId/:eventId/:year",
+    pre,
+    async ({ req, params, body }) =>
+      giftsService.upsertAllocation(
+        req.householdId!,
+        params.personId,
+        params.eventId,
+        params.year,
+        body,
+        actorCtx(req)
+      )
+  );
 
-  fastify.post("/allocations/bulk", pre, async (req, reply) => {
-    const data = bulkUpsertAllocationsSchema.parse(req.body);
-    const result = await giftsService.bulkUpsertAllocations(req.householdId!, data, actorCtx(req));
-    return reply.send(result);
-  });
+  defineRoute(fastify, "POST /api/gifts/allocations/bulk", pre, async ({ req, body }) =>
+    giftsService.bulkUpsertAllocations(req.householdId!, body, actorCtx(req))
+  );
 
   // ─── Budget + mode ──────────────────────────────────────────────────────────
 
-  fastify.put("/budget/:year", pre, async (req, reply) => {
-    const { year } = yearParamSchema.parse(req.params);
-    const data = setGiftBudgetSchema.parse(req.body);
-    const result = await giftsService.setAnnualBudget(req.householdId!, year, data, actorCtx(req));
-    return reply.send(result);
-  });
+  defineRoute(fastify, "PUT /api/gifts/budget/:year", pre, async ({ req, params, body }) =>
+    giftsService.setAnnualBudget(req.householdId!, params.year, body, actorCtx(req))
+  );
 
-  fastify.put("/mode", pre, async (req, reply) => {
-    const data = setGiftPlannerModeSchema.parse(req.body);
+  defineRoute(fastify, "PUT /api/gifts/mode", pre, async ({ req, body }) => {
     const { mode, syncedDiscretionaryItemId } = await giftsService.setMode(
       req.householdId!,
-      data,
+      body,
       actorCtx(req)
     );
-    return reply.send({ mode, syncedDiscretionaryItemId });
+    return { mode, syncedDiscretionaryItemId };
   });
 
   // ─── Rollover banner ────────────────────────────────────────────────────────
 
-  fastify.delete("/rollover-banner/:year", pre, async (req, reply) => {
-    const { year } = yearParamSchema.parse(req.params);
-    await giftsService.dismissRolloverNotification(
-      req.householdId!,
-      req.user!.userId,
-      year,
-      actorCtx(req)
-    );
-    return reply.status(204).send();
-  });
+  defineRoute(
+    fastify,
+    "DELETE /api/gifts/rollover-banner/:year",
+    pre,
+    async ({ req, reply, params }) => {
+      await giftsService.dismissRolloverNotification(
+        req.householdId!,
+        req.user!.userId,
+        params.year,
+        actorCtx(req)
+      );
+      return reply.status(204).send();
+    }
+  );
 }

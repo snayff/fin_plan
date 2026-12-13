@@ -3,7 +3,7 @@ import { NEW_PASSWORD_MIN } from "@finplan/shared";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useAuthStore } from "@/stores/authStore";
-import { authService } from "@/services/auth.service";
+import { api } from "@/lib/api";
 import { SettingsSection } from "./SettingsSection";
 
 /**
@@ -46,7 +46,10 @@ export function ChangePasswordSection() {
 
     setStatus("submitting");
     try {
-      await authService.changePassword(accessToken, { currentPassword, newPassword });
+      await api("POST /api/auth/change-password", {
+        body: { currentPassword, newPassword },
+        token: accessToken,
+      });
       resetFields();
       setStatus("success");
       // All sessions are revoked server-side; sign out locally so the user

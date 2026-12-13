@@ -1,12 +1,12 @@
-import { describe, it, expect, mock } from "bun:test";
+import { describe, it, expect } from "bun:test";
 import { createQueryClient } from "@/lib/queryClient";
 import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
-import { useAuditLog } from "./useSettings";
+import { mockApi } from "@/test/mockApi";
 
-mock.module("@/services/auditLog.service", () => ({
-  fetchAuditLog: mock(async () => ({
+const api = mockApi({
+  "GET /api/audit-log": {
     entries: [
       {
         id: "entry-1",
@@ -19,9 +19,9 @@ mock.module("@/services/auditLog.service", () => ({
       },
     ],
     nextCursor: null,
-  })),
-  updateMemberRole: mock(async () => ({ success: true })),
-}));
+  },
+});
+const { useAuditLog } = await import("./useSettings");
 
 function wrapper({ children }: { children: any }) {
   const qc = createQueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -37,6 +37,9 @@ describe("useAuditLog", () => {
     expect(pages[0]!.entries).toHaveLength(1);
     expect(pages[0]!.entries[0]!.actorName).toBe("Test User");
     expect(pages[0]!.entries[0]!.action).toBe("update");
+    expect(api).toHaveBeenCalledWith("GET /api/audit-log", {
+      query: { cursor: undefined, limit: 50 },
+    });
   });
 
   it("returns undefined data while loading", () => {

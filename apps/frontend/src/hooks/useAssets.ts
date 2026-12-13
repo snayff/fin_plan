@@ -1,16 +1,12 @@
 import { useQueries, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { QueryKey } from "@tanstack/react-query";
-import {
-  assetsApiService,
-  balanceEntriesApiService,
-  type AccountItem,
-  type BalanceOwnerKind,
-} from "../services/assets.service.js";
+import { api } from "@/lib/api";
 import { accountTypeSchema } from "@finplan/shared";
 import type {
   AssetType,
   AccountType,
   AssetItem,
+  AccountItem,
   CreateAssetInput,
   UpdateAssetInput,
   RecordAssetBalanceInput,
@@ -26,7 +22,7 @@ import { todayISO } from "@/utils/dates";
 export function useAssetsSummary() {
   return useQuery({
     queryKey: queryKeys.assets.summary,
-    queryFn: assetsApiService.getSummary,
+    queryFn: () => api("GET /api/assets/summary"),
   });
 }
 
@@ -69,29 +65,33 @@ interface HoldingApi<K extends HoldingKind> {
   dependents: readonly QueryKey[];
 }
 
-// The service is called through arrows (not captured) so a test's module mock
-// of it is picked up.
+/** `?disposed=true` only when asked for; otherwise no query at all. */
+const disposedQuery = (opts: { includeDisposed?: boolean } = {}) =>
+  opts.includeDisposed ? { query: { disposed: "true" } } : {};
+
 const HOLDING_API: { [K in HoldingKind]: HoldingApi<K> } = {
   asset: {
     noun: "asset",
-    list: (type, opts) => assetsApiService.listAssetsByType(type, opts),
-    create: (data) => assetsApiService.createAsset(data),
-    update: (id, data) => assetsApiService.updateAsset(id, data),
-    remove: (id) => assetsApiService.deleteAsset(id),
-    record: (id, data) => assetsApiService.recordAssetBalance(id, data),
-    confirm: (id) => assetsApiService.confirmAsset(id),
+    list: (type, opts) =>
+      api("GET /api/assets/assets/:type", { params: { type }, ...disposedQuery(opts) }),
+    create: (body) => api("POST /api/assets/assets", { body }),
+    update: (id, body) => api("PATCH /api/assets/assets/:id", { params: { id }, body }),
+    remove: (id) => api("DELETE /api/assets/assets/:id", { params: { id } }),
+    record: (id, body) => api("POST /api/assets/assets/:id/balance", { params: { id }, body }),
+    confirm: (id) => api("POST /api/assets/assets/:id/confirm", { params: { id }, body: {} }),
     listKey: queryKeys.assets.assetsByType,
     listPrefix: queryKeys.assets.assetsPrefix,
     dependents: assetDependents,
   },
   account: {
     noun: "account",
-    list: (type, opts) => assetsApiService.listAccountsByType(type, opts),
-    create: (data) => assetsApiService.createAccount(data),
-    update: (id, data) => assetsApiService.updateAccount(id, data),
-    remove: (id) => assetsApiService.deleteAccount(id),
-    record: (id, data) => assetsApiService.recordAccountBalance(id, data),
-    confirm: (id) => assetsApiService.confirmAccount(id),
+    list: (type, opts) =>
+      api("GET /api/assets/accounts/:type", { params: { type }, ...disposedQuery(opts) }),
+    create: (body) => api("POST /api/assets/accounts", { body }),
+    update: (id, body) => api("PATCH /api/assets/accounts/:id", { params: { id }, body }),
+    remove: (id) => api("DELETE /api/assets/accounts/:id", { params: { id } }),
+    record: (id, body) => api("POST /api/assets/accounts/:id/balance", { params: { id }, body }),
+    confirm: (id) => api("POST /api/assets/accounts/:id/confirm", { params: { id }, body: {} }),
     listKey: queryKeys.assets.accountsByType,
     listPrefix: queryKeys.assets.accountsPrefix,
     dependents: accountDependents,
@@ -101,43 +101,43 @@ const HOLDING_API: { [K in HoldingKind]: HoldingApi<K> } = {
 type ReviewedRow = { id: string; lastReviewedAt: Date | string };
 
 function makeHoldingHooks<K extends HoldingKind>(kind: K) {
-  const api = HOLDING_API[kind] as HoldingApi<K>;
+  const holding = HOLDING_API[kind] as HoldingApi<K>;
   type T = HoldingTypes[K];
 
   return {
     /** Every holding of one type. */
     useByType(type: T["type"], opts: { includeDisposed?: boolean } = {}) {
       return useQuery({
-        queryKey: api.listKey(type, opts.includeDisposed),
-        queryFn: () => api.list(type, opts),
+        queryKey: holding.listKey(type, opts.includeDisposed),
+        queryFn: () => holding.list(type, opts),
       });
     },
 
     useCreate() {
       return useMutation({
-        mutationFn: (data: T["create"]) => api.create(data),
-        meta: { errorMessage: `Failed to create ${api.noun}`, invalidates: api.dependents },
+        mutationFn: (data: T["create"]) => holding.create(data),
+        meta: { errorMessage: `Failed to create ${holding.noun}`, invalidates: holding.dependents },
       });
     },
 
     useUpdate() {
       return useMutation({
-        mutationFn: ({ id, data }: { id: string; data: T["update"] }) => api.update(id, data),
-        meta: { errorMessage: `Failed to update ${api.noun}`, invalidates: api.dependents },
+        mutationFn: ({ id, data }: { id: string; data: T["update"] }) => holding.update(id, data),
+        meta: { errorMessage: `Failed to update ${holding.noun}`, invalidates: holding.dependents },
       });
     },
 
     useDelete() {
       return useMutation({
-        mutationFn: (id: string) => api.remove(id),
-        meta: { errorMessage: `Failed to delete ${api.noun}`, invalidates: api.dependents },
+        mutationFn: (id: string) => holding.remove(id),
+        meta: { errorMessage: `Failed to delete ${holding.noun}`, invalidates: holding.dependents },
       });
     },
 
     useRecordBalance() {
       return useMutation({
-        mutationFn: ({ id, data }: { id: string; data: T["record"] }) => api.record(id, data),
-        meta: { errorMessage: "Failed to record balance", invalidates: api.dependents },
+        mutationFn: ({ id, data }: { id: string; data: T["record"] }) => holding.record(id, data),
+        meta: { errorMessage: "Failed to record balance", invalidates: holding.dependents },
       });
     },
 
@@ -149,11 +149,11 @@ function makeHoldingHooks<K extends HoldingKind>(kind: K) {
     useConfirm() {
       const qc = useQueryClient();
       return useMutation({
-        mutationFn: (id: string) => api.confirm(id),
+        mutationFn: (id: string) => holding.confirm(id),
         onMutate: async (id: string) => {
-          await qc.cancelQueries({ queryKey: api.listPrefix });
+          await qc.cancelQueries({ queryKey: holding.listPrefix });
           const now = new Date();
-          const snapshots = qc.getQueriesData<ReviewedRow[]>({ queryKey: api.listPrefix });
+          const snapshots = qc.getQueriesData<ReviewedRow[]>({ queryKey: holding.listPrefix });
           for (const [key, data] of snapshots) {
             if (!Array.isArray(data)) continue;
             qc.setQueryData<ReviewedRow[]>(
@@ -166,7 +166,10 @@ function makeHoldingHooks<K extends HoldingKind>(kind: K) {
         onError: (_error: unknown, _id, ctx) => {
           for (const [key, data] of ctx?.snapshots ?? []) qc.setQueryData(key, data);
         },
-        meta: { errorMessage: `Failed to confirm ${api.noun}`, invalidates: [api.listPrefix] },
+        meta: {
+          errorMessage: `Failed to confirm ${holding.noun}`,
+          invalidates: [holding.listPrefix],
+        },
       });
     },
   };
@@ -186,7 +189,7 @@ export const holdingHooks = {
 export function useCloseAccount() {
   return useMutation({
     mutationFn: ({ id, data }: { id: string; data: CloseAccountInput }) =>
-      assetsApiService.closeAccount(id, data),
+      api("POST /api/assets/accounts/:id/close", { params: { id }, body: data }),
     meta: { errorMessage: "Failed to close account", invalidates: accountDependents },
   });
 }
@@ -199,7 +202,7 @@ export function useAllAccounts(): { data: AccountItem[]; isLoading: boolean } {
   const queries = useQueries({
     queries: accountTypeSchema.options.map((type) => ({
       queryKey: queryKeys.assets.accountsByType(type),
-      queryFn: () => assetsApiService.listAccountsByType(type),
+      queryFn: () => HOLDING_API.account.list(type, {}),
     })),
   });
   const isLoading = queries.some((q) => q.isLoading);
@@ -222,29 +225,39 @@ export function holdingHooksFor(kind: HoldingKind): HoldingHooks<HoldingKind> {
 // ── Balance entries (valuation history) ─────────────────────────────────────
 
 /** Asset and account balances feed the same summaries; accounts also feed ISA/discretionary. */
-function balanceDependents(kind: BalanceOwnerKind) {
+function balanceDependents(kind: HoldingKind) {
   return kind === "asset" ? assetDependents : accountDependents;
 }
 
-export function useBalanceHistory(kind: BalanceOwnerKind, ownerId: string, enabled = true) {
+/** The route family a holding's balances live under. */
+const balanceFamily = (kind: HoldingKind) => (kind === "asset" ? "assets" : "accounts");
+
+const recordBalance = (kind: HoldingKind, id: string, body: RecordAssetBalanceInput) =>
+  api(`POST /api/assets/${balanceFamily(kind)}/:id/balance`, { params: { id }, body });
+
+export function useBalanceHistory(kind: HoldingKind, ownerId: string, enabled = true) {
   return useQuery({
     queryKey: queryKeys.assets.balanceHistory(kind, ownerId),
-    queryFn: () => balanceEntriesApiService.list(kind, ownerId),
+    queryFn: () =>
+      api(`GET /api/assets/${balanceFamily(kind)}/:id/balances`, { params: { id: ownerId } }),
     enabled,
   });
 }
 
-export function useAddBalanceEntry(kind: BalanceOwnerKind, ownerId: string) {
+export function useAddBalanceEntry(kind: HoldingKind, ownerId: string) {
   return useMutation({
-    mutationFn: (data: { value: number; date: string; note?: string | null }) =>
-      balanceEntriesApiService.record(kind, ownerId, data),
+    mutationFn: (body: { value: number; date: string; note?: string | null }) =>
+      recordBalance(kind, ownerId, body),
     meta: { errorMessage: "Failed to add valuation", invalidates: balanceDependents(kind) },
   });
 }
 
-export function useDeleteBalanceEntry(kind: BalanceOwnerKind, ownerId: string) {
+export function useDeleteBalanceEntry(kind: HoldingKind, ownerId: string) {
   return useMutation({
-    mutationFn: (balanceId: string) => balanceEntriesApiService.remove(kind, ownerId, balanceId),
+    mutationFn: (balanceId: string) =>
+      api(`DELETE /api/assets/${balanceFamily(kind)}/:id/balances/:balanceId`, {
+        params: { id: ownerId, balanceId },
+      }),
     meta: { errorMessage: "Failed to remove valuation", invalidates: balanceDependents(kind) },
   });
 }
@@ -254,7 +267,7 @@ export function useDeleteBalanceEntry(kind: BalanceOwnerKind, ownerId: string) {
  * in place (mirroring how a waterfall Amount edit rewrites the current period), or
  * records a first valuation dated today when the item has none.
  */
-export function useSetCurrentValue(kind: BalanceOwnerKind) {
+export function useSetCurrentValue(kind: HoldingKind) {
   return useMutation({
     mutationFn: ({
       ownerId,
@@ -266,8 +279,11 @@ export function useSetCurrentValue(kind: BalanceOwnerKind) {
       value: number;
     }) =>
       latestBalanceId
-        ? balanceEntriesApiService.update(kind, ownerId, latestBalanceId, { value })
-        : balanceEntriesApiService.record(kind, ownerId, { value, date: todayISO() }),
+        ? api(`PATCH /api/assets/${balanceFamily(kind)}/:id/balances/:balanceId`, {
+            params: { id: ownerId, balanceId: latestBalanceId },
+            body: { value },
+          })
+        : recordBalance(kind, ownerId, { value, date: todayISO() }),
     meta: { errorMessage: "Failed to update value", invalidates: balanceDependents(kind) },
   });
 }

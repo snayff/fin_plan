@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { householdService } from "@/services/household.service";
+import { api } from "@/lib/api";
 import { refreshHouseholdContext } from "@/lib/householdContext";
 import { todayISO } from "@/utils/dates";
 
@@ -13,7 +13,7 @@ const safeName = (name: string) =>
 
 export function useExportHousehold() {
   return useMutation({
-    mutationFn: () => householdService.exportHousehold(),
+    mutationFn: () => api("GET /api/households/export"),
     onSuccess: (data) => {
       const envelope = data as { household?: { name?: string } } | null;
       const name = envelope?.household?.name ?? "household";
@@ -35,7 +35,7 @@ export function useImportHousehold() {
 
   return useMutation({
     mutationFn: ({ data, mode }: { data: unknown; mode: "overwrite" | "create_new" }) =>
-      householdService.importHousehold(data, mode),
+      api("POST /api/households/import", { query: { mode }, body: data }),
     // Re-read the user and drop all cached data that predates the import.
     onSuccess: () => refreshHouseholdContext(queryClient),
     meta: { errorMessage: "Failed to import household" },
@@ -44,7 +44,7 @@ export function useImportHousehold() {
 
 export function useValidateImport() {
   return useMutation({
-    mutationFn: (data: unknown) => householdService.validateImport(data),
+    mutationFn: (body: unknown) => api("POST /api/households/validate-import", { body }),
     meta: { errorMessage: "Import data is invalid" },
   });
 }

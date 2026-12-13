@@ -4,7 +4,7 @@ import { HoldingItemArea } from "./HoldingItemArea";
 import { renderWithProviders } from "@/test/helpers/render";
 import { server } from "@/test/msw/server";
 import { mockError, mockRoute } from "@/test/msw/contract";
-import type { AssetItem } from "../../services/assets.service";
+import type { AssetItem } from "@finplan/shared";
 
 function makeAsset(overrides: Partial<AssetItem> = {}): AssetItem {
   return {
