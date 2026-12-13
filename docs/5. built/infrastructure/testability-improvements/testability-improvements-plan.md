@@ -714,7 +714,7 @@ No automated test — documentation task. Verify manually.
 Add a new section before the "Infrastructure Reference" heading in `docs/3. architecture/testing/backend-testing.md`:
 
 ````markdown
----
+***
 
 ## DI Clock Pattern
 
