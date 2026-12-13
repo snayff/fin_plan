@@ -77,9 +77,7 @@ export function BalanceHistoryEditor({ kind, ownerId, showPence }: Props) {
                 key={entry.id}
                 className={[
                   "flex items-center gap-3 px-3 py-2 rounded-md border",
-                  isLatest
-                    ? "bg-surface-elevated border-surface-elevated-border"
-                    : "bg-surface border-surface-border",
+                  isLatest ? "bg-surface-elevated border-surface-elevated-border" : "border-border",
                 ].join(" ")}
               >
                 <span className="font-numeric text-xs text-text-tertiary min-w-[90px]">
@@ -89,7 +87,7 @@ export function BalanceHistoryEditor({ kind, ownerId, showPence }: Props) {
                   {formatCurrency(entry.value, showPence)}
                 </span>
                 {isLatest && (
-                  <span className="text-[9px] font-semibold uppercase tracking-[0.06em] text-page-accent opacity-70">
+                  <span className="text-4xs font-semibold uppercase tracking-[0.06em] text-page-accent opacity-70">
                     Current
                   </span>
                 )}
@@ -98,7 +96,7 @@ export function BalanceHistoryEditor({ kind, ownerId, showPence }: Props) {
                   disabled={deleteEntry.isPending}
                   onClick={() => deleteEntry.mutate(entry.id)}
                   aria-label={`Remove valuation from ${label}`}
-                  className="ml-auto text-xs text-text-muted hover:text-red-400 transition-colors disabled:opacity-40"
+                  className="ml-auto text-xs text-text-muted hover:text-destructive transition-colors disabled:opacity-40"
                 >
                   Remove
                 </button>
@@ -109,7 +107,7 @@ export function BalanceHistoryEditor({ kind, ownerId, showPence }: Props) {
       )}
 
       {isAdding ? (
-        <div className="mt-1 flex flex-wrap items-end gap-2 rounded-md border border-surface-border bg-surface px-3 py-2">
+        <div className="mt-1 flex flex-wrap items-end gap-2 rounded-md border border-border px-3 py-2">
           <label className="flex flex-col gap-1">
             <span className={labelClass}>As of</span>
             <input

@@ -57,6 +57,7 @@ mock.module("@/hooks/useWaterfall", () => ({
   useConfirmWaterfallItem: mutation,
   useCreatePeriod: mutation,
   useDeletePeriod: mutation,
+  useUpdatePeriod: mutation,
 }));
 
 mock.module("@/hooks/useSettings", () => ({

@@ -8,14 +8,19 @@ mock.module("@/hooks/useSettings", () => ({
 }));
 
 const createPeriodMutate = mock((_data: Record<string, unknown>) => Promise.resolve());
+const updatePeriodMutate = mock((_args: { id: string; data: Record<string, unknown> }) =>
+  Promise.resolve()
+);
 
 mock.module("@/hooks/useWaterfall", () => ({
   useCreatePeriod: () => ({ mutateAsync: createPeriodMutate, isPending: false }),
   useDeletePeriod: () => ({ mutateAsync: mock(() => Promise.resolve()), isPending: false }),
+  useUpdatePeriod: () => ({ mutateAsync: updatePeriodMutate, isPending: false }),
 }));
 
 import ItemForm from "./ItemForm";
 import { TIERS } from "@/config/tiers";
+import { todayISO } from "@/utils/dates";
 
 const subcategories = [
   { id: "sub-housing", name: "Housing" },
@@ -401,6 +406,94 @@ describe("ItemForm — value-history period editor", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
     await waitFor(() => expect(createPeriodMutate).toHaveBeenCalled());
     expect(createPeriodMutate.mock.calls[0]![0]).not.toHaveProperty("dueDate");
+  });
+});
+
+describe("ItemForm — end date and expiry", () => {
+  const baseItem = {
+    id: "item-4",
+    name: "Zopa",
+    amount: 300,
+    spendType: "monthly" as const,
+    subcategoryId: "sub-housing",
+    notes: null,
+    lastReviewedAt: new Date("2024-01-01"),
+    dueDate: null,
+    memberId: null,
+  };
+
+  function renderEdit(periods: Array<{ id: string; startDate: Date; endDate: Date | null }>) {
+    renderWithClient(
+      <ItemForm
+        mode="edit"
+        item={{ ...baseItem, periods: periods.map((p) => ({ ...p, amount: 300 })) }}
+        config={TIERS.discretionary}
+        subcategories={subcategories}
+        initialSubcategoryId="sub-housing"
+        onSave={() => {}}
+        onCancel={() => {}}
+        onConfirm={() => {}}
+        onDelete={() => {}}
+        isStale={false}
+      />
+    );
+  }
+
+  it("Expire now ends the latest period today", async () => {
+    updatePeriodMutate.mockClear();
+    renderEdit([{ id: "per-a", startDate: new Date("2024-01-01"), endDate: null }]);
+    fireEvent.click(screen.getByRole("button", { name: "Expire now" }));
+    await waitFor(() => expect(updatePeriodMutate).toHaveBeenCalled());
+    const call = updatePeriodMutate.mock.calls[0]![0];
+    expect(call.id).toBe("per-a");
+    expect(call.data.endDate).toEqual(new Date(todayISO()));
+  });
+
+  it("sets a chosen end date on the latest period", async () => {
+    updatePeriodMutate.mockClear();
+    renderEdit([
+      { id: "per-a", startDate: new Date("2024-01-01"), endDate: new Date("2025-01-01") },
+      { id: "per-b", startDate: new Date("2025-01-01"), endDate: null },
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "Set end date" }));
+    fireEvent.change(screen.getByLabelText("Ends on"), { target: { value: "2099-06-30" } });
+    fireEvent.click(screen.getByRole("button", { name: "Set" }));
+    await waitFor(() => expect(updatePeriodMutate).toHaveBeenCalled());
+    expect(updatePeriodMutate.mock.calls[0]![0]).toEqual({
+      id: "per-b",
+      data: { endDate: new Date("2099-06-30") },
+    });
+  });
+
+  it("rejects an end date on or before the latest period's start", () => {
+    renderEdit([{ id: "per-a", startDate: new Date("2025-01-01"), endDate: null }]);
+    fireEvent.click(screen.getByRole("button", { name: "Set end date" }));
+    fireEvent.change(screen.getByLabelText("Ends on"), { target: { value: "2025-01-01" } });
+    expect(screen.getByText(/Must be after/)).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Set" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("cannot expire today while the latest period is still scheduled", () => {
+    renderEdit([
+      { id: "per-a", startDate: new Date("2024-01-01"), endDate: new Date("2099-01-01") },
+      { id: "per-b", startDate: new Date("2099-01-01"), endDate: null },
+    ]);
+    expect((screen.getByRole("button", { name: "Expire now" }) as HTMLButtonElement).disabled).toBe(
+      true
+    );
+    expect(screen.getByText(/can only end after that date/)).toBeTruthy();
+  });
+
+  it("shows an ended item's end date and reactivates it", async () => {
+    updatePeriodMutate.mockClear();
+    renderEdit([
+      { id: "per-a", startDate: new Date("2024-01-01"), endDate: new Date("2025-06-01") },
+    ]);
+    expect(screen.getByText(/ended 1 Jun 2025/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Expire now" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Reactivate" }));
+    await waitFor(() => expect(updatePeriodMutate).toHaveBeenCalled());
+    expect(updatePeriodMutate.mock.calls[0]![0]).toEqual({ id: "per-a", data: { endDate: null } });
   });
 });
 

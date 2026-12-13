@@ -7,13 +7,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useCreatePeriod, useDeletePeriod } from "@/hooks/useWaterfall";
+import { useCreatePeriod, useDeletePeriod, useUpdatePeriod } from "@/hooks/useWaterfall";
 import type { TierConfig, TierKey } from "@/config/tiers";
 import { LinkedAccountPicker } from "./LinkedAccountPicker";
 import { getItemNamePlaceholder } from "./itemNamePlaceholder";
 import GhostAddButton from "./GhostAddButton";
 import { formatDueDate } from "@/components/waterfall/tierRowFormat";
-import { formatMonthYear, toISODate, todayISO } from "@/utils/dates";
+import { formatMonthYear, formatShortDate, toISODate, todayISO } from "@/utils/dates";
 import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 
 const TIER_TO_PERIOD_ITEM_TYPE: Record<TierKey, string> = {
@@ -133,12 +133,41 @@ export default function ItemForm({
   const itemId = item?.id ?? "";
   const createPeriod = useCreatePeriod(periodItemType, itemId);
   const deletePeriod = useDeletePeriod(periodItemType, itemId);
+  const updatePeriod = useUpdatePeriod(periodItemType, itemId);
 
   function resetNewPeriod() {
     setIsAddingPeriod(false);
     setNewPeriodAmount("");
     setNewPeriodStart(todayISO());
     setNewPeriodDueDate(currentDueDateValue);
+  }
+
+  // ── End date / expiry ──
+  // An item expires when its latest period has an end date that has passed, so
+  // both "Set end date" and "Expire now" act on the latest period only.
+  const periodsByStart = [...(item?.periods ?? [])].sort(
+    (a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime()
+  );
+  const latestPeriod = periodsByStart[periodsByStart.length - 1];
+  const latestStartISO = latestPeriod ? toISODate(new Date(latestPeriod.startDate)) : "";
+  const latestEnd = latestPeriod?.endDate ? new Date(latestPeriod.endDate) : null;
+  const todayValue = todayISO();
+  const hasEnded = latestEnd !== null && latestEnd <= new Date();
+  // A period can only end after it starts, so a period starting today or later
+  // (a scheduled change) blocks expiring today.
+  const canExpireToday = latestPeriod !== undefined && todayValue > latestStartISO;
+
+  // null = not editing; otherwise the YYYY-MM-DD draft in the end-date input.
+  const [endDateDraft, setEndDateDraft] = useState<string | null>(null);
+  const endDateDraftError =
+    endDateDraft !== null && endDateDraft !== "" && endDateDraft <= latestStartISO
+      ? `Must be after ${formatShortDate(latestStartISO)}, when the latest period starts`
+      : null;
+
+  async function setLatestEndDate(endDate: Date | null) {
+    if (!latestPeriod) return;
+    await updatePeriod.mutateAsync({ id: latestPeriod.id, data: { endDate } });
+    setEndDateDraft(null);
   }
 
   const currentSubcategoryName = subcategories.find((s) => s.id === subcategoryId)?.name ?? "";
@@ -447,6 +476,11 @@ export default function ItemForm({
                       </span>
                     )}
                     {isFuture && <span className="label-chart">Scheduled</span>}
+                    {period.id === latestPeriod?.id && endDate && (
+                      <span className="text-xs text-text-tertiary">
+                        {hasEnded ? "ended" : "ends"} {formatShortDate(endDate)}
+                      </span>
+                    )}
                     <button
                       type="button"
                       disabled={deletePeriod.isPending}
@@ -542,10 +576,82 @@ export default function ItemForm({
                   Cancel
                 </button>
               </div>
-            ) : (
-              <div className="mt-1">
-                <GhostAddButton onClick={() => setIsAddingPeriod(true)} label="+ Add period" />
+            ) : endDateDraft !== null ? (
+              <div
+                role="group"
+                aria-label="End date"
+                className="mt-1 flex flex-col gap-1 rounded-md border border-border px-3 py-2"
+              >
+                <div className="flex flex-wrap items-end gap-2">
+                  <label className="flex flex-col gap-1">
+                    <span id={`${periodId}-ends`} className={labelClass}>
+                      Ends on
+                    </span>
+                    <input
+                      aria-labelledby={`${periodId}-ends`}
+                      aria-invalid={endDateDraftError !== null}
+                      type="date"
+                      value={endDateDraft}
+                      onChange={(e) => setEndDateDraft(e.target.value)}
+                      className={`${inputClass} w-[140px] text-xs`}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    disabled={updatePeriod.isPending || !endDateDraft || endDateDraftError !== null}
+                    onClick={() => setLatestEndDate(new Date(endDateDraft))}
+                    className="rounded-md bg-page-accent/20 px-2 py-1 text-xs font-medium text-page-accent hover:bg-page-accent/30 transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    Set
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEndDateDraft(null)}
+                    className="px-1 py-1 text-xs text-text-muted hover:text-text-secondary transition-colors"
+                  >
+                    Cancel
+                  </button>
+                </div>
+                {endDateDraftError && <p className="text-xs text-attention">{endDateDraftError}</p>}
               </div>
+            ) : (
+              <div className="mt-1 flex flex-wrap items-center gap-3">
+                <GhostAddButton onClick={() => setIsAddingPeriod(true)} label="+ Add period" />
+                <div className="ml-auto flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setEndDateDraft(latestEnd ? toISODate(latestEnd) : todayValue)}
+                    className="text-xs text-text-muted hover:text-text-secondary transition-colors"
+                  >
+                    {latestEnd ? "Change end date" : "Set end date"}
+                  </button>
+                  {latestEnd ? (
+                    <button
+                      type="button"
+                      disabled={updatePeriod.isPending}
+                      onClick={() => setLatestEndDate(null)}
+                      className="text-xs text-text-muted hover:text-text-secondary transition-colors disabled:opacity-40"
+                    >
+                      {hasEnded ? "Reactivate" : "Remove end date"}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={updatePeriod.isPending || !canExpireToday}
+                      onClick={() => setLatestEndDate(new Date(todayValue))}
+                      className="text-xs text-text-muted hover:text-destructive transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Expire now
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+            {!latestEnd && !canExpireToday && endDateDraft === null && !isAddingPeriod && (
+              <p className="text-xs text-text-tertiary">
+                The latest period starts {formatShortDate(latestStartISO)}, so it can only end after
+                that date.
+              </p>
             )}
           </div>
         )}

@@ -10,6 +10,7 @@ vi.mock("@/hooks/useWaterfall", () => ({
   useConfirmWaterfallItem: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useCreatePeriod: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useDeletePeriod: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useUpdatePeriod: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
 describe("ItemAreaRow animations", () => {
