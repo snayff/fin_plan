@@ -91,7 +91,9 @@ beforeAll(async () => {
   );
 
   await client.query(migrationSql(TARGET));
-});
+  // Replaying every migration is heavy DDL: allow for a machine busy with
+  // other test files running in parallel.
+}, 30_000);
 
 afterAll(async () => {
   await client.query(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);

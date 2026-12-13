@@ -151,20 +151,16 @@ Structural layout is in **Architecture** above. Domain rules:
 
 ## Testing
 
-Backend uses a **custom isolated per-file test runner** — do not use bare `bun test` for the backend:
+Both apps run Bun's native `bun test --parallel`, which gives every file a fresh global so `mock.module()` cannot leak between files. Use the package scripts:
 
 ```bash
-# Run all backend tests
-cd apps/backend && bun scripts/run-tests.ts
-
-# Filter by pattern
-cd apps/backend && bun scripts/run-tests.ts auth
-
-# With coverage
-cd apps/backend && bun scripts/run-tests.ts --coverage
+cd apps/backend && bun run test            # or: bun scripts/run-tests.ts [filter] [bun test flags]
+cd apps/backend && bun scripts/run-tests.ts auth   # files whose path contains "auth"
+cd apps/backend && bun run test:coverage   # lcov to coverage/lcov.info
+cd apps/frontend && bun run test           # bun test --parallel; also test:coverage, test:watch
 ```
 
-Each test file runs in its own subprocess to prevent mock leakage between tests. Frontend uses MSW for HTTP mocking.
+The backend goes through `scripts/run-tests.ts`, not bare `bun test`: it migrates the test database and clones it once per worker, since the DB-backed tests empty every table. Frontend uses MSW for HTTP mocking.
 
 ---
 
@@ -182,12 +178,13 @@ Before implementing any feature, read the relevant specs in `docs/`:
 
 ## CI/CD
 
-GitHub Actions (`.github/workflows/ci.yml`) runs on PRs to `stage` and on pushes to `stage`/`main`: lint + format check + type-check + knip, test (real postgres service, plus the root `scripts/*.test.ts`), privacy scan, compile check, a Docker build of the production images (no push), bundle size and Lighthouse; E2E runs on PRs only.
+GitHub Actions (`.github/workflows/ci.yml`) runs on PRs to `stage` and on pushes to `stage`/`main`: lint + format check + type-check + knip, tests (one job per package, backend with a real postgres service, plus the root `scripts/*.test.ts`) and the merged coverage gate, privacy scan, compile check, a Docker build of the production images (no push), bundle size and Lighthouse; E2E runs on PRs only.
 
 - **One setup, one build:** every job sets up through `.github/actions/setup` (Bun from `packageManager` in the root `package.json`, cached frozen-lockfile install, Prisma client). Check Compile is the only build; bundle size and Lighthouse download its `frontend-dist` artefact. Lint and build keep a Turbo cache. Never pin a literal `bun-version` — `scripts/bun-version.test.ts` fails on drift, including the Dockerfiles' `oven/bun` tags.
 
 - **Security audit** (`.github/workflows/security-audit.yml`) runs daily, on PRs and `stage` pushes that change a `package.json`, `bun.lock` or the audit gate, and from `ci.yml` on push to `main`. It deliberately does not run on every PR, so a new upstream advisory doesn't turn unrelated PRs red.
-- **Deploy is disabled** (`if: false`) until the self-hosted runner in `docs/4. planning/_future/ci-self-hosted-runner/plan.md` exists. When re-enabled it runs on push to `main` and `needs` all eight check jobs: lint-and-typecheck, test, check-compile, docker-build, security-audit, privacy-scan, frontend-perf-size, frontend-perf-lhci.
+- **Tests run as parallel jobs:** `test-backend` (with the postgres service), `test-frontend` and `test-shared` each upload their lcov; the `Test` job merges them and runs the coverage gate (`scripts/check-coverage.ts`).
+- **Deploy is disabled** (`if: false`) until the self-hosted runner in `docs/4. planning/_future/ci-self-hosted-runner/plan.md` exists. When re-enabled it runs on push to `main` and `needs` all eleven check jobs: lint-and-typecheck, test-backend, test-frontend, test-shared, test, check-compile, docker-build, security-audit, privacy-scan, frontend-perf-size, frontend-perf-lhci.
 - **Release** (`.github/workflows/release.yml`) runs via `workflow_run` only after CI succeeds on a push to `main`.
 - **Actions are pinned by commit SHA** with a `# vX.Y.Z` comment; Renovate keeps the digests current.
 

@@ -67,14 +67,27 @@ const ALL_TABLES = [
 ] as const;
 
 /**
- * Truncates all application tables, resetting the database to a clean state.
- * Uses a single TRUNCATE ... CASCADE statement to handle FK ordering.
+ * Empties all application tables, resetting the database to a clean state.
+ *
+ * DELETE rather than TRUNCATE: TRUNCATE swaps every table's files, which costs
+ * around half a second per call on a small test database, while deleting a
+ * test's handful of rows takes milliseconds. Foreign-key triggers are switched
+ * off for the transaction (`session_replication_role = replica`, which needs a
+ * superuser, as the Docker and CI test databases are), so the order does not
+ * matter. Without that privilege it falls back to TRUNCATE ... CASCADE.
  */
 export async function truncateAllTables(): Promise<void> {
   assertTestEnvironment();
 
-  const tableList = ALL_TABLES.map((t) => `"${t}"`).join(", ");
-  await prisma.$executeRawUnsafe(`TRUNCATE TABLE ${tableList} CASCADE`);
+  const tables = ALL_TABLES.map((t) => `"${t}"`);
+  try {
+    await prisma.$transaction([
+      prisma.$executeRawUnsafe("SET LOCAL session_replication_role = replica"),
+      ...tables.map((t) => prisma.$executeRawUnsafe(`DELETE FROM ${t}`)),
+    ]);
+  } catch {
+    await prisma.$executeRawUnsafe(`TRUNCATE TABLE ${tables.join(", ")} CASCADE`);
+  }
 }
 
 // ─── Lightweight Household Factory ─────────────────────────────────────────

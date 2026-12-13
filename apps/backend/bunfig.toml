@@ -1,0 +1,7 @@
+[test]
+root = "src"
+# Env vars before any app module loads (config/env.ts validates at import).
+preload = ["./src/test/setup.ts"]
+# One merged lcov for the whole run; the repo-root gate (scripts/check-coverage.ts) reads it.
+coverageReporter = ["lcov"]
+coverageDir = "coverage"

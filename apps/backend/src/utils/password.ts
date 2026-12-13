@@ -1,5 +1,12 @@
-// OWASP-recommended bcrypt work factor.
-const SALT_ROUNDS = 12;
+/**
+ * bcrypt work factor: OWASP's recommended 12, except under the test suite,
+ * where bcrypt's minimum (4) keeps the journey tests that register and sign in
+ * many users from spending most of their time hashing. Verification reads the
+ * cost from the stored hash, so either factor verifies correctly.
+ */
+export function bcryptCost(nodeEnv: string | undefined): number {
+  return nodeEnv === "test" ? 4 : 12;
+}
 
 /**
  * Precomputed bcrypt hash (cost 12) of a throwaway constant. Used to run a
@@ -14,7 +21,10 @@ export const TIMING_EQUALIZATION_HASH =
  * Hash a plain text password
  */
 export async function hashPassword(password: string): Promise<string> {
-  return Bun.password.hash(password, { algorithm: "bcrypt", cost: SALT_ROUNDS });
+  return Bun.password.hash(password, {
+    algorithm: "bcrypt",
+    cost: bcryptCost(process.env.NODE_ENV),
+  });
 }
 
 /**

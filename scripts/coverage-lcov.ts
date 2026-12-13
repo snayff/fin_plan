@@ -1,8 +1,9 @@
 /**
  * True whole-codebase coverage from merged lcov.
  *
- * The per-file isolated test runners (apps/backend, apps/frontend) spawn one
- * `bun test` subprocess per test file, each emitting its own lcov report. A
+ * Each package's `bun test --parallel --coverage` run writes one lcov report
+ * (already merged across its test files), and CI gathers one per package; older
+ * runs and other layouts can leave several. A
  * naive "mean of each file's coverage %" systematically understates real
  * coverage (it weights a tiny file the same as a huge one, folds in test
  * infrastructure files, and — fatally — can never trend to 90% because every
@@ -17,8 +18,9 @@
  * Line coverage is exact: bun emits per-line `DA:<line>,<hits>` records, so we
  * union hit counts across every run that loaded the file. Bun's lcov does not
  * emit per-function `FN`/`FNDA` detail (only aggregate `FNF`/`FNH` per file),
- * so for a file exercised by multiple test files we take the best single run's
- * hit count — a slight underestimate, never an overestimate.
+ * so when several reports cover one file we take the best single report's
+ * hit count — a slight underestimate, never an overestimate. (Within one
+ * `bun test` run, Bun merges function hits across test files exactly.)
  *
  * Bun's lcov only lists files some test loaded, so a source file no test
  * imports would be missing from the denominator and coverage overstated.
