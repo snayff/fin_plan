@@ -696,7 +696,12 @@ export const assetsService = {
     });
   },
 
-  async deleteAccountBalance(householdId: string, accountId: string, balanceId: string, ctx: ActorCtx) {
+  async deleteAccountBalance(
+    householdId: string,
+    accountId: string,
+    balanceId: string,
+    ctx: ActorCtx
+  ) {
     await assertAccountBalanceOwned(householdId, accountId, balanceId);
     return audited({
       db: prisma,

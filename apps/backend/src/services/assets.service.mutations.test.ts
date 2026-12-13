@@ -244,7 +244,10 @@ describe("assetsService.getIsaAllowanceSummary", () => {
 
 describe("assetsService Asset balance entries", () => {
   it("lists the full history, newest first, for an owned parent", async () => {
-    prismaMock.asset.findUnique.mockResolvedValue({ id: ASSET_ID, householdId: HOUSEHOLD_ID } as any);
+    prismaMock.asset.findUnique.mockResolvedValue({
+      id: ASSET_ID,
+      householdId: HOUSEHOLD_ID,
+    } as any);
     prismaMock.assetBalance.findMany.mockResolvedValue([{ id: "b-2" }, { id: "b-1" }] as any);
 
     const result = await assetsService.listAssetBalances(HOUSEHOLD_ID, ASSET_ID);
@@ -332,7 +335,10 @@ describe("assetsService Asset balance entries", () => {
 
 describe("assetsService Account balance entries", () => {
   it("lists the full history, newest first, for an owned parent", async () => {
-    prismaMock.account.findUnique.mockResolvedValue({ id: ACCOUNT_ID, householdId: HOUSEHOLD_ID } as any);
+    prismaMock.account.findUnique.mockResolvedValue({
+      id: ACCOUNT_ID,
+      householdId: HOUSEHOLD_ID,
+    } as any);
     prismaMock.accountBalance.findMany.mockResolvedValue([{ id: "b-2" }, { id: "b-1" }] as any);
 
     const result = await assetsService.listAccountBalances(HOUSEHOLD_ID, ACCOUNT_ID);
@@ -345,7 +351,10 @@ describe("assetsService Account balance entries", () => {
   });
 
   it("list throws NotFoundError for a parent in another household", async () => {
-    prismaMock.account.findUnique.mockResolvedValue({ id: ACCOUNT_ID, householdId: "other" } as any);
+    prismaMock.account.findUnique.mockResolvedValue({
+      id: ACCOUNT_ID,
+      householdId: "other",
+    } as any);
     await expect(assetsService.listAccountBalances(HOUSEHOLD_ID, ACCOUNT_ID)).rejects.toThrow(
       "Account not found"
     );
