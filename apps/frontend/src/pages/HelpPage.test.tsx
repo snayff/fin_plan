@@ -3,27 +3,16 @@ import { screen } from "@testing-library/react";
 import { renderWithProviders } from "@/test/helpers/render";
 import HelpPage from "./HelpPage";
 
+// The first glossary entry alphabetically is "Amortised (÷12)" — the default.
 describe("HelpPage", () => {
-  it("renders the sidebar and selects the first glossary entry by default", () => {
-    renderWithProviders(<HelpPage />, { initialEntries: ["/help"] });
+  it.each([
+    ["the first glossary entry by default", "", "Amortised (÷12)"],
+    ["a glossary entry from ?entry=", "?entry=waterfall", "Waterfall"],
+    ["a concept entry from ?entry=", "?entry=amortisation", "Amortisation (÷12, ÷3, × 52/12)"],
+    ["the default entry for an unknown ?entry=", "?entry=unknown-id", "Amortised (÷12)"],
+  ])("renders the sidebar and selects %s", (_label, search, heading) => {
+    renderWithProviders(<HelpPage />, { initialEntries: [`/help${search}`] });
     expect(screen.getByText("Glossary")).toBeTruthy();
-    // First glossary entry alphabetically is "Amortised (÷12)"
-    expect(screen.getByRole("heading", { name: "Amortised (÷12)" })).toBeTruthy();
-  });
-
-  it("pre-selects entry from ?entry= query param", () => {
-    renderWithProviders(<HelpPage />, { initialEntries: ["/help?entry=waterfall"] });
-    expect(screen.getByRole("heading", { name: "Waterfall" })).toBeTruthy();
-  });
-
-  it("pre-selects concept entry from ?entry= query param", () => {
-    renderWithProviders(<HelpPage />, { initialEntries: ["/help?entry=amortisation"] });
-    expect(screen.getByRole("heading", { name: "Amortisation (÷12, ÷3, × 52/12)" })).toBeTruthy();
-  });
-
-  it("falls back to default entry for unknown ?entry= value", () => {
-    renderWithProviders(<HelpPage />, { initialEntries: ["/help?entry=unknown-id"] });
-    // Should fall back to first glossary entry
-    expect(screen.getByRole("heading", { name: "Amortised (÷12)" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: heading })).toBeTruthy();
   });
 });

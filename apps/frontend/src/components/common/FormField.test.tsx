@@ -1,8 +1,6 @@
 import { describe, it, expect, mock } from "bun:test";
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
-import { QueryClientProvider } from "@tanstack/react-query";
-import type { ReactNode } from "react";
-import { createQueryClient } from "@/lib/queryClient";
+import { renderHookWithProviders } from "@/test/helpers/render";
 import { useCurrencyInput, useFieldErrors } from "@/hooks/useFormFields";
 import { FormActions, FormField } from "./FormField";
 import { parseCurrency } from "./formStyles";
@@ -102,12 +100,11 @@ describe("useFieldErrors", () => {
 });
 
 describe("useCurrencyInput", () => {
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={createQueryClient()}>{children}</QueryClientProvider>
-  );
+  const renderInput = (initial?: string) =>
+    renderHookWithProviders(() => useCurrencyInput(initial), { router: false }).result;
 
   it("shows the raw value while focused and the formatted value after blur", () => {
-    const { result } = renderHook(() => useCurrencyInput("1234"), { wrapper });
+    const result = renderInput("1234");
     expect(result.current.inputProps.value).toBe("£1,234");
     act(() => result.current.inputProps.onFocus());
     expect(result.current.inputProps.value).toBe("1234");
@@ -116,7 +113,7 @@ describe("useCurrencyInput", () => {
   });
 
   it("leaves an unparseable or empty value as typed", () => {
-    const { result } = renderHook(() => useCurrencyInput(), { wrapper });
+    const result = renderInput();
     expect(result.current.inputProps.value).toBe("");
     act(() => result.current.setRaw("abc"));
     expect(result.current.inputProps.value).toBe("abc");

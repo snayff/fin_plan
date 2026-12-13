@@ -1,6 +1,5 @@
 import { describe, it, expect, mock } from "bun:test";
 import { render, screen, fireEvent } from "@testing-library/react";
-import { createElement } from "react";
 
 // Mock @dnd-kit/sortable since it needs DndContext
 mock.module("@dnd-kit/sortable", () => ({
@@ -20,60 +19,39 @@ mock.module("@dnd-kit/utilities", () => ({
 
 const { SubcategoryRow } = await import("./SubcategoryRow");
 
+function renderRow(o: { isLocked?: boolean; isOther?: boolean } = {}) {
+  const onNameChange = mock(() => {});
+  const onRemove = mock(() => {});
+  render(
+    <SubcategoryRow
+      id="sub-1"
+      name="Housing"
+      isLocked={false}
+      isOther={false}
+      onNameChange={onNameChange}
+      onRemove={onRemove}
+      {...o}
+    />
+  );
+  return { onNameChange, onRemove, input: screen.getByDisplayValue("Housing") };
+}
+
 describe("SubcategoryRow", () => {
-  const defaultProps = {
-    id: "sub-1",
-    name: "Housing",
-    isLocked: false,
-    isOther: false,
-    onNameChange: mock(() => {}),
-    onRemove: mock(() => {}),
-  };
-
-  it("renders an editable text input for non-locked, non-Other rows", () => {
-    render(createElement(SubcategoryRow, defaultProps));
-    const input = screen.getByDisplayValue("Housing");
-    expect(input).toBeDefined();
-    expect((input as HTMLInputElement).disabled).toBe(false);
-  });
-
-  it("renders read-only for Other subcategory", () => {
-    render(createElement(SubcategoryRow, { ...defaultProps, isOther: true }));
-    const input = screen.getByDisplayValue("Housing");
-    expect((input as HTMLInputElement).disabled).toBe(true);
-  });
-
-  it("renders read-only for locked subcategory", () => {
-    render(createElement(SubcategoryRow, { ...defaultProps, isLocked: true }));
-    const input = screen.getByDisplayValue("Housing");
-    expect((input as HTMLInputElement).disabled).toBe(true);
-  });
-
-  it("hides remove button for Other and locked rows", () => {
-    const { container: c1 } = render(
-      createElement(SubcategoryRow, { ...defaultProps, isOther: true })
-    );
-    expect(c1.querySelector("[data-testid='remove-sub']")).toBeNull();
-
-    const { container: c2 } = render(
-      createElement(SubcategoryRow, { ...defaultProps, isLocked: true })
-    );
-    expect(c2.querySelector("[data-testid='remove-sub']")).toBeNull();
-  });
-
-  it("calls onNameChange when input changes", () => {
-    const onNameChange = mock(() => {});
-    render(createElement(SubcategoryRow, { ...defaultProps, onNameChange }));
-    const input = screen.getByDisplayValue("Housing");
+  it("renders an editable input wired to onNameChange and a remove button wired to onRemove", () => {
+    const { input, onNameChange, onRemove } = renderRow();
+    expect(input).toBeEnabled();
     fireEvent.change(input, { target: { value: "Accommodation" } });
     expect(onNameChange).toHaveBeenCalledWith("Accommodation");
+    fireEvent.click(screen.getByTestId("remove-sub"));
+    expect(onRemove).toHaveBeenCalled();
   });
 
-  it("calls onRemove when remove button clicked", () => {
-    const onRemove = mock(() => {});
-    render(createElement(SubcategoryRow, { ...defaultProps, onRemove }));
-    const btn = screen.getByTestId("remove-sub");
-    fireEvent.click(btn);
-    expect(onRemove).toHaveBeenCalled();
+  it.each([
+    ["Other", { isOther: true }],
+    ["locked", { isLocked: true }],
+  ])("renders read-only with no remove button for a %s subcategory", (_label, o) => {
+    const { input } = renderRow(o);
+    expect(input).toBeDisabled();
+    expect(screen.queryByTestId("remove-sub")).toBeNull();
   });
 });

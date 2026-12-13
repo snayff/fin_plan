@@ -8,50 +8,7 @@ const { useAuthStore } = await import("../stores/authStore");
 const { apiClient } = await import("./api");
 // The refresh carries the user, so no request (e.g. GET /me) should follow it.
 const fetchSpy = spyOn(globalThis, "fetch");
-
-describe("ApiClient token refresh", () => {
-  beforeEach(() => {
-    (apiClient as any).csrfToken = null;
-    (apiClient as any).isRefreshing = false;
-    (apiClient as any).refreshPromise = null;
-    refreshTokenMock.mockReset();
-    refreshTokenMock.mockResolvedValue({ accessToken: "new-token", user: mockUser });
-    fetchSpy.mockClear();
-  });
-
-  it("updates access token when user is already loaded", async () => {
-    useAuthStore.setState({
-      user: mockUser,
-      accessToken: "old-token",
-      isAuthenticated: true,
-      authStatus: "authenticated",
-    });
-
-    const token = await (apiClient as any).handleTokenRefresh();
-
-    expect(token).toBe("new-token");
-    expect(useAuthStore.getState().accessToken).toBe("new-token");
-    expect(useAuthStore.getState().user).toEqual(mockUser);
-    expect(fetchSpy).not.toHaveBeenCalled();
-  });
-
-  it("takes the user from the refresh response on cold start", async () => {
-    useAuthStore.setState({
-      user: null,
-      accessToken: null,
-      isAuthenticated: false,
-      authStatus: "initializing",
-    });
-
-    const token = await (apiClient as any).handleTokenRefresh();
-
-    expect(token).toBe("new-token");
-    expect(useAuthStore.getState().user).toEqual(mockUser);
-    expect(useAuthStore.getState().accessToken).toBe("new-token");
-    expect(useAuthStore.getState().isAuthenticated).toBe(true);
-    expect(fetchSpy).not.toHaveBeenCalled();
-  });
-});
+const client = apiClient as any;
 
 function base64url(value: string): string {
   return btoa(value).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -64,75 +21,66 @@ function tokenExpiringInMs(ms: number): string {
   return `${header}.${body}.signature`;
 }
 
+const signIn = (accessToken: string) =>
+  useAuthStore.setState({
+    user: mockUser,
+    accessToken,
+    isAuthenticated: true,
+    authStatus: "authenticated",
+  });
+
+beforeEach(() => {
+  client.csrfToken = null;
+  client.isRefreshing = false;
+  client.refreshPromise = null;
+  refreshTokenMock.mockReset();
+  refreshTokenMock.mockResolvedValue({ accessToken: "new-token", user: mockUser });
+  fetchSpy.mockClear();
+});
+
+describe("ApiClient token refresh", () => {
+  it("updates access token when user is already loaded", async () => {
+    signIn("old-token");
+    expect(await client.handleTokenRefresh()).toBe("new-token");
+    expect(useAuthStore.getState().accessToken).toBe("new-token");
+    expect(useAuthStore.getState().user).toEqual(mockUser);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("takes the user from the refresh response on cold start", async () => {
+    useAuthStore.setState({
+      user: null,
+      accessToken: null,
+      isAuthenticated: false,
+      authStatus: "initializing",
+    });
+    expect(await client.handleTokenRefresh()).toBe("new-token");
+    expect(useAuthStore.getState()).toMatchObject({
+      user: mockUser,
+      accessToken: "new-token",
+      isAuthenticated: true,
+    });
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});
+
 describe("ApiClient.resolveAccessToken (proactive pre-flight)", () => {
-  beforeEach(() => {
-    (apiClient as any).csrfToken = null;
-    (apiClient as any).isRefreshing = false;
-    (apiClient as any).refreshPromise = null;
-    refreshTokenMock.mockReset();
-    refreshTokenMock.mockResolvedValue({ accessToken: "refreshed-token", user: mockUser });
-  });
-
-  it("returns null when no token is supplied and does not refresh", async () => {
-    const result = await (apiClient as any).resolveAccessToken(null);
-    expect(result).toBeNull();
+  const fresh = tokenExpiringInMs(60 * 60 * 1000);
+  it.each([
+    ["no token is supplied", null, null],
+    ["the token is not near expiry", fresh, fresh],
+    ["the token has no decodable exp", "not-a-jwt", "not-a-jwt"],
+  ])("returns the supplied token without refreshing when %s", async (_name, token, expected) => {
+    signIn(token ?? "stored");
+    expect(await client.resolveAccessToken(token)).toBe(expected);
     expect(refreshTokenMock).not.toHaveBeenCalled();
   });
 
-  it("returns the same token when it is not near expiry", async () => {
-    const token = tokenExpiringInMs(60 * 60 * 1000);
-    useAuthStore.setState({
-      user: mockUser,
-      accessToken: token,
-      isAuthenticated: true,
-      authStatus: "authenticated",
-    });
-
-    const result = await (apiClient as any).resolveAccessToken(token);
-    expect(result).toBe(token);
-    expect(refreshTokenMock).not.toHaveBeenCalled();
-  });
-
-  it("refreshes and returns the new token when the supplied token is expired", async () => {
-    useAuthStore.setState({
-      user: mockUser,
-      accessToken: "stale",
-      isAuthenticated: true,
-      authStatus: "authenticated",
-    });
+  it("refreshes an expired token, deduping concurrent pre-flight refreshes", async () => {
+    signIn("stale");
     const expired = tokenExpiringInMs(-1000);
-
-    const result = await (apiClient as any).resolveAccessToken(expired);
-
-    expect(result).toBe("refreshed-token");
+    const results = await Promise.all([1, 2, 3].map(() => client.resolveAccessToken(expired)));
+    expect(results).toEqual(["new-token", "new-token", "new-token"]);
     expect(refreshTokenMock).toHaveBeenCalledTimes(1);
-  });
-
-  it("dedupes concurrent pre-flight refreshes via handleTokenRefresh", async () => {
-    useAuthStore.setState({
-      user: mockUser,
-      accessToken: "stale",
-      isAuthenticated: true,
-      authStatus: "authenticated",
-    });
-    const expired = tokenExpiringInMs(-1000);
-
-    const [a, b, c] = await Promise.all([
-      (apiClient as any).resolveAccessToken(expired),
-      (apiClient as any).resolveAccessToken(expired),
-      (apiClient as any).resolveAccessToken(expired),
-    ]);
-
-    expect(a).toBe("refreshed-token");
-    expect(b).toBe("refreshed-token");
-    expect(c).toBe("refreshed-token");
-    expect(refreshTokenMock).toHaveBeenCalledTimes(1);
-  });
-
-  it("returns the original token when the token has no decodable exp", async () => {
-    const opaque = "not-a-jwt";
-    const result = await (apiClient as any).resolveAccessToken(opaque);
-    expect(result).toBe(opaque);
-    expect(refreshTokenMock).not.toHaveBeenCalled();
   });
 });

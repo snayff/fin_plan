@@ -1,6 +1,5 @@
 import { describe, it, expect, mock } from "bun:test";
-import { createQueryClient } from "@/lib/queryClient";
-import { renderWithProviders } from "@/test/helpers/render";
+import { createTestQueryClient, renderWithProviders } from "@/test/helpers/render";
 import { screen, waitFor, fireEvent } from "@testing-library/react";
 import { mockApi } from "@/test/mockApi";
 import FullWaterfallPage from "./FullWaterfallPage";
@@ -73,48 +72,29 @@ mock.module("@/hooks/useSettings", () => ({
   useHouseholdMembers: () => ({ data: [] }),
 }));
 
+/** Render with a QueryClient whose invalidateQueries is spied; returns the invalidated keys. */
+function renderWithInvalidateSpy() {
+  const queryClient = createTestQueryClient();
+  const spy = mock(queryClient.invalidateQueries.bind(queryClient));
+  queryClient.invalidateQueries = spy as typeof queryClient.invalidateQueries;
+  renderWithProviders(<FullWaterfallPage />, { initialEntries: ["/waterfall"], queryClient });
+  return () => spy.mock.calls.map((c) => JSON.stringify(c[0]?.queryKey));
+}
+
 describe("FullWaterfallPage", () => {
-  it("is a valid React component (function)", () => {
-    expect(typeof FullWaterfallPage).toBe("function");
-  });
-
-  it("renders without crashing at /waterfall", async () => {
+  it("renders the page with all three tier tables and the surplus strip", async () => {
     renderWithProviders(<FullWaterfallPage />, { initialEntries: ["/waterfall"] });
-    await waitFor(() => {
-      expect(screen.getByTestId("full-waterfall-page")).toBeTruthy();
-    });
-  });
-
-  it("renders all three tier tables", async () => {
-    renderWithProviders(<FullWaterfallPage />, { initialEntries: ["/waterfall"] });
-    await waitFor(() => {
-      expect(screen.getByTestId("waterfall-tier-income")).toBeTruthy();
-      expect(screen.getByTestId("waterfall-tier-committed")).toBeTruthy();
-      expect(screen.getByTestId("waterfall-tier-discretionary")).toBeTruthy();
-    });
-  });
-
-  it("renders the surplus strip", async () => {
-    renderWithProviders(<FullWaterfallPage />, { initialEntries: ["/waterfall"] });
-    await waitFor(() => {
-      expect(screen.getByTestId("surplus-strip")).toBeTruthy();
-    });
+    await waitFor(() => expect(screen.getByTestId("full-waterfall-page")).toBeTruthy());
+    for (const tier of ["income", "committed", "discretionary"]) {
+      expect(screen.getByTestId(`waterfall-tier-${tier}`)).toBeTruthy();
+    }
+    expect(screen.getByTestId("surplus-strip")).toBeTruthy();
   });
 
   it("invalidates waterfall/forecast/cashflow/tier-item caches after a service-layer amount save (#118)", async () => {
-    const qc = createQueryClient({
-      defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } },
-    });
-    const invalidateSpy = mock(qc.invalidateQueries.bind(qc));
-    qc.invalidateQueries = invalidateSpy as typeof qc.invalidateQueries;
     api.mockClear();
-
-    renderWithProviders(<FullWaterfallPage />, {
-      initialEntries: ["/waterfall"],
-      queryClient: qc,
-    });
-    const committedBtn = await screen.findByTestId("waterfall-tier-committed");
-    fireEvent.click(committedBtn);
+    const invalidatedKeys = renderWithInvalidateSpy();
+    fireEvent.click(await screen.findByTestId("waterfall-tier-committed"));
 
     await waitFor(() => {
       expect(api).toHaveBeenCalledTimes(1);
@@ -127,12 +107,16 @@ describe("FullWaterfallPage", () => {
       });
     });
     await waitFor(() => {
-      const keys = invalidateSpy.mock.calls.map((c) => JSON.stringify(c[0]?.queryKey));
-      expect(keys).toContain(JSON.stringify(["waterfall", "summary"]));
-      expect(keys).toContain(JSON.stringify(["waterfall", "financial-summary"]));
-      expect(keys).toContain(JSON.stringify(["forecast"]));
-      expect(keys).toContain(JSON.stringify(["cashflow", "shortfall"]));
-      expect(keys).toContain(JSON.stringify(["waterfall", "tier-items", "committed"]));
+      const keys = invalidatedKeys();
+      for (const key of [
+        ["waterfall", "summary"],
+        ["waterfall", "financial-summary"],
+        ["forecast"],
+        ["cashflow", "shortfall"],
+        ["waterfall", "tier-items", "committed"],
+      ]) {
+        expect(keys).toContain(JSON.stringify(key));
+      }
     });
   });
 
@@ -147,22 +131,11 @@ describe("FullWaterfallPage", () => {
   ])(
     "invalidates the tier's caches after a service-layer %s (%s)",
     async (action, tier, tierKey, route) => {
-      const qc = createQueryClient({
-        defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } },
-      });
-      const invalidateSpy = mock(qc.invalidateQueries.bind(qc));
-      qc.invalidateQueries = invalidateSpy as typeof qc.invalidateQueries;
-
-      renderWithProviders(<FullWaterfallPage />, {
-        initialEntries: ["/waterfall"],
-        queryClient: qc,
-      });
+      const invalidatedKeys = renderWithInvalidateSpy();
       fireEvent.click(await screen.findByTestId(`${action}-${tier}`));
-
       await waitFor(() => {
-        const keys = invalidateSpy.mock.calls.map((c) => JSON.stringify(c[0]?.queryKey));
-        expect(keys).toContain(JSON.stringify(["waterfall", "summary"]));
-        expect(keys).toContain(JSON.stringify(tierKey));
+        expect(invalidatedKeys()).toContain(JSON.stringify(["waterfall", "summary"]));
+        expect(invalidatedKeys()).toContain(JSON.stringify(tierKey));
       });
       expect(api.mock.calls.map((c): string => c[0])).toContain(route);
     }
@@ -179,13 +152,10 @@ describe("FullWaterfallPage", () => {
     };
     try {
       renderWithProviders(<FullWaterfallPage />, { initialEntries: ["/waterfall"] });
-      await waitFor(() => {
-        // Connector shows the full committed deduction (£600, not £500).
-        expect(screen.getByText(/£600\s+committed/)).toBeTruthy();
-      });
+      // Connector shows the full committed deduction (£600, not £500).
+      await waitFor(() => expect(screen.getByText(/£600\s+committed/)).toBeTruthy());
       // Surplus strip reflects the amortised committed total: £1,000.
-      const strip = screen.getByTestId("surplus-strip");
-      expect(strip.textContent).toMatch(/£1,000/);
+      expect(screen.getByTestId("surplus-strip").textContent).toMatch(/£1,000/);
     } finally {
       summaryHolder.data = null;
     }

@@ -18,84 +18,52 @@ mock.module("@/hooks/useFormatCurrency", () => ({
 
 const { CloseItemInlineForm } = await import("./CloseItemInlineForm");
 
+function renderForm(itemKind: "asset" | "account", currentBalance: number) {
+  const onConfirm = mock(() => {});
+  render(
+    <CloseItemInlineForm
+      itemKind={itemKind}
+      itemId={itemKind === "account" ? "a1" : "x"}
+      currentBalance={currentBalance}
+      onConfirm={onConfirm}
+      onCancel={() => {}}
+    />
+  );
+  return onConfirm;
+}
+
+const close = () => fireEvent.click(screen.getByRole("button", { name: "Close" }));
+
 describe("CloseItemInlineForm", () => {
   it("blocks closing an asset that still has value", () => {
-    const onConfirm = mock(() => {});
-    render(
-      <CloseItemInlineForm
-        itemKind="asset"
-        itemId="x"
-        currentBalance={5000}
-        onConfirm={onConfirm}
-        onCancel={() => {}}
-      />
-    );
+    renderForm("asset", 5000);
     expect(screen.getByText(/can only be closed once its value is £0/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
   });
 
   it("closes a £0 asset", () => {
-    const onConfirm = mock(() => {});
-    render(
-      <CloseItemInlineForm
-        itemKind="asset"
-        itemId="x"
-        currentBalance={0}
-        onConfirm={onConfirm}
-        onCancel={() => {}}
-      />
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    const onConfirm = renderForm("asset", 0);
+    close();
     expect(onConfirm).toHaveBeenCalledWith({ date: todayISO(), transferToAccountId: null });
   });
 
   it("offers a transfer for an account with money, excluding itself", () => {
-    const onConfirm = mock(() => {});
-    render(
-      <CloseItemInlineForm
-        itemKind="account"
-        itemId="a1"
-        currentBalance={1500}
-        onConfirm={onConfirm}
-        onCancel={() => {}}
-      />
-    );
+    const onConfirm = renderForm("account", 1500);
     const select = screen.getByLabelText("Transfer balance to") as HTMLSelectElement;
     expect(Array.from(select.options).map((o) => o.textContent)).toEqual([
       "No transfer",
       "Monzo (Current)",
     ]);
     fireEvent.change(select, { target: { value: "a2" } });
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    close();
     expect(onConfirm).toHaveBeenCalledWith({ date: todayISO(), transferToAccountId: "a2" });
   });
 
-  it("does not ask about a transfer when the account is already £0", () => {
-    render(
-      <CloseItemInlineForm
-        itemKind="account"
-        itemId="a1"
-        currentBalance={0}
-        onConfirm={() => {}}
-        onCancel={() => {}}
-      />
-    );
+  it("does not ask about a transfer for a £0 account, and rejects a future close date", () => {
+    const onConfirm = renderForm("account", 0);
     expect(screen.queryByLabelText("Transfer balance to")).toBeNull();
-  });
-
-  it("rejects a future close date", () => {
-    const onConfirm = mock(() => {});
-    render(
-      <CloseItemInlineForm
-        itemKind="account"
-        itemId="a1"
-        currentBalance={0}
-        onConfirm={onConfirm}
-        onCancel={() => {}}
-      />
-    );
     fireEvent.change(screen.getByLabelText("Close date"), { target: { value: "2999-01-01" } });
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    close();
     expect(screen.getByText("Date cannot be in the future")).toBeTruthy();
     expect(onConfirm).not.toHaveBeenCalled();
   });

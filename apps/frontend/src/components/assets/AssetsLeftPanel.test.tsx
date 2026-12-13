@@ -14,20 +14,17 @@ const summary = {
   grandTotal: 1700,
 };
 
-function otherRows() {
+/** Renders the panel and returns the [asset, account] 'Other' rows. */
+function renderOtherRows(selected: object, onSelect: () => void = () => {}) {
+  render(
+    <AssetsLeftPanel summary={summary as any} selected={selected as any} onSelect={onSelect} />
+  );
   return screen.getAllByRole("button").filter((b) => b.textContent?.startsWith("Other"));
 }
 
 describe("AssetsLeftPanel — 'Other' exists in both groups", () => {
   it("highlights only the account 'Other' row when it is selected", () => {
-    render(
-      <AssetsLeftPanel
-        summary={summary as any}
-        selected={{ kind: "account", type: "Other" }}
-        onSelect={() => {}}
-      />
-    );
-    const [assetOther, accountOther] = otherRows();
+    const [assetOther, accountOther] = renderOtherRows({ kind: "account", type: "Other" });
     expect(assetOther!.getAttribute("aria-current")).toBeNull();
     expect(accountOther!.getAttribute("aria-current")).toBe("true");
     expect(accountOther!.textContent).toContain("£1,200");
@@ -35,14 +32,10 @@ describe("AssetsLeftPanel — 'Other' exists in both groups", () => {
 
   it("reports which group's 'Other' was clicked", () => {
     const onSelect = mock(() => {});
-    render(
-      <AssetsLeftPanel
-        summary={summary as any}
-        selected={{ kind: "asset", type: "Property" }}
-        onSelect={onSelect}
-      />
+    const [assetOther, accountOther] = renderOtherRows(
+      { kind: "asset", type: "Property" },
+      onSelect
     );
-    const [assetOther, accountOther] = otherRows();
     fireEvent.click(accountOther!);
     expect(onSelect).toHaveBeenLastCalledWith({ kind: "account", type: "Other" });
     fireEvent.click(assetOther!);

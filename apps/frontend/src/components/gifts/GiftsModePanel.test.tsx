@@ -22,14 +22,9 @@ mock.module("./GiftPersonList", () => ({
 describe("GiftsModePanel", () => {
   const people = [{ id: "p1", name: "Mum" }] as any;
 
-  it("renders list initially (state 2)", () => {
+  it("renders the list initially, then drills into detail on row click", async () => {
     render(<GiftsModePanel people={people} year={2026} readOnly={false} />);
-    expect(screen.getByTestId("row-p1")).toBeInTheDocument();
     expect(screen.queryByTestId("detail")).toBeNull();
-  });
-
-  it("drills into detail on row click (state 3)", async () => {
-    render(<GiftsModePanel people={people} year={2026} readOnly={false} />);
     fireEvent.click(screen.getByTestId("row-p1"));
     expect(await screen.findByTestId("detail")).toHaveTextContent("detail-p1");
   });

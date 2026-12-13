@@ -32,15 +32,12 @@ mock.module("@/hooks/useSettings", () => ({
 import { HouseholdMembersSection } from "./HouseholdMembersSection";
 
 describe("HouseholdMembersSection", () => {
-  it("lets an admin see the invite form", () => {
-    currentRole = "admin";
+  it.each([
+    ["admin", true],
+    ["member", false],
+  ] as const)("%s sees the invite form: %p", (role, editable) => {
+    currentRole = role;
     renderWithProviders(<HouseholdMembersSection />);
-    expect(screen.getByText("Invite member")).toBeTruthy();
-  });
-
-  it("hides the invite form from a plain member", () => {
-    currentRole = "member";
-    renderWithProviders(<HouseholdMembersSection />);
-    expect(screen.queryByText("Invite member")).toBeNull();
+    expect(screen.queryByText("Invite member") !== null).toBe(editable);
   });
 });

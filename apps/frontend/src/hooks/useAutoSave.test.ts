@@ -10,6 +10,14 @@ function createSaveMock(result: "success" | "error" = "success") {
   });
 }
 
+function setup<T>(
+  onSave: (value: T) => Promise<unknown>,
+  debounceMs: number,
+  initialValue = "a" as T
+) {
+  return renderHook(() => useAutoSave({ initialValue, onSave, debounceMs }));
+}
+
 describe("useAutoSave", () => {
   afterEach(() => {
     jest.useRealTimers();
@@ -18,9 +26,7 @@ describe("useAutoSave", () => {
   it("debounces text saves by 600ms", () => {
     jest.useFakeTimers();
     const save = createSaveMock();
-    const { result } = renderHook(() =>
-      useAutoSave({ initialValue: "a", onSave: save, debounceMs: 600 })
-    );
+    const { result } = setup(save, 600);
 
     act(() => result.current.setValue("b"));
     act(() => result.current.setValue("c"));
@@ -33,64 +39,39 @@ describe("useAutoSave", () => {
     expect(save.mock.calls[0]![0]).toBe("c");
   });
 
-  it("saves immediately when debounceMs is 0", async () => {
+  it("saves immediately when debounceMs is 0, then reports saved", async () => {
     const save = mock(async (value: boolean) => value);
-    const { result } = renderHook(() =>
-      useAutoSave({ initialValue: false, onSave: save, debounceMs: 0 })
-    );
+    const { result } = setup<boolean>(save, 0, false);
 
     act(() => result.current.setValue(true));
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
     expect(save.mock.calls[0]![0]).toBe(true);
+    await waitFor(() => expect(result.current.status).toBe("saved"));
   });
 
   it("does not save when value equals the last-saved value", () => {
     jest.useFakeTimers();
     const save = createSaveMock();
-    const { result } = renderHook(() =>
-      useAutoSave({ initialValue: "a", onSave: save, debounceMs: 0 })
-    );
+    const { result } = setup(save, 0);
     act(() => result.current.setValue("a"));
     act(() => jest.runAllTimers());
     expect(save).toHaveBeenCalledTimes(0);
   });
 
-  it("transitions status to saved on success", async () => {
-    const save = createSaveMock("success");
-    const { result } = renderHook(() =>
-      useAutoSave({ initialValue: "a", onSave: save, debounceMs: 0 })
-    );
-    act(() => result.current.setValue("b"));
-    await waitFor(() => expect(result.current.status).toBe("saved"));
-  });
-
-  it("reverts value and exposes error on failure", async () => {
+  it("reverts value and exposes error on failure; clears it when the user edits again", async () => {
     const save = createSaveMock("error");
-    const { result } = renderHook(() =>
-      useAutoSave({ initialValue: "a", onSave: save, debounceMs: 0 })
-    );
+    const { result } = setup(save, 0);
     act(() => result.current.setValue("b"));
     await waitFor(() => expect(result.current.status).toBe("error"));
     expect(result.current.value).toBe("a");
     expect(result.current.errorMessage).toBe("Couldn't save — try again");
-  });
-
-  it("clears error status when user edits again", async () => {
-    const save = createSaveMock("error");
-    const { result } = renderHook(() =>
-      useAutoSave({ initialValue: "a", onSave: save, debounceMs: 0 })
-    );
-    act(() => result.current.setValue("b"));
-    await waitFor(() => expect(result.current.status).toBe("error"));
     act(() => result.current.setValue("c"));
     expect(result.current.status).toBe("idle");
   });
 
   it("flushes a pending value on unmount instead of dropping it (#139)", async () => {
     const save = createSaveMock();
-    const { result, unmount } = renderHook(() =>
-      useAutoSave({ initialValue: "a", onSave: save, debounceMs: 600 })
-    );
+    const { result, unmount } = setup(save, 600);
     act(() => result.current.setValue("b"));
     // Unmount before the 600ms debounce fires.
     unmount();
@@ -109,9 +90,7 @@ describe("useAutoSave", () => {
       }
       return Promise.resolve(value);
     });
-    const { result } = renderHook(() =>
-      useAutoSave({ initialValue: "a", onSave: save, debounceMs: 0 })
-    );
+    const { result } = setup(save, 0);
     act(() => result.current.setValue("b"));
     await waitFor(() => expect(result.current.status).toBe("saving"));
     // Newer keystroke supersedes the in-flight "b" save.
@@ -136,9 +115,7 @@ describe("useAutoSave", () => {
       }
       return Promise.resolve(value);
     });
-    const { result } = renderHook(() =>
-      useAutoSave({ initialValue: "a", onSave: save, debounceMs: 0 })
-    );
+    const { result } = setup(save, 0);
     act(() => result.current.setValue("b"));
     await waitFor(() => expect(result.current.status).toBe("saving"));
     act(() => result.current.setValue("c"));

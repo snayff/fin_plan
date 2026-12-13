@@ -3,6 +3,8 @@ import { render, screen } from "@testing-library/react";
 import { TierRow } from "./TierRow";
 import { columnCount } from "./tierRowFormat";
 
+type Tier = "income" | "committed" | "discretionary";
+
 const mockItem = {
   id: "inc-1",
   name: "Ben — Salary",
@@ -17,145 +19,59 @@ const mockItem = {
   sortOrder: 0,
 };
 
-describe("TierRow (income)", () => {
-  it("renders name and amount inputs", () => {
-    render(
-      <table>
-        <tbody>
-          <TierRow
-            tier="income"
-            item={mockItem as any}
-            members={[]}
-            showPence={false}
-            onSaveName={mock(() => Promise.resolve())}
-            onSaveAmount={mock(() => Promise.resolve())}
-            onDelete={mock(() => Promise.resolve())}
-          />
-        </tbody>
-      </table>
-    );
+function renderRow(tier: Tier, overrides: object = {}, members: object[] = []) {
+  return render(
+    <table>
+      <tbody>
+        <TierRow
+          tier={tier}
+          item={{ ...mockItem, ...overrides } as any}
+          members={members as any}
+          showPence={false}
+          onSaveName={mock(() => Promise.resolve())}
+          onSaveAmount={mock(() => Promise.resolve())}
+          onDelete={mock(() => Promise.resolve())}
+        />
+      </tbody>
+    </table>
+  );
+}
+
+const cell = (id: string) => screen.getByTestId(id).textContent;
+
+describe("TierRow", () => {
+  it("renders name/amount inputs, 'Household' for a null member, and the trash button", () => {
+    renderRow("income");
     expect(screen.getByDisplayValue("Ben — Salary")).toBeInTheDocument();
     expect(screen.getByDisplayValue("4200")).toBeInTheDocument();
-  });
-
-  it("shows 'Household' in Assigned-to column when memberId is null", () => {
-    render(
-      <table>
-        <tbody>
-          <TierRow
-            tier="income"
-            item={{ ...mockItem, memberId: null } as any}
-            members={[]}
-            showPence={false}
-            onSaveName={mock(() => Promise.resolve())}
-            onSaveAmount={mock(() => Promise.resolve())}
-            onDelete={mock(() => Promise.resolve())}
-          />
-        </tbody>
-      </table>
-    );
     expect(screen.getByText("Household")).toBeInTheDocument();
+    expect(screen.getByTestId("row-delete-btn")).toBeInTheDocument();
   });
 
   it("resolves member firstName from memberId on committed tier", () => {
-    render(
-      <table>
-        <tbody>
-          <TierRow
-            tier="committed"
-            item={{ ...mockItem, memberId: "m1" } as any}
-            members={[{ id: "m1", firstName: "Alice", name: "Alice Smith" }]}
-            showPence={false}
-            onSaveName={mock(() => Promise.resolve())}
-            onSaveAmount={mock(() => Promise.resolve())}
-            onDelete={mock(() => Promise.resolve())}
-          />
-        </tbody>
-      </table>
-    );
+    renderRow("committed", { memberId: "m1" }, [
+      { id: "m1", firstName: "Alice", name: "Alice Smith" },
+    ]);
     expect(screen.getByText("Alice")).toBeInTheDocument();
   });
 
-  it("reveals trash icon button", () => {
-    const { container } = render(
-      <table>
-        <tbody>
-          <TierRow
-            tier="income"
-            item={mockItem as any}
-            members={[]}
-            showPence={false}
-            onSaveName={mock(() => Promise.resolve())}
-            onSaveAmount={mock(() => Promise.resolve())}
-            onDelete={mock(() => Promise.resolve())}
-          />
-        </tbody>
-      </table>
-    );
-    const row = container.querySelector("tr")!;
-    expect(row.querySelector('[data-testid="row-delete-btn"]')).toBeInTheDocument();
+  it.each([
+    ["does not divide monthly amounts again", "committed", 1200, "monthly", "£1,200"],
+    ["divides yearly amounts by 12", "committed", 1200, "yearly", "£100"],
+    ["converts non-monthly income to a monthly equivalent", "income", 12000, "yearly", "£1,000"],
+  ] as const)("/month column: %s", (_label, tier, amount, spendType, expected) => {
+    renderRow(tier, { amount, spendType });
+    expect(cell("cell-monthly")).toBe(expected);
   });
 
-  it("displays '—' in Due column when no due date is set", () => {
-    render(
-      <table>
-        <tbody>
-          <TierRow
-            tier="committed"
-            item={{ ...mockItem, spendType: "monthly" } as any}
-            members={[]}
-            showPence={false}
-            onSaveName={mock(() => Promise.resolve())}
-            onSaveAmount={mock(() => Promise.resolve())}
-            onDelete={mock(() => Promise.resolve())}
-          />
-        </tbody>
-      </table>
-    );
-    const dueCell = screen.getByTestId("cell-due");
-    expect(dueCell.textContent?.trim()).toBe("—");
-  });
-
-  function renderRow(tier: "income" | "committed" | "discretionary", overrides: object) {
-    return render(
-      <table>
-        <tbody>
-          <TierRow
-            tier={tier}
-            item={{ ...mockItem, ...overrides } as any}
-            members={[]}
-            showPence={false}
-            onSaveName={mock(() => Promise.resolve())}
-            onSaveAmount={mock(() => Promise.resolve())}
-            onDelete={mock(() => Promise.resolve())}
-          />
-        </tbody>
-      </table>
-    );
-  }
-
-  it("does not divide monthly amounts again in the /month column", () => {
-    renderRow("committed", { amount: 1200, spendType: "monthly" });
-    expect(screen.getByTestId("cell-monthly").textContent).toBe("£1,200");
-  });
-
-  it("divides yearly amounts by 12 in the /month column", () => {
-    renderRow("committed", { amount: 1200, spendType: "yearly" });
-    expect(screen.getByTestId("cell-monthly").textContent).toBe("£100");
-  });
-
-  it("converts non-monthly income to a monthly equivalent", () => {
-    renderRow("income", { amount: 12000, spendType: "yearly" });
-    expect(screen.getByTestId("cell-monthly").textContent).toBe("£1,000");
-  });
-
-  it("shows a due date for every cadence, not just yearly", () => {
-    const due = new Date(2026, 2, 15);
-    const { unmount } = renderRow("committed", { spendType: "monthly", dueDate: due });
-    expect(screen.getByTestId("cell-due").textContent).toBe("15th");
-    unmount();
-    renderRow("committed", { spendType: "yearly", dueDate: due });
-    expect(screen.getByTestId("cell-due").textContent).toBe("15 Mar");
+  // A due date shows for every cadence, not just yearly.
+  it.each([
+    ["monthly", null, "—"],
+    ["monthly", new Date(2026, 2, 15), "15th"],
+    ["yearly", new Date(2026, 2, 15), "15 Mar"],
+  ] as const)("Due column for a %s item due %p shows %s", (spendType, dueDate, expected) => {
+    renderRow("committed", { spendType, dueDate });
+    expect(cell("cell-due")?.trim()).toBe(expected);
   });
 
   it("renders cells in header order: name, type, cadence, due, member, amount, /month", () => {

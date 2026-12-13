@@ -43,8 +43,17 @@ function makeSummary(): WaterfallSummary {
 }
 
 describe("resolveOverviewView", () => {
-  test("null param resolves to none", () => {
-    expect(resolveOverviewView(null, makeSummary())).toEqual({ type: "none" });
+  test.each([
+    ["null param", null],
+    ["type:<unknown>", "type:bogus"],
+    ["item:<unknown id>", "item:does-not-exist"],
+    ["malformed param", "garbage"],
+  ])("%s resolves to none", (_label, param) => {
+    expect(resolveOverviewView(param, makeSummary())).toEqual({ type: "none" });
+  });
+
+  test("item:<id> without summary resolves to none", () => {
+    expect(resolveOverviewView("item:src-1", undefined)).toEqual({ type: "none" });
   });
 
   test("committed-bills param resolves to committed_bills view", () => {
@@ -61,28 +70,14 @@ describe("resolveOverviewView", () => {
     });
   });
 
-  test("type:<unknown> resolves to none", () => {
-    expect(resolveOverviewView("type:bogus", makeSummary())).toEqual({ type: "none" });
-  });
-
-  test("item:<id> resolves against income sources", () => {
-    const result = resolveOverviewView("item:src-1", makeSummary());
-    expect(result.type).toBe("item");
-    if (result.type === "item") {
-      expect(result.item.id).toBe("src-1");
-      expect(result.item.name).toBe("Acme Salary");
-      expect(result.item.tier).toBe("income");
-    }
-  });
-
-  test("item:<id> resolves against committed bills", () => {
-    const result = resolveOverviewView("item:bill-1", makeSummary());
-    expect(result.type).toBe("item");
-    if (result.type === "item") {
-      expect(result.item.id).toBe("bill-1");
-      expect(result.item.name).toBe("Rent");
-      expect(result.item.tier).toBe("committed");
-    }
+  test.each([
+    ["src-1", "income", "Acme Salary"],
+    ["bill-1", "committed", "Rent"],
+  ])("item:%s resolves against the %s tier", (id, tier, name) => {
+    expect(resolveOverviewView(`item:${id}`, makeSummary())).toMatchObject({
+      type: "item",
+      item: { id, tier, name },
+    });
   });
 
   test.each([
@@ -92,17 +87,5 @@ describe("resolveOverviewView", () => {
   ])("item:%s resolves to the %s tier", (id, tier, name) => {
     const expected = { type: "item", item: { id, tier, name } } as ResolvedView;
     expect(resolveOverviewView(`item:${id}`, makeSummary())).toEqual(expected);
-  });
-
-  test("item:<unknown id> resolves to none", () => {
-    expect(resolveOverviewView("item:does-not-exist", makeSummary())).toEqual({ type: "none" });
-  });
-
-  test("item:<id> without summary resolves to none", () => {
-    expect(resolveOverviewView("item:src-1", undefined)).toEqual({ type: "none" });
-  });
-
-  test("malformed param resolves to none", () => {
-    expect(resolveOverviewView("garbage", makeSummary())).toEqual({ type: "none" });
   });
 });

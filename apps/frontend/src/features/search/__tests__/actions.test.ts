@@ -4,20 +4,15 @@ import { NAV_ACTIONS, CREATE_ACTIONS, ALL_ACTIONS, isDesktopOnlyRoute } from "..
 describe("action registry", () => {
   // No hard-coded counts: destinations.test.tsx opens every create action's
   // page and fails if one isn't wired, which is what the counts stood in for.
-
-  it("every nav action has a route and no addParam", () => {
-    for (const a of NAV_ACTIONS) {
-      expect(a.kind).toBe("nav");
+  it.each([
+    ["nav", NAV_ACTIONS, false],
+    ["create", CREATE_ACTIONS, true],
+  ] as const)("every %s action has a route (and an addParam only if create)", (kind, list, add) => {
+    for (const a of list) {
+      expect(a.kind).toBe(kind);
       expect(a.route).toMatch(/^\//);
-      expect(a.addParam).toBeUndefined();
-    }
-  });
-
-  it("every create action has a route and an addParam", () => {
-    for (const a of CREATE_ACTIONS) {
-      expect(a.kind).toBe("create");
-      expect(a.route).toMatch(/^\//);
-      expect(a.addParam).toBeTruthy();
+      if (add) expect(a.addParam).toBeTruthy();
+      else expect(a.addParam).toBeUndefined();
     }
   });
 
@@ -39,14 +34,13 @@ describe("desktop-only flags", () => {
     }
   });
 
-  it("treats Gifts as desktop-only and Assets as mobile-ready", () => {
-    expect(isDesktopOnlyRoute("/gifts")).toBe(true);
-    expect(isDesktopOnlyRoute("/assets")).toBe(false);
-  });
-
   // Household Settings has its own mobile layout (list → section drill-down),
   // so search must not badge it as desktop-only.
-  it("treats Household Settings as mobile-ready", () => {
-    expect(isDesktopOnlyRoute("/settings/household")).toBe(false);
+  it.each([
+    ["/gifts", true],
+    ["/assets", false],
+    ["/settings/household", false],
+  ])("isDesktopOnlyRoute(%s) is %p", (route, expected) => {
+    expect(isDesktopOnlyRoute(route)).toBe(expected);
   });
 });

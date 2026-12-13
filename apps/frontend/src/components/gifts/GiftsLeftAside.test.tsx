@@ -1,4 +1,3 @@
-// apps/frontend/src/components/gifts/GiftsLeftAside.test.tsx
 import { describe, it, expect, mock } from "bun:test";
 import { render, screen, fireEvent } from "@testing-library/react";
 
@@ -17,17 +16,7 @@ const sampleBudget = {
 };
 
 describe("GiftsLeftAside", () => {
-  it("renders title and three mode tabs", () => {
-    render(
-      <GiftsLeftAside mode="gifts" onModeChange={() => {}} budget={sampleBudget} readOnly={false} />
-    );
-    expect(screen.getByRole("heading", { name: /gifts/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^gifts$/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /upcoming/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /config/i })).toBeInTheDocument();
-  });
-
-  it("invokes onModeChange when a tab is clicked", () => {
+  it("renders title and three mode tabs, invoking onModeChange when one is clicked", () => {
     const onModeChange = mock(() => {});
     render(
       <GiftsLeftAside
@@ -37,6 +26,9 @@ describe("GiftsLeftAside", () => {
         readOnly={false}
       />
     );
+    expect(screen.getByRole("heading", { name: /gifts/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^gifts$/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /config/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /upcoming/i }));
     expect(onModeChange).toHaveBeenCalledWith("upcoming");
   });

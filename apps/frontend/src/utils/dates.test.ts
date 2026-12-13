@@ -13,56 +13,28 @@ import {
   utcDaysUntil,
 } from "./dates";
 
-describe("monthsElapsed", () => {
-  it("returns 0 for a date within the same month", () => {
-    const now = new Date("2026-03-15");
-    const reviewed = new Date("2026-03-01");
-    expect(monthsElapsed(reviewed, now)).toBe(0);
+describe("monthsElapsed / isStale / stalenessLabel", () => {
+  it.each([
+    ["a date within the same month", new Date("2026-03-01"), "2026-03-15", 0],
+    ["a date exactly 3 months ago", new Date("2026-03-10"), "2026-06-15", 3],
+    ["an ISO string input", "2026-03-10T00:00:00Z", "2026-06-15", 3],
+  ])("monthsElapsed counts %s", (_name, reviewed, now, expected) => {
+    expect(monthsElapsed(reviewed, new Date(now))).toBe(expected);
   });
 
-  it("returns 3 for a date exactly 3 months ago", () => {
-    const now = new Date("2026-06-15");
-    const reviewed = new Date("2026-03-10");
-    expect(monthsElapsed(reviewed, now)).toBe(3);
+  it.each([
+    ["within threshold", "2026-01-20", "2026-03-15", false],
+    ["at or past threshold", "2026-03-10", "2026-09-15", true],
+  ])("isStale is %s → %p", (_name, reviewed, now, expected) => {
+    expect(isStale(new Date(reviewed), 6, new Date(now))).toBe(expected);
   });
 
-  it("accepts ISO string input", () => {
-    const now = new Date("2026-06-15");
-    expect(monthsElapsed("2026-03-10T00:00:00Z", now)).toBe(3);
-  });
-});
-
-describe("isStale", () => {
-  it("returns false when within threshold", () => {
-    const now = new Date("2026-03-15");
-    const reviewed = new Date("2026-01-20");
-    expect(isStale(reviewed, 6, now)).toBe(false);
-  });
-
-  it("returns true when at or past threshold", () => {
-    const now = new Date("2026-09-15");
-    const reviewed = new Date("2026-03-10");
-    expect(isStale(reviewed, 6, now)).toBe(true);
-  });
-});
-
-describe("stalenessLabel", () => {
-  it("returns 'this month' for recent review", () => {
-    const now = new Date("2026-03-15");
-    const reviewed = new Date("2026-03-01");
-    expect(stalenessLabel(reviewed, now)).toBe("Last reviewed: this month");
-  });
-
-  it("returns '1 month ago' for singular", () => {
-    const now = new Date("2026-04-15");
-    const reviewed = new Date("2026-03-10");
-    expect(stalenessLabel(reviewed, now)).toBe("Last reviewed: 1 month ago");
-  });
-
-  it("returns 'N months ago' for plural", () => {
-    const now = new Date("2026-08-15");
-    const reviewed = new Date("2026-03-10");
-    expect(stalenessLabel(reviewed, now)).toBe("Last reviewed: 5 months ago");
+  it.each([
+    ["2026-03-01", "2026-03-15", "this month"],
+    ["2026-03-10", "2026-04-15", "1 month ago"],
+    ["2026-03-10", "2026-08-15", "5 months ago"],
+  ])("stalenessLabel(%s, now %s) → %s", (reviewed, now, label) => {
+    expect(stalenessLabel(new Date(reviewed), new Date(now))).toBe(`Last reviewed: ${label}`);
   });
 });
 
@@ -118,16 +90,13 @@ describe("UTC day helpers", () => {
 describe("isDisposed", () => {
   const now = new Date("2026-03-10T12:00:00Z");
 
-  it("is false with no disposal date", () => {
-    expect(isDisposed(null, now)).toBe(false);
-  });
-
-  it("is true from the disposal day on (UTC), as the backend counts it", () => {
-    expect(isDisposed("2026-03-10T00:00:00.000Z", now)).toBe(true);
-    expect(isDisposed("2026-03-01T00:00:00.000Z", now)).toBe(true);
-  });
-
-  it("is false for a disposal date after today", () => {
-    expect(isDisposed("2026-03-11T00:00:00.000Z", now)).toBe(false);
+  it.each([
+    // true from the disposal day on (UTC), as the backend counts it
+    ["no disposal date", null, false],
+    ["disposed today", "2026-03-10T00:00:00.000Z", true],
+    ["disposed earlier", "2026-03-01T00:00:00.000Z", true],
+    ["a disposal date after today", "2026-03-11T00:00:00.000Z", false],
+  ])("%s → %p", (_name, date, expected) => {
+    expect(isDisposed(date, now)).toBe(expected);
   });
 });

@@ -8,25 +8,28 @@ mock.module("@/hooks/useAnimatedValue", () => ({
   useAnimatedValue: (target: number) => target,
 }));
 
-describe("PageHeader", () => {
-  it("renders title in uppercase", () => {
-    renderWithProviders(<PageHeader title="Income" />);
-    const heading = screen.getByRole("heading", { level: 1 });
-    expect(heading.textContent).toBe("Income");
-    expect(heading.className).toContain("uppercase");
-  });
+const heading = () => screen.getByRole("heading", { level: 1 });
 
-  it("applies default page-accent colour when no colorClass given", () => {
-    renderWithProviders(<PageHeader title="Overview" />);
-    const heading = screen.getByRole("heading", { level: 1 });
-    expect(heading.className).toContain("text-page-accent");
+describe("PageHeader", () => {
+  it("renders the title uppercase with heading typography and the default page-accent colour", () => {
+    renderWithProviders(<PageHeader title="Income" />);
+    expect(heading().textContent).toBe("Income");
+    for (const cls of [
+      "uppercase",
+      "text-page-accent",
+      "font-heading",
+      "font-bold",
+      "tracking-tier",
+      "text-lg",
+    ]) {
+      expect(heading().className).toContain(cls);
+    }
   });
 
   it("applies custom colour class", () => {
     renderWithProviders(<PageHeader title="Income" colorClass="text-tier-income" />);
-    const heading = screen.getByRole("heading", { level: 1 });
-    expect(heading.className).toContain("text-tier-income");
-    expect(heading.className).not.toContain("text-page-accent");
+    expect(heading().className).toContain("text-tier-income");
+    expect(heading().className).not.toContain("text-page-accent");
   });
 
   it("renders total when provided", () => {
@@ -36,37 +39,22 @@ describe("PageHeader", () => {
     expect(screen.getByText("£3,500")).toBeTruthy();
   });
 
-  it("omits total when not provided", () => {
-    renderWithProviders(<PageHeader title="Overview" />);
+  it.each([
+    ["not provided", undefined],
+    ["null", null],
+  ])("omits total when %s", (_label, total) => {
+    renderWithProviders(<PageHeader title="Income" total={total} />);
     expect(screen.queryByText(/£/)).toBeNull();
   });
 
-  it("omits total when null", () => {
-    renderWithProviders(<PageHeader title="Income" total={null} />);
-    expect(screen.queryByText(/£/)).toBeNull();
-  });
-
-  it("has correct typography classes", () => {
-    renderWithProviders(<PageHeader title="Test" />);
-    const heading = screen.getByRole("heading", { level: 1 });
-    expect(heading.className).toContain("font-heading");
-    expect(heading.className).toContain("font-bold");
-    expect(heading.className).toContain("tracking-tier");
-    expect(heading.className).toContain("text-lg");
-  });
-
-  it("renders context name and separator inside heading when contextName is provided", () => {
+  it("renders context name and separator inside heading only when contextName is provided", () => {
+    const { unmount } = renderWithProviders(<PageHeader title="Household" />);
+    expect(heading().textContent).not.toContain("/");
+    unmount();
     renderWithProviders(<PageHeader title="Household" contextName="Smith household" />);
-    const heading = screen.getByRole("heading", { level: 1 });
-    expect(heading.textContent).toContain("Household");
-    expect(heading.textContent).toContain("/");
-    expect(heading.textContent).toContain("Smith household");
-  });
-
-  it("does not render separator when contextName is omitted", () => {
-    renderWithProviders(<PageHeader title="Household" />);
-    const heading = screen.getByRole("heading", { level: 1 });
-    expect(heading.textContent).not.toContain("/");
+    expect(heading().textContent).toContain("Household");
+    expect(heading().textContent).toContain("/");
+    expect(heading().textContent).toContain("Smith household");
   });
 
   it("has no serious or critical a11y violations", async () => {
@@ -76,47 +64,28 @@ describe("PageHeader", () => {
 
   describe("mobile back button (onBack slot)", () => {
     const originalMatchMedia = window.matchMedia;
-    type MqlListener = (e: MediaQueryListEvent) => void;
-    function setViewport(mobile: boolean) {
-      const listeners = new Set<MqlListener>();
-      window.matchMedia = (query: string): MediaQueryList =>
-        ({
-          matches: mobile,
-          media: query,
-          onchange: null,
-          addEventListener: (e: string, l: MqlListener) => {
-            if (e === "change") listeners.add(l);
-          },
-          removeEventListener: (e: string, l: MqlListener) => {
-            if (e === "change") listeners.delete(l);
-          },
-          addListener: () => {},
-          removeListener: () => {},
-          dispatchEvent: () => false,
-        }) as unknown as MediaQueryList;
-    }
     afterEach(() => {
       window.matchMedia = originalMatchMedia;
     });
 
-    it("renders back button on mobile when onBack is provided", () => {
-      setViewport(true);
-      const onBack = mock(() => {});
-      renderWithProviders(<PageHeader title="Income" onBack={onBack} />);
-      expect(screen.getByRole("button", { name: /back/i })).toBeInTheDocument();
-    });
-
-    it("does NOT render back button on desktop even when onBack is provided", () => {
-      setViewport(false);
-      const onBack = mock(() => {});
-      renderWithProviders(<PageHeader title="Income" onBack={onBack} />);
-      expect(screen.queryByRole("button", { name: /back/i })).not.toBeInTheDocument();
-    });
-
-    it("does NOT render back button on mobile when onBack is omitted", () => {
-      setViewport(true);
-      renderWithProviders(<PageHeader title="Income" />);
-      expect(screen.queryByRole("button", { name: /back/i })).not.toBeInTheDocument();
+    it.each([
+      ["mobile with onBack", true, true, true],
+      ["desktop with onBack", false, true, false],
+      ["mobile without onBack", true, false, false],
+    ])("%s: renders back button = %p", (_label, mobile, withBack, shown) => {
+      window.matchMedia = (media: string) =>
+        ({
+          matches: mobile,
+          media,
+          onchange: null,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+          addListener: () => {},
+          removeListener: () => {},
+          dispatchEvent: () => false,
+        }) as unknown as MediaQueryList;
+      renderWithProviders(<PageHeader title="Income" onBack={withBack ? () => {} : undefined} />);
+      expect(screen.queryByRole("button", { name: /back/i }) !== null).toBe(shown);
     });
   });
 });

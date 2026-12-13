@@ -1,137 +1,69 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { act, renderHook } from "@testing-library/react";
-import { MemoryRouter, Routes, Route, useLocation } from "react-router-dom";
-import type { ReactNode } from "react";
+import { act } from "@testing-library/react";
+import { useLocation } from "react-router-dom";
+import { renderHookWithProviders } from "@/test/helpers/render";
 import { useUrlSelection } from "./useUrlSelection";
 
-type MqlListener = (e: MediaQueryListEvent) => void;
 const originalMatchMedia = window.matchMedia;
 
-function setViewport(mobile: boolean) {
-  const listeners = new Set<MqlListener>();
-  window.matchMedia = (query: string): MediaQueryList =>
-    ({
-      matches: mobile,
-      media: query,
-      onchange: null,
-      addEventListener: (event: string, listener: MqlListener) => {
-        if (event === "change") listeners.add(listener);
-      },
-      removeEventListener: (event: string, listener: MqlListener) => {
-        if (event === "change") listeners.delete(listener);
-      },
-      addListener: () => {},
-      removeListener: () => {},
-      dispatchEvent: () => false,
-    }) as unknown as MediaQueryList;
-}
-
-function makeWrapper(initialPath = "/foo") {
-  return function Wrapper({ children }: { children: ReactNode }) {
-    return (
-      <MemoryRouter initialEntries={[initialPath]}>
-        <Routes>
-          <Route path="/foo" element={<>{children}</>} />
-        </Routes>
-      </MemoryRouter>
-    );
-  };
-}
+type Options = Parameters<typeof useUrlSelection>[0];
+const render = (options: Options, path = "/foo") =>
+  renderHookWithProviders(() => ({ sel: useUrlSelection(options), location: useLocation() }), {
+    initialEntries: [path],
+  });
 
 describe("useUrlSelection", () => {
-  beforeEach(() => setViewport(false));
+  beforeEach(() => {
+    // Desktop viewport (useIsMobile → false).
+    window.matchMedia = ((media: string) => ({
+      matches: false,
+      media,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+  });
   afterEach(() => {
     window.matchMedia = originalMatchMedia;
   });
 
-  test("reads value from URL on mount", () => {
-    const { result } = renderHook(() => useUrlSelection({ param: "subcategory" }), {
-      wrapper: makeWrapper("/foo?subcategory=abc"),
-    });
-    expect(result.current[0]).toBe("abc");
-  });
-
-  test("returns null when param is absent", () => {
-    const { result } = renderHook(() => useUrlSelection({ param: "subcategory" }), {
-      wrapper: makeWrapper(),
-    });
-    expect(result.current[0]).toBeNull();
+  test.each([
+    ["reads value from URL on mount", "/foo?subcategory=abc", "abc"],
+    ["returns null when param is absent", "/foo", null],
+  ])("%s", (_name, path, expected) => {
+    expect(render({ param: "subcategory" }, path).result.current.sel[0]).toBe(expected);
   });
 
   test("setValue updates the URL", () => {
-    const { result } = renderHook(() => useUrlSelection({ param: "type" }), {
-      wrapper: makeWrapper(),
-    });
-    act(() => result.current[1]("Property"));
-    expect(result.current[0]).toBe("Property");
+    const { result } = render({ param: "type" });
+    act(() => result.current.sel[1]("Property"));
+    expect(result.current.sel[0]).toBe("Property");
   });
 
   test("clear removes the param", () => {
-    const { result } = renderHook(() => useUrlSelection({ param: "subcategory" }), {
-      wrapper: makeWrapper("/foo?subcategory=abc"),
-    });
-    act(() => result.current[2]());
-    expect(result.current[0]).toBeNull();
+    const { result } = render({ param: "subcategory" }, "/foo?subcategory=abc");
+    act(() => result.current.sel[2]());
+    expect(result.current.sel[0]).toBeNull();
   });
 
   test("coexists with other URL params (does not clobber)", () => {
-    // capture location via a sibling hook
-    let location: ReturnType<typeof useLocation> | null = null;
-    function CaptureLocation() {
-      location = useLocation();
-      return null;
-    }
-
-    const { result } = renderHook(
-      () => {
-        return useUrlSelection({ param: "subcategory" });
-      },
-      {
-        wrapper: ({ children }) => (
-          <MemoryRouter initialEntries={["/foo?add=1&focus=xyz"]}>
-            <Routes>
-              <Route
-                path="/foo"
-                element={
-                  <>
-                    <CaptureLocation />
-                    {children}
-                  </>
-                }
-              />
-            </Routes>
-          </MemoryRouter>
-        ),
-      }
-    );
-
-    act(() => result.current[1]("abc"));
-    const search = location!.search;
+    const { result } = render({ param: "subcategory" }, "/foo?add=1&focus=xyz");
+    act(() => result.current.sel[1]("abc"));
+    const search = result.current.location.search;
     expect(search).toContain("add=1");
     expect(search).toContain("focus=xyz");
     expect(search).toContain("subcategory=abc");
   });
 
-  test("invalid value clears silently when validate fails", async () => {
+  test.each([
+    ["invalid value clears silently when validate fails", "Bogus", null],
+    ["valid value is preserved when validate passes", "Property", "Property"],
+  ])("%s", async (_name, value, expected) => {
     const validate = (v: string) => v === "Property";
-    const { result } = renderHook(() => useUrlSelection({ param: "type", validate }), {
-      wrapper: makeWrapper("/foo?type=Bogus"),
-    });
+    const { result } = render({ param: "type", validate }, `/foo?type=${value}`);
     // initial render reads the URL value before the effect runs to clear it
     await act(async () => {
       await Promise.resolve();
     });
-    expect(result.current[0]).toBeNull();
-  });
-
-  test("valid value is preserved when validate passes", async () => {
-    const validate = (v: string) => v === "Property";
-    const { result } = renderHook(() => useUrlSelection({ param: "type", validate }), {
-      wrapper: makeWrapper("/foo?type=Property"),
-    });
-    await act(async () => {
-      await Promise.resolve();
-    });
-    expect(result.current[0]).toBe("Property");
+    expect(result.current.sel[0]).toBe(expected);
   });
 });

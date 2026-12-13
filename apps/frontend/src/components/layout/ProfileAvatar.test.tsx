@@ -14,44 +14,28 @@ function useAuthStoreMock(selector: (state: unknown) => unknown) {
 // Stub setState so the global afterEach teardown in setup.ts doesn't throw
 useAuthStoreMock.setState = () => {};
 
-const mockAuth = { useAuthStore: useAuthStoreMock };
+mock.module("@/stores/authStore", () => ({ useAuthStore: useAuthStoreMock }));
 
-mock.module("@/stores/authStore", () => mockAuth);
+const renderTrigger = () => {
+  renderWithProviders(<ProfileAvatar />);
+  return screen.getByRole("button", { name: /profile menu/i });
+};
 
 describe("ProfileAvatar", () => {
-  it("renders initials from user name", () => {
-    renderWithProviders(<ProfileAvatar />);
-    const trigger = screen.getByRole("button", { name: /profile menu/i });
+  it("renders initials that are included in its accessible name (WCAG 2.5.3 label in name)", () => {
+    const trigger = renderTrigger();
     expect(trigger.textContent).toBe("JS");
+    expect(trigger.getAttribute("aria-label") ?? "").toContain("JS");
   });
 
-  it("includes the visible initials in its accessible name (WCAG 2.5.3 label in name)", () => {
-    renderWithProviders(<ProfileAvatar />);
-    const trigger = screen.getByRole("button", { name: /profile menu/i });
-    const name = trigger.getAttribute("aria-label") ?? "";
-    expect(name).toContain(trigger.textContent ?? "");
-  });
-
-  it("opens dropdown on click", () => {
-    renderWithProviders(<ProfileAvatar />);
-    fireEvent.click(screen.getByRole("button", { name: /profile menu/i }));
+  it("opens a right-anchored dropdown on click and closes it on Escape", () => {
+    fireEvent.click(renderTrigger());
     expect(screen.getByText("Jane Smith")).toBeTruthy();
     expect(screen.getByText("jane@example.com")).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: /profile settings/i })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: /sign out/i })).toBeTruthy();
-  });
-
-  it("closes on Escape", () => {
-    renderWithProviders(<ProfileAvatar />);
-    fireEvent.click(screen.getByRole("button", { name: /profile menu/i }));
+    expect(screen.getByRole("menu").className).toContain("right-0");
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByText("Jane Smith")).toBeNull();
-  });
-
-  it("dropdown is anchored right-0", () => {
-    renderWithProviders(<ProfileAvatar />);
-    fireEvent.click(screen.getByRole("button", { name: /profile menu/i }));
-    const menu = screen.getByRole("menu");
-    expect(menu.className).toContain("right-0");
   });
 });

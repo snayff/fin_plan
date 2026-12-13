@@ -24,14 +24,20 @@ const ENTRIES = [
   },
 ];
 
-function useHistory(entries = ENTRIES) {
+function renderEditor(entries = ENTRIES, kind: "asset" | "account" = "asset") {
   server.use(mockRoute("GET /api/assets/assets/:id/balances", entries));
+  renderWithProviders(
+    <BalanceHistoryEditor
+      kind={kind}
+      ownerId={kind === "asset" ? "as1" : "ac1"}
+      showPence={false}
+    />
+  );
 }
 
 describe("BalanceHistoryEditor", () => {
   it("lists every valuation, newest first, marking the latest as current", async () => {
-    useHistory();
-    renderWithProviders(<BalanceHistoryEditor kind="asset" ownerId="as1" showPence={false} />);
+    renderEditor();
     const rows = await screen.findAllByRole("listitem");
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveTextContent("£260,000");
@@ -41,13 +47,11 @@ describe("BalanceHistoryEditor", () => {
   });
 
   it("shows an empty message when nothing is recorded", async () => {
-    useHistory([]);
-    renderWithProviders(<BalanceHistoryEditor kind="asset" ownerId="as1" showPence={false} />);
+    renderEditor([]);
     expect(await screen.findByText("No valuations recorded yet")).toBeInTheDocument();
   });
 
   it("removes a valuation via DELETE on the entry", async () => {
-    useHistory();
     let deleted: string | null = null;
     server.use(
       mockRoute("DELETE /api/assets/assets/:id/balances/:balanceId", ({ params }) => {
@@ -55,7 +59,7 @@ describe("BalanceHistoryEditor", () => {
         return undefined;
       })
     );
-    renderWithProviders(<BalanceHistoryEditor kind="asset" ownerId="as1" showPence={false} />);
+    renderEditor();
     fireEvent.click(
       await screen.findByRole("button", { name: "Remove valuation from 1 Jun 2025" })
     );
@@ -81,7 +85,7 @@ describe("BalanceHistoryEditor", () => {
         { status: 201 }
       )
     );
-    renderWithProviders(<BalanceHistoryEditor kind="account" ownerId="ac1" showPence={false} />);
+    renderEditor(ENTRIES, "account");
     fireEvent.click(await screen.findByRole("button", { name: "+ Add valuation" }));
     fireEvent.change(screen.getByLabelText("New valuation date"), {
       target: { value: "2026-01-15" },

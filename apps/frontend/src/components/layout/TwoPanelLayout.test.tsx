@@ -1,23 +1,42 @@
-import { afterEach, beforeEach, describe, expect, it, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { render, screen } from "@testing-library/react";
 import { renderWithProviders } from "@/test/helpers/render";
 import { TwoPanelLayout } from "./TwoPanelLayout";
 import { expectNoA11yViolations } from "@/test/helpers/axe";
 
-describe("TwoPanelLayout", () => {
-  it("has no serious or critical a11y violations", async () => {
-    const { container } = renderWithProviders(
-      <TwoPanelLayout label="Income" left={<div>Left panel</div>} right={<div>Right panel</div>} />
-    );
-    await expectNoA11yViolations(container);
-  });
+const originalMatchMedia = window.matchMedia;
+function setViewport(mobile: boolean) {
+  window.matchMedia = (query: string) =>
+    ({
+      matches: mobile,
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    }) as unknown as MediaQueryList;
+}
 
-  it("has no serious or critical a11y violations when right is null", async () => {
+beforeEach(() => setViewport(false));
+afterEach(() => {
+  window.matchMedia = originalMatchMedia;
+});
+
+const left = <div data-testid="left">L</div>;
+const right = <div data-testid="right">R</div>;
+
+describe("TwoPanelLayout a11y", () => {
+  it.each([
+    ["with a right panel", right],
+    ["when right is null", null],
+  ])("has no serious or critical a11y violations %s", async (_label, rightPanel) => {
     const { container } = renderWithProviders(
       <TwoPanelLayout
         label="Income"
-        left={<div>Left panel</div>}
-        right={null}
+        left={left}
+        right={rightPanel}
         rightPlaceholder="Select an item"
       />
     );
@@ -25,82 +44,37 @@ describe("TwoPanelLayout", () => {
   });
 });
 
-type MqlListener = (e: MediaQueryListEvent) => void;
-const originalMatchMedia = window.matchMedia;
-
-function setViewport(mobile: boolean) {
-  const listeners = new Set<MqlListener>();
-  window.matchMedia = (query: string): MediaQueryList =>
-    ({
-      matches: mobile,
-      media: query,
-      onchange: null,
-      addEventListener: (event: string, listener: MqlListener) => {
-        if (event === "change") listeners.add(listener);
-      },
-      removeEventListener: (event: string, listener: MqlListener) => {
-        if (event === "change") listeners.delete(listener);
-      },
-      addListener: () => {},
-      removeListener: () => {},
-      dispatchEvent: () => false,
-    }) as unknown as MediaQueryList;
-}
-
 describe("TwoPanelLayout responsive behaviour", () => {
-  beforeEach(() => setViewport(false));
-  afterEach(() => {
-    window.matchMedia = originalMatchMedia;
+  it.each([
+    [
+      "desktop renders both panels regardless of selectedKey",
+      false,
+      { selectedKey: null },
+      true,
+      true,
+    ],
+    ["mobile + selectedKey == null renders only left", true, { selectedKey: null }, true, false],
+    [
+      "mobile + selectedKey != null renders only right",
+      true,
+      { selectedKey: "some-id" },
+      false,
+      true,
+    ],
+    ["mobile with selectedKey omitted defaults to left-only", true, {}, true, false],
+  ])("%s", (_label, mobile, props, showsLeft, showsRight) => {
+    setViewport(mobile);
+    render(<TwoPanelLayout label="Income" left={left} right={right} {...props} />);
+    expect(screen.queryByTestId("left") !== null).toBe(showsLeft);
+    expect(screen.queryByTestId("right") !== null).toBe(showsRight);
   });
 
-  test("desktop: renders both panels regardless of selectedKey", () => {
-    setViewport(false);
-    render(
-      <TwoPanelLayout
-        label="Income"
-        left={<div data-testid="left">L</div>}
-        right={<div data-testid="right">R</div>}
-        selectedKey={null}
-      />
-    );
-    expect(screen.getByTestId("left")).toBeInTheDocument();
-    expect(screen.getByTestId("right")).toBeInTheDocument();
-  });
-
-  test("mobile + selectedKey == null: renders only left", () => {
+  it("mobile + selectedKey != null but right is null: shows placeholder", () => {
     setViewport(true);
     render(
       <TwoPanelLayout
         label="Income"
-        left={<div data-testid="left">L</div>}
-        right={<div data-testid="right">R</div>}
-        selectedKey={null}
-      />
-    );
-    expect(screen.getByTestId("left")).toBeInTheDocument();
-    expect(screen.queryByTestId("right")).not.toBeInTheDocument();
-  });
-
-  test("mobile + selectedKey != null: renders only right", () => {
-    setViewport(true);
-    render(
-      <TwoPanelLayout
-        label="Income"
-        left={<div data-testid="left">L</div>}
-        right={<div data-testid="right">R</div>}
-        selectedKey="some-id"
-      />
-    );
-    expect(screen.queryByTestId("left")).not.toBeInTheDocument();
-    expect(screen.getByTestId("right")).toBeInTheDocument();
-  });
-
-  test("mobile + selectedKey != null but right is null: shows placeholder", () => {
-    setViewport(true);
-    render(
-      <TwoPanelLayout
-        label="Income"
-        left={<div data-testid="left">L</div>}
+        left={left}
         right={null}
         selectedKey="some-id"
         rightPlaceholder="Pick something"
@@ -108,39 +82,14 @@ describe("TwoPanelLayout responsive behaviour", () => {
     );
     expect(screen.getByText("Pick something")).toBeInTheDocument();
   });
-
-  test("selectedKey defaults to null when omitted (left-only on mobile)", () => {
-    setViewport(true);
-    render(
-      <TwoPanelLayout
-        label="Income"
-        left={<div data-testid="left">L</div>}
-        right={<div data-testid="right">R</div>}
-      />
-    );
-    expect(screen.getByTestId("left")).toBeInTheDocument();
-    expect(screen.queryByTestId("right")).not.toBeInTheDocument();
-  });
 });
 
 describe("TwoPanelLayout landmarks", () => {
-  beforeEach(() => setViewport(false));
-  afterEach(() => {
-    window.matchMedia = originalMatchMedia;
-  });
-
-  test("names both panels from the page label and adds no <main>", () => {
-    const { container } = render(
-      <TwoPanelLayout label="Income" left={<div>L</div>} right={<div>R</div>} />
-    );
+  it("names both panels from the page label, adds no <main>, and skip-links to the detail panel", () => {
+    const { container } = render(<TwoPanelLayout label="Income" left={left} right={right} />);
     expect(screen.getByRole("complementary", { name: "Income" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Income detail" })).toBeInTheDocument();
-    expect(container.querySelector("main")).toBeNull();
-  });
-
-  test("the skip link targets the detail panel", () => {
-    render(<TwoPanelLayout label="Income" left={<div>L</div>} right={<div>R</div>} />);
     const target = screen.getByRole("region", { name: "Income detail" });
+    expect(container.querySelector("main")).toBeNull();
     expect(screen.getByRole("link", { name: "Skip to detail panel" })).toHaveAttribute(
       "href",
       `#${target.id}`

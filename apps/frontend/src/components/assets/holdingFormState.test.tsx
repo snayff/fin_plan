@@ -1,13 +1,9 @@
 import { describe, it, expect } from "bun:test";
 import { act, renderHook } from "@testing-library/react";
-import { QueryClientProvider } from "@tanstack/react-query";
-import type { ReactNode } from "react";
-import { createQueryClient } from "@/lib/queryClient";
+import { renderHookWithProviders } from "@/test/helpers/render";
 import { useHoldingValue, usePlannedDisposal } from "./holdingFormState";
 
-const wrapper = ({ children }: { children: ReactNode }) => (
-  <QueryClientProvider client={createQueryClient()}>{children}</QueryClientProvider>
-);
+const renderValue = () => renderHookWithProviders(() => useHoldingValue("add", null)).result;
 
 describe("usePlannedDisposal", () => {
   it("rejects a proceeds account without a date, and clears the error on edit", () => {
@@ -35,7 +31,7 @@ describe("usePlannedDisposal", () => {
 
 describe("useHoldingValue", () => {
   it("adding: requires a positive opening value and a date that is not in the future", () => {
-    const { result } = renderHook(() => useHoldingValue("add", null), { wrapper });
+    const result = renderValue();
     act(() => result.current.value.setRaw("0"));
     expect(result.current.validate().errors.value).toBe("Value must be greater than 0");
 
@@ -53,7 +49,7 @@ describe("useHoldingValue", () => {
   });
 
   it("adding: a blank value is optional and records nothing", () => {
-    const { result } = renderHook(() => useHoldingValue("add", null), { wrapper });
+    const result = renderValue();
     expect(result.current.validate()).toEqual({ errors: {}, values: {} });
   });
 });

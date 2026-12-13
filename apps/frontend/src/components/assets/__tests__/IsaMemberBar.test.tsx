@@ -12,47 +12,45 @@ const base = {
   estimatedFlag: false,
 };
 
+function renderBar(pos: Partial<typeof base> = {}, showName = true) {
+  return render(
+    <IsaMemberBar
+      pos={{ ...base, ...pos }}
+      annualLimit={20000}
+      showName={showName}
+      showPence={false}
+    />
+  );
+}
+
 describe("IsaMemberBar", () => {
-  it("renders used / remaining values in the meta row", () => {
-    render(<IsaMemberBar pos={base} annualLimit={20000} showName showPence={false} />);
+  it("renders used / remaining values and no limit marker when forecast is within cap", () => {
+    const { container } = renderBar();
     expect(screen.getByText(/£12,400/)).toBeInTheDocument();
     expect(screen.getByText(/£2,000 remaining/)).toBeInTheDocument();
-  });
-
-  it("does not render the limit marker when forecast within cap", () => {
-    const { container } = render(
-      <IsaMemberBar pos={base} annualLimit={20000} showName showPence={false} />
-    );
     expect(container.querySelector('[data-testid="limit-marker"]')).toBeNull();
   });
 
   it("renders the limit marker and amber meta when forecast exceeds cap", () => {
-    const over = { ...base, forecast: 11000, forecastedYearTotal: 23400 };
-    render(<IsaMemberBar pos={over} annualLimit={20000} showName showPence={false} />);
+    renderBar({ forecast: 11000, forecastedYearTotal: 23400 });
     expect(screen.getByTestId("limit-marker")).toBeInTheDocument();
     expect(screen.getByText(/over.*limit/i)).toBeInTheDocument();
   });
 
-  it("appends '(estimated)' when estimatedFlag is true", () => {
-    render(
-      <IsaMemberBar
-        pos={{ ...base, estimatedFlag: true }}
-        annualLimit={20000}
-        showName
-        showPence={false}
-      />
-    );
-    expect(screen.getByText(/\(estimated\)/i)).toBeInTheDocument();
+  it.each([
+    ["'(estimated)' when estimatedFlag is true", { estimatedFlag: true }, /\(estimated\)/i],
+    [
+      "past-tense over-allowance meta when used exceeds limit",
+      { used: 21000, forecast: 0, forecastedYearTotal: 21000 },
+      /£1,000 over allowance/i,
+    ],
+  ])("shows %s", (_label, pos, text) => {
+    renderBar(pos);
+    expect(screen.getByText(text)).toBeInTheDocument();
   });
 
   it("hides member name when showName=false", () => {
-    render(<IsaMemberBar pos={base} annualLimit={20000} showName={false} showPence={false} />);
+    renderBar({}, false);
     expect(screen.queryByText("Alice")).toBeNull();
-  });
-
-  it("renders amber over-allowance meta when used exceeds limit (past-tense)", () => {
-    const overUsed = { ...base, used: 21000, forecast: 0, forecastedYearTotal: 21000 };
-    render(<IsaMemberBar pos={overUsed} annualLimit={20000} showName showPence={false} />);
-    expect(screen.getByText(/£1,000 over allowance/i)).toBeInTheDocument();
   });
 });

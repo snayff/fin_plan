@@ -10,103 +10,57 @@ beforeEach(() => {
   setUnauthenticated();
 });
 
-describe("LoginPage", () => {
-  it("renders email and password fields", () => {
-    renderWithProviders(<LoginPage />);
+const rememberMe = () => screen.getByRole("checkbox", { name: /remember me on this device/i });
 
+async function signIn(
+  impl: () => Promise<unknown>,
+  { password = "password123456", remember = false } = {}
+) {
+  const loginMock = mock(impl);
+  useAuthStore.setState({ login: loginMock } as any);
+  const user = userEvent.setup();
+  renderWithProviders(<LoginPage />);
+  await user.type(screen.getByLabelText(/email/i), "test@test.com");
+  await user.type(screen.getByLabelText(/password/i), password);
+  if (remember) await user.click(rememberMe());
+  await user.click(screen.getByRole("button", { name: /sign in/i }));
+  return loginMock;
+}
+
+describe("LoginPage", () => {
+  it("renders the fields, sign in button and a link to register", () => {
+    renderWithProviders(<LoginPage />);
     expect(screen.getByLabelText(/email/i)).toBeTruthy();
     expect(screen.getByLabelText(/password/i)).toBeTruthy();
-    expect(screen.getByRole("checkbox", { name: /remember me on this device/i })).toBeTruthy();
-  });
-
-  it("renders sign in button", () => {
-    renderWithProviders(<LoginPage />);
+    expect(rememberMe()).toBeTruthy();
     expect(screen.getByRole("button", { name: /sign in/i })).toBeTruthy();
-  });
-
-  it("renders link to register page", () => {
-    renderWithProviders(<LoginPage />);
     expect(screen.getByRole("link", { name: /sign up/i }).getAttribute("href")).toBe("/register");
   });
 
-  it("calls login on form submit", async () => {
-    const user = userEvent.setup();
-    const loginMock = mock(() => Promise.resolve(undefined));
-    useAuthStore.setState({ login: loginMock } as any);
-
-    renderWithProviders(<LoginPage />);
-
-    await user.type(screen.getByLabelText(/email/i), "test@test.com");
-    await user.type(screen.getByLabelText(/password/i), "password123456");
-    await user.click(screen.getByRole("button", { name: /sign in/i }));
-
-    await waitFor(() => {
+  it.each([false, true])("calls login on submit with rememberMe=%p", async (remember) => {
+    const loginMock = await signIn(() => Promise.resolve(undefined), { remember });
+    await waitFor(() =>
       expect(loginMock).toHaveBeenCalledWith({
         email: "test@test.com",
         password: "password123456",
-        rememberMe: false,
-      });
-    });
-  });
-
-  it("submits rememberMe=true when checked", async () => {
-    const user = userEvent.setup();
-    const loginMock = mock(() => Promise.resolve(undefined));
-    useAuthStore.setState({ login: loginMock } as any);
-
-    renderWithProviders(<LoginPage />);
-
-    await user.type(screen.getByLabelText(/email/i), "test@test.com");
-    await user.type(screen.getByLabelText(/password/i), "password123456");
-    await user.click(screen.getByRole("checkbox", { name: /remember me on this device/i }));
-    await user.click(screen.getByRole("button", { name: /sign in/i }));
-
-    await waitFor(() => {
-      expect(loginMock).toHaveBeenCalledWith({
-        email: "test@test.com",
-        password: "password123456",
-        rememberMe: true,
-      });
-    });
+        rememberMe: remember,
+      })
+    );
   });
 
   it("shows loading state during submission", async () => {
-    const user = userEvent.setup();
-    let resolveLogin: any;
-    const loginMock = mock(
-      () =>
-        new Promise((resolve) => {
-          resolveLogin = resolve;
-        })
-    );
-    useAuthStore.setState({ login: loginMock } as any);
-
-    renderWithProviders(<LoginPage />);
-
-    await user.type(screen.getByLabelText(/email/i), "test@test.com");
-    await user.type(screen.getByLabelText(/password/i), "password123456");
-    await user.click(screen.getByRole("button", { name: /sign in/i }));
-
+    let resolveLogin: (v?: unknown) => void = () => {};
+    await signIn(() => new Promise((resolve) => (resolveLogin = resolve)));
     expect(
       (screen.getByRole("button", { name: /signing in/i }) as HTMLButtonElement).disabled
     ).toBe(true);
-
     resolveLogin();
   });
 
   it("displays error message on login failure", async () => {
-    const user = userEvent.setup();
-    const loginMock = mock(() => Promise.reject({ message: "Invalid email or password" }));
-    useAuthStore.setState({ login: loginMock } as any);
-
-    renderWithProviders(<LoginPage />);
-
-    await user.type(screen.getByLabelText(/email/i), "test@test.com");
-    await user.type(screen.getByLabelText(/password/i), "wrongpassword1");
-    await user.click(screen.getByRole("button", { name: /sign in/i }));
-
-    await waitFor(() => {
-      expect(screen.getByText("Invalid email or password")).toBeTruthy();
+    await signIn(() => Promise.reject({ message: "Invalid email or password" }), {
+      password: "wrongpassword1",
     });
+    await waitFor(() => expect(screen.getByText("Invalid email or password")).toBeTruthy());
   });
 });

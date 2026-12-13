@@ -171,17 +171,14 @@ describe("design system — page invariants", () => {
       const isSettingsWrapper =
         /<SettingsLeftPanel\b/.test(source) || /<SettingsRightPanel\b/.test(source);
 
-      it("does not use min-h-screen", () => {
+      it("does not use min-h-screen or border-dashed", () => {
         expect(source).not.toMatch(MIN_H_SCREEN_RE);
+        expect(source).not.toMatch(BORDER_DASHED_RE);
       });
 
       it("uses TwoPanelLayout directly or via TierPage / Settings wrappers", () => {
         const direct = /\bTwoPanelLayout\b/.test(source);
         expect(direct || isTierWrapper || isSettingsWrapper).toBe(true);
-      });
-
-      it("does not use border-dashed", () => {
-        expect(source).not.toMatch(BORDER_DASHED_RE);
       });
 
       // TierPage / Settings wrappers delegate their scroll anatomy to shared components
@@ -200,23 +197,17 @@ describe("design system — page invariants", () => {
         );
 
         if (wrapperHolder) {
-          it("left panel: includes PageHeader and a flex-1 overflow-y-auto scroll region", () => {
+          it("left panel: PageHeader, then a flex-1 overflow-y-auto min-h-0 scroll region", () => {
             // PageHeader + scroll region must live in the same source as the wrapper.
-            expect(wrapperHolder.source).toMatch(/<PageHeader\b/);
-            expect(hasClassNameWithAll(wrapperHolder.source, SCROLL_REGION_CLASSES)).toBe(true);
-          });
-
-          it("left panel: scroll region includes min-h-0 for scroll containment", () => {
-            expect(
-              hasClassNameWithAll(wrapperHolder.source, [...SCROLL_REGION_CLASSES, "min-h-0"])
-            ).toBe(true);
-          });
-
-          it("left panel: PageHeader appears before the scroll region", () => {
-            const headerIdx = wrapperHolder.source.search(/<PageHeader\b/);
-            const scrollIdx = indexOfClassNameWithAll(wrapperHolder.source, SCROLL_REGION_CLASSES);
+            const { source: held } = wrapperHolder;
+            expect(held).toMatch(/<PageHeader\b/);
+            expect(hasClassNameWithAll(held, SCROLL_REGION_CLASSES)).toBe(true);
+            // min-h-0 on the scroll region for scroll containment.
+            expect(hasClassNameWithAll(held, [...SCROLL_REGION_CLASSES, "min-h-0"])).toBe(true);
+            // PageHeader appears before the scroll region.
+            const headerIdx = held.search(/<PageHeader\b/);
             expect(headerIdx).toBeGreaterThanOrEqual(0);
-            expect(scrollIdx).toBeGreaterThan(headerIdx);
+            expect(indexOfClassNameWithAll(held, SCROLL_REGION_CLASSES)).toBeGreaterThan(headerIdx);
           });
         }
       }

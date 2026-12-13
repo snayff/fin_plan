@@ -9,6 +9,18 @@ import { ItemDetailPanel } from "./ItemDetailPanel";
 
 const ref = { id: "bill-1", tier: "committed" as const, name: "Car insurance" };
 
+const period = (id: string, startDate: string, endDate: string | null, amount: number) => ({
+  id,
+  householdId: "household-1",
+  itemType: "committed_item" as const,
+  itemId: "bill-1",
+  startDate,
+  endDate,
+  amount,
+  dueDate: null,
+  createdAt: startDate,
+});
+
 const bill = committedItemFixture({
   id: "bill-1",
   name: "Car insurance",
@@ -16,28 +28,8 @@ const bill = committedItemFixture({
   spendType: "yearly",
   subcategoryId: "sub-insurance",
   periods: [
-    {
-      id: "p1",
-      householdId: "household-1",
-      itemType: "committed_item",
-      itemId: "bill-1",
-      startDate: "2025-01-01T00:00:00.000Z",
-      endDate: "2025-12-31T00:00:00.000Z",
-      amount: 540,
-      dueDate: null,
-      createdAt: "2025-01-01T00:00:00.000Z",
-    },
-    {
-      id: "p2",
-      householdId: "household-1",
-      itemType: "committed_item",
-      itemId: "bill-1",
-      startDate: "2026-01-01T00:00:00.000Z",
-      endDate: null,
-      amount: 600,
-      dueDate: null,
-      createdAt: "2026-01-01T00:00:00.000Z",
-    },
+    period("p1", "2025-01-01T00:00:00.000Z", "2025-12-31T00:00:00.000Z", 540),
+    period("p2", "2026-01-01T00:00:00.000Z", null, 600),
   ],
 });
 
@@ -46,7 +38,9 @@ function LocationProbe() {
   return <p data-testid="location">{location.pathname + location.search}</p>;
 }
 
-function renderPanel() {
+/** Serve the committed list (default: just the bill), then render the panel. */
+function renderPanel(...handlers: Parameters<typeof server.use>) {
+  server.use(...(handlers.length ? handlers : [mockRoute("GET /api/waterfall/committed", [bill])]));
   return renderWithProviders(
     <Routes>
       <Route path="/overview" element={<ItemDetailPanel item={ref} onBack={() => {}} />} />
@@ -58,38 +52,30 @@ function renderPanel() {
 
 describe("ItemDetailPanel", () => {
   it("shows the item from its tier's list, with the yearly amount amortised", async () => {
-    server.use(mockRoute("GET /api/waterfall/committed", [bill]));
     renderPanel();
 
     expect(await screen.findByRole("heading", { name: "Car insurance" })).toBeTruthy();
     expect(screen.getByText("£600")).toBeTruthy();
     expect(screen.getByText("£50/mo")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Amount history" })).toBeTruthy();
-  });
-
-  it("names the tier in the breadcrumb", async () => {
-    server.use(mockRoute("GET /api/waterfall/committed", [bill]));
-    renderPanel();
-    expect(await screen.findByRole("button", { name: /Committed/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Committed" })).toBeTruthy(); // tier breadcrumb
   });
 
   it("confirms through the tier's confirm route", async () => {
     let confirmed = false;
-    server.use(
+    renderPanel(
       mockRoute("GET /api/waterfall/committed", [bill]),
       mockRoute("POST /api/waterfall/committed/:id/confirm", ({ params }) => {
         confirmed = params.id === "bill-1";
         return bill;
       })
     );
-    renderPanel();
 
     fireEvent.click(await screen.findByRole("button", { name: "Still correct ✓" }));
     await waitFor(() => expect(confirmed).toBe(true));
   });
 
   it("edits on the tier page, focused on the item", async () => {
-    server.use(mockRoute("GET /api/waterfall/committed", [bill]));
     renderPanel();
 
     fireEvent.click(await screen.findByRole("button", { name: "Edit in Committed" }));
@@ -99,14 +85,12 @@ describe("ItemDetailPanel", () => {
   });
 
   it("says so when the item no longer exists", async () => {
-    server.use(mockRoute("GET /api/waterfall/committed", []));
-    renderPanel();
+    renderPanel(mockRoute("GET /api/waterfall/committed", []));
     expect(await screen.findByText(/no longer exists/)).toBeTruthy();
   });
 
   it("shows the panel error when the item list fails to load", async () => {
-    server.use(mockError("GET /api/waterfall/committed", 500, "boom"));
-    renderPanel();
+    renderPanel(mockError("GET /api/waterfall/committed", 500, "boom"));
     expect(await screen.findByText("Failed to load")).toBeTruthy();
   });
 });

@@ -3,82 +3,54 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import { RecordBalanceInlineForm } from "./RecordBalanceInlineForm";
 import { todayISO } from "@/utils/dates";
 
+function renderForm() {
+  const onSave = mock(() => {});
+  const onCancel = mock(() => {});
+  render(<RecordBalanceInlineForm onSave={onSave} onCancel={onCancel} />);
+  return { onSave, onCancel };
+}
+
+function fill(fields: Record<string, string>) {
+  for (const [label, value] of Object.entries(fields)) {
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  }
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+}
+
 describe("RecordBalanceInlineForm", () => {
-  it("requires a value", () => {
-    const onSave = mock(() => {});
-    render(<RecordBalanceInlineForm onSave={onSave} onCancel={() => {}} />);
-
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-
-    expect(screen.getByText("Value must be 0 or more")).toBeTruthy();
+  it.each([
+    ["a missing value", {}, "Value must be 0 or more"],
+    ["a negative balance", { "Balance value": "-5" }, "Value must be 0 or more"],
+    [
+      "a future date",
+      { "Balance value": "10", "Balance date": "2999-01-01" },
+      "Date cannot be in the future",
+    ],
+  ])("rejects %s", (_label, fields, error) => {
+    const { onSave } = renderForm();
+    fill(fields);
+    expect(screen.getByText(error)).toBeTruthy();
     expect(onSave).not.toHaveBeenCalled();
   });
 
-  it("accepts a zero balance", () => {
-    const onSave = mock(() => {});
-    render(<RecordBalanceInlineForm onSave={onSave} onCancel={() => {}} />);
-
-    fireEvent.change(screen.getByLabelText("Balance value"), { target: { value: "0" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-
-    expect(onSave).toHaveBeenCalledWith({ value: 0, date: todayISO(), note: null });
-  });
-
-  it("rejects a negative balance", () => {
-    const onSave = mock(() => {});
-    render(<RecordBalanceInlineForm onSave={onSave} onCancel={() => {}} />);
-
-    fireEvent.change(screen.getByLabelText("Balance value"), { target: { value: "-5" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-
-    expect(screen.getByText("Value must be 0 or more")).toBeTruthy();
-    expect(onSave).not.toHaveBeenCalled();
-  });
-
-  it("saves a valid balance, defaulting an empty note to null", () => {
-    const onSave = mock(() => {});
-    render(<RecordBalanceInlineForm onSave={onSave} onCancel={() => {}} />);
-
-    fireEvent.change(screen.getByLabelText("Balance value"), { target: { value: "1500" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-
-    expect(onSave).toHaveBeenCalledWith({ value: 1500, date: todayISO(), note: null });
-  });
-
-  it("trims and forwards a provided note", () => {
-    const onSave = mock(() => {});
-    render(<RecordBalanceInlineForm onSave={onSave} onCancel={() => {}} />);
-
-    fireEvent.change(screen.getByLabelText("Balance value"), { target: { value: "200" } });
-    fireEvent.change(screen.getByLabelText("Note"), { target: { value: "  year end  " } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-
-    expect(onSave).toHaveBeenCalledWith({ value: 200, date: todayISO(), note: "year end" });
-  });
-
-  it("rejects a future date", () => {
-    const onSave = mock(() => {});
-    render(<RecordBalanceInlineForm onSave={onSave} onCancel={() => {}} />);
-
-    fireEvent.change(screen.getByLabelText("Balance value"), { target: { value: "10" } });
-    fireEvent.change(screen.getByLabelText("Balance date"), { target: { value: "2999-01-01" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-
-    expect(screen.getByText("Date cannot be in the future")).toBeTruthy();
-    expect(onSave).not.toHaveBeenCalled();
+  it.each([
+    ["a zero balance", { "Balance value": "0" }, 0, null],
+    ["a valid balance, defaulting an empty note to null", { "Balance value": "1500" }, 1500, null],
+    ["a trimmed note", { "Balance value": "200", Note: "  year end  " }, 200, "year end"],
+  ])("saves %s", (_label, fields, value, note) => {
+    const { onSave } = renderForm();
+    fill(fields);
+    expect(onSave).toHaveBeenCalledWith({ value, date: todayISO(), note });
   });
 
   it("invokes onCancel from the cancel button", () => {
-    const onCancel = mock(() => {});
-    render(<RecordBalanceInlineForm onSave={() => {}} onCancel={onCancel} />);
-
+    const { onCancel } = renderForm();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
   it("shows a saving state and disables the save button", () => {
     render(<RecordBalanceInlineForm isSaving onSave={() => {}} onCancel={() => {}} />);
-    const saveBtn = screen.getByRole("button", { name: "Saving…" }) as HTMLButtonElement;
-    expect(saveBtn.disabled).toBe(true);
+    expect(screen.getByRole("button", { name: "Saving…" })).toBeDisabled();
   });
 });

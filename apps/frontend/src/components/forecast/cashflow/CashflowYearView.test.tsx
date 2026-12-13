@@ -29,70 +29,42 @@ const fixture: CashflowProjection = {
   linkedAccountCount: 1,
 };
 
+function renderView(onSelectMonth = () => {}) {
+  return render(
+    <CashflowYearView
+      projection={fixture}
+      onSelectMonth={onSelectMonth}
+      onShiftWindow={() => {}}
+      canShiftBack={false}
+    />
+  );
+}
+const bars = () => screen.getAllByRole("button", { name: /^[A-Z][a-z]{2} 2026/ });
+
 describe("CashflowYearView", () => {
-  it("renders four headline cards", () => {
-    render(
-      <CashflowYearView
-        projection={fixture}
-        onSelectMonth={() => {}}
-        onShiftWindow={() => {}}
-        canShiftBack={false}
-      />
-    );
+  it("renders four headline cards and 12 bars", () => {
+    renderView();
     expect(screen.getByText(/starting balance/i)).toBeTruthy();
     expect(screen.getByText(/projected end/i)).toBeTruthy();
     expect(screen.getByText(/tightest dip/i)).toBeTruthy();
     expect(screen.getByText(/average monthly surplus/i)).toBeTruthy();
-  });
-
-  it("renders 12 bars", () => {
-    render(
-      <CashflowYearView
-        projection={fixture}
-        onSelectMonth={() => {}}
-        onShiftWindow={() => {}}
-        canShiftBack={false}
-      />
-    );
-    expect(screen.getAllByRole("button", { name: /^[A-Z][a-z]{2} 2026/ })).toHaveLength(12);
+    expect(bars()).toHaveLength(12);
   });
 
   it("calls onSelectMonth when a bar is clicked", () => {
     const handler = mock(() => {});
-    render(
-      <CashflowYearView
-        projection={fixture}
-        onSelectMonth={handler}
-        onShiftWindow={() => {}}
-        canShiftBack={false}
-      />
-    );
-    fireEvent.click(screen.getAllByRole("button", { name: /^[A-Z][a-z]{2} 2026/ })[0]!);
+    renderView(handler);
+    fireEvent.click(bars()[0]!);
     expect(handler).toHaveBeenCalled();
   });
 
   it("renders amber tightest dip when value < 0", () => {
-    render(
-      <CashflowYearView
-        projection={fixture}
-        onSelectMonth={() => {}}
-        onShiftWindow={() => {}}
-        canShiftBack={false}
-      />
-    );
-    const dip = screen.getByText(/-£200/);
-    expect(dip.className).toMatch(/attention/);
+    renderView();
+    expect(screen.getByText(/-£200/).className).toMatch(/attention/);
   });
 
   it("renders the headline using latestKnownBalance with an as-of sub-line", () => {
-    render(
-      <CashflowYearView
-        projection={fixture}
-        onSelectMonth={() => {}}
-        onShiftWindow={() => {}}
-        canShiftBack={false}
-      />
-    );
+    renderView();
     // latestKnownBalance is 4200, startingBalance (window opening) is 1000.
     expect(screen.getByText(/£4,200/)).toBeTruthy();
     expect(screen.queryByText(/^£1,000$/)).toBeNull();
@@ -100,16 +72,8 @@ describe("CashflowYearView", () => {
   });
 
   it("renders a today marker on the bar matching the current calendar month", () => {
-    render(
-      <CashflowYearView
-        projection={fixture}
-        onSelectMonth={() => {}}
-        onShiftWindow={() => {}}
-        canShiftBack={false}
-      />
-    );
+    renderView();
     // Today is 2026-04-11; the fixture's first month (April 2026) should carry the marker.
-    const markers = screen.getAllByTestId("today-marker");
-    expect(markers).toHaveLength(1);
+    expect(screen.getAllByTestId("today-marker")).toHaveLength(1);
   });
 });

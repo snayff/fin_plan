@@ -3,6 +3,7 @@ import { renderWithProviders } from "@/test/helpers/render";
 import { screen } from "@testing-library/react";
 import { AccountAccumulationChart } from "./AccountAccumulationChart";
 import type { AccountBalancePoint } from "@finplan/shared";
+import type { ComponentProps } from "react";
 
 const mockData: AccountBalancePoint[] = [
   { year: 2026, balance: 10000 },
@@ -12,106 +13,42 @@ const mockData: AccountBalancePoint[] = [
 
 const accent = { stroke: "#6366f1", gradId: "savingsGradTest" };
 
-describe("AccountAccumulationChart", () => {
-  it("renders the supplied label", () => {
-    renderWithProviders(
-      <AccountAccumulationChart
-        label="Savings Accumulation"
-        data={mockData}
-        accent={accent}
-        emptyMessage="Add a savings account to see your projection"
-      />,
-      { initialEntries: ["/forecast"] }
-    );
-    expect(screen.getByText(/savings accumulation/i)).toBeTruthy();
-  });
+function renderChart(props: Partial<ComponentProps<typeof AccountAccumulationChart>> = {}) {
+  return renderWithProviders(
+    <AccountAccumulationChart
+      label="Savings Accumulation"
+      data={mockData}
+      accent={accent}
+      emptyMessage="Add a savings account to see your projection"
+      {...props}
+    />,
+    { initialEntries: ["/forecast"] }
+  );
+}
 
-  it("shows stat row with Today and Projected labels", () => {
-    renderWithProviders(
-      <AccountAccumulationChart
-        label="Savings Accumulation"
-        data={mockData}
-        accent={accent}
-        emptyMessage="Add a savings account"
-      />,
-      { initialEntries: ["/forecast"] }
-    );
+describe("AccountAccumulationChart", () => {
+  it("renders the supplied label and a stat row with Today and Projected labels", () => {
+    renderChart();
+    expect(screen.getByText(/savings accumulation/i)).toBeTruthy();
     expect(screen.getByText(/today/i)).toBeTruthy();
     expect(screen.getByText(/projected \(2028\)/i)).toBeTruthy();
   });
 
-  it("renders the monthly contribution badge when > 0", () => {
-    renderWithProviders(
-      <AccountAccumulationChart
-        label="Savings Accumulation"
-        data={mockData}
-        monthlyContributions={100}
-        accent={accent}
-        emptyMessage="Add a savings account"
-      />,
-      { initialEntries: ["/forecast"] }
-    );
-    expect(screen.getByText(/\/mo/i)).toBeTruthy();
+  it.each([
+    [100, true],
+    [undefined, false],
+  ])("with monthlyContributions %p, shows the /mo badge: %p", (monthlyContributions, shown) => {
+    renderChart({ monthlyContributions });
+    expect(screen.queryByText(/\/mo/i) !== null).toBe(shown);
   });
 
-  it("hides the monthly contribution badge when 0 or undefined", () => {
-    renderWithProviders(
-      <AccountAccumulationChart
-        label="Savings Accumulation"
-        data={mockData}
-        accent={accent}
-        emptyMessage="Add a savings account"
-      />,
-      { initialEntries: ["/forecast"] }
-    );
-    expect(screen.queryByText(/\/mo/i)).toBeNull();
-  });
-
-  it("shows empty message when all balances are zero and no contributions", () => {
-    const zeroData: AccountBalancePoint[] = [
-      { year: 2026, balance: 0 },
-      { year: 2027, balance: 0 },
-    ];
-    renderWithProviders(
-      <AccountAccumulationChart
-        label="Savings Accumulation"
-        data={zeroData}
-        accent={accent}
-        emptyMessage="Add a savings account to see your projection"
-      />,
-      { initialEntries: ["/forecast"] }
-    );
-    expect(screen.getByText(/add a savings account/i)).toBeTruthy();
-  });
-
-  it("renders chart (not empty) when balances are zero but contributions exist", () => {
-    const zeroData: AccountBalancePoint[] = [
-      { year: 2026, balance: 0 },
-      { year: 2027, balance: 1200 },
-    ];
-    renderWithProviders(
-      <AccountAccumulationChart
-        label="Savings Accumulation"
-        data={zeroData}
-        monthlyContributions={100}
-        accent={accent}
-        emptyMessage="Add a savings account"
-      />,
-      { initialEntries: ["/forecast"] }
-    );
-    expect(screen.queryByText(/add a savings account/i)).toBeNull();
-  });
-
-  it("shows empty message when fewer than 2 data points", () => {
-    renderWithProviders(
-      <AccountAccumulationChart
-        label="Savings Accumulation"
-        data={[{ year: 2026, balance: 5000 }]}
-        accent={accent}
-        emptyMessage="Add a savings account to see your projection"
-      />,
-      { initialEntries: ["/forecast"] }
-    );
-    expect(screen.getByText(/add a savings account/i)).toBeTruthy();
+  it.each([
+    ["all balances are zero and no contributions", [0, 0], undefined, true],
+    ["balances start at zero but contributions exist", [0, 1200], 100, false],
+    ["there are fewer than 2 data points", [5000], undefined, true],
+  ])("when %s, shows the empty message: %p", (_label, balances, monthlyContributions, empty) => {
+    const data = balances.map((balance, i) => ({ year: 2026 + i, balance }));
+    renderChart({ data, monthlyContributions });
+    expect(screen.queryByText(/add a savings account/i) !== null).toBe(empty);
   });
 });

@@ -144,21 +144,14 @@ describe("extractDrillItems", () => {
     expect(items.find((i) => i.name === "Emergency Fund")?.amount).toBe(500);
   });
 
-  it("returns empty array when committed has no bills or yearly bills", () => {
-    const summary = {
-      ...baseSummary,
-      committed: {
-        ...baseSummary.committed,
-        bills: [],
-        nonMonthlyBills: [],
-      },
-    };
-    const items = extractDrillItems("committed", summary);
-    expect(items).toHaveLength(0);
-  });
-
-  it("returns empty array when discretionary has no categories or savings", () => {
-    const items = extractDrillItems("discretionary", baseSummary);
-    expect(items).toHaveLength(0);
+  it.each<["committed" | "discretionary", string, WaterfallSummary]>([
+    [
+      "committed",
+      "committed has no bills or yearly bills",
+      { ...baseSummary, committed: { ...baseSummary.committed, bills: [], nonMonthlyBills: [] } },
+    ],
+    ["discretionary", "discretionary has no categories or savings", baseSummary],
+  ])("returns empty array for %s when %s", (tier, _why, summary) => {
+    expect(extractDrillItems(tier, summary)).toHaveLength(0);
   });
 });

@@ -18,159 +18,63 @@ beforeEach(() => {
   showErrorMock.mockReset();
 });
 
+async function fillAndSubmit(password: string, confirm = password) {
+  const user = userEvent.setup();
+  renderWithProviders(<RegisterPage />);
+  await user.type(screen.getByLabelText(/full name/i), "Test User");
+  await user.type(screen.getByLabelText(/^email$/i), "test@test.com");
+  await user.type(screen.getByLabelText(/^password$/i), password);
+  await user.type(screen.getByLabelText(/confirm password/i), confirm);
+  await user.click(screen.getByRole("button", { name: /create account/i }));
+}
+
+const stubRegister = (impl: () => Promise<unknown>) => {
+  const registerMock = mock(impl);
+  useAuthStore.setState({ register: registerMock } as any);
+  return registerMock;
+};
+
 describe("RegisterPage", () => {
-  it("renders all form fields", () => {
+  it("renders all form fields, the create account button and a link to login", () => {
     renderWithProviders(<RegisterPage />);
-
-    expect(screen.getByLabelText(/full name/i)).toBeTruthy();
-    expect(screen.getByLabelText(/^email$/i)).toBeTruthy();
-    expect(screen.getByLabelText(/^password$/i)).toBeTruthy();
-    expect(screen.getByLabelText(/confirm password/i)).toBeTruthy();
-  });
-
-  it("renders create account button", () => {
-    renderWithProviders(<RegisterPage />);
+    for (const label of [/full name/i, /^email$/i, /^password$/i, /confirm password/i]) {
+      expect(screen.getByLabelText(label)).toBeTruthy();
+    }
     expect(screen.getByRole("button", { name: /create account/i })).toBeTruthy();
-  });
-
-  it("renders link to login page", () => {
-    renderWithProviders(<RegisterPage />);
     expect(screen.getByRole("link", { name: /sign in/i }).getAttribute("href")).toBe("/login");
   });
 
-  it("shows error when passwords do not match", async () => {
-    const user = userEvent.setup();
-    renderWithProviders(<RegisterPage />);
-
-    await user.type(screen.getByLabelText(/full name/i), "Test User");
-    await user.type(screen.getByLabelText(/^email$/i), "test@test.com");
-    await user.type(screen.getByLabelText(/^password$/i), "password123456");
-    await user.type(screen.getByLabelText(/confirm password/i), "differentpass12");
-    await user.click(screen.getByRole("button", { name: /create account/i }));
-
-    await waitFor(() => {
-      expect(screen.getByText("Passwords do not match")).toBeTruthy();
-    });
-  });
-
-  it("calls showError toast when passwords do not match", async () => {
-    const user = userEvent.setup();
-    renderWithProviders(<RegisterPage />);
-
-    await user.type(screen.getByLabelText(/full name/i), "Test User");
-    await user.type(screen.getByLabelText(/^email$/i), "test@test.com");
-    await user.type(screen.getByLabelText(/^password$/i), "password123456");
-    await user.type(screen.getByLabelText(/confirm password/i), "differentpass12");
-    await user.click(screen.getByRole("button", { name: /create account/i }));
-
-    await waitFor(() => {
-      expect(showErrorMock).toHaveBeenCalledWith("Please fix the errors below.");
-    });
-  });
-
-  it("shows error when password is too short", async () => {
-    const user = userEvent.setup();
-    renderWithProviders(<RegisterPage />);
-
-    await user.type(screen.getByLabelText(/full name/i), "Test User");
-    await user.type(screen.getByLabelText(/^email$/i), "test@test.com");
-    await user.type(screen.getByLabelText(/^password$/i), "short");
-    await user.type(screen.getByLabelText(/confirm password/i), "short");
-    await user.click(screen.getByRole("button", { name: /create account/i }));
-
-    await waitFor(() => {
-      expect(screen.getByText(/at least 12 characters/i)).toBeTruthy();
-    });
-  });
-
-  it("calls showError toast when password is too short", async () => {
-    const user = userEvent.setup();
-    renderWithProviders(<RegisterPage />);
-
-    await user.type(screen.getByLabelText(/full name/i), "Test User");
-    await user.type(screen.getByLabelText(/^email$/i), "test@test.com");
-    await user.type(screen.getByLabelText(/^password$/i), "short");
-    await user.type(screen.getByLabelText(/confirm password/i), "short");
-    await user.click(screen.getByRole("button", { name: /create account/i }));
-
-    await waitFor(() => {
-      expect(showErrorMock).toHaveBeenCalledWith("Please fix the errors below.");
-    });
+  it.each([
+    ["passwords do not match", "password123456", "differentpass12", "Passwords do not match"],
+    ["password is too short", "short", "short", /at least 12 characters/i],
+  ])("shows an inline error and the fix-errors toast when %s", async (_l, pw, confirm, error) => {
+    await fillAndSubmit(pw, confirm);
+    await waitFor(() => expect(screen.getByText(error)).toBeTruthy());
+    expect(showErrorMock).toHaveBeenCalledWith("Please fix the errors below.");
   });
 
   it("calls register on valid form submit", async () => {
-    const user = userEvent.setup();
-    const registerMock = mock(() => Promise.resolve(undefined));
-    useAuthStore.setState({ register: registerMock } as any);
-
-    renderWithProviders(<RegisterPage />);
-
-    await user.type(screen.getByLabelText(/full name/i), "Test User");
-    await user.type(screen.getByLabelText(/^email$/i), "test@test.com");
-    await user.type(screen.getByLabelText(/^password$/i), "password123456");
-    await user.type(screen.getByLabelText(/confirm password/i), "password123456");
-    await user.click(screen.getByRole("button", { name: /create account/i }));
-
-    await waitFor(() => {
+    const registerMock = stubRegister(() => Promise.resolve(undefined));
+    await fillAndSubmit("password123456");
+    await waitFor(() =>
       expect(registerMock).toHaveBeenCalledWith({
         name: "Test User",
         email: "test@test.com",
         password: "password123456",
-      });
-    });
+      })
+    );
   });
 
-  it("displays API error on registration failure", async () => {
-    const user = userEvent.setup();
-    const registerMock = mock(() => Promise.reject({ message: "Email already exists" }));
-    useAuthStore.setState({ register: registerMock } as any);
-
-    renderWithProviders(<RegisterPage />);
-
-    await user.type(screen.getByLabelText(/full name/i), "Test User");
-    await user.type(screen.getByLabelText(/^email$/i), "test@test.com");
-    await user.type(screen.getByLabelText(/^password$/i), "password123456");
-    await user.type(screen.getByLabelText(/confirm password/i), "password123456");
-    await user.click(screen.getByRole("button", { name: /create account/i }));
-
-    await waitFor(() => {
-      expect(screen.getByText("Email already exists")).toBeTruthy();
-    });
-  });
-
-  it("calls showError toast with API error message on registration failure", async () => {
-    const user = userEvent.setup();
-    const registerMock = mock(() => Promise.reject({ message: "Email already exists" }));
-    useAuthStore.setState({ register: registerMock } as any);
-
-    renderWithProviders(<RegisterPage />);
-
-    await user.type(screen.getByLabelText(/full name/i), "Test User");
-    await user.type(screen.getByLabelText(/^email$/i), "test@test.com");
-    await user.type(screen.getByLabelText(/^password$/i), "password123456");
-    await user.type(screen.getByLabelText(/confirm password/i), "password123456");
-    await user.click(screen.getByRole("button", { name: /create account/i }));
-
-    await waitFor(() => {
-      expect(showErrorMock).toHaveBeenCalledWith("Email already exists");
-    });
+  it("displays the API error inline and as a toast on registration failure", async () => {
+    stubRegister(() => Promise.reject({ message: "Email already exists" }));
+    await fillAndSubmit("password123456");
+    await waitFor(() => expect(screen.getByText("Email already exists")).toBeTruthy());
+    expect(showErrorMock).toHaveBeenCalledWith("Email already exists");
   });
 
   it("calls showError toast with fallback message when API error has no message", async () => {
-    const user = userEvent.setup();
-    const registerMock = mock(() => Promise.reject({}));
-    useAuthStore.setState({ register: registerMock } as any);
-
-    renderWithProviders(<RegisterPage />);
-
-    await user.type(screen.getByLabelText(/full name/i), "Test User");
-    await user.type(screen.getByLabelText(/^email$/i), "test@test.com");
-    await user.type(screen.getByLabelText(/^password$/i), "password123456");
-    await user.type(screen.getByLabelText(/confirm password/i), "password123456");
-    await user.click(screen.getByRole("button", { name: /create account/i }));
-
-    await waitFor(() => {
-      expect(showErrorMock).toHaveBeenCalledWith("Registration failed");
-    });
+    stubRegister(() => Promise.reject({}));
+    await fillAndSubmit("password123456");
+    await waitFor(() => expect(showErrorMock).toHaveBeenCalledWith("Registration failed"));
   });
 });
