@@ -1,5 +1,4 @@
 import { prisma } from "../config/database.js";
-import { audited } from "./audit.service.js";
 import type { ActorCtx } from "./audit.service.js";
 import { NotFoundError, ValidationError } from "../utils/errors.js";
 import { toMonthlyAmount, SETTINGS_DEFAULTS } from "@finplan/shared";
@@ -7,6 +6,15 @@ import { getIsaTaxYearWindow } from "../utils/isa-tax-year.js";
 import { forecastContribution, type ForecastInput } from "../utils/isa-forecast.js";
 import { assertMemberInHousehold as assertMemberInHouseholdShared } from "./ownership.js";
 import { latestBalanceInclude, loadActiveItemAmounts } from "./holdings.js";
+import {
+  auditedCreate,
+  auditedDelete,
+  auditedUpdate,
+  confirmReviewed,
+  findOwned,
+  type RowOf,
+} from "./crud.js";
+import type { PrismaClient } from "@prisma/client";
 import type {
   AssetType,
   AccountType,
@@ -31,37 +39,141 @@ function getLatestBalance<T extends { date: Date; createdAt: Date }>(balances: T
   });
 }
 
-async function assertAssetOwned(householdId: string, assetId: string) {
-  const asset = await prisma.asset.findUnique({
-    where: { id: assetId },
-    select: { id: true, householdId: true },
-  });
-  if (!asset || asset.householdId !== householdId) {
-    throw new NotFoundError("Asset not found");
-  }
-  return asset;
+/** An item's model, its balance model and the balance's link to it, for asset and account alike. */
+const HOLDINGS = {
+  asset: { model: "asset", balance: "assetBalance", parent: "assetId", label: "Asset" },
+  account: { model: "account", balance: "accountBalance", parent: "accountId", label: "Account" },
+} as const;
+type Kind = keyof typeof HOLDINGS;
+type BalanceRow<K extends Kind> = RowOf<(typeof HOLDINGS)[K]["balance"]>;
+
+/** The slice of a balance model's delegate the shared holding steps use. */
+interface BalanceTable<R> {
+  findFirst(args: object): Promise<R | null>;
+  findMany(args: object): Promise<R[]>;
+  create(args: { data: object }): Promise<R>;
+  update(args: { where: { id: string }; data: object }): Promise<R>;
 }
 
-/** A balance entry is reachable only through an owned parent — masked as not found otherwise. */
-async function assertAssetBalanceOwned(householdId: string, assetId: string, balanceId: string) {
-  const balance = await prisma.assetBalance.findFirst({
-    where: { id: balanceId, assetId, asset: { householdId } },
-    select: { id: true },
-  });
-  if (!balance) throw new NotFoundError("Balance not found");
+function balances<K extends Kind>(db: PrismaClient, kind: K) {
+  return db[HOLDINGS[kind].balance] as unknown as BalanceTable<BalanceRow<K>>;
 }
 
-async function assertAccountBalanceOwned(
-  householdId: string,
-  accountId: string,
-  balanceId: string
+const BALANCE_HISTORY_ORDER = [{ date: "desc" as const }, { createdAt: "desc" as const }];
+
+/** Stamp the item reviewed: recording or editing a balance confirms it. */
+function touch(tx: PrismaClient, kind: Kind, id: string) {
+  const items = tx[HOLDINGS[kind].model] as unknown as {
+    update(args: { where: { id: string }; data: object }): Promise<unknown>;
+  };
+  return items.update({ where: { id }, data: { lastReviewedAt: new Date() } });
+}
+
+/** The item's opening balance, recorded with it when the create input gives one. */
+async function createInitialBalance(
+  tx: PrismaClient,
+  kind: Kind,
+  id: string,
+  value: number | undefined,
+  date: string | undefined
 ) {
-  const balance = await prisma.accountBalance.findFirst({
-    where: { id: balanceId, accountId, account: { householdId } },
-    select: { id: true },
-  });
-  if (!balance) throw new NotFoundError("Balance not found");
+  if (value === undefined) return;
+  const data = { [HOLDINGS[kind].parent]: id, value, date: date ? new Date(date) : new Date() };
+  await balances(tx, kind).create({ data });
 }
+
+/**
+ * The balance, confirm and delete steps assets and accounts share. A balance
+ * entry is reachable only through an owned parent: masked as not found otherwise.
+ */
+function holdingSteps<K extends Kind>(kind: K) {
+  const { model, parent, label } = HOLDINGS[kind];
+  const name = kind.toUpperCase();
+  const resource = `${kind}-balance`;
+  const owned = (householdId: string, id: string) => findOwned(model, householdId, id, label);
+
+  async function ownedBalance(householdId: string, id: string, balanceId: string) {
+    const balance = await balances(prisma, kind).findFirst({
+      where: { id: balanceId, [parent]: id, [model]: { householdId } },
+      select: { id: true },
+    });
+    if (!balance) throw new NotFoundError("Balance not found");
+  }
+
+  return {
+    owned,
+
+    async remove(householdId: string, id: string, ctx: ActorCtx) {
+      await owned(householdId, id);
+      return auditedDelete(model, id, { ctx, action: `DELETE_${name}`, resource: kind });
+    },
+
+    async confirm(householdId: string, id: string, ctx: ActorCtx) {
+      await owned(householdId, id);
+      return confirmReviewed(model, id, { ctx, action: `CONFIRM_${name}`, resource: kind });
+    },
+
+    async recordBalance(
+      householdId: string,
+      id: string,
+      data: RecordAssetBalanceInput | RecordAccountBalanceInput,
+      ctx: ActorCtx
+    ): Promise<BalanceRow<K>> {
+      await owned(householdId, id);
+      const target = { ctx, action: `RECORD_${name}_BALANCE`, resource };
+      return auditedCreate({ ...target, resourceId: id }, async (tx) => {
+        const balance = await balances(tx, kind).create({
+          data: {
+            [parent]: id,
+            value: data.value,
+            date: new Date(data.date),
+            note: data.note ?? null,
+          },
+        });
+        await touch(tx, kind, id);
+        return balance;
+      });
+    },
+
+    async listBalances(householdId: string, id: string) {
+      await owned(householdId, id);
+      return balances(prisma, kind).findMany({
+        where: { [parent]: id },
+        orderBy: BALANCE_HISTORY_ORDER,
+      });
+    },
+
+    async updateBalance(
+      householdId: string,
+      id: string,
+      balanceId: string,
+      data: UpdateBalanceEntryInput,
+      ctx: ActorCtx
+    ): Promise<BalanceRow<K>> {
+      await ownedBalance(householdId, id, balanceId);
+      const target = { ctx, action: `UPDATE_${name}_BALANCE`, resource };
+      return auditedUpdate(HOLDINGS[kind].balance, balanceId, target, async (tx) => {
+        const balance = await balances(tx, kind).update({
+          where: { id: balanceId },
+          data: balanceEntryPatch(data),
+        });
+        await touch(tx, kind, id);
+        return balance;
+      });
+    },
+
+    async deleteBalance(householdId: string, id: string, balanceId: string, ctx: ActorCtx) {
+      await ownedBalance(householdId, id, balanceId);
+      const target = { ctx, action: `DELETE_${name}_BALANCE`, resource };
+      // Kept as before: the audit row diffs the removed entry against itself.
+      return auditedDelete(HOLDINGS[kind].balance, balanceId, target, { deletes: false });
+    },
+  };
+}
+
+const assetSteps = holdingSteps("asset");
+const accountSteps = holdingSteps("account");
+const assertAccountOwned = accountSteps.owned;
 
 function balanceEntryPatch(data: UpdateBalanceEntryInput) {
   return {
@@ -69,19 +181,6 @@ function balanceEntryPatch(data: UpdateBalanceEntryInput) {
     ...(data.date !== undefined ? { date: new Date(data.date) } : {}),
     ...(data.note !== undefined ? { note: data.note } : {}),
   };
-}
-
-const BALANCE_HISTORY_ORDER = [{ date: "desc" as const }, { createdAt: "desc" as const }];
-
-async function assertAccountOwned(householdId: string, accountId: string) {
-  const account = await prisma.account.findUnique({
-    where: { id: accountId },
-    select: { id: true, householdId: true },
-  });
-  if (!account || account.householdId !== householdId) {
-    throw new NotFoundError("Account not found");
-  }
-  return account;
 }
 
 async function assertMemberInHousehold(householdId: string, memberId: string) {
@@ -262,42 +361,16 @@ export const assetsService = {
       { disposedAt: data.disposedAt, disposalAccountId: data.disposalAccountId },
       null
     );
-    const {
-      initialValue,
-      initialValueDate,
-      disposedAt: _ignoredDate,
-      disposalAccountId: _ignoredAcct,
-      ...rest
-    } = data;
-    void _ignoredDate;
-    void _ignoredAcct;
-    return audited({
-      db: prisma,
-      ctx,
-      action: "CREATE_ASSET",
-      resource: "asset",
-      resourceId: (created: { id: string }) => created.id,
-      beforeFetch: async () => null,
-      mutation: async (tx) => {
-        const asset = await tx.asset.create({
-          data: { householdId, ...rest, ...resolved },
-        });
-        if (initialValue !== undefined) {
-          await tx.assetBalance.create({
-            data: {
-              assetId: asset.id,
-              value: initialValue,
-              date: initialValueDate ? new Date(initialValueDate) : new Date(),
-            },
-          });
-        }
-        return asset;
-      },
+    const { initialValue, initialValueDate, disposedAt: _d, disposalAccountId: _a, ...rest } = data;
+    return auditedCreate({ ctx, action: "CREATE_ASSET", resource: "asset" }, async (tx) => {
+      const asset = await tx.asset.create({ data: { householdId, ...rest, ...resolved } });
+      await createInitialBalance(tx, "asset", asset.id, initialValue, initialValueDate);
+      return asset;
     });
   },
 
   async updateAsset(householdId: string, assetId: string, data: UpdateAssetInput, ctx: ActorCtx) {
-    await assertAssetOwned(householdId, assetId);
+    await assetSteps.owned(householdId, assetId);
     if (data.memberId) {
       await assertMemberInHousehold(householdId, data.memberId);
     }
@@ -307,137 +380,17 @@ export const assetsService = {
       null
     );
     await assertZeroBalanceToClose("asset", assetId, resolved.disposedAt);
-    const { disposedAt: _ignoredDate, disposalAccountId: _ignoredAcct, ...rest } = data;
-    void _ignoredDate;
-    void _ignoredAcct;
-    return audited({
-      db: prisma,
-      ctx,
-      action: "UPDATE_ASSET",
-      resource: "asset",
-      resourceId: assetId,
-      beforeFetch: async (tx) =>
-        tx.asset.findUnique({ where: { id: assetId } }) as Promise<Record<string, unknown> | null>,
-      mutation: async (tx) =>
-        tx.asset.update({ where: { id: assetId }, data: { ...rest, ...resolved } }),
-    });
+    const { disposedAt: _d, disposalAccountId: _a, ...rest } = data;
+    const target = { ctx, action: "UPDATE_ASSET", resource: "asset" };
+    return auditedUpdate("asset", assetId, target, { ...rest, ...resolved });
   },
 
-  async deleteAsset(householdId: string, assetId: string, ctx: ActorCtx) {
-    await assertAssetOwned(householdId, assetId);
-    return audited({
-      db: prisma,
-      ctx,
-      action: "DELETE_ASSET",
-      resource: "asset",
-      resourceId: assetId,
-      beforeFetch: async (tx) =>
-        tx.asset.findUnique({ where: { id: assetId } }) as Promise<Record<string, unknown> | null>,
-      mutation: async (tx) => tx.asset.delete({ where: { id: assetId } }),
-      deletes: true,
-    });
-  },
-
-  async recordAssetBalance(
-    householdId: string,
-    assetId: string,
-    data: RecordAssetBalanceInput,
-    ctx: ActorCtx
-  ) {
-    await assertAssetOwned(householdId, assetId);
-    return audited({
-      db: prisma,
-      ctx,
-      action: "RECORD_ASSET_BALANCE",
-      resource: "asset-balance",
-      resourceId: assetId,
-      beforeFetch: async (_tx) => null,
-      mutation: async (tx) => {
-        const balance = await tx.assetBalance.create({
-          data: {
-            assetId,
-            value: data.value,
-            date: new Date(data.date),
-            note: data.note ?? null,
-          },
-        });
-        await tx.asset.update({
-          where: { id: assetId },
-          data: { lastReviewedAt: new Date() },
-        });
-        return balance;
-      },
-    });
-  },
-
-  async listAssetBalances(householdId: string, assetId: string) {
-    await assertAssetOwned(householdId, assetId);
-    return prisma.assetBalance.findMany({ where: { assetId }, orderBy: BALANCE_HISTORY_ORDER });
-  },
-
-  async updateAssetBalance(
-    householdId: string,
-    assetId: string,
-    balanceId: string,
-    data: UpdateBalanceEntryInput,
-    ctx: ActorCtx
-  ) {
-    await assertAssetBalanceOwned(householdId, assetId, balanceId);
-    return audited({
-      db: prisma,
-      ctx,
-      action: "UPDATE_ASSET_BALANCE",
-      resource: "asset-balance",
-      resourceId: balanceId,
-      beforeFetch: async (tx) =>
-        tx.assetBalance.findUnique({ where: { id: balanceId } }) as Promise<Record<
-          string,
-          unknown
-        > | null>,
-      mutation: async (tx) => {
-        const balance = await tx.assetBalance.update({
-          where: { id: balanceId },
-          data: balanceEntryPatch(data),
-        });
-        await tx.asset.update({ where: { id: assetId }, data: { lastReviewedAt: new Date() } });
-        return balance;
-      },
-    });
-  },
-
-  async deleteAssetBalance(householdId: string, assetId: string, balanceId: string, ctx: ActorCtx) {
-    await assertAssetBalanceOwned(householdId, assetId, balanceId);
-    return audited({
-      db: prisma,
-      ctx,
-      action: "DELETE_ASSET_BALANCE",
-      resource: "asset-balance",
-      resourceId: balanceId,
-      beforeFetch: async (tx) =>
-        tx.assetBalance.findUnique({ where: { id: balanceId } }) as Promise<Record<
-          string,
-          unknown
-        > | null>,
-      mutation: async (tx) => tx.assetBalance.delete({ where: { id: balanceId } }),
-    });
-  },
-
-  async confirmAsset(householdId: string, assetId: string, ctx: ActorCtx) {
-    await assertAssetOwned(householdId, assetId);
-    return audited({
-      db: prisma,
-      ctx,
-      action: "CONFIRM_ASSET",
-      resource: "asset",
-      resourceId: assetId,
-      beforeFetch: async (_tx) => null,
-      mutation: async (tx) =>
-        tx.asset.update({
-          where: { id: assetId },
-          data: { lastReviewedAt: new Date() },
-        }),
-    });
-  },
+  deleteAsset: assetSteps.remove,
+  recordAssetBalance: assetSteps.recordBalance,
+  listAssetBalances: assetSteps.listBalances,
+  updateAssetBalance: assetSteps.updateBalance,
+  deleteAssetBalance: assetSteps.deleteBalance,
+  confirmAsset: assetSteps.confirm,
 
   // ── Accounts ─────────────────────────────────────────────────────────────────
 
@@ -549,37 +502,11 @@ export const assetsService = {
       { disposedAt: data.disposedAt, disposalAccountId: data.disposalAccountId },
       null
     );
-    const {
-      initialValue,
-      initialValueDate,
-      disposedAt: _ignoredDate,
-      disposalAccountId: _ignoredAcct,
-      ...accountData
-    } = data;
-    void _ignoredDate;
-    void _ignoredAcct;
-    return audited({
-      db: prisma,
-      ctx,
-      action: "CREATE_ACCOUNT",
-      resource: "account",
-      resourceId: (created: { id: string }) => created.id,
-      beforeFetch: async (_tx) => null,
-      mutation: async (tx) => {
-        const account = await tx.account.create({
-          data: { householdId, ...accountData, ...resolved },
-        });
-        if (initialValue !== undefined) {
-          await tx.accountBalance.create({
-            data: {
-              accountId: account.id,
-              value: initialValue,
-              date: initialValueDate ? new Date(initialValueDate) : new Date(),
-            },
-          });
-        }
-        return account;
-      },
+    const { initialValue, initialValueDate, disposedAt: _d, disposalAccountId: _a, ...rest } = data;
+    return auditedCreate({ ctx, action: "CREATE_ACCOUNT", resource: "account" }, async (tx) => {
+      const account = await tx.account.create({ data: { householdId, ...rest, ...resolved } });
+      await createInitialBalance(tx, "account", account.id, initialValue, initialValueDate);
+      return account;
     });
   },
 
@@ -599,150 +526,37 @@ export const assetsService = {
       accountId
     );
     await assertZeroBalanceToClose("account", accountId, resolved.disposedAt);
-    const { disposedAt: _ignoredDate, disposalAccountId: _ignoredAcct, ...rest } = data;
-    void _ignoredDate;
-    void _ignoredAcct;
-    return audited({
-      db: prisma,
-      ctx,
-      action: "UPDATE_ACCOUNT",
-      resource: "account",
-      resourceId: accountId,
-      beforeFetch: async (tx) =>
-        tx.account.findUnique({ where: { id: accountId } }) as Promise<Record<
-          string,
-          unknown
-        > | null>,
-      mutation: async (tx) => {
-        const existing = await tx.account.findUnique({ where: { id: accountId } });
-        const effectiveType = ((data as Record<string, unknown>).type ?? existing?.type) as
-          AccountType | undefined;
-        const incomingLimit = (data as Record<string, unknown>).monthlyContributionLimit;
-        assertLimitOnlyOnSavings(effectiveType, incomingLimit);
-        // An ISA account must always have an owning member — its allowance is
-        // tracked per member. Reject clearing memberId while the account remains
-        // (or becomes) an ISA. undefined = no change; null = explicit clear.
-        const effectiveIsa = (data.isISA ?? existing?.isISA) === true;
-        const memberCleared = data.memberId === null;
-        const memberStillUnset = data.memberId === undefined && existing?.memberId == null;
-        if (effectiveIsa && (memberCleared || memberStillUnset)) {
-          throw new ValidationError("ISA accounts must have a member assigned");
-        }
-        const patch: Record<string, unknown> = { ...rest, ...resolved };
-        if (effectiveType !== "Savings" && existing?.monthlyContributionLimit != null) {
-          patch.monthlyContributionLimit = null;
-        }
-        return tx.account.update({ where: { id: accountId }, data: patch });
-      },
+    const { disposedAt: _d, disposalAccountId: _a, ...rest } = data;
+    const target = { ctx, action: "UPDATE_ACCOUNT", resource: "account" };
+    return auditedUpdate("account", accountId, target, async (tx) => {
+      const existing = await tx.account.findUnique({ where: { id: accountId } });
+      const effectiveType = ((data as Record<string, unknown>).type ?? existing?.type) as
+        AccountType | undefined;
+      const incomingLimit = (data as Record<string, unknown>).monthlyContributionLimit;
+      assertLimitOnlyOnSavings(effectiveType, incomingLimit);
+      // An ISA account must always have an owning member — its allowance is
+      // tracked per member. Reject clearing memberId while the account remains
+      // (or becomes) an ISA. undefined = no change; null = explicit clear.
+      const effectiveIsa = (data.isISA ?? existing?.isISA) === true;
+      const memberCleared = data.memberId === null;
+      const memberStillUnset = data.memberId === undefined && existing?.memberId == null;
+      if (effectiveIsa && (memberCleared || memberStillUnset)) {
+        throw new ValidationError("ISA accounts must have a member assigned");
+      }
+      const patch: Record<string, unknown> = { ...rest, ...resolved };
+      if (effectiveType !== "Savings" && existing?.monthlyContributionLimit != null) {
+        patch.monthlyContributionLimit = null;
+      }
+      return tx.account.update({ where: { id: accountId }, data: patch });
     });
   },
 
-  async deleteAccount(householdId: string, accountId: string, ctx: ActorCtx) {
-    await assertAccountOwned(householdId, accountId);
-    return audited({
-      db: prisma,
-      ctx,
-      action: "DELETE_ACCOUNT",
-      resource: "account",
-      resourceId: accountId,
-      beforeFetch: async (tx) =>
-        tx.account.findUnique({ where: { id: accountId } }) as Promise<Record<
-          string,
-          unknown
-        > | null>,
-      mutation: async (tx) => tx.account.delete({ where: { id: accountId } }),
-      deletes: true,
-    });
-  },
-
-  async recordAccountBalance(
-    householdId: string,
-    accountId: string,
-    data: RecordAccountBalanceInput,
-    ctx: ActorCtx
-  ) {
-    await assertAccountOwned(householdId, accountId);
-    return audited({
-      db: prisma,
-      ctx,
-      action: "RECORD_ACCOUNT_BALANCE",
-      resource: "account-balance",
-      resourceId: accountId,
-      beforeFetch: async (_tx) => null,
-      mutation: async (tx) => {
-        const balance = await tx.accountBalance.create({
-          data: {
-            accountId,
-            value: data.value,
-            date: new Date(data.date),
-            note: data.note ?? null,
-          },
-        });
-        await tx.account.update({
-          where: { id: accountId },
-          data: { lastReviewedAt: new Date() },
-        });
-        return balance;
-      },
-    });
-  },
-
-  async listAccountBalances(householdId: string, accountId: string) {
-    await assertAccountOwned(householdId, accountId);
-    return prisma.accountBalance.findMany({ where: { accountId }, orderBy: BALANCE_HISTORY_ORDER });
-  },
-
-  async updateAccountBalance(
-    householdId: string,
-    accountId: string,
-    balanceId: string,
-    data: UpdateBalanceEntryInput,
-    ctx: ActorCtx
-  ) {
-    await assertAccountBalanceOwned(householdId, accountId, balanceId);
-    return audited({
-      db: prisma,
-      ctx,
-      action: "UPDATE_ACCOUNT_BALANCE",
-      resource: "account-balance",
-      resourceId: balanceId,
-      beforeFetch: async (tx) =>
-        tx.accountBalance.findUnique({ where: { id: balanceId } }) as Promise<Record<
-          string,
-          unknown
-        > | null>,
-      mutation: async (tx) => {
-        const balance = await tx.accountBalance.update({
-          where: { id: balanceId },
-          data: balanceEntryPatch(data),
-        });
-        await tx.account.update({ where: { id: accountId }, data: { lastReviewedAt: new Date() } });
-        return balance;
-      },
-    });
-  },
-
-  async deleteAccountBalance(
-    householdId: string,
-    accountId: string,
-    balanceId: string,
-    ctx: ActorCtx
-  ) {
-    await assertAccountBalanceOwned(householdId, accountId, balanceId);
-    return audited({
-      db: prisma,
-      ctx,
-      action: "DELETE_ACCOUNT_BALANCE",
-      resource: "account-balance",
-      resourceId: balanceId,
-      beforeFetch: async (tx) =>
-        tx.accountBalance.findUnique({ where: { id: balanceId } }) as Promise<Record<
-          string,
-          unknown
-        > | null>,
-      mutation: async (tx) => tx.accountBalance.delete({ where: { id: balanceId } }),
-    });
-  },
+  deleteAccount: accountSteps.remove,
+  recordAccountBalance: accountSteps.recordBalance,
+  listAccountBalances: accountSteps.listBalances,
+  updateAccountBalance: accountSteps.updateBalance,
+  deleteAccountBalance: accountSteps.deleteBalance,
+  confirmAccount: accountSteps.confirm,
 
   /**
    * Close an account: record £0 at `date`, optionally move the closing balance
@@ -755,13 +569,7 @@ export const assetsService = {
     data: CloseAccountInput,
     ctx: ActorCtx
   ) {
-    const source = await prisma.account.findUnique({
-      where: { id: accountId },
-      select: { id: true, householdId: true, name: true },
-    });
-    if (!source || source.householdId !== householdId) {
-      throw new NotFoundError("Account not found");
-    }
+    const source = await assertAccountOwned(householdId, accountId);
     if (data.date > new Date().toISOString().slice(0, 10)) {
       throw new ValidationError("Close date cannot be in the future");
     }
@@ -775,80 +583,52 @@ export const assetsService = {
     const closeDate = new Date(data.date);
     const orderBy = [{ date: "desc" as const }, { createdAt: "desc" as const }];
 
-    return audited({
-      db: prisma,
-      ctx,
-      action: "CLOSE_ACCOUNT",
-      resource: "account",
-      resourceId: accountId,
-      beforeFetch: async (tx) =>
-        tx.account.findUnique({ where: { id: accountId } }) as Promise<Record<
-          string,
-          unknown
-        > | null>,
-      mutation: async (tx) => {
-        const latest = await tx.accountBalance.findFirst({ where: { accountId }, orderBy });
-        if (latest && latest.date > closeDate) {
-          throw new ValidationError("Close date cannot be before the latest recorded balance");
-        }
-        const amount = latest?.value ?? 0;
+    const target = { ctx, action: "CLOSE_ACCOUNT", resource: "account" };
+    return auditedUpdate("account", accountId, target, async (tx) => {
+      const latest = await tx.accountBalance.findFirst({ where: { accountId }, orderBy });
+      if (latest && latest.date > closeDate) {
+        throw new ValidationError("Close date cannot be before the latest recorded balance");
+      }
+      const amount = latest?.value ?? 0;
 
-        if (targetId && amount > 0) {
-          const targetLatest = await tx.accountBalance.findFirst({
-            where: { accountId: targetId },
-            orderBy,
-          });
-          if (targetLatest && targetLatest.date > closeDate) {
-            throw new ValidationError(
-              "Close date cannot be before the latest balance of the receiving account"
-            );
-          }
-          await tx.accountBalance.create({
-            data: {
-              accountId: targetId,
-              value: (targetLatest?.value ?? 0) + amount,
-              date: closeDate,
-              note: `Transfer from ${source.name}`,
-            },
-          });
-          await tx.account.update({
-            where: { id: targetId },
-            data: { lastReviewedAt: new Date() },
-          });
-        }
-
-        if (latest == null || amount !== 0) {
-          await tx.accountBalance.create({
-            data: {
-              accountId,
-              value: 0,
-              date: closeDate,
-              note: targetId && amount > 0 ? "Closed — transferred out" : "Closed",
-            },
-          });
-        }
-        return tx.account.update({
-          where: { id: accountId },
-          data: { disposedAt: closeDate, disposalAccountId: null, lastReviewedAt: new Date() },
+      if (targetId && amount > 0) {
+        const targetLatest = await tx.accountBalance.findFirst({
+          where: { accountId: targetId },
+          orderBy,
         });
-      },
-    });
-  },
-
-  async confirmAccount(householdId: string, accountId: string, ctx: ActorCtx) {
-    await assertAccountOwned(householdId, accountId);
-    return audited({
-      db: prisma,
-      ctx,
-      action: "CONFIRM_ACCOUNT",
-      resource: "account",
-      resourceId: accountId,
-      beforeFetch: async (_tx) => null,
-      mutation: async (tx) =>
-        tx.account.update({
-          where: { id: accountId },
+        if (targetLatest && targetLatest.date > closeDate) {
+          throw new ValidationError(
+            "Close date cannot be before the latest balance of the receiving account"
+          );
+        }
+        await tx.accountBalance.create({
+          data: {
+            accountId: targetId,
+            value: (targetLatest?.value ?? 0) + amount,
+            date: closeDate,
+            note: `Transfer from ${source.name}`,
+          },
+        });
+        await tx.account.update({
+          where: { id: targetId },
           data: { lastReviewedAt: new Date() },
-        }),
+        });
+      }
+
+      if (latest == null || amount !== 0) {
+        await tx.accountBalance.create({
+          data: {
+            accountId,
+            value: 0,
+            date: closeDate,
+            note: targetId && amount > 0 ? "Closed — transferred out" : "Closed",
+          },
+        });
+      }
+      return tx.account.update({
+        where: { id: accountId },
+        data: { disposedAt: closeDate, disposalAccountId: null, lastReviewedAt: new Date() },
+      });
     });
   },
 
