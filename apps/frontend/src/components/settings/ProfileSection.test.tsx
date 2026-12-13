@@ -19,15 +19,9 @@ mock.module("@/stores/authStore", () => ({ useAuthStore: useAuthStoreMock }));
 mockApi({ "PATCH /api/auth/me": { name: "New" } });
 
 describe("ProfileSection", () => {
-  it("renders without a Save button (auto-save)", () => {
-    renderWithProviders(<ProfileSection />);
-    const save = screen.queryByRole("button", { name: /^save$/i });
-    expect(save).toBeNull();
-  });
-
-  it("wraps the name input in an AutoSaveField", () => {
+  it("auto-saves: no Save button, name input wrapped in an AutoSaveField", () => {
     const { container } = renderWithProviders(<ProfileSection />);
-    const field = container.querySelector(".autosave-field");
-    expect(field).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^save$/i })).toBeNull();
+    expect(container.querySelector(".autosave-field")).toBeTruthy();
   });
 });

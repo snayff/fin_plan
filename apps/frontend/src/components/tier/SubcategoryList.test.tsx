@@ -44,59 +44,52 @@ const subcategories = [
   },
 ];
 
-const subcategoryTotals = {
-  "sub-housing": { subcategoryId: "sub-housing", name: "Housing", total: 1200, items: [] },
+const makeTotals = (housingItems: TierItemRow[] = []) => ({
+  "sub-housing": {
+    subcategoryId: "sub-housing",
+    name: "Housing",
+    total: 1200,
+    items: housingItems,
+  },
   "sub-utilities": { subcategoryId: "sub-utilities", name: "Utilities", total: 300, items: [] },
-};
+});
 
-function renderList(selectedId = "sub-housing", onSelect = mock(() => {})) {
+function renderList(selectedId = "sub-housing", props: Record<string, unknown> = {}) {
   return renderWithProviders(
     <SubcategoryList
       tier="committed"
       config={TIERS.committed}
       subcategories={subcategories}
-      subcategoryTotals={subcategoryTotals}
+      subcategoryTotals={makeTotals()}
       selectedId={selectedId}
-      onSelect={onSelect}
+      onSelect={() => {}}
       isLoading={false}
+      {...props}
     />
   );
 }
 
+const row = (id: string) => screen.getByTestId(`subcategory-row-${id}`);
+
 describe("SubcategoryList", () => {
-  it("renders all subcategory rows", () => {
-    renderList();
-    expect(screen.getByTestId("subcategory-row-sub-housing")).toBeTruthy();
-    expect(screen.getByTestId("subcategory-row-sub-utilities")).toBeTruthy();
-  });
-
-  it("marks the selected row with aria-current", () => {
+  it("renders every row with its amount; only the selected one is aria-current", () => {
     renderList("sub-housing");
-    expect(screen.getByTestId("subcategory-row-sub-housing").getAttribute("aria-current")).toBe(
-      "true"
-    );
-    expect(
-      screen.getByTestId("subcategory-row-sub-utilities").getAttribute("aria-current")
-    ).toBeNull();
-  });
-
-  it("calls onSelect when a row is clicked", () => {
-    const onSelect = mock(() => {});
-    renderList("sub-housing", onSelect);
-    fireEvent.click(screen.getByTestId("subcategory-row-sub-utilities"));
-    expect(onSelect).toHaveBeenCalledWith("sub-utilities");
-  });
-
-  it("shows amounts for each subcategory", () => {
-    renderList();
+    expect(row("sub-housing").getAttribute("aria-current")).toBe("true");
+    expect(row("sub-utilities").getAttribute("aria-current")).toBeNull();
     expect(screen.getByText(/1,200/)).toBeTruthy();
     expect(screen.getByText(/300/)).toBeTruthy();
   });
 
+  it("calls onSelect when a row is clicked", () => {
+    const onSelect = mock(() => {});
+    renderList("sub-housing", { onSelect });
+    fireEvent.click(row("sub-utilities"));
+    expect(onSelect).toHaveBeenCalledWith("sub-utilities");
+  });
+
   it("unselected row uses tier colour for hover background", () => {
     renderList("sub-housing");
-    const unselected = screen.getByTestId("subcategory-row-sub-utilities");
-    expect(unselected.className).toContain("hover:bg-tier-committed/5");
+    expect(row("sub-utilities").className).toContain("hover:bg-tier-committed/5");
   });
 
   it("shows amber stale dot when any item in the subcategory is stale", () => {
@@ -113,33 +106,11 @@ describe("SubcategoryList", () => {
       memberId: null,
       sortOrder: 0,
     };
-    const totalsWithStaleItem = {
-      "sub-housing": {
-        subcategoryId: "sub-housing",
-        name: "Housing",
-        total: 1200,
-        items: [staleItem],
-      },
-      "sub-utilities": {
-        subcategoryId: "sub-utilities",
-        name: "Utilities",
-        total: 300,
-        items: [],
-      },
-    };
-    renderWithProviders(
-      <SubcategoryList
-        tier="committed"
-        config={TIERS.committed}
-        subcategories={subcategories}
-        subcategoryTotals={totalsWithStaleItem}
-        selectedId="sub-housing"
-        onSelect={() => {}}
-        isLoading={false}
-        now={new Date("2026-01-15")}
-        stalenessMonths={6}
-      />
-    );
+    renderList("sub-housing", {
+      subcategoryTotals: makeTotals([staleItem]),
+      now: new Date("2026-01-15"),
+      stalenessMonths: 6,
+    });
     expect(screen.getByTestId("stale-dot-sub-housing")).toBeTruthy();
     expect(screen.queryByTestId("stale-dot-sub-utilities")).toBeNull();
   });
@@ -150,13 +121,7 @@ describe("SubcategoryList", () => {
     expect(motionUtils.usePrefersReducedMotion).toHaveBeenCalled();
   });
 
-  it("renders layoutId indicator for the selected subcategory", () => {
-    const { container } = renderList("sub-housing");
-    const indicator = container.querySelector('[data-layout-id="subcategory-indicator-committed"]');
-    expect(indicator).toBeTruthy();
-  });
-
-  it("does not render layoutId indicator for unselected subcategories", () => {
+  it("renders the layoutId indicator for the selected subcategory only", () => {
     const { container } = renderList("sub-housing");
     const indicators = container.querySelectorAll(
       '[data-layout-id="subcategory-indicator-committed"]'

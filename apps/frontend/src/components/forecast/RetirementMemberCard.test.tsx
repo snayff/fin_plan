@@ -22,49 +22,29 @@ const bobNoRetirement: RetirementMemberProjection = {
   series: [{ year: 2026, pension: 0, savings: 10000, stocksAndShares: 5000 }],
 };
 
-describe("RetirementMemberCard", () => {
-  it("renders member name", () => {
-    renderWithProviders(
-      <RetirementMemberCard member={aliceWithRetirement} horizonEndYear={2028} />,
-      { initialEntries: ["/forecast"] }
-    );
-    expect(screen.getByText("Alice")).toBeTruthy();
+const renderCard = (member: RetirementMemberProjection) =>
+  renderWithProviders(<RetirementMemberCard member={member} horizonEndYear={2028} />, {
+    initialEntries: ["/forecast"],
   });
 
-  it("shows 'At retirement (YYYY)' label when retirement falls within horizon", () => {
-    renderWithProviders(
-      <RetirementMemberCard member={aliceWithRetirement} horizonEndYear={2028} />,
-      { initialEntries: ["/forecast"] }
-    );
+describe("RetirementMemberCard", () => {
+  it("renders the member name, breakdown labels and in-horizon 'At retirement (YYYY)'", () => {
+    renderCard(aliceWithRetirement);
+    expect(screen.getByText("Alice")).toBeTruthy();
     expect(screen.getByText(/at retirement \(2027\)/i)).toBeTruthy();
+    expect(screen.getByText(/pension/i)).toBeTruthy();
+    expect(screen.getByText(/savings/i)).toBeTruthy();
+    expect(screen.getByText(/s&s/i)).toBeTruthy();
   });
 
   it("uses horizon end year when retirement is beyond horizon", () => {
-    const farMember: RetirementMemberProjection = {
-      ...aliceWithRetirement,
-      retirementYear: 2060,
-    };
-    renderWithProviders(<RetirementMemberCard member={farMember} horizonEndYear={2028} />, {
-      initialEntries: ["/forecast"],
-    });
+    renderCard({ ...aliceWithRetirement, retirementYear: 2060 });
     expect(screen.getByText(/at 2028/i)).toBeTruthy();
   });
 
   it("shows Settings link when retirementYear is null", () => {
-    renderWithProviders(<RetirementMemberCard member={bobNoRetirement} horizonEndYear={2028} />, {
-      initialEntries: ["/forecast"],
-    });
+    renderCard(bobNoRetirement);
     expect(screen.getByText(/set bob's retirement year/i)).toBeTruthy();
     expect(screen.getByRole("link", { name: /settings/i })).toBeTruthy();
-  });
-
-  it("renders the three breakdown labels (Pension, Savings, S&S)", () => {
-    renderWithProviders(
-      <RetirementMemberCard member={aliceWithRetirement} horizonEndYear={2028} />,
-      { initialEntries: ["/forecast"] }
-    );
-    expect(screen.getByText(/pension/i)).toBeTruthy();
-    expect(screen.getByText(/savings/i)).toBeTruthy();
-    expect(screen.getByText(/s&s/i)).toBeTruthy();
   });
 });

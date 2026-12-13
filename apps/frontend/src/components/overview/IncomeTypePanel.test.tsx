@@ -1,6 +1,7 @@
 import { describe, it, expect, mock } from "bun:test";
 import { render, screen, fireEvent } from "@testing-library/react";
 import type { IncomeSourceRow } from "@finplan/shared";
+import type { ComponentProps } from "react";
 
 mock.module("@/hooks/useSettings", () => ({
   useSettings: () => ({ data: { showPence: false, stalenessThresholds: { income_source: 12 } } }),
@@ -32,50 +33,41 @@ function buildRow(overrides: Partial<IncomeSourceRow> = {}): IncomeSourceRow {
   } as IncomeSourceRow;
 }
 
+function renderPanel(props: Partial<ComponentProps<typeof IncomeTypePanel>> = {}) {
+  return render(
+    <IncomeTypePanel
+      label="Monthly"
+      sources={[]}
+      onSelectSource={() => {}}
+      onBack={() => {}}
+      selectedItemId={null}
+      {...props}
+    />
+  );
+}
+
 describe("IncomeTypePanel", () => {
   it("renders an empty state when there are no sources", () => {
-    render(
-      <IncomeTypePanel
-        label="Monthly"
-        sources={[]}
-        onSelectSource={() => {}}
-        onBack={() => {}}
-        selectedItemId={null}
-      />
-    );
+    renderPanel();
     expect(screen.getByText("No monthly sources")).toBeTruthy();
   });
 
   it("renders rows with amortisation markers for non-monthly frequencies", () => {
-    render(
-      <IncomeTypePanel
-        label="All"
-        sources={[
-          buildRow({ id: "a", name: "Annual bonus", frequency: "yearly" }),
-          buildRow({ id: "q", name: "Quarterly", frequency: "quarterly" }),
-          buildRow({ id: "w", name: "Weekly gig", frequency: "weekly" }),
-        ]}
-        onSelectSource={() => {}}
-        onBack={() => {}}
-        selectedItemId="a"
-      />
-    );
-    expect(screen.getByText("÷12")).toBeTruthy();
-    expect(screen.getByText("÷3")).toBeTruthy();
-    expect(screen.getByText("/wk")).toBeTruthy();
+    renderPanel({
+      label: "All",
+      sources: [
+        buildRow({ id: "a", name: "Annual bonus", frequency: "yearly" }),
+        buildRow({ id: "q", name: "Quarterly", frequency: "quarterly" }),
+        buildRow({ id: "w", name: "Weekly gig", frequency: "weekly" }),
+      ],
+      selectedItemId: "a",
+    });
+    for (const marker of ["÷12", "÷3", "/wk"]) expect(screen.getByText(marker)).toBeTruthy();
   });
 
   it("fires onSelectSource with the mapped item when a row is clicked", () => {
     const onSelectSource = mock(() => {});
-    render(
-      <IncomeTypePanel
-        label="Monthly"
-        sources={[buildRow()]}
-        onSelectSource={onSelectSource}
-        onBack={() => {}}
-        selectedItemId={null}
-      />
-    );
+    renderPanel({ sources: [buildRow()], onSelectSource });
     fireEvent.click(screen.getByText("Salary"));
     expect(onSelectSource).toHaveBeenCalledWith(
       expect.objectContaining({ id: "inc-1", type: "income_source", name: "Salary", amount: 3000 })
@@ -84,15 +76,7 @@ describe("IncomeTypePanel", () => {
 
   it("fires onBack from the breadcrumb button", () => {
     const onBack = mock(() => {});
-    render(
-      <IncomeTypePanel
-        label="Monthly"
-        sources={[]}
-        onSelectSource={() => {}}
-        onBack={onBack}
-        selectedItemId={null}
-      />
-    );
+    renderPanel({ onBack });
     fireEvent.click(screen.getByRole("button", { name: /Income/ }));
     expect(onBack).toHaveBeenCalledTimes(1);
   });

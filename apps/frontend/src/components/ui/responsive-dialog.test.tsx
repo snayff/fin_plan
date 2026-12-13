@@ -1,110 +1,66 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { render, screen } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { Dialog, DialogTitle, DialogTrigger } from "./dialog";
 import { ResponsiveDialogContent } from "./responsive-dialog";
 
-type MqlListener = (e: MediaQueryListEvent) => void;
-
-function setViewport(mobile: boolean) {
-  const listeners = new Set<MqlListener>();
-  window.matchMedia = (query: string): MediaQueryList =>
+function renderDialog(mobile: boolean, props: ComponentProps<typeof ResponsiveDialogContent> = {}) {
+  window.matchMedia = (media: string) =>
     ({
       matches: mobile,
-      media: query,
+      media,
       onchange: null,
-      addEventListener: (event: string, listener: MqlListener) => {
-        if (event === "change") listeners.add(listener);
-      },
-      removeEventListener: (event: string, listener: MqlListener) => {
-        if (event === "change") listeners.delete(listener);
-      },
+      addEventListener: () => {},
+      removeEventListener: () => {},
       addListener: () => {},
       removeListener: () => {},
       dispatchEvent: () => false,
     }) as unknown as MediaQueryList;
+  render(
+    <Dialog open>
+      <DialogTrigger>open</DialogTrigger>
+      <ResponsiveDialogContent {...props}>
+        <DialogTitle>Test</DialogTitle>
+      </ResponsiveDialogContent>
+    </Dialog>
+  );
+  return screen.getByRole("dialog");
 }
 
 const originalMatchMedia = window.matchMedia;
 
 describe("ResponsiveDialogContent", () => {
-  beforeEach(() => {
-    setViewport(false);
-  });
-
   afterEach(() => {
     window.matchMedia = originalMatchMedia;
   });
 
-  test("renders centred desktop classes when viewport is desktop", () => {
-    setViewport(false);
-    render(
-      <Dialog open>
-        <DialogTrigger>open</DialogTrigger>
-        <ResponsiveDialogContent>
-          <DialogTitle>Test</DialogTitle>
-          <div data-testid="body" />
-        </ResponsiveDialogContent>
-      </Dialog>
-    );
-
-    const dialog = screen.getByRole("dialog");
-    expect(dialog.className).toContain("left-[50%]");
-    expect(dialog.className).toContain("top-[50%]");
+  test.each([
+    ["centred on desktop", false, {}, ["left-[50%]", "top-[50%]"], []],
+    [
+      "a bottom-anchored sheet on mobile (variant sheet)",
+      true,
+      { variant: "sheet" as const },
+      ["bottom-0", "rounded-t-xl"],
+      ["left-[50%]"],
+    ],
+    [
+      "full-screen on mobile (variant fullscreen)",
+      true,
+      { variant: "fullscreen" as const },
+      ["w-screen", "h-[100dvh]"],
+      [],
+    ],
+  ])("renders %s", (_label, mobile, props, present, absent) => {
+    const dialog = renderDialog(mobile, props);
+    for (const cls of present) expect(dialog.className).toContain(cls);
+    for (const cls of absent) expect(dialog.className).not.toContain(cls);
   });
 
-  test("renders bottom-anchored sheet classes when viewport is mobile and variant is sheet", () => {
-    setViewport(true);
-    render(
-      <Dialog open>
-        <DialogTrigger>open</DialogTrigger>
-        <ResponsiveDialogContent variant="sheet">
-          <DialogTitle>Test</DialogTitle>
-        </ResponsiveDialogContent>
-      </Dialog>
-    );
-
-    const dialog = screen.getByRole("dialog");
-    expect(dialog.className).toContain("bottom-0");
-    expect(dialog.className).toContain("rounded-t-xl");
-    expect(dialog.className).not.toContain("left-[50%]");
-  });
-
-  test("renders full-screen classes when viewport is mobile and variant is fullscreen", () => {
-    setViewport(true);
-    render(
-      <Dialog open>
-        <DialogTrigger>open</DialogTrigger>
-        <ResponsiveDialogContent variant="fullscreen">
-          <DialogTitle>Test</DialogTitle>
-        </ResponsiveDialogContent>
-      </Dialog>
-    );
-
-    const dialog = screen.getByRole("dialog");
-    expect(dialog.className).toContain("w-screen");
-    expect(dialog.className).toContain("h-[100dvh]");
-  });
-
-  test("close button is rendered by default and can be hidden", () => {
-    setViewport(false);
-    const { rerender } = render(
-      <Dialog open>
-        <DialogTrigger>open</DialogTrigger>
-        <ResponsiveDialogContent>
-          <DialogTitle>Test</DialogTitle>
-        </ResponsiveDialogContent>
-      </Dialog>
-    );
-    expect(screen.getByText("Close")).toBeInTheDocument();
-
-    rerender(
-      <Dialog open>
-        <DialogTrigger>open</DialogTrigger>
-        <ResponsiveDialogContent hideCloseButton>
-          <DialogTitle>Test</DialogTitle>
-        </ResponsiveDialogContent>
-      </Dialog>
-    );
-    expect(screen.queryByText("Close")).not.toBeInTheDocument();
+  test.each([
+    [false, true],
+    [true, false],
+  ])("hideCloseButton=%p renders the close button: %p", (hideCloseButton, shown) => {
+    renderDialog(false, { hideCloseButton });
+    expect(screen.queryByText("Close") !== null).toBe(shown);
   });
 });

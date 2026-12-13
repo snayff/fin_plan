@@ -20,21 +20,12 @@ const baseProps = {
 };
 
 describe("ReassignmentPrompt", () => {
-  it("shows the caller's message", () => {
-    render(<ReassignmentPrompt {...baseProps} />);
+  it("shows the message, names the picker, and disables confirm until a destination is chosen", () => {
+    render(<ReassignmentPrompt {...baseProps} confirmText="Reassign & delete" />);
     expect(screen.getByText("Utilities")).toBeTruthy();
     expect(screen.getByText(/3 items/)).toBeTruthy();
-  });
-
-  it("names the destination picker", () => {
-    render(<ReassignmentPrompt {...baseProps} />);
     expect(screen.getByRole("combobox", { name: "Select destination..." })).toBeTruthy();
-  });
-
-  it("disables the confirm action until a destination is chosen", () => {
-    render(<ReassignmentPrompt {...baseProps} confirmText="Reassign & delete" />);
-    const confirm = screen.getByRole("button", { name: /Reassign & delete/i }) as HTMLButtonElement;
-    expect(confirm.disabled).toBe(true);
+    expect(screen.getByRole("button", { name: /Reassign & delete/i })).toBeDisabled();
   });
 
   it("calls onCancel from the cancel button", () => {

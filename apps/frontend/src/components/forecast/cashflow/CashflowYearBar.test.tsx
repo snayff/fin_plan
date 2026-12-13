@@ -18,22 +18,16 @@ describe("CashflowYearBar", () => {
     tightestPoint: { value: 1000, day: 1 },
   };
 
-  it("uses page-accent violet when no dip", () => {
-    render(<CashflowYearBar month={month} maxAbsNet={1000} onClick={() => {}} />);
-    const bar = screen.getByRole("button");
-    expect(bar.className).toMatch(/page-accent/);
-    expect(bar.className).not.toMatch(/bg-attention/);
-  });
-
-  it("uses amber when dipBelowZero", () => {
+  it.each([
+    [false, /page-accent/, /bg-attention/],
+    [true, /attention/, null],
+  ])("dipBelowZero=%p colours the bar %p", (dipBelowZero, colour, notColour) => {
     render(
-      <CashflowYearBar
-        month={{ ...month, dipBelowZero: true }}
-        maxAbsNet={1000}
-        onClick={() => {}}
-      />
+      <CashflowYearBar month={{ ...month, dipBelowZero }} maxAbsNet={1000} onClick={() => {}} />
     );
-    expect(screen.getByRole("button").className).toMatch(/attention/);
+    const bar = screen.getByRole("button");
+    expect(bar.className).toMatch(colour);
+    if (notColour) expect(bar.className).not.toMatch(notColour);
   });
 
   it("dispatches click", () => {

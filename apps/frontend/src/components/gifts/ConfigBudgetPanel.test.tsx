@@ -9,26 +9,23 @@ mock.module("@/hooks/useGifts", () => ({
 
 import { ConfigBudgetPanel } from "./ConfigBudgetPanel";
 
-beforeEach(() => {
-  mutate.mockClear();
-});
+beforeEach(() => mutate.mockClear());
+
+const renderPanel = (readOnly = false) =>
+  render(<ConfigBudgetPanel year={2026} readOnly={readOnly} currentBudget={500} />);
 
 describe("ConfigBudgetPanel", () => {
-  it("disables save until the value changes", () => {
-    render(<ConfigBudgetPanel year={2026} readOnly={false} currentBudget={500} />);
-    const save = screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
-    expect(save.disabled).toBe(true);
-  });
-
-  it("saves the parsed budget when changed", () => {
-    render(<ConfigBudgetPanel year={2026} readOnly={false} currentBudget={500} />);
+  it("disables save until the value changes, then saves the parsed budget", () => {
+    renderPanel();
+    const save = screen.getByRole("button", { name: "Save" });
+    expect(save).toBeDisabled();
     fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "750" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(save);
     expect(mutate).toHaveBeenCalledWith({ year: 2026, data: { annualBudget: 750 } });
   });
 
   it("saves on Enter keypress", () => {
-    render(<ConfigBudgetPanel year={2026} readOnly={false} currentBudget={500} />);
+    renderPanel();
     const input = screen.getByRole("spinbutton");
     fireEvent.change(input, { target: { value: "900" } });
     fireEvent.keyDown(input, { key: "Enter" });
@@ -36,8 +33,7 @@ describe("ConfigBudgetPanel", () => {
   });
 
   it("disables the input in read-only mode", () => {
-    render(<ConfigBudgetPanel year={2026} readOnly currentBudget={500} />);
-    const input = screen.getByRole("spinbutton") as HTMLInputElement;
-    expect(input.disabled).toBe(true);
+    renderPanel(true);
+    expect(screen.getByRole("spinbutton")).toBeDisabled();
   });
 });

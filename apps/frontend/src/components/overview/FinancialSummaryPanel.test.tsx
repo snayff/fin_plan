@@ -3,20 +3,22 @@ import { screen } from "@testing-library/react";
 import { renderWithProviders } from "@/test/helpers/render";
 import type { WaterfallSummary } from "@finplan/shared";
 
-// Mock the financial summary hook
+let summaryLoading = false;
 mock.module("@/hooks/useWaterfall", () => ({
   useFinancialSummary: () => ({
-    data: {
-      current: {
-        netWorth: 50000,
-        income: 5000,
-        committed: 2000,
-        discretionary: 1500,
-        surplus: 1500,
-      },
-      sparklines: { netWorth: [], income: [], committed: [], discretionary: [], surplus: [] },
-    },
-    isLoading: false,
+    data: summaryLoading
+      ? undefined
+      : {
+          current: {
+            netWorth: 50000,
+            income: 5000,
+            committed: 2000,
+            discretionary: 1500,
+            surplus: 1500,
+          },
+          sparklines: { netWorth: [], income: [], committed: [], discretionary: [], surplus: [] },
+        },
+    isLoading: summaryLoading,
     isError: false,
     refetch: () => {},
   }),
@@ -24,44 +26,36 @@ mock.module("@/hooks/useWaterfall", () => ({
 
 import { FinancialSummaryPanel } from "./FinancialSummaryPanel";
 
+const now = new Date().toISOString();
+const stamps = { lastReviewedAt: now, createdAt: now, updatedAt: now };
+const sub = (id: string, name: string, sortOrder: number, monthlyTotal: number) => ({
+  id,
+  name,
+  sortOrder,
+  monthlyTotal,
+  oldestReviewedAt: null,
+  itemCount: 1,
+});
+
 const mockSummary: WaterfallSummary = {
   income: { total: 5000, byType: [], bySubcategory: [], monthly: [], nonMonthly: [], oneOff: [] },
   committed: {
     monthlyTotal: 2000,
     monthlyAvg12: 2000,
-    bySubcategory: [
-      {
-        id: "s1",
-        name: "Housing",
-        sortOrder: 0,
-        monthlyTotal: 1200,
-        oldestReviewedAt: null,
-        itemCount: 1,
-      },
-      {
-        id: "s2",
-        name: "Transport",
-        sortOrder: 1,
-        monthlyTotal: 800,
-        oldestReviewedAt: null,
-        itemCount: 1,
-      },
-    ],
+    bySubcategory: [sub("s1", "Housing", 0, 1200), sub("s2", "Transport", 1, 800)],
     bills: [
       {
+        ...stamps,
         id: "b1",
         householdId: "h1",
         name: "Mortgage",
         amount: 1200,
         memberId: null,
         sortOrder: 0,
-        lastReviewedAt: new Date().toISOString(),
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
         subcategoryId: "s1",
         spendType: "monthly",
         notes: null,
-        dueDate: new Date().toISOString(),
+        dueDate: now,
         lifecycleState: "active",
       },
     ],
@@ -69,18 +63,10 @@ const mockSummary: WaterfallSummary = {
   },
   discretionary: {
     total: 1500,
-    bySubcategory: [
-      {
-        id: "d1",
-        name: "Entertainment",
-        sortOrder: 0,
-        monthlyTotal: 1500,
-        oldestReviewedAt: null,
-        itemCount: 1,
-      },
-    ],
+    bySubcategory: [sub("d1", "Entertainment", 0, 1500)],
     categories: [
       {
+        ...stamps,
         id: "c1",
         householdId: "h1",
         name: "Dining Out",
@@ -94,9 +80,6 @@ const mockSummary: WaterfallSummary = {
         linkedAccountId: null,
         lifecycleState: "active",
         sortOrder: 0,
-        lastReviewedAt: new Date().toISOString(),
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
         subcategoryId: "d1",
       },
     ],
@@ -105,30 +88,24 @@ const mockSummary: WaterfallSummary = {
   surplus: { amount: 1500, percentOfIncome: 30 },
 };
 
-describe("FinancialSummaryPanel with visualisations", () => {
-  it("renders the Sankey diagram", () => {
+describe("FinancialSummaryPanel", () => {
+  it("renders the Sankey, both doughnuts and the four sparkline tier cards", () => {
+    summaryLoading = false;
     renderWithProviders(<FinancialSummaryPanel waterfallSummary={mockSummary} />);
     expect(screen.getByLabelText("Waterfall flow diagram")).toBeTruthy();
-  });
-
-  it("renders committed and discretionary doughnut charts", () => {
-    renderWithProviders(<FinancialSummaryPanel waterfallSummary={mockSummary} />);
-    // Legend entries from subcategories
+    // Doughnut legend entries from subcategories.
     expect(screen.getByText("Housing")).toBeTruthy();
     expect(screen.getByText("Entertainment")).toBeTruthy();
-  });
-
-  it("committed doughnut centre includes the non-monthly average (monthlyTotal + monthlyAvg12)", () => {
-    renderWithProviders(<FinancialSummaryPanel waterfallSummary={mockSummary} />);
-    // committed monthlyTotal 2000 + monthlyAvg12 2000 = 4000 in the doughnut centre.
+    // Committed centre includes the non-monthly average: 2000 + monthlyAvg12 2000.
     expect(screen.getByText("£4,000")).toBeTruthy();
+    for (const tier of ["INCOME", "COMMITTED", "DISCRETIONARY", "SURPLUS"]) {
+      expect(screen.getByText(tier)).toBeTruthy();
+    }
   });
 
-  it("renders the four sparkline tier cards", () => {
-    renderWithProviders(<FinancialSummaryPanel waterfallSummary={mockSummary} />);
-    expect(screen.getByText("INCOME")).toBeTruthy();
-    expect(screen.getByText("COMMITTED")).toBeTruthy();
-    expect(screen.getByText("DISCRETIONARY")).toBeTruthy();
-    expect(screen.getByText("SURPLUS")).toBeTruthy();
+  it("renders a loading skeleton when data is not available", () => {
+    summaryLoading = true;
+    renderWithProviders(<FinancialSummaryPanel waterfallSummary={undefined} />);
+    expect(screen.getByRole("status")).toBeTruthy();
   });
 });

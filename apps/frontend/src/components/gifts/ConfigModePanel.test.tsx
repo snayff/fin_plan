@@ -15,30 +15,24 @@ mock.module("./QuickAddPanel", () => ({
   QuickAddPanel: () => <div data-testid="quickadd-panel" />,
 }));
 
+const renderPanel = () =>
+  render(<ConfigModePanel currentMode="synced" readOnly={false} year={2026} annualBudget={1200} />);
+
 describe("ConfigModePanel", () => {
-  it("renders three drill rows in state 2", () => {
-    render(
-      <ConfigModePanel currentMode="synced" readOnly={false} year={2026} annualBudget={1200} />
-    );
+  it("renders the drill rows", () => {
+    renderPanel();
     expect(screen.getByText(/people/i)).toBeInTheDocument();
     expect(screen.getByText(/events/i)).toBeInTheDocument();
     expect(screen.getByText(/^mode$/i)).toBeInTheDocument();
     expect(screen.getByText(/quick add/i)).toBeInTheDocument();
   });
 
-  it("drills into people panel", async () => {
-    render(
-      <ConfigModePanel currentMode="synced" readOnly={false} year={2026} annualBudget={1200} />
-    );
-    fireEvent.click(screen.getByText(/people/i));
-    expect(await screen.findByTestId("people-panel")).toBeInTheDocument();
-  });
-
-  it("drills into mode panel", async () => {
-    render(
-      <ConfigModePanel currentMode="synced" readOnly={false} year={2026} annualBudget={1200} />
-    );
-    fireEvent.click(screen.getByText(/^mode$/i));
-    expect(await screen.findByTestId("mode-panel")).toBeInTheDocument();
+  it.each([
+    [/people/i, "people-panel"],
+    [/^mode$/i, "mode-panel"],
+  ])("drills into %s", async (row, testId) => {
+    renderPanel();
+    fireEvent.click(screen.getByText(row));
+    expect(await screen.findByTestId(testId)).toBeInTheDocument();
   });
 });

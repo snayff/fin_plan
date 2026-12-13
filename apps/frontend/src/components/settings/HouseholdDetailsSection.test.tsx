@@ -24,15 +24,12 @@ mock.module("@/hooks/useSettings", () => ({
 import { HouseholdDetailsSection } from "./HouseholdDetailsSection";
 
 describe("HouseholdDetailsSection", () => {
-  it("lets an admin edit the household name", () => {
-    currentRole = "admin";
+  it.each([
+    ["admin", true],
+    ["member", false],
+  ] as const)("%s can edit the household name: %p", (role, editable) => {
+    currentRole = role;
     renderWithProviders(<HouseholdDetailsSection />);
-    expect(screen.getByRole("textbox")).toBeTruthy();
-  });
-
-  it("shows a read-only name to a plain member", () => {
-    currentRole = "member";
-    renderWithProviders(<HouseholdDetailsSection />);
-    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("textbox") !== null).toBe(editable);
   });
 });

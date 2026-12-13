@@ -31,16 +31,13 @@ mock.module("@/hooks/useSettings", () => ({
 import { MemberManagementSection } from "./MemberManagementSection";
 
 describe("MemberManagementSection", () => {
-  it("lets an admin add a member", () => {
-    currentRole = "admin";
+  it.each([
+    ["admin", true],
+    ["member", false],
+  ] as const)("%s can add a member: %p", (role, allowed) => {
+    currentRole = role;
     renderWithProviders(<MemberManagementSection />);
-    expect(screen.getByRole("button", { name: /add member/i })).toBeTruthy();
-  });
-
-  it("hides member management from a plain member", () => {
-    currentRole = "member";
-    renderWithProviders(<MemberManagementSection />);
-    expect(screen.queryByRole("button", { name: /add member/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /add member/i }) !== null).toBe(allowed);
   });
 
   it("sends a date of birth the API schema accepts", () => {

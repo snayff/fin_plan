@@ -58,54 +58,19 @@ describe("App protected route handling", () => {
   }, 30_000);
 
   beforeEach(() => {
-    setAuthenticated(
-      {
-        ...mockUser,
-        activeHouseholdId: "household-1",
-      } as any,
-      "mock-access-token"
-    );
+    setAuthenticated({ ...mockUser, activeHouseholdId: "household-1" } as any, "mock-access-token");
   });
 
-  it("redirects /planner to /overview", async () => {
-    renderWithProviders(<ProtectedAppRoutes />, { initialEntries: ["/planner"] });
-    await waitFor(() => {
-      expect(screen.getByTestId("overview-page")).toBeTruthy();
-    });
-  });
-
-  it("renders Income page at /income", async () => {
-    renderWithProviders(<ProtectedAppRoutes />, { initialEntries: ["/income"] });
-    await waitFor(() => {
-      expect(screen.getByTestId("tier-page-income")).toBeTruthy();
-    });
-  });
-
-  it("renders Surplus page at /surplus", async () => {
-    renderWithProviders(<ProtectedAppRoutes />, { initialEntries: ["/surplus"] });
-    await waitFor(() => {
-      expect(screen.getByTestId("surplus-page")).toBeTruthy();
-    });
-  });
-
-  it("renders Goals placeholder at /goals", async () => {
-    renderWithProviders(<ProtectedAppRoutes />, { initialEntries: ["/goals"] });
-    await waitFor(() => {
-      expect(screen.getByTestId("goals-page")).toBeTruthy();
-    });
-  });
-
-  it("renders Gifts placeholder at /gifts", async () => {
-    renderWithProviders(<ProtectedAppRoutes />, { initialEntries: ["/gifts"] });
-    await waitFor(() => {
-      expect(screen.getByTestId("gifts-page")).toBeTruthy();
-    });
-  });
-
-  it("redirects unknown routes to /overview", async () => {
-    renderWithProviders(<ProtectedAppRoutes />, { initialEntries: ["/not-a-real-route"] });
-    await waitFor(() => {
-      expect(screen.getByTestId("overview-page")).toBeTruthy();
-    });
+  it.each([
+    ["/planner", "overview-page"],
+    ["/income", "tier-page-income"],
+    ["/surplus", "surplus-page"],
+    ["/goals", "goals-page"],
+    ["/gifts", "gifts-page"],
+    // Unknown routes redirect to /overview.
+    ["/not-a-real-route", "overview-page"],
+  ])("renders %s as %s", async (path, testId) => {
+    renderWithProviders(<ProtectedAppRoutes />, { initialEntries: [path] });
+    await waitFor(() => expect(screen.getByTestId(testId)).toBeTruthy());
   });
 });

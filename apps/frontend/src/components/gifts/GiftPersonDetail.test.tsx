@@ -1,10 +1,22 @@
 import { describe, it, expect, mock, beforeEach } from "bun:test";
-import { createQueryClient } from "@/lib/queryClient";
-import { render, screen, fireEvent } from "@testing-library/react";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { screen, fireEvent } from "@testing-library/react";
+import { renderWithProviders } from "@/test/helpers/render";
 import { GiftPersonDetail } from "./GiftPersonDetail";
 
 const upsertMock = mock(() => Promise.resolve({}));
+const allocation = (o: Record<string, unknown>) => ({
+  giftPersonId: "p1",
+  eventIsLocked: true,
+  year: 2026,
+  spent: null,
+  status: "planned",
+  notes: null,
+  dateMonth: null,
+  dateDay: null,
+  resolvedMonth: null,
+  resolvedDay: null,
+  ...o,
+});
 mock.module("@/hooks/useGifts", () => ({
   useGiftPerson: () => ({
     data: {
@@ -21,40 +33,22 @@ mock.module("@/hooks/useGifts", () => ({
         hasOverspend: false,
       },
       allocations: [
-        {
+        allocation({
           id: "a1",
-          giftPersonId: "p1",
           giftEventId: "e1",
           eventName: "Christmas",
           eventDateType: "shared",
-          eventIsLocked: true,
-          year: 2026,
           planned: 50,
-          spent: null,
-          status: "planned",
-          notes: null,
-          dateMonth: null,
-          dateDay: null,
           resolvedMonth: 12,
           resolvedDay: 25,
-        },
-        {
+        }),
+        allocation({
           id: null,
-          giftPersonId: "p1",
           giftEventId: "e2",
           eventName: "Birthday",
           eventDateType: "personal",
-          eventIsLocked: true,
-          year: 2026,
           planned: 0,
-          spent: null,
-          status: "planned",
-          notes: null,
-          dateMonth: null,
-          dateDay: null,
-          resolvedMonth: null,
-          resolvedDay: null,
-        },
+        }),
       ],
     },
     isLoading: false,
@@ -62,71 +56,46 @@ mock.module("@/hooks/useGifts", () => ({
   useUpsertAllocation: () => ({ mutate: upsertMock, isPending: false }),
 }));
 
-function wrapper({ children }: { children: any }) {
-  const qc = createQueryClient({ defaultOptions: { queries: { retry: false } } });
-  return <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
-}
+const renderDetail = (onBack = () => {}) =>
+  renderWithProviders(
+    <GiftPersonDetail personId="p1" year={2026} onBack={onBack} readOnly={false} />
+  );
 
 beforeEach(() => upsertMock.mockClear());
 
 describe("GiftPersonDetail", () => {
-  it("renders breadcrumb and event cards", () => {
-    render(<GiftPersonDetail personId="p1" year={2026} onBack={() => {}} readOnly={false} />, {
-      wrapper,
-    });
+  it("renders breadcrumb and event cards, flagging the personal-date event missing a date", () => {
+    renderDetail();
     expect(screen.getByRole("button", { name: "People" })).toBeInTheDocument();
     expect(screen.getByText("Mum")).toBeInTheDocument();
     expect(screen.getByText("Christmas")).toBeInTheDocument();
     expect(screen.getByText("Birthday")).toBeInTheDocument();
-  });
-
-  it("shows 'needs date' for personal-date event missing date", () => {
-    render(<GiftPersonDetail personId="p1" year={2026} onBack={() => {}} readOnly={false} />, {
-      wrapper,
-    });
     expect(screen.getByText(/needs date/i)).toBeInTheDocument();
+    expect(screen.getByText(/pick the day and month below/i)).toBeInTheDocument();
   });
 
   it("calls onBack when breadcrumb clicked", () => {
     const onBack = mock(() => {});
-    render(<GiftPersonDetail personId="p1" year={2026} onBack={onBack} readOnly={false} />, {
-      wrapper,
-    });
+    renderDetail(onBack);
     fireEvent.click(screen.getByTestId("gifts-breadcrumb-back"));
     expect(onBack).toHaveBeenCalled();
   });
 
   it("blurring spent input triggers upsertAllocation with bought transition", () => {
-    render(<GiftPersonDetail personId="p1" year={2026} onBack={() => {}} readOnly={false} />, {
-      wrapper,
-    });
-    const spentInput = screen.getByTestId("spent-input-a1") as HTMLInputElement;
+    renderDetail();
+    const spentInput = screen.getByTestId("spent-input-a1");
     fireEvent.change(spentInput, { target: { value: "45" } });
     fireEvent.blur(spentInput);
     expect(upsertMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        personId: "p1",
-        eventId: "e1",
-        year: 2026,
-        data: { spent: 45 },
-      })
+      expect.objectContaining({ personId: "p1", eventId: "e1", year: 2026, data: { spent: 45 } })
     );
   });
 
   it("offers day + month pickers only for personal-date events", () => {
-    render(<GiftPersonDetail personId="p1" year={2026} onBack={() => {}} readOnly={false} />, {
-      wrapper,
-    });
+    renderDetail();
     expect(screen.getByTestId("date-fields-e2")).toBeInTheDocument();
     expect(screen.queryByTestId("date-fields-a1")).toBeNull();
     expect(screen.getByLabelText("Birthday day")).toBeInTheDocument();
     expect(screen.getByLabelText("Birthday month")).toBeInTheDocument();
-  });
-
-  it("explains how to resolve a missing personal date", () => {
-    render(<GiftPersonDetail personId="p1" year={2026} onBack={() => {}} readOnly={false} />, {
-      wrapper,
-    });
-    expect(screen.getByText(/pick the day and month below/i)).toBeInTheDocument();
   });
 });

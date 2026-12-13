@@ -1,8 +1,6 @@
 import { describe, it, expect, mock } from "bun:test";
-import { createQueryClient } from "@/lib/queryClient";
-import { render, screen, fireEvent } from "@testing-library/react";
-import { QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router-dom";
+import { screen, fireEvent } from "@testing-library/react";
+import { renderWithProviders } from "@/test/helpers/render";
 import GiftsPage from "./GiftsPage";
 
 mock.module("@/hooks/useGifts", () => ({
@@ -51,30 +49,15 @@ mock.module("@/components/gifts/YearRolloverBanner", () => ({
   YearRolloverBanner: () => null,
 }));
 
-function wrapper({ children }: { children: React.ReactNode }) {
-  const qc = createQueryClient({ defaultOptions: { queries: { retry: false } } });
-  return (
-    <MemoryRouter>
-      <QueryClientProvider client={qc}>{children}</QueryClientProvider>
-    </MemoryRouter>
-  );
-}
-
 describe("GiftsPage", () => {
   it("renders the gifts mode panel by default", () => {
-    render(<GiftsPage />, { wrapper });
+    renderWithProviders(<GiftsPage />);
     expect(screen.getByTestId("gifts-mode")).toBeInTheDocument();
   });
 
-  it("switches to upcoming when the tab is clicked", () => {
-    render(<GiftsPage />, { wrapper });
-    fireEvent.click(screen.getByRole("button", { name: /upcoming/i }));
-    expect(screen.getByTestId("upcoming-mode")).toBeInTheDocument();
-  });
-
-  it("switches to config when the tab is clicked", () => {
-    render(<GiftsPage />, { wrapper });
-    fireEvent.click(screen.getByRole("button", { name: /config/i }));
-    expect(screen.getByTestId("config-mode")).toBeInTheDocument();
+  it.each(["upcoming", "config"])("switches to %s when the tab is clicked", (mode) => {
+    renderWithProviders(<GiftsPage />);
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(mode, "i") }));
+    expect(screen.getByTestId(`${mode}-mode`)).toBeInTheDocument();
   });
 });

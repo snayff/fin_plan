@@ -1,17 +1,9 @@
 import { describe, it, expect } from "bun:test";
-import { renderWithProviders } from "@/test/helpers/render";
-import { screen, waitFor } from "@testing-library/react";
+import { renderHookWithProviders } from "@/test/helpers/render";
+import { waitFor } from "@testing-library/react";
 import { server } from "@/test/msw/server";
 import { mockError, mockRoute } from "@/test/msw/contract";
 import { useForecast } from "./useForecast";
-import type { ForecastHorizon } from "@finplan/shared";
-
-function ForecastConsumer({ horizonYears }: { horizonYears: ForecastHorizon }) {
-  const { data, isLoading, isError } = useForecast(horizonYears);
-  if (isLoading) return <div>loading</div>;
-  if (isError) return <div>error</div>;
-  return <div data-testid="result">{data ? "loaded" : "empty"}</div>;
-}
 
 describe("useForecast", () => {
   it("returns forecast data on success", async () => {
@@ -22,33 +14,17 @@ describe("useForecast", () => {
         savings: [{ year: 2026, balance: 0 }],
         stocksAndShares: [{ year: 2026, balance: 0 }],
         retirement: [],
-        monthlyContributionsByScope: {
-          netWorth: 0,
-          retirement: 0,
-          savings: 0,
-          stocksAndShares: 0,
-        },
+        monthlyContributionsByScope: { netWorth: 0, retirement: 0, savings: 0, stocksAndShares: 0 },
       })
     );
-
-    renderWithProviders(<ForecastConsumer horizonYears={10} />, {
-      initialEntries: ["/forecast"],
-    });
-
-    await waitFor(() => {
-      expect(screen.getByTestId("result").textContent).toBe("loaded");
-    });
+    const { result } = renderHookWithProviders(() => useForecast(10), { router: false });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data?.netWorth[0]?.nominal).toBe(50000);
   });
 
   it("exposes error state on fetch failure", async () => {
     server.use(mockError("GET /api/forecast", 500, "Internal server error"));
-
-    renderWithProviders(<ForecastConsumer horizonYears={10} />, {
-      initialEntries: ["/forecast"],
-    });
-
-    await waitFor(() => {
-      expect(screen.getByText("error")).toBeTruthy();
-    });
+    const { result } = renderHookWithProviders(() => useForecast(10), { router: false });
+    await waitFor(() => expect(result.current.isError).toBe(true));
   });
 });

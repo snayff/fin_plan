@@ -4,23 +4,13 @@ import { renderWithProviders } from "@/test/helpers/render";
 import { ActionBadge } from "./ActionBadge";
 
 describe("ActionBadge", () => {
-  it("renders create badge with correct label", () => {
-    renderWithProviders(<ActionBadge action="CREATE_INCOME_SOURCE" />);
-    expect(screen.getByText(/created/i)).toBeTruthy();
-  });
-
-  it("renders update badge with correct label", () => {
-    renderWithProviders(<ActionBadge action="UPDATE_INCOME_SOURCE" />);
-    expect(screen.getByText(/updated/i)).toBeTruthy();
-  });
-
-  it("renders delete badge with correct label", () => {
-    renderWithProviders(<ActionBadge action="DELETE_INCOME_SOURCE" />);
-    expect(screen.getByText(/deleted/i)).toBeTruthy();
-  });
-
-  it("renders invite badge with correct label", () => {
-    renderWithProviders(<ActionBadge action="INVITE_MEMBER" />);
-    expect(screen.getByText(/invited/i)).toBeTruthy();
+  it.each([
+    ["CREATE_INCOME_SOURCE", /created/i],
+    ["UPDATE_INCOME_SOURCE", /updated/i],
+    ["DELETE_INCOME_SOURCE", /deleted/i],
+    ["INVITE_MEMBER", /invited/i],
+  ])("renders the %s badge with the correct label", (action, label) => {
+    renderWithProviders(<ActionBadge action={action} />);
+    expect(screen.getByText(label)).toBeTruthy();
   });
 });

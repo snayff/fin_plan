@@ -8,13 +8,12 @@
  * here until it has a check below, so a destination can't ship unwired.
  */
 import { describe, it, expect, afterEach } from "bun:test";
-import { createQueryClient } from "@/lib/queryClient";
 import type { ReactElement } from "react";
-import { render, screen, waitFor, cleanup } from "@testing-library/react";
-import { QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { screen, waitFor, cleanup } from "@testing-library/react";
+import { Route, Routes } from "react-router-dom";
 import { SearchResultKindEnum, type SearchResult, type SearchResultKind } from "@finplan/shared";
 import { server } from "@/test/msw/server";
+import { renderWithProviders } from "@/test/helpers/render";
 import { mockRoute, parseFor } from "@/test/msw/contract";
 import {
   HOUSEHOLD_ID,
@@ -36,29 +35,12 @@ const NOW = "2026-10-01T00:00:00.000Z";
 
 const ITEM = { amount: 100, lastReviewedAt: NOW, createdAt: NOW, updatedAt: NOW };
 
-const TIER_ITEMS = {
-  income: () =>
-    incomeSourceFixture({
-      ...ITEM,
-      id: "income-item",
-      name: "Item income-item",
-      subcategoryId: "sub-income-2",
-    }),
-  committed: () =>
-    committedItemFixture({
-      ...ITEM,
-      id: "committed-item",
-      name: "Item committed-item",
-      subcategoryId: "sub-committed-2",
-    }),
-  discretionary: () =>
-    discretionaryItemFixture({
-      ...ITEM,
-      id: "discretionary-item",
-      name: "Item discretionary-item",
-      subcategoryId: "sub-discretionary-2",
-    }),
-};
+const tierItem = (tier: string) => ({
+  ...ITEM,
+  id: `${tier}-item`,
+  name: `Item ${tier}-item`,
+  subcategoryId: `sub-${tier}-2`,
+});
 
 const holdingDefaults = {
   householdId: HOUSEHOLD_ID,
@@ -100,28 +82,17 @@ const pension = () =>
     },
   ]);
 
+const giftPerson = { id: "gp-1", name: "Aunt Clare", notes: null, sortOrder: 0 };
+const giftCounts = { plannedCount: 0, boughtCount: 0 };
 const giftPersonRow = {
-  id: "gp-1",
-  name: "Aunt Clare",
-  notes: null,
-  sortOrder: 0,
+  ...giftPerson,
+  ...giftCounts,
   isHouseholdMember: false,
-  plannedCount: 0,
-  boughtCount: 0,
   plannedTotal: 0,
   spentTotal: 0,
   hasOverspend: false,
 };
-
-const giftConfigPerson = {
-  id: "gp-1",
-  name: "Aunt Clare",
-  notes: null,
-  sortOrder: 0,
-  memberId: null,
-  plannedCount: 0,
-  boughtCount: 0,
-};
+const giftConfigPerson = { ...giftPerson, ...giftCounts, memberId: null };
 
 const giftEvent = {
   id: "ge-1",
@@ -138,9 +109,11 @@ const giftEvent = {
 
 function serveFixtures() {
   server.use(
-    mockRoute("GET /api/waterfall/income", () => [TIER_ITEMS.income()]),
-    mockRoute("GET /api/waterfall/committed", () => [TIER_ITEMS.committed()]),
-    mockRoute("GET /api/waterfall/discretionary", () => [TIER_ITEMS.discretionary()]),
+    mockRoute("GET /api/waterfall/income", () => [incomeSourceFixture(tierItem("income"))]),
+    mockRoute("GET /api/waterfall/committed", () => [committedItemFixture(tierItem("committed"))]),
+    mockRoute("GET /api/waterfall/discretionary", () => [
+      discretionaryItemFixture(tierItem("discretionary")),
+    ]),
     mockRoute("GET /api/assets/assets/:type", ({ params }) =>
       params.type === "Vehicle" ? vehicle() : []
     ),
@@ -181,16 +154,12 @@ const PAGES: Record<string, () => ReactElement> = {
 function openAt(route: string, params: Record<string, string>) {
   const page = PAGES[route];
   if (!page) throw new Error(`No destination page registered for ${route}`);
-  const qc = createQueryClient({ defaultOptions: { queries: { retry: false } } });
   const search = new URLSearchParams(params).toString();
-  render(
-    <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={[`${route}${search ? `?${search}` : ""}`]}>
-        <Routes>
-          <Route path={route} element={page()} />
-        </Routes>
-      </MemoryRouter>
-    </QueryClientProvider>
+  renderWithProviders(
+    <Routes>
+      <Route path={route} element={page()} />
+    </Routes>,
+    { initialEntries: [`${route}${search ? `?${search}` : ""}`] }
   );
 }
 
@@ -208,24 +177,18 @@ const result = (kind: SearchResultKind, id: string, extra: Partial<SearchResult>
 
 // ─── Per-kind and per-action checks (the contract) ───────────────────────────
 
+const tierCheck = (kind: SearchResultKind, tier: string) => ({
+  result: result(kind, `${tier}-item`, { subcategoryId: `sub-${tier}-2` }),
+  lands: () => expectFocused(`${tier}-item`),
+});
+
 const RESULT_CHECKS: Record<
   SearchResultKind,
   { result: SearchResult; lands: () => Promise<void> }
 > = {
-  income_source: {
-    result: result("income_source", "income-item", { subcategoryId: "sub-income-2" }),
-    lands: () => expectFocused("income-item"),
-  },
-  committed_item: {
-    result: result("committed_item", "committed-item", { subcategoryId: "sub-committed-2" }),
-    lands: () => expectFocused("committed-item"),
-  },
-  discretionary_item: {
-    result: result("discretionary_item", "discretionary-item", {
-      subcategoryId: "sub-discretionary-2",
-    }),
-    lands: () => expectFocused("discretionary-item"),
-  },
+  income_source: tierCheck("income_source", "income"),
+  committed_item: tierCheck("committed_item", "committed"),
+  discretionary_item: tierCheck("discretionary_item", "discretionary"),
   asset: {
     result: result("asset", "asset-1", { type: "Vehicle" }),
     lands: () => expectFocused("asset-1"),
@@ -249,16 +212,16 @@ const RESULT_CHECKS: Record<
   },
 };
 
+const nameField = async () => void (await screen.findByLabelText("Name"));
+const placeholder = (text: string) => async () => void (await screen.findByPlaceholderText(text));
 const ADD_CHECKS: Record<string, () => Promise<void>> = {
-  "create.income": async () => void (await screen.findByLabelText("Name")),
-  "create.committed": async () => void (await screen.findByLabelText("Name")),
-  "create.discretionary": async () => void (await screen.findByLabelText("Name")),
-  "create.asset": async () => void (await screen.findByLabelText("Name")),
-  "create.account": async () => void (await screen.findByLabelText("Name")),
-  "create.gift-person": async () =>
-    void (await screen.findByPlaceholderText("e.g. Mum, Best friend")),
-  "create.gift-event": async () =>
-    void (await screen.findByPlaceholderText("e.g. Halloween, Anniversary")),
+  "create.income": nameField,
+  "create.committed": nameField,
+  "create.discretionary": nameField,
+  "create.asset": nameField,
+  "create.account": nameField,
+  "create.gift-person": placeholder("e.g. Mum, Best friend"),
+  "create.gift-event": placeholder("e.g. Halloween, Anniversary"),
 };
 
 afterEach(() => cleanup());

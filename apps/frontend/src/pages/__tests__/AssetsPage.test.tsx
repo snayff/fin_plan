@@ -1,24 +1,14 @@
 /**
- * AssetsPage — realistic interaction (userEvent) + axe a11y coverage.
- *
- * Complements AssetsPage.params.test.tsx (URL ?add= handling) by driving the
- * add-asset flow through real typing/clicking and asserting the *submitted
- * payload* (createAsset args), plus running the serious/critical axe policy
- * against the fully-rendered page — previously out of a11y scope.
+ * AssetsPage — URL ?add= handling, the add-asset flow driven through real
+ * typing/clicking (asserting the submitted createAsset payload), and the
+ * serious/critical axe policy against the fully-rendered page.
  */
-import { describe, it, expect, mock } from "bun:test";
-import { createQueryClient } from "@/lib/queryClient";
-import { render, screen, waitFor } from "@testing-library/react";
+import { describe, it, expect, mock, beforeEach } from "bun:test";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { renderWithProviders } from "@/test/helpers/render";
 import { expectNoA11yViolations } from "@/test/helpers/axe";
 import AssetsPage from "../AssetsPage";
-
-let _searchParams = new URLSearchParams();
-
-mock.module("react-router-dom", () => ({
-  useSearchParams: () => [_searchParams, (_next: URLSearchParams) => {}],
-}));
 
 // Capture the payload the page submits so we assert real outcomes.
 const createAssetMutate = mock(async (payload: Record<string, unknown>) => ({
@@ -63,65 +53,55 @@ mock.module("@/hooks/useHousehold", () => ({
   useHouseholdMembers: mock(() => ({ data: [], isLoading: false })),
 }));
 
-function renderAt(searchParams: URLSearchParams) {
-  _searchParams = searchParams;
-  const qc = createQueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    <QueryClientProvider client={qc}>
-      <AssetsPage />
-    </QueryClientProvider>
-  );
-}
+const renderAt = (search = "") =>
+  renderWithProviders(<AssetsPage />, { initialEntries: [`/assets${search}`] });
 
-describe("AssetsPage — add-asset flow (userEvent)", () => {
+beforeEach(() => createAssetMutate.mockClear());
+
+describe("AssetsPage ?add=asset and the add-asset flow (userEvent)", () => {
+  it("does not show the add form without ?add", () => {
+    renderAt();
+    expect(screen.queryByLabelText("Name")).toBeNull();
+  });
+
   it("submits the typed name, value and growth rate when the user fills and saves", async () => {
     const user = userEvent.setup();
-    createAssetMutate.mockClear();
     // ?add=asset opens the add form on the Property (default) view.
-    renderAt(new URLSearchParams("add=asset"));
-
-    const saveButton = screen.getByRole("button", { name: /^save$/i });
+    renderAt("?add=asset");
+    const saveButton = screen.getByRole("button", { name: /^save$/i }) as HTMLButtonElement;
     // Save is guarded until a name exists.
-    expect((saveButton as HTMLButtonElement).disabled).toBe(true);
-
+    expect(saveButton.disabled).toBe(true);
     await user.type(screen.getByLabelText("Name"), "Family Home");
     await user.type(screen.getByLabelText("Equity value"), "350000");
     await user.type(screen.getByLabelText("Growth rate"), "3.5");
-
-    expect((saveButton as HTMLButtonElement).disabled).toBe(false);
+    expect(saveButton.disabled).toBe(false);
     await user.click(saveButton);
 
-    await waitFor(() => {
-      expect(createAssetMutate).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(createAssetMutate).toHaveBeenCalledTimes(1));
+    expect(createAssetMutate.mock.calls[0]![0]).toMatchObject({
+      name: "Family Home",
+      type: "Property",
+      initialValue: 350000,
+      growthRatePct: 3.5,
     });
-    const payload = createAssetMutate.mock.calls[0]![0] as Record<string, unknown>;
-    expect(payload.name).toBe("Family Home");
-    expect(payload.type).toBe("Property");
-    expect(payload.initialValue).toBe(350000);
-    expect(payload.growthRatePct).toBe(3.5);
   });
 
   it("does not submit when the user opens then cancels the add form", async () => {
     const user = userEvent.setup();
-    createAssetMutate.mockClear();
-    renderAt(new URLSearchParams("add=asset"));
-
+    renderAt("?add=asset");
     await user.type(screen.getByLabelText("Name"), "Discarded");
     await user.click(screen.getByRole("button", { name: /^cancel$/i }));
-
     expect(createAssetMutate).not.toHaveBeenCalled();
   });
 });
 
 describe("AssetsPage — a11y (serious/critical)", () => {
-  it("has no serious/critical axe violations in the default view", async () => {
-    const { container } = renderAt(new URLSearchParams());
-    await expectNoA11yViolations(container);
-  });
-
-  it("has no serious/critical axe violations with the add-asset form open", async () => {
-    const { container } = renderAt(new URLSearchParams("add=asset"));
-    await screen.findByLabelText("Name");
+  it.each([
+    ["the default view", ""],
+    ["the add-asset form open", "?add=asset"],
+  ])("has no serious/critical axe violations in %s", async (_label, search) => {
+    const { container } = renderAt(search);
+    if (search) await screen.findByLabelText("Name");
     await expectNoA11yViolations(container);
   });
 });
