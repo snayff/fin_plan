@@ -166,6 +166,7 @@ export const apiContract = {
   "GET /api/assets/accounts/:id/balances": list(accountBalanceResponseSchema),
   "PATCH /api/assets/accounts/:id/balances/:balanceId": accountBalanceResponseSchema,
   "DELETE /api/assets/accounts/:id/balances/:balanceId": noContent,
+  "POST /api/assets/accounts/:id/close": accountResponseSchema,
   "POST /api/assets/accounts/:id/confirm": accountResponseSchema,
 
   // ── Cashflow and forecast ───────────────────────────────────────────────

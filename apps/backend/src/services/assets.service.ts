@@ -17,6 +17,7 @@ import type {
   UpdateAccountInput,
   RecordAccountBalanceInput,
   UpdateBalanceEntryInput,
+  CloseAccountInput,
 } from "@finplan/shared";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -110,8 +111,9 @@ interface ResolvedDisposal {
  *
  * Rules:
  *   - If neither disposedAt nor disposalAccountId is in the patch → no-op.
- *   - If one is provided, the other must be too (both set, or both null).
- *   - When set: target Account must exist in this household and ≠ source.
+ *   - disposedAt null/cleared → both fields cleared (reopen).
+ *   - disposedAt set with no account → item is closed, no proceeds transferred.
+ *   - When an account is set: it must exist in this household and ≠ source.
  */
 async function resolveDisposalPatch(
   householdId: string,
@@ -119,25 +121,47 @@ async function resolveDisposalPatch(
   sourceAccountId: string | null
 ): Promise<ResolvedDisposal> {
   const { disposedAt, disposalAccountId } = data;
-  const dateProvided = disposedAt !== undefined;
-  const acctProvided = disposalAccountId !== undefined;
-  if (!dateProvided && !acctProvided) return {};
-  if (dateProvided !== acctProvided) {
-    throw new ValidationError("disposedAt and disposalAccountId must be set or cleared together");
-  }
-  const dateSet = disposedAt != null;
-  const acctSet = disposalAccountId != null;
-  if (dateSet !== acctSet) {
-    throw new ValidationError("disposedAt and disposalAccountId must be set or cleared together");
-  }
-  if (acctSet) {
-    if (sourceAccountId && disposalAccountId === sourceAccountId) {
-      throw new ValidationError("An account cannot dispose into itself");
+  if (disposedAt === undefined && disposalAccountId === undefined) return {};
+  // Clearing the date (reopening) always clears the proceeds account too.
+  if (disposedAt == null) {
+    if (disposalAccountId != null) {
+      throw new ValidationError("disposalAccountId requires disposedAt");
     }
-    await assertAccountOwned(householdId, disposalAccountId!);
-    return { disposedAt: new Date(disposedAt!), disposalAccountId };
+    return { disposedAt: null, disposalAccountId: null };
   }
-  return { disposedAt: null, disposalAccountId: null };
+  // Closed with no proceeds account is valid: the item is just retired.
+  if (disposalAccountId == null) {
+    return { disposedAt: new Date(disposedAt), disposalAccountId: null };
+  }
+  if (sourceAccountId && disposalAccountId === sourceAccountId) {
+    throw new ValidationError("An account cannot dispose into itself");
+  }
+  await assertAccountOwned(householdId, disposalAccountId);
+  return { disposedAt: new Date(disposedAt), disposalAccountId };
+}
+
+/**
+ * An item can only be closed (disposedAt on or before today) once its latest
+ * balance is £0. Future-dated disposals are planned sales and stay allowed.
+ * An item with no balances recorded has nothing to zero out.
+ */
+async function assertZeroBalanceToClose(
+  kind: "asset" | "account",
+  id: string,
+  disposedAt: Date | null | undefined
+) {
+  if (disposedAt == null) return;
+  const todayEnd = startOfDayUtc(new Date());
+  todayEnd.setUTCDate(todayEnd.getUTCDate() + 1);
+  if (disposedAt >= todayEnd) return;
+  const orderBy = [{ date: "desc" as const }, { createdAt: "desc" as const }];
+  const latest =
+    kind === "asset"
+      ? await prisma.assetBalance.findFirst({ where: { assetId: id }, orderBy })
+      : await prisma.accountBalance.findFirst({ where: { accountId: id }, orderBy });
+  if (latest && latest.value !== 0) {
+    throw new ValidationError("Record a £0 balance before closing");
+  }
 }
 
 const ASSET_TYPES: AssetType[] = ["Property", "Vehicle", "Other"];
@@ -282,6 +306,7 @@ export const assetsService = {
       { disposedAt: data.disposedAt, disposalAccountId: data.disposalAccountId },
       null
     );
+    await assertZeroBalanceToClose("asset", assetId, resolved.disposedAt);
     const { disposedAt: _ignoredDate, disposalAccountId: _ignoredAcct, ...rest } = data;
     void _ignoredDate;
     void _ignoredAcct;
@@ -573,6 +598,7 @@ export const assetsService = {
       { disposedAt: data.disposedAt, disposalAccountId: data.disposalAccountId },
       accountId
     );
+    await assertZeroBalanceToClose("account", accountId, resolved.disposedAt);
     const { disposedAt: _ignoredDate, disposalAccountId: _ignoredAcct, ...rest } = data;
     void _ignoredDate;
     void _ignoredAcct;
@@ -715,6 +741,97 @@ export const assetsService = {
           unknown
         > | null>,
       mutation: async (tx) => tx.accountBalance.delete({ where: { id: balanceId } }),
+    });
+  },
+
+  /**
+   * Close an account: record £0 at `date`, optionally move the closing balance
+   * into another account, and mark the account disposed. One audited transaction,
+   * so history is kept and the totals never double-count the moved money.
+   */
+  async closeAccount(
+    householdId: string,
+    accountId: string,
+    data: CloseAccountInput,
+    ctx: ActorCtx
+  ) {
+    const source = await prisma.account.findUnique({
+      where: { id: accountId },
+      select: { id: true, householdId: true, name: true },
+    });
+    if (!source || source.householdId !== householdId) {
+      throw new NotFoundError("Account not found");
+    }
+    if (data.date > new Date().toISOString().slice(0, 10)) {
+      throw new ValidationError("Close date cannot be in the future");
+    }
+    const targetId = data.transferToAccountId ?? null;
+    if (targetId) {
+      if (targetId === accountId) {
+        throw new ValidationError("An account cannot transfer into itself");
+      }
+      await assertAccountOwned(householdId, targetId);
+    }
+    const closeDate = new Date(data.date);
+    const orderBy = [{ date: "desc" as const }, { createdAt: "desc" as const }];
+
+    return audited({
+      db: prisma,
+      ctx,
+      action: "CLOSE_ACCOUNT",
+      resource: "account",
+      resourceId: accountId,
+      beforeFetch: async (tx) =>
+        tx.account.findUnique({ where: { id: accountId } }) as Promise<Record<
+          string,
+          unknown
+        > | null>,
+      mutation: async (tx) => {
+        const latest = await tx.accountBalance.findFirst({ where: { accountId }, orderBy });
+        if (latest && latest.date > closeDate) {
+          throw new ValidationError("Close date cannot be before the latest recorded balance");
+        }
+        const amount = latest?.value ?? 0;
+
+        if (targetId && amount > 0) {
+          const targetLatest = await tx.accountBalance.findFirst({
+            where: { accountId: targetId },
+            orderBy,
+          });
+          if (targetLatest && targetLatest.date > closeDate) {
+            throw new ValidationError(
+              "Close date cannot be before the latest balance of the receiving account"
+            );
+          }
+          await tx.accountBalance.create({
+            data: {
+              accountId: targetId,
+              value: (targetLatest?.value ?? 0) + amount,
+              date: closeDate,
+              note: `Transfer from ${source.name}`,
+            },
+          });
+          await tx.account.update({
+            where: { id: targetId },
+            data: { lastReviewedAt: new Date() },
+          });
+        }
+
+        if (latest == null || amount !== 0) {
+          await tx.accountBalance.create({
+            data: {
+              accountId,
+              value: 0,
+              date: closeDate,
+              note: targetId && amount > 0 ? "Closed — transferred out" : "Closed",
+            },
+          });
+        }
+        return tx.account.update({
+          where: { id: accountId },
+          data: { disposedAt: closeDate, disposalAccountId: null, lastReviewedAt: new Date() },
+        });
+      },
     });
   },
 

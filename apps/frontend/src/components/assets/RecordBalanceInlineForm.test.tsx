@@ -4,13 +4,34 @@ import { RecordBalanceInlineForm } from "./RecordBalanceInlineForm";
 import { todayISO } from "@/utils/dates";
 
 describe("RecordBalanceInlineForm", () => {
-  it("validates that a value greater than zero is required", () => {
+  it("requires a value", () => {
     const onSave = mock(() => {});
     render(<RecordBalanceInlineForm onSave={onSave} onCancel={() => {}} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-    expect(screen.getByText("Value must be greater than 0")).toBeTruthy();
+    expect(screen.getByText("Value must be 0 or more")).toBeTruthy();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("accepts a zero balance", () => {
+    const onSave = mock(() => {});
+    render(<RecordBalanceInlineForm onSave={onSave} onCancel={() => {}} />);
+
+    fireEvent.change(screen.getByLabelText("Balance value"), { target: { value: "0" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(onSave).toHaveBeenCalledWith({ value: 0, date: todayISO(), note: null });
+  });
+
+  it("rejects a negative balance", () => {
+    const onSave = mock(() => {});
+    render(<RecordBalanceInlineForm onSave={onSave} onCancel={() => {}} />);
+
+    fireEvent.change(screen.getByLabelText("Balance value"), { target: { value: "-5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(screen.getByText("Value must be 0 or more")).toBeTruthy();
     expect(onSave).not.toHaveBeenCalled();
   });
 

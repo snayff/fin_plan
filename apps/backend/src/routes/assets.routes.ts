@@ -9,6 +9,7 @@ import {
   createAccountSchema,
   updateAccountSchema,
   recordAccountBalanceSchema,
+  closeAccountSchema,
   assetTypeParamSchema,
   accountTypeParamSchema,
   listDisposedQuerySchema,
@@ -169,6 +170,13 @@ export async function assetsRoutes(fastify: FastifyInstance) {
     const { id, balanceId } = balanceEntryParamSchema.parse(req.params);
     await assetsService.deleteAccountBalance(req.householdId!, id, balanceId, actorCtx(req));
     return reply.status(204).send();
+  });
+
+  fastify.post("/accounts/:id/close", pre, async (req, reply) => {
+    const { id } = idParamSchema.parse(req.params);
+    const data = closeAccountSchema.parse(req.body);
+    const account = await assetsService.closeAccount(req.householdId!, id, data, actorCtx(req));
+    return reply.send(account);
   });
 
   fastify.post("/accounts/:id/confirm", pre, async (req, reply) => {

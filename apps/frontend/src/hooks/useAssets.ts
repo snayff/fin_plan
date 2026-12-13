@@ -17,6 +17,7 @@ import type {
   CreateAccountInput,
   UpdateAccountInput,
   RecordAccountBalanceInput,
+  CloseAccountInput,
 } from "@finplan/shared";
 import { queryKeys } from "./queryKeys.js";
 import { assetDependents, accountDependents } from "./invalidation.js";
@@ -176,6 +177,19 @@ export const holdingHooks = {
   asset: makeHoldingHooks("asset"),
   account: makeHoldingHooks("account"),
 };
+
+/**
+ * Close an account: records £0, optionally moves the remaining balance into another
+ * account, and marks it disposed. Moves money between accounts, so it refreshes the
+ * same dependents as any account change.
+ */
+export function useCloseAccount() {
+  return useMutation({
+    mutationFn: ({ id, data }: { id: string; data: CloseAccountInput }) =>
+      assetsApiService.closeAccount(id, data),
+    meta: { errorMessage: "Failed to close account", invalidates: accountDependents },
+  });
+}
 
 /**
  * Fetch every active account across all types, flattened. Used by disposal-target

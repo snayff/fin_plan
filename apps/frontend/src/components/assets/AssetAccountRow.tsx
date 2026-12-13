@@ -8,6 +8,7 @@ import { AccountForm } from "./AccountForm.js";
 import { RecordBalanceInlineForm } from "./RecordBalanceInlineForm.js";
 import { BalanceHistoryEditor } from "./BalanceHistoryEditor.js";
 import { useBalanceHistory } from "../../hooks/useAssets.js";
+import { CloseItemInlineForm } from "./CloseItemInlineForm.js";
 import { IsaTaxYearBanner } from "./IsaTaxYearBanner.js";
 import { useFormatCurrency, useShowPence } from "@/hooks/useFormatCurrency";
 
@@ -45,6 +46,12 @@ interface BaseProps {
   }) => void;
   onSaveRecord: (data: { value: number; date: string; note: string | null }) => void;
   onZeroIsaContribution?: () => void;
+  // Close flow (optional so callers that don't offer closing are unaffected)
+  isClosing?: boolean;
+  isSavingClose?: boolean;
+  onStartClose?: () => void;
+  onCancelClose?: () => void;
+  onConfirmClose?: (data: { date: string; transferToAccountId: string | null }) => void;
 }
 
 const rowVariants = {
@@ -82,6 +89,11 @@ export function AssetAccountRow({
   onSaveEdit,
   onSaveRecord,
   onZeroIsaContribution,
+  isClosing = false,
+  isSavingClose = false,
+  onStartClose,
+  onCancelClose,
+  onConfirmClose,
 }: BaseProps) {
   const { data: members } = useHouseholdMembers();
   const formatCurrency = useFormatCurrency();
@@ -370,8 +382,25 @@ export function AssetAccountRow({
                     onSave={onSaveRecord}
                     onCancel={onCancelRecord}
                   />
+                ) : isClosing ? (
+                  <CloseItemInlineForm
+                    itemKind={itemKind}
+                    itemId={item.id}
+                    currentBalance={item.currentBalance}
+                    isSaving={isSavingClose}
+                    onConfirm={(d) => onConfirmClose?.(d)}
+                    onCancel={() => onCancelClose?.()}
+                  />
                 ) : (
                   <div className="flex justify-end gap-2 pb-1">
+                    {onStartClose && !item.disposedAt && (
+                      <button
+                        onClick={onStartClose}
+                        className="mr-auto rounded-md border border-foreground/10 px-3 py-1 text-xs text-text-tertiary hover:bg-foreground/5 transition-colors"
+                      >
+                        Close
+                      </button>
+                    )}
                     <button
                       onClick={onStartRecord}
                       className="rounded-md border border-foreground/10 px-3 py-1 text-xs text-text-tertiary hover:bg-foreground/5 transition-colors"

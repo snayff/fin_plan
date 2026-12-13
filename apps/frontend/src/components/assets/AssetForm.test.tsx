@@ -27,7 +27,7 @@ describe("AssetForm — validation", () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 
-  it("shows a disposal error when only one disposal field is set", () => {
+  it("closes the asset with a disposal date and no proceeds account", () => {
     const onSave = mock(() => {});
     renderForm({ onSave });
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Flat" } });
@@ -36,8 +36,9 @@ describe("AssetForm — validation", () => {
       target: { value: "2030-01-01" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(screen.getByText(/Set both a date and a target account/)).toBeInTheDocument();
-    expect(onSave).not.toHaveBeenCalled();
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ disposedAt: "2030-01-01", disposalAccountId: null })
+    );
   });
 });
 
@@ -94,12 +95,20 @@ describe("AssetForm — equity value", () => {
     expect(onSave.mock.calls[1]![0]).not.toHaveProperty("initialValue");
   });
 
-  it("rejects a non-positive valuation", () => {
+  it("lets an edited valuation be corrected to £0", () => {
     const onSave = mock(() => {});
     renderForm({ onSave, mode: "edit", initialName: "Flat", initialCurrentValue: 120000 });
     fireEvent.change(screen.getByLabelText("Equity value"), { target: { value: "0" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(screen.getByText("Value must be greater than 0")).toBeInTheDocument();
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ currentValue: 0 }));
+  });
+
+  it("rejects a negative valuation", () => {
+    const onSave = mock(() => {});
+    renderForm({ onSave, mode: "edit", initialName: "Flat", initialCurrentValue: 120000 });
+    fireEvent.change(screen.getByLabelText("Equity value"), { target: { value: "-5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByText("Value must be 0 or more")).toBeInTheDocument();
     expect(onSave).not.toHaveBeenCalled();
   });
 

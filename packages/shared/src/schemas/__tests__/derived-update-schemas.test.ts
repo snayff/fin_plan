@@ -47,7 +47,9 @@ describe("derived update schemas", () => {
 
   it("keep the cross-field rules on account updates", () => {
     expect(updateAccountSchema.safeParse({ isISA: true, memberId: null }).success).toBe(false);
-    expect(updateAccountSchema.safeParse({ disposedAt: "2026-01-01" }).success).toBe(false);
+    // A proceeds account needs a disposal date; a date alone just closes the account.
+    expect(updateAccountSchema.safeParse({ disposalAccountId: "acc-1" }).success).toBe(false);
+    expect(updateAccountSchema.safeParse({ disposedAt: "2026-01-01" }).success).toBe(true);
   });
 
   it("let a gift event update clear its own date", () => {

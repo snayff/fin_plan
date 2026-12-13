@@ -462,6 +462,11 @@ describe("API contract journey", () => {
       });
       await call(owner, "DELETE /api/waterfall/all", { body: { confirm: true } });
       await call(owner, "DELETE /api/assets/assets/:id", { params: { id: asset.id } });
+      // Close the second account, moving its balance into the first (before it is removed).
+      await call(owner, "POST /api/assets/accounts/:id/close", {
+        params: { id: current.id },
+        body: { date: new Date().toISOString().slice(0, 10), transferToAccountId: account.id },
+      });
       await call(owner, "DELETE /api/assets/accounts/:id", { params: { id: current.id } });
 
       await call(owner, "DELETE /api/households/:id/member-profiles/:memberId", {

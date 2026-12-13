@@ -22,8 +22,8 @@ export function RecordBalanceInlineForm({ isSaving, onSave, onCancel }: Props) {
     let valid = true;
     const numValue = parseFloat(value);
 
-    if (!value || isNaN(numValue) || numValue <= 0) {
-      setValueError("Value must be greater than 0");
+    if (!value || isNaN(numValue) || numValue < 0) {
+      setValueError("Value must be 0 or more");
       valid = false;
     } else {
       setValueError(null);
@@ -52,7 +52,7 @@ export function RecordBalanceInlineForm({ isSaving, onSave, onCancel }: Props) {
             type="number"
             inputMode="decimal"
             step="0.01"
-            min="0.01"
+            min="0"
             placeholder="0.00"
             value={value}
             onChange={(e) => {

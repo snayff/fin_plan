@@ -7,6 +7,7 @@ import type {
   RecordAssetBalanceInput,
   CreateAccountInput,
   UpdateAccountInput,
+  CloseAccountInput,
   RecordAccountBalanceInput,
   UpdateBalanceEntryInput,
   BalanceEntryResponse,
@@ -87,6 +88,9 @@ export const assetsApiService = {
 
   recordAccountBalance: (accountId: string, data: RecordAccountBalanceInput) =>
     apiClient.post<AccountBalanceResponse>(`/api/assets/accounts/${accountId}/balance`, data),
+
+  closeAccount: (accountId: string, data: CloseAccountInput) =>
+    apiClient.post<AccountResponse>(`/api/assets/accounts/${accountId}/close`, data),
 
   confirmAccount: (accountId: string) =>
     apiClient.post<AccountResponse>(`/api/assets/accounts/${accountId}/confirm`, {}),

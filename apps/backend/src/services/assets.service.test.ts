@@ -785,14 +785,32 @@ describe("assetsService.listAssetsByType — disposal filtering", () => {
 });
 
 describe("assetsService.createAsset — disposal validation", () => {
-  it("throws ValidationError when disposedAt is set without disposalAccountId", async () => {
-    await expect(
-      assetsService.createAsset(
-        HOUSEHOLD_ID,
-        { name: "Test House", type: "Property", disposedAt: "2028-01-01" },
-        mockCtx
-      )
-    ).rejects.toThrow("disposedAt and disposalAccountId must be set or cleared together");
+  it("closes the asset without a proceeds account when only disposedAt is set", async () => {
+    prismaMock.asset.create.mockResolvedValue({
+      id: ASSET_ID,
+      name: "Test House",
+      type: "Property",
+      householdId: HOUSEHOLD_ID,
+      memberId: null,
+      disposedAt: new Date("2028-01-01"),
+      disposalAccountId: null,
+      lastReviewedAt: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    } as any);
+
+    await assetsService.createAsset(
+      HOUSEHOLD_ID,
+      { name: "Test House", type: "Property", disposedAt: "2028-01-01" },
+      mockCtx
+    );
+
+    expect(prismaMock.asset.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        disposedAt: new Date("2028-01-01"),
+        disposalAccountId: null,
+      }),
+    });
   });
 
   it("throws ValidationError when disposalAccountId is set without disposedAt", async () => {
@@ -802,7 +820,7 @@ describe("assetsService.createAsset — disposal validation", () => {
         { name: "Test House", type: "Property", disposalAccountId: ACCOUNT_ID },
         mockCtx
       )
-    ).rejects.toThrow("disposedAt and disposalAccountId must be set or cleared together");
+    ).rejects.toThrow("disposalAccountId requires disposedAt");
   });
 
   it("throws NotFoundError when disposal target account does not exist", async () => {
@@ -864,14 +882,14 @@ describe("assetsService.createAsset — disposal validation", () => {
 describe("assetsService.createAccount — disposal validation", () => {
   const TARGET_ID = "target-acc";
 
-  it("throws ValidationError when disposedAt and disposalAccountId are not both set", async () => {
+  it("throws ValidationError when disposalAccountId is set without disposedAt", async () => {
     await expect(
       assetsService.createAccount(
         HOUSEHOLD_ID,
-        { name: "ISA", type: "Savings", disposedAt: "2030-06-01" },
+        { name: "ISA", type: "Savings", disposalAccountId: TARGET_ID },
         mockCtx
       )
-    ).rejects.toThrow("disposedAt and disposalAccountId must be set or cleared together");
+    ).rejects.toThrow("disposalAccountId requires disposedAt");
   });
 
   it("throws ValidationError when an account tries to dispose into itself", async () => {
@@ -907,5 +925,164 @@ describe("assetsService.updateAccount — disposal self-reference guard", () => 
         mockCtx
       )
     ).rejects.toThrow("An account cannot dispose into itself");
+  });
+});
+
+describe("assetsService.updateAsset — close requires a £0 balance", () => {
+  beforeEach(() => {
+    prismaMock.asset.findUnique.mockResolvedValue({
+      id: ASSET_ID,
+      householdId: HOUSEHOLD_ID,
+    } as any);
+  });
+
+  it("rejects a past disposal date while the latest balance is non-zero", async () => {
+    prismaMock.assetBalance.findFirst.mockResolvedValue({ value: 5000 } as any);
+    await expect(
+      assetsService.updateAsset(
+        HOUSEHOLD_ID,
+        ASSET_ID,
+        { disposedAt: "2020-01-01", disposalAccountId: null },
+        mockCtx
+      )
+    ).rejects.toThrow("Record a £0 balance before closing");
+    expect(prismaMock.asset.update).not.toHaveBeenCalled();
+  });
+
+  it("closes the asset once the latest balance is £0", async () => {
+    prismaMock.assetBalance.findFirst.mockResolvedValue({ value: 0 } as any);
+    prismaMock.asset.update.mockResolvedValue({ id: ASSET_ID } as any);
+    await assetsService.updateAsset(
+      HOUSEHOLD_ID,
+      ASSET_ID,
+      { disposedAt: "2020-01-01", disposalAccountId: null },
+      mockCtx
+    );
+    expect(prismaMock.asset.update).toHaveBeenCalledWith({
+      where: { id: ASSET_ID },
+      data: { disposedAt: new Date("2020-01-01"), disposalAccountId: null },
+    });
+  });
+
+  it("still allows a future-dated planned disposal with a non-zero balance", async () => {
+    prismaMock.assetBalance.findFirst.mockResolvedValue({ value: 5000 } as any);
+    prismaMock.asset.update.mockResolvedValue({ id: ASSET_ID } as any);
+    await assetsService.updateAsset(
+      HOUSEHOLD_ID,
+      ASSET_ID,
+      { disposedAt: "2999-01-01", disposalAccountId: null },
+      mockCtx
+    );
+    expect(prismaMock.asset.update).toHaveBeenCalled();
+  });
+});
+
+describe("assetsService.closeAccount", () => {
+  const TARGET_ID = "target-acc";
+  const DATE = "2026-12-01";
+
+  beforeEach(() => {
+    prismaMock.account.findUnique.mockImplementation((async (args: any) => {
+      if (args.where.id === ACCOUNT_ID) {
+        return { id: ACCOUNT_ID, householdId: HOUSEHOLD_ID, name: "Zopa" };
+      }
+      if (args.where.id === TARGET_ID) return { id: TARGET_ID, householdId: HOUSEHOLD_ID };
+      return null;
+    }) as any);
+    prismaMock.account.update.mockResolvedValue({ id: ACCOUNT_ID } as any);
+  });
+
+  it("transfers the balance to the chosen account, zeroes the source and closes it", async () => {
+    prismaMock.accountBalance.findFirst.mockImplementation((async (args: any) =>
+      args.where.accountId === ACCOUNT_ID
+        ? { value: 1500, date: new Date("2026-11-21") }
+        : { value: 200, date: new Date("2026-11-01") }) as any);
+
+    await assetsService.closeAccount(
+      HOUSEHOLD_ID,
+      ACCOUNT_ID,
+      { date: DATE, transferToAccountId: TARGET_ID },
+      mockCtx
+    );
+
+    expect(prismaMock.accountBalance.create).toHaveBeenCalledWith({
+      data: {
+        accountId: TARGET_ID,
+        value: 1700,
+        date: new Date(DATE),
+        note: "Transfer from Zopa",
+      },
+    });
+    expect(prismaMock.accountBalance.create).toHaveBeenCalledWith({
+      data: {
+        accountId: ACCOUNT_ID,
+        value: 0,
+        date: new Date(DATE),
+        note: "Closed — transferred out",
+      },
+    });
+    expect(prismaMock.account.update).toHaveBeenCalledWith({
+      where: { id: ACCOUNT_ID },
+      data: expect.objectContaining({ disposedAt: new Date(DATE), disposalAccountId: null }),
+    });
+  });
+
+  it("closes without a transfer, just zeroing the balance", async () => {
+    prismaMock.accountBalance.findFirst.mockResolvedValue({
+      value: 1500,
+      date: new Date("2026-11-21"),
+    } as any);
+
+    await assetsService.closeAccount(HOUSEHOLD_ID, ACCOUNT_ID, { date: DATE }, mockCtx);
+
+    expect(prismaMock.accountBalance.create).toHaveBeenCalledTimes(1);
+    expect(prismaMock.accountBalance.create).toHaveBeenCalledWith({
+      data: { accountId: ACCOUNT_ID, value: 0, date: new Date(DATE), note: "Closed" },
+    });
+  });
+
+  it("does not add a duplicate £0 balance when already at £0", async () => {
+    prismaMock.accountBalance.findFirst.mockResolvedValue({
+      value: 0,
+      date: new Date("2026-11-21"),
+    } as any);
+
+    await assetsService.closeAccount(HOUSEHOLD_ID, ACCOUNT_ID, { date: DATE }, mockCtx);
+
+    expect(prismaMock.accountBalance.create).not.toHaveBeenCalled();
+    expect(prismaMock.account.update).toHaveBeenCalled();
+  });
+
+  it("rejects transferring into itself", async () => {
+    await expect(
+      assetsService.closeAccount(
+        HOUSEHOLD_ID,
+        ACCOUNT_ID,
+        { date: DATE, transferToAccountId: ACCOUNT_ID },
+        mockCtx
+      )
+    ).rejects.toThrow("An account cannot transfer into itself");
+  });
+
+  it("rejects a future close date", async () => {
+    await expect(
+      assetsService.closeAccount(HOUSEHOLD_ID, ACCOUNT_ID, { date: "2999-01-01" }, mockCtx)
+    ).rejects.toThrow("Close date cannot be in the future");
+  });
+
+  it("rejects a close date before the latest recorded balance", async () => {
+    prismaMock.accountBalance.findFirst.mockResolvedValue({
+      value: 10,
+      date: new Date("2026-12-10"),
+    } as any);
+    await expect(
+      assetsService.closeAccount(HOUSEHOLD_ID, ACCOUNT_ID, { date: DATE }, mockCtx)
+    ).rejects.toThrow("Close date cannot be before the latest recorded balance");
+  });
+
+  it("404s for an account in another household", async () => {
+    await expect(
+      assetsService.closeAccount(HOUSEHOLD_ID, "someone-elses", { date: DATE }, mockCtx)
+    ).rejects.toThrow("Account not found");
   });
 });

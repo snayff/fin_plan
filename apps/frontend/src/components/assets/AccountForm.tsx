@@ -173,11 +173,11 @@ export function AccountForm({
       }
     }
 
-    // Disposal validation: both fields together, or both cleared.
+    // Disposal validation: a proceeds account needs a date; a date alone just closes the item.
     const dateSet = disposalOpen && disposedAt.trim() !== "";
     const acctSet = disposalOpen && disposalAccountId != null && disposalAccountId !== "";
-    if (disposalOpen && dateSet !== acctSet) {
-      setDisposalError("Set both a date and a target account, or clear both.");
+    if (acctSet && !dateSet) {
+      setDisposalError("Set a disposal date, or clear the proceeds account.");
       valid = false;
     } else {
       setDisposalError(null);
@@ -213,8 +213,10 @@ export function AccountForm({
     const parsedValue = initialValue.trim() === "" ? undefined : parseValue(initialValue);
     const hasInitialValue = mode === "add" && parsedValue !== undefined && !isNaN(parsedValue);
 
-    if (parsedValue !== undefined && (isNaN(parsedValue) || parsedValue <= 0)) {
-      setValueError("Value must be greater than 0");
+    // An opening value must be positive; an edited value may be corrected to £0.
+    const minValue = mode === "add" ? 0.01 : 0;
+    if (parsedValue !== undefined && (isNaN(parsedValue) || parsedValue < minValue)) {
+      setValueError(mode === "add" ? "Value must be greater than 0" : "Value must be 0 or more");
       valid = false;
     } else {
       setValueError(null);
@@ -493,7 +495,7 @@ export function AccountForm({
                   aria-label="Proceeds go to"
                   className={inputClass}
                 >
-                  <option value="">Select account…</option>
+                  <option value="">None — just close</option>
                   {targetAccounts.map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.name} ({a.type})

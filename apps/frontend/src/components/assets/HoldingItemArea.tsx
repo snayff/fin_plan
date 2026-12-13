@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ACCOUNT_TYPE_LABELS, ASSET_TYPE_LABELS } from "@finplan/shared";
-import { holdingHooksFor, useSetCurrentValue } from "../../hooks/useAssets.js";
+import { holdingHooksFor, useCloseAccount, useSetCurrentValue } from "../../hooks/useAssets.js";
 import type { AccountItem, AssetItem } from "../../services/assets.service.js";
 import { AssetAccountRow } from "./AssetAccountRow.js";
 import type { AssetsSelection } from "./assetsSelection.js";
@@ -95,6 +95,7 @@ export function HoldingItemArea(props: Props) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [recordingId, setRecordingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [closingId, setClosingId] = useState<string | null>(null);
   const [disposedOpen, setDisposedOpen] = useState(false);
 
   const create = hooks.useCreate();
@@ -103,6 +104,7 @@ export function HoldingItemArea(props: Props) {
   const recordBalance = hooks.useRecordBalance();
   const confirm = hooks.useConfirm();
   const setCurrentValue = useSetCurrentValue(kind);
+  const closeAccount = useCloseAccount();
 
   const label =
     props.kind === "asset" ? ASSET_TYPE_LABELS[props.type] : ACCOUNT_TYPE_LABELS[props.type];
@@ -285,8 +287,34 @@ export function HoldingItemArea(props: Props) {
                 // that row stays in edit mode and its header ignores clicks.
                 if (editingId !== null && editingId !== item.id) setEditingId(null);
                 if (recordingId !== null && recordingId !== item.id) setRecordingId(null);
+                if (closingId !== null && closingId !== item.id) setClosingId(null);
                 setExpandedId(expandedId === item.id ? null : item.id);
               }}
+              isClosing={closingId === item.id}
+              isSavingClose={kind === "asset" ? update.isPending : closeAccount.isPending}
+              onStartClose={() => {
+                setClosingId(item.id);
+                setExpandedId(item.id);
+                setRecordingId(null);
+              }}
+              onCancelClose={() => setClosingId(null)}
+              onConfirmClose={({ date, transferToAccountId }) =>
+                void run(
+                  () =>
+                    // Assets close once their value is £0; accounts can move any
+                    // remaining balance to another account as they close.
+                    kind === "asset"
+                      ? update.mutateAsync({
+                          id: item.id,
+                          data: { disposedAt: date, disposalAccountId: null },
+                        })
+                      : closeAccount.mutateAsync({
+                          id: item.id,
+                          data: { date, transferToAccountId },
+                        }),
+                  () => setClosingId(null)
+                )
+              }
               onStartEdit={() => {
                 setEditingId(item.id);
                 setExpandedId(item.id);
@@ -295,6 +323,7 @@ export function HoldingItemArea(props: Props) {
               onStartRecord={() => {
                 setRecordingId(item.id);
                 setExpandedId(item.id);
+                setClosingId(null);
               }}
               onCancelEdit={() => setEditingId(null)}
               onCancelRecord={() => setRecordingId(null)}
