@@ -56,6 +56,7 @@ mock.module("@/hooks/useWaterfall", () => ({
   useDeleteItem: mock(() => ({ isPending: false, mutateAsync: async () => {} })),
   useCreatePeriod: mock(() => ({ isPending: false, mutateAsync: async () => {} })),
   useDeletePeriod: mock(() => ({ isPending: false, mutateAsync: async () => {} })),
+  useUpdatePeriod: mock(() => ({ isPending: false, mutateAsync: async () => {} })),
 }));
 
 mock.module("@/hooks/useSettings", () => ({
