@@ -5,188 +5,137 @@ import { buildMember } from "../test/fixtures";
 mock.module("../config/database", () => ({ prisma: prismaMock }));
 
 import { memberService } from "./member.service";
-import { AuthorizationError } from "../utils/errors";
+import { AuthorizationError, ConflictError, NotFoundError, ValidationError } from "../utils/errors";
 
-beforeEach(() => resetPrismaMocks());
+// The caller is "u-1" acting in "hh-1" throughout.
+const ctx = { householdId: "hh-1", actorId: "u-1", actorName: "Owner" };
+
+const callerIs = (role: "owner" | "admin" | "member") =>
+  prismaMock.member.findFirst.mockResolvedValue(
+    buildMember({ id: "m-caller", householdId: "hh-1", userId: "u-1", role })
+  );
+
+/** The member being edited or deleted: an unlinked profile in hh-1 by default. */
+const target = (overrides: Parameters<typeof buildMember>[0] = {}) =>
+  prismaMock.member.findUnique.mockResolvedValue(
+    buildMember({ id: "m-1", householdId: "hh-1", userId: null, name: "Bob", ...overrides })
+  );
+
+const itemCounts = (income = 0, committed = 0, discretionary = 0, assets = 0, accounts = 0) => {
+  prismaMock.incomeSource.count.mockResolvedValue(income);
+  prismaMock.committedItem.count.mockResolvedValue(committed);
+  prismaMock.discretionaryItem.count.mockResolvedValue(discretionary);
+  prismaMock.asset.count.mockResolvedValue(assets);
+  prismaMock.account.count.mockResolvedValue(accounts);
+};
+
+const expectAudit = (fields: Record<string, unknown>) =>
+  expect(prismaMock.auditLog.create).toHaveBeenCalledWith({
+    data: expect.objectContaining(fields),
+  });
+
+beforeEach(() => {
+  resetPrismaMocks();
+  callerIs("owner");
+  prismaMock.auditLog.create.mockResolvedValue({} as any);
+});
 
 describe("memberService.createMember", () => {
-  const ctx = { householdId: "household-1", actorId: "owner-user", actorName: "Owner" };
+  it.each(["owner", "admin"] as const)(
+    "lets an %s create a profile with its gift person in one audited transaction",
+    async (role) => {
+      callerIs(role);
+      prismaMock.member.create.mockResolvedValue(
+        buildMember({ id: "m-new", householdId: "hh-1", name: "Sis", userId: null })
+      );
 
-  it("creates a member with name and householdId", async () => {
-    const member = buildMember({ name: "Alice", userId: null });
-    prismaMock.member.findFirst.mockResolvedValue(buildMember({ role: "owner" }));
-    prismaMock.member.create.mockResolvedValue(member);
-    prismaMock.auditLog.create.mockResolvedValue({} as any);
+      const result = await memberService.createMember(
+        "hh-1",
+        "u-1",
+        { name: "Sis", dateOfBirth: "1990-01-01" },
+        ctx
+      );
 
-    const result = await memberService.createMember(
-      "household-1",
-      "owner-user",
-      { name: "Alice" },
-      ctx
+      expect(result.name).toBe("Sis");
+      expect(prismaMock.member.create).toHaveBeenCalledWith({
+        data: {
+          householdId: "hh-1",
+          userId: null,
+          name: "Sis",
+          dateOfBirth: new Date("1990-01-01"),
+          retirementYear: null,
+          role: "member",
+        },
+      });
+      // An existing gift person of the same name is left untouched (update: {}).
+      expect(prismaMock.giftPerson.upsert).toHaveBeenCalledWith({
+        where: { householdId_name: { householdId: "hh-1", name: "Sis" } },
+        create: { householdId: "hh-1", name: "Sis", memberId: "m-new" },
+        update: {},
+      });
+      expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
+      expectAudit({ action: "CREATE_MEMBER_PROFILE", resource: "member-profile", actorId: "u-1" });
+    }
+  );
+
+  it("rejects a plain member", async () => {
+    callerIs("member");
+    await expect(memberService.createMember("hh-1", "u-1", { name: "Sis" }, ctx)).rejects.toThrow(
+      AuthorizationError
     );
-
-    expect(prismaMock.member.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ name: "Alice", householdId: "household-1", userId: null }),
-      })
-    );
-    expect(result.name).toBe("Alice");
   });
 
-  it("rejects if caller is not owner or admin", async () => {
-    prismaMock.member.findFirst.mockResolvedValue(buildMember({ role: "member" }));
-    await expect(
-      memberService.createMember("household-1", "non-owner", { name: "Alice" }, ctx)
-    ).rejects.toThrow(AuthorizationError);
-  });
-
-  it("allows an admin to create a member", async () => {
-    const member = buildMember({ name: "Alice", userId: null });
-    prismaMock.member.findFirst.mockResolvedValue(buildMember({ role: "admin" }));
-    prismaMock.member.create.mockResolvedValue(member);
-    prismaMock.giftPerson.upsert.mockResolvedValue({} as any);
-    prismaMock.auditLog.create.mockResolvedValue({} as any);
-
-    const result = await memberService.createMember(
-      "household-1",
-      "admin-user",
-      { name: "Alice" },
-      ctx
+  it("maps a P2002 unique violation to ConflictError", async () => {
+    prismaMock.member.create.mockRejectedValue({ code: "P2002" });
+    await expect(memberService.createMember("hh-1", "u-1", { name: "Dup" }, ctx)).rejects.toThrow(
+      ConflictError
     );
-
-    expect(result.name).toBe("Alice");
   });
 });
 
 describe("memberService.listMembers", () => {
-  it("returns all members for the household", async () => {
-    const members = [buildMember({ name: "Alice" }), buildMember({ name: "Bob" })];
-    prismaMock.member.findMany.mockResolvedValue(members);
-
-    const result = await memberService.listMembers("household-1");
-    expect(result).toHaveLength(2);
-  });
-});
-
-describe("memberService.createMember gifts integration", () => {
-  const ctx = { householdId: "hh-1", actorId: "owner-user", actorName: "Owner" };
-
-  it("creates a matching GiftPerson row with memberId link", async () => {
-    prismaMock.member.findFirst.mockResolvedValue({
-      id: "owner",
-      role: "owner",
-      householdId: "hh-1",
-    } as any);
-    prismaMock.member.create.mockResolvedValue({
-      id: "m-new",
-      householdId: "hh-1",
-      name: "Sis",
-    } as any);
-    prismaMock.giftPerson.upsert.mockResolvedValue({} as any);
-    prismaMock.auditLog.create.mockResolvedValue({} as any);
-
-    await memberService.createMember("hh-1", "owner-user", { name: "Sis" } as any, ctx);
-
-    expect(prismaMock.giftPerson.upsert).toHaveBeenCalledWith({
-      where: { householdId_name: { householdId: "hh-1", name: "Sis" } },
-      create: { householdId: "hh-1", name: "Sis", memberId: "m-new" },
-      update: {},
-    });
-    // The member, the gift person and the audit row share one transaction.
-    expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
-  });
-
-  it("leaves an existing GiftPerson of the same name untouched", async () => {
-    prismaMock.member.findFirst.mockResolvedValue({
-      id: "owner",
-      role: "owner",
-      householdId: "hh-1",
-    } as any);
-    prismaMock.member.create.mockResolvedValue({
-      id: "m-new",
-      householdId: "hh-1",
-      name: "Sis",
-    } as any);
-    prismaMock.giftPerson.upsert.mockResolvedValue({ id: "gp-existing", memberId: null } as any);
-    prismaMock.auditLog.create.mockResolvedValue({} as any);
-
-    await expect(
-      memberService.createMember("hh-1", "owner-user", { name: "Sis" } as any, ctx)
-    ).resolves.toBeDefined();
-    expect(prismaMock.giftPerson.create).not.toHaveBeenCalled();
-  });
-});
-
-describe("memberService.deleteMember gifts integration", () => {
-  const ctx = { householdId: "hh-1", actorId: "owner-user", actorName: "Owner" };
-
-  it("nullifies GiftPerson.memberId before deleting the member", async () => {
-    prismaMock.member.findFirst.mockResolvedValue({
-      id: "owner",
-      role: "owner",
-      householdId: "hh-1",
-    } as any);
-    prismaMock.member.findUnique.mockResolvedValue({
-      id: "m-1",
-      householdId: "hh-1",
-      userId: null,
-    } as any);
-    prismaMock.incomeSource.count.mockResolvedValue(0);
-    prismaMock.committedItem.count.mockResolvedValue(0);
-    prismaMock.asset.count.mockResolvedValue(0);
-    prismaMock.account.count.mockResolvedValue(0);
-    prismaMock.giftPerson.updateMany.mockResolvedValue({ count: 1 } as any);
-    prismaMock.member.delete.mockResolvedValue({} as any);
-    prismaMock.auditLog.create.mockResolvedValue({} as any);
-
-    await memberService.deleteMember("hh-1", "owner-user", "m-1", ctx, undefined);
-
-    expect(prismaMock.giftPerson.updateMany).toHaveBeenCalledWith({
-      where: { householdId: "hh-1", memberId: "m-1" },
-      data: { memberId: null },
-    });
+  it("returns the household's members", async () => {
+    prismaMock.member.findMany.mockResolvedValue([buildMember(), buildMember()]);
+    expect(await memberService.listMembers("hh-1")).toHaveLength(2);
+    expect(prismaMock.member.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { householdId: "hh-1" } })
+    );
   });
 });
 
 describe("memberService.updateMember", () => {
-  it("updates member name", async () => {
-    const member = buildMember({ name: "Alice" });
-    const updated = { ...member, name: "Alice Smith" };
-    prismaMock.member.findFirst.mockResolvedValue(buildMember({ role: "owner" }));
-    prismaMock.member.findUnique.mockResolvedValue(member);
-    prismaMock.member.update.mockResolvedValue(updated);
-
-    const ctx = { householdId: "household-1", actorId: "owner-user", actorName: "Owner" };
-    const result = await memberService.updateMember(
-      "household-1",
-      "owner-user",
-      member.id,
-      {
-        name: "Alice Smith",
-      },
-      ctx
-    );
-    expect(result.name).toBe("Alice Smith");
-  });
-
-  it("allows a member to update their own profile without owner/admin rights", async () => {
-    const ctx = { householdId: "hh-1", actorId: "u-self", actorName: "Self" };
-    const own = buildMember({
-      id: "m-self",
-      householdId: "hh-1",
-      userId: "u-self",
-      role: "member",
-    });
-    // A plain-member caller: if the code reached the owner/admin check this would throw.
-    prismaMock.member.findFirst.mockResolvedValue(buildMember({ role: "member" }));
-    prismaMock.member.findUnique.mockResolvedValue(own);
-    prismaMock.member.update.mockResolvedValue({ ...own, retirementYear: 2055 });
-    prismaMock.auditLog.create.mockResolvedValue({} as any);
+  it("applies name, dateOfBirth and retirementYear patches, audited", async () => {
+    target();
+    prismaMock.member.update.mockResolvedValue(buildMember({ id: "m-1", name: "Bobby" }));
 
     const result = await memberService.updateMember(
       "hh-1",
-      "u-self",
-      "m-self",
+      "u-1",
+      "m-1",
+      { name: "Bobby", dateOfBirth: "1990-01-01", retirementYear: 2055 },
+      ctx
+    );
+
+    expect(result.name).toBe("Bobby");
+    expect(prismaMock.member.update).toHaveBeenCalledWith({
+      where: { id: "m-1" },
+      data: { name: "Bobby", dateOfBirth: new Date("1990-01-01"), retirementYear: 2055 },
+    });
+    expectAudit({ action: "UPDATE_MEMBER_PROFILE", resource: "member-profile", resourceId: "m-1" });
+  });
+
+  it.each([
+    ["their own profile, as a plain member", "member", "u-1"],
+    ["another member's profile, as an admin", "admin", "u-2"],
+  ] as const)("allows editing %s", async (_label, role, targetUserId) => {
+    callerIs(role);
+    target({ userId: targetUserId });
+    prismaMock.member.update.mockResolvedValue(buildMember({ retirementYear: 2055 }));
+
+    const result = await memberService.updateMember(
+      "hh-1",
+      "u-1",
+      "m-1",
       { retirementYear: 2055 },
       ctx
     );
@@ -194,155 +143,139 @@ describe("memberService.updateMember", () => {
     expect(result.retirementYear).toBe(2055);
   });
 
-  it("allows an admin to update another member's profile", async () => {
-    const ctx = { householdId: "hh-1", actorId: "u-admin", actorName: "Admin" };
-    const target = buildMember({
-      id: "m-other",
-      householdId: "hh-1",
-      userId: "u-other",
-      role: "member",
-    });
-    prismaMock.member.findUnique.mockResolvedValue(target);
-    prismaMock.member.findFirst.mockResolvedValue(buildMember({ role: "admin" }));
-    prismaMock.member.update.mockResolvedValue({ ...target, name: "Renamed" });
-    prismaMock.auditLog.create.mockResolvedValue({} as any);
-
-    const result = await memberService.updateMember(
-      "hh-1",
-      "u-admin",
-      "m-other",
-      { name: "Renamed" },
-      ctx
-    );
-
-    expect(result.name).toBe("Renamed");
-  });
-
-  it("rejects a plain member updating another member's profile", async () => {
-    const ctx = { householdId: "hh-1", actorId: "u-member", actorName: "Member" };
-    const target = buildMember({
-      id: "m-other",
-      householdId: "hh-1",
-      userId: "u-other",
-      role: "member",
-    });
-    prismaMock.member.findUnique.mockResolvedValue(target);
-    prismaMock.member.findFirst.mockResolvedValue(buildMember({ role: "member" }));
-
+  it.each([
+    [
+      "a plain member edits another's profile",
+      () => {
+        callerIs("member");
+        target({ userId: "u-2" });
+      },
+      AuthorizationError,
+    ],
+    [
+      "the member is missing",
+      () => prismaMock.member.findUnique.mockResolvedValue(null),
+      NotFoundError,
+    ],
+    ["the member is in another household", () => target({ householdId: "other" }), NotFoundError],
+  ] as const)("rejects when %s", async (_label, arrange, error) => {
+    arrange();
     await expect(
-      memberService.updateMember("hh-1", "u-member", "m-other", { name: "Nope" }, ctx)
-    ).rejects.toThrow(AuthorizationError);
+      memberService.updateMember("hh-1", "u-1", "m-1", { name: "x" }, ctx)
+    ).rejects.toThrow(error);
     expect(prismaMock.member.update).not.toHaveBeenCalled();
   });
+
+  it("maps a P2002 unique violation to ConflictError", async () => {
+    target();
+    prismaMock.member.update.mockRejectedValue({ code: "P2002" });
+    await expect(
+      memberService.updateMember("hh-1", "u-1", "m-1", { name: "Dup" }, ctx)
+    ).rejects.toThrow(ConflictError);
+  });
 });
 
-describe("memberService.deleteMember capability", () => {
-  const ctx = { householdId: "hh-1", actorId: "u-admin", actorName: "Admin" };
+describe("memberService.deleteMember", () => {
+  it.each(["owner", "admin"] as const)(
+    "lets an %s delete an unassigned profile, unlinking gift people, audited",
+    async (role) => {
+      callerIs(role);
+      target();
+      itemCounts();
 
-  it("allows an admin to delete a member profile", async () => {
-    prismaMock.member.findFirst.mockResolvedValue(buildMember({ role: "admin" }));
-    prismaMock.member.findUnique.mockResolvedValue(
-      buildMember({ id: "m-1", householdId: "hh-1", userId: null })
-    );
-    prismaMock.incomeSource.count.mockResolvedValue(0);
-    prismaMock.committedItem.count.mockResolvedValue(0);
-    prismaMock.discretionaryItem.count.mockResolvedValue(0);
-    prismaMock.asset.count.mockResolvedValue(0);
-    prismaMock.account.count.mockResolvedValue(0);
-    prismaMock.giftPerson.updateMany.mockResolvedValue({ count: 0 } as any);
-    prismaMock.member.delete.mockResolvedValue({} as any);
-    prismaMock.auditLog.create.mockResolvedValue({} as any);
+      await memberService.deleteMember("hh-1", "u-1", "m-1", ctx);
 
-    await memberService.deleteMember("hh-1", "u-admin", "m-1", ctx, undefined);
+      expect(prismaMock.giftPerson.updateMany).toHaveBeenCalledWith({
+        where: { householdId: "hh-1", memberId: "m-1" },
+        data: { memberId: null },
+      });
+      expect(prismaMock.member.delete).toHaveBeenCalledWith({ where: { id: "m-1" } });
+      expect(prismaMock.incomeSource.updateMany).not.toHaveBeenCalled();
+      expectAudit({
+        action: "DELETE_MEMBER_PROFILE",
+        resource: "member-profile",
+        resourceId: "m-1",
+      });
+    }
+  );
 
+  it("reassigns every item type to the target, then deletes the member", async () => {
+    prismaMock.member.findUnique
+      .mockResolvedValueOnce(buildMember({ id: "m-1", householdId: "hh-1", userId: null }))
+      .mockResolvedValueOnce(buildMember({ id: "m-2", householdId: "hh-1" })); // target, inside tx
+    itemCounts(1, 1, 1, 1, 1);
+
+    await memberService.deleteMember("hh-1", "u-1", "m-1", ctx, "m-2");
+
+    const reassign = {
+      where: { householdId: "hh-1", memberId: "m-1" },
+      data: { memberId: "m-2" },
+    };
+    for (const model of [
+      prismaMock.incomeSource,
+      prismaMock.committedItem,
+      prismaMock.discretionaryItem,
+      prismaMock.asset,
+      prismaMock.account,
+    ]) {
+      expect(model.updateMany).toHaveBeenCalledWith(reassign);
+    }
     expect(prismaMock.member.delete).toHaveBeenCalledWith({ where: { id: "m-1" } });
   });
+
+  it.each([
+    ["the caller is a plain member", () => callerIs("member"), undefined, AuthorizationError],
+    [
+      "the member is missing",
+      () => prismaMock.member.findUnique.mockResolvedValue(null),
+      undefined,
+      NotFoundError,
+    ],
+    [
+      "the member has a linked user account",
+      () => target({ userId: "u-2" }),
+      undefined,
+      ValidationError,
+    ],
+    [
+      "items are assigned and no target is given",
+      () => {
+        target();
+        itemCounts(2);
+      },
+      undefined,
+      ValidationError,
+    ],
+    [
+      "the reassignment target does not exist",
+      () => {
+        prismaMock.member.findUnique
+          .mockResolvedValueOnce(buildMember({ id: "m-1", householdId: "hh-1", userId: null }))
+          .mockResolvedValueOnce(null);
+        itemCounts(1);
+      },
+      "missing",
+      NotFoundError,
+    ],
+  ] as const)("rejects when %s", async (_label, arrange, reassignTo, error) => {
+    arrange();
+    await expect(memberService.deleteMember("hh-1", "u-1", "m-1", ctx, reassignTo)).rejects.toThrow(
+      error
+    );
+    expect(prismaMock.member.delete).not.toHaveBeenCalled();
+  });
 });
 
-describe("memberService audit logging", () => {
-  const ctx = { householdId: "hh-1", actorId: "user-1", actorName: "Alice" };
-
-  beforeEach(() => {
-    prismaMock.auditLog.create.mockResolvedValue({} as any);
-    // Reset owner check mock
-    prismaMock.member.findFirst.mockResolvedValue({
-      id: "owner-1",
-      householdId: "hh-1",
-      role: "owner",
-    } as any);
-  });
-
-  it("writes CREATE_MEMBER_PROFILE audit entry on createMember", async () => {
-    prismaMock.member.create.mockResolvedValue({
-      id: "m-new",
-      householdId: "hh-1",
-      name: "Bob",
-      role: "member",
-    } as any);
-    prismaMock.giftPerson.upsert.mockResolvedValue({} as any);
-
-    await memberService.createMember("hh-1", "caller-user", { name: "Bob" }, ctx);
-
-    expect(prismaMock.auditLog.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          action: "CREATE_MEMBER_PROFILE",
-          resource: "member-profile",
-          actorId: "user-1",
-        }),
-      })
-    );
-  });
-
-  it("writes UPDATE_MEMBER_PROFILE audit entry on updateMember", async () => {
-    prismaMock.member.findUnique.mockResolvedValue({
-      id: "m-1",
-      householdId: "hh-1",
-      name: "Bob",
-    } as any);
-    prismaMock.member.update.mockResolvedValue({
-      id: "m-1",
-      householdId: "hh-1",
-      name: "Bobby",
-    } as any);
-
-    await memberService.updateMember("hh-1", "caller-user", "m-1", { name: "Bobby" }, ctx);
-
-    expect(prismaMock.auditLog.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          action: "UPDATE_MEMBER_PROFILE",
-          resource: "member-profile",
-          resourceId: "m-1",
-        }),
-      })
-    );
-  });
-
-  it("writes DELETE_MEMBER_PROFILE audit entry on deleteMember", async () => {
-    prismaMock.member.findUnique.mockResolvedValue({
-      id: "m-1",
-      householdId: "hh-1",
-      userId: null,
-      name: "Bob",
-    } as any);
-    prismaMock.incomeSource.count.mockResolvedValue(0);
-    prismaMock.committedItem.count.mockResolvedValue(0);
-    prismaMock.asset.count.mockResolvedValue(0);
-    prismaMock.account.count.mockResolvedValue(0);
-    prismaMock.giftPerson.updateMany.mockResolvedValue({ count: 0 } as any);
-    prismaMock.member.delete.mockResolvedValue({} as any);
-
-    await memberService.deleteMember("hh-1", "caller-user", "m-1", ctx, undefined);
-
-    expect(prismaMock.auditLog.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          action: "DELETE_MEMBER_PROFILE",
-          resource: "member-profile",
-          resourceId: "m-1",
-        }),
-      })
-    );
+describe("memberService.getItemCountsForMember", () => {
+  it("sums counts across all item types", async () => {
+    itemCounts(1, 2, 3, 4, 5);
+    expect(await memberService.getItemCountsForMember("hh-1", "m-1")).toEqual({
+      total: 15,
+      income: 1,
+      committed: 2,
+      discretionary: 3,
+      assets: 4,
+      accounts: 5,
+    });
   });
 });

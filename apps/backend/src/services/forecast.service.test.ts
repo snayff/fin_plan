@@ -14,49 +14,53 @@ const {
   __test__: forecastTest,
 } = await import("./forecast.service.js");
 
-beforeEach(() => {
-  resetPrismaMocks();
-  waterfallServiceMock.getWaterfallSummary.mockResolvedValue({
-    surplus: { amount: 1000 },
-  } as any);
+type AccountType = "Current" | "Savings" | "Pension" | "StocksAndShares" | "Other";
+
+/** An account with a latest balance; its monthly contribution comes from linkedItems + periods. */
+function account(
+  type: AccountType,
+  balance: number,
+  o: { id?: string; growthRatePct?: number | null; memberId?: string; contribItem?: string } = {}
+) {
+  return {
+    id: o.id ?? "acc-1",
+    householdId: "hh-1",
+    type,
+    growthRatePct: o.growthRatePct ?? null,
+    memberId: o.memberId ?? null,
+    linkedItems: o.contribItem ? [{ id: o.contribItem, spendType: "monthly" }] : [],
+    balances: [{ value: balance, date: new Date("2026-01-01") }],
+  };
+}
+
+function asset(type: "Property" | "Vehicle" | "Other", balance: number, growthRatePct = 0) {
+  return {
+    id: "asset-1",
+    householdId: "hh-1",
+    type,
+    growthRatePct,
+    balances: [{ value: balance, date: new Date("2026-01-01") }],
+  };
+}
+
+/** A monthly contribution of `amount` for the linked item `itemId`. */
+const contrib = (itemId: string, amount: number) => ({
+  id: `p-${itemId}`,
+  itemType: "discretionary_item",
+  itemId,
+  startDate: new Date("2026-01-01"),
+  endDate: null,
+  amount,
+  createdAt: new Date(),
 });
 
-// Helper to build a mock account with a latest balance
-// monthlyContribution is now derived from linkedItems + ItemAmountPeriod at read time
-function mockAccount(overrides: {
-  id?: string;
-  type: "Current" | "Savings" | "Pension" | "StocksAndShares" | "Other";
-  balance: number;
-  linkedItems?: Array<{ id: string; spendType: string }>;
-  growthRatePct?: number | null;
-  memberId?: string | null;
-}) {
-  return {
-    id: overrides.id ?? "acc-1",
-    householdId: "hh-1",
-    type: overrides.type,
-    growthRatePct: overrides.growthRatePct ?? null,
-    memberId: overrides.memberId ?? null,
-    linkedItems: overrides.linkedItems ?? [],
-    balances: [{ value: overrides.balance, date: new Date("2026-01-01") }],
-  };
-}
-
-// Helper to build a mock asset with a latest balance
-function mockAsset(overrides: {
-  id?: string;
-  type: "Property" | "Vehicle" | "Other";
-  balance: number;
-  growthRatePct?: number | null;
-}) {
-  return {
-    id: overrides.id ?? "asset-1",
-    householdId: "hh-1",
-    type: overrides.type,
-    growthRatePct: overrides.growthRatePct ?? null,
-    balances: [{ value: overrides.balance, date: new Date("2026-01-01") }],
-  };
-}
+const member = (id: string, name: string, retirementYear: number | null) => ({
+  id,
+  householdId: "hh-1",
+  userId: `user-${id}`,
+  retirementYear,
+  user: { id: `user-${id}`, name },
+});
 
 const defaultSettings = {
   currentRatePct: 0,
@@ -66,275 +70,169 @@ const defaultSettings = {
   inflationRatePct: 2.5,
 };
 
+interface Setup {
+  accounts?: readonly object[];
+  assets?: readonly object[];
+  settings?: object | null;
+  members?: readonly object[];
+  periods?: readonly object[];
+  surplus?: number;
+}
+
+function setup(s: Setup) {
+  prismaMock.account.findMany.mockResolvedValue((s.accounts ?? []) as any);
+  prismaMock.asset.findMany.mockResolvedValue((s.assets ?? []) as any);
+  prismaMock.householdSettings.findUnique.mockResolvedValue(
+    (s.settings === undefined ? defaultSettings : s.settings) as any
+  );
+  prismaMock.member.findMany.mockResolvedValue((s.members ?? []) as any);
+  prismaMock.itemAmountPeriod.findMany.mockResolvedValue((s.periods ?? []) as any);
+  if (s.surplus !== undefined)
+    waterfallServiceMock.getWaterfallSummary.mockResolvedValue({
+      surplus: { amount: s.surplus },
+    } as any);
+}
+
+const project = (s: Setup, years: Parameters<typeof forecastService.getProjections>[1]) => {
+  setup(s);
+  return forecastService.getProjections("hh-1", years);
+};
+
+beforeEach(() => {
+  resetPrismaMocks();
+  waterfallServiceMock.getWaterfallSummary.mockResolvedValue({ surplus: { amount: 1000 } } as any);
+});
+
 describe("forecastService.getProjections — net worth", () => {
   it("year 0 net worth = sum of non-pension account balances + all asset balances", async () => {
-    prismaMock.account.findMany.mockResolvedValue([
-      mockAccount({ type: "Savings", balance: 10000 }),
-      mockAccount({ id: "acc-2", type: "Pension", balance: 50000, memberId: "m-1" }),
-      mockAccount({ id: "acc-3", type: "StocksAndShares", balance: 5000 }),
-    ] as any);
-    prismaMock.asset.findMany.mockResolvedValue([
-      mockAsset({ type: "Property", balance: 200000 }),
-    ] as any);
-    prismaMock.householdSettings.findUnique.mockResolvedValue(defaultSettings as any);
-    prismaMock.member.findMany.mockResolvedValue([
+    const result = await project(
       {
-        id: "m-1",
-        householdId: "hh-1",
-        userId: "user-1",
-        retirementYear: 2055,
-        user: { id: "user-1", name: "Alice" },
+        accounts: [
+          account("Savings", 10000),
+          account("Pension", 50000, { id: "acc-2", memberId: "m-1" }),
+          account("StocksAndShares", 5000, { id: "acc-3" }),
+        ],
+        assets: [asset("Property", 200000)],
+        members: [member("m-1", "Alice", 2055)],
       },
-    ] as any);
-
-    const result = await forecastService.getProjections("hh-1", 1);
-
-    // Year 0: Savings (10000) + StocksAndShares (5000) + Property (200000) = 215000
-    // Pension (50000) excluded
+      1
+    );
+    // Savings + S&S + Property = 215000; the pension is excluded.
     expect(result.netWorth[0]!.nominal).toBe(215000);
     expect(result.netWorth[0]!.real).toBe(215000);
   });
 
-  it("applies account growth rate with monthly contributions after year 1", async () => {
-    prismaMock.account.findMany.mockResolvedValue([
-      mockAccount({
-        type: "Savings",
-        balance: 10000,
-        linkedItems: [{ id: "item-contrib", spendType: "monthly" }],
-      }),
-    ] as any);
-    prismaMock.asset.findMany.mockResolvedValue([] as any);
-    prismaMock.householdSettings.findUnique.mockResolvedValue(defaultSettings as any);
-    prismaMock.member.findMany.mockResolvedValue([] as any);
-    prismaMock.itemAmountPeriod.findMany.mockResolvedValue([
-      {
-        id: "p-contrib",
-        itemType: "discretionary_item",
-        itemId: "item-contrib",
-        startDate: new Date("2026-01-01"),
-        endDate: null,
-        amount: 100,
-        createdAt: new Date(),
+  // Year-1 nominal net worth under monthly compounding.
+  it.each([
+    {
+      name: "account growth rate with monthly contributions",
+      s: {
+        accounts: [account("Savings", 10000, { contribItem: "item-c" })],
+        periods: [contrib("item-c", 100)],
       },
-    ] as any);
-
-    const result = await forecastService.getProjections("hh-1", 1);
-
-    // Monthly compounding: FV(10000, 100pm, 4%, 1y) ≈ 11629.66 → 11630
-    expect(result.netWorth[1]!.nominal).toBe(11630);
-  });
-
-  it("applies asset growth rate (no contributions)", async () => {
-    prismaMock.account.findMany.mockResolvedValue([] as any);
-    prismaMock.asset.findMany.mockResolvedValue([
-      mockAsset({ type: "Property", balance: 200000, growthRatePct: 3 }),
-    ] as any);
-    prismaMock.householdSettings.findUnique.mockResolvedValue(defaultSettings as any);
-    prismaMock.member.findMany.mockResolvedValue([] as any);
-
-    const result = await forecastService.getProjections("hh-1", 1);
-
-    // Monthly compounding: FV(200000, 0, 3%, 1y) ≈ 206083.19 → 206083
-    expect(result.netWorth[1]!.nominal).toBe(206083);
-  });
-
-  it("applies depreciation (negative growthRatePct) on assets", async () => {
-    prismaMock.account.findMany.mockResolvedValue([] as any);
-    prismaMock.asset.findMany.mockResolvedValue([
-      mockAsset({ type: "Vehicle", balance: 20000, growthRatePct: -15 }),
-    ] as any);
-    prismaMock.householdSettings.findUnique.mockResolvedValue(defaultSettings as any);
-    prismaMock.member.findMany.mockResolvedValue([] as any);
-
-    const result = await forecastService.getProjections("hh-1", 1);
-
-    // Monthly compounding at -15%: FV(20000, 0, -15%, 1y) ≈ 17197.89 → 17198
-    expect(result.netWorth[1]!.nominal).toBe(17198);
-  });
-
-  it("Current accounts use currentRatePct as default growth rate", async () => {
-    prismaMock.account.findMany.mockResolvedValue([
-      mockAccount({ type: "Current", balance: 5000 }),
-    ] as any);
-    prismaMock.asset.findMany.mockResolvedValue([] as any);
-    prismaMock.householdSettings.findUnique.mockResolvedValue({
-      ...defaultSettings,
-      currentRatePct: 2,
-    } as any);
-    prismaMock.member.findMany.mockResolvedValue([] as any);
-
-    const result = await forecastService.getProjections("hh-1", 1);
-
-    // Monthly compounding: FV(5000, 0, 2%, 1y) ≈ 5100.92 → 5101
-    expect(result.netWorth[1]!.nominal).toBe(5101);
-  });
-
-  it("Current account growthRatePct override takes precedence over currentRatePct", async () => {
-    prismaMock.account.findMany.mockResolvedValue([
-      mockAccount({ type: "Current", balance: 5000, growthRatePct: 1 }),
-    ] as any);
-    prismaMock.asset.findMany.mockResolvedValue([] as any);
-    prismaMock.householdSettings.findUnique.mockResolvedValue({
-      ...defaultSettings,
-      currentRatePct: 2,
-    } as any);
-    prismaMock.member.findMany.mockResolvedValue([] as any);
-
-    const result = await forecastService.getProjections("hh-1", 1);
-
-    // Year 1 with 1% override: 5000 * 1.01 = 5050
-    expect(result.netWorth[1]!.nominal).toBe(5050);
-  });
-
-  it("Current and Savings accounts use independent default rates", async () => {
-    prismaMock.account.findMany.mockResolvedValue([
-      mockAccount({ id: "c-1", type: "Current", balance: 1000 }),
-      mockAccount({ id: "s-1", type: "Savings", balance: 1000 }),
-    ] as any);
-    prismaMock.asset.findMany.mockResolvedValue([] as any);
-    prismaMock.householdSettings.findUnique.mockResolvedValue({
-      ...defaultSettings,
-      currentRatePct: 1,
-      savingsRatePct: 5,
-    } as any);
-    prismaMock.member.findMany.mockResolvedValue([] as any);
-
-    const result = await forecastService.getProjections("hh-1", 1);
-
-    // Monthly compounding: FV(1000,0,1%,1y)≈1010.05 + FV(1000,0,5%,1y)≈1051.16 → 2061
-    expect(result.netWorth[1]!.nominal).toBe(2061);
-  });
-
-  it("uses per-account growthRatePct override over household default", async () => {
-    prismaMock.account.findMany.mockResolvedValue([
-      mockAccount({ type: "Savings", balance: 10000, growthRatePct: 10 }),
-    ] as any);
-    prismaMock.asset.findMany.mockResolvedValue([] as any);
-    prismaMock.householdSettings.findUnique.mockResolvedValue(defaultSettings as any);
-    prismaMock.member.findMany.mockResolvedValue([] as any);
-
-    const result = await forecastService.getProjections("hh-1", 1);
-
-    // Monthly compounding at 10% override: FV(10000, 0, 10%, 1y) ≈ 11047.13 → 11047
-    expect(result.netWorth[1]!.nominal).toBe(11047);
+      expected: 11630, // FV(10000, 100pm, 4%, 1y) ≈ 11629.66
+    },
+    {
+      name: "asset growth rate (no contributions)",
+      s: { assets: [asset("Property", 200000, 3)] },
+      expected: 206083, // FV(200000, 0, 3%, 1y) ≈ 206083.19
+    },
+    {
+      name: "depreciation (negative growthRatePct) on assets",
+      s: { assets: [asset("Vehicle", 20000, -15)] },
+      expected: 17198, // FV(20000, 0, -15%, 1y) ≈ 17197.89
+    },
+    {
+      name: "currentRatePct as the default for Current accounts",
+      s: {
+        accounts: [account("Current", 5000)],
+        settings: { ...defaultSettings, currentRatePct: 2 },
+      },
+      expected: 5101, // FV(5000, 0, 2%, 1y) ≈ 5100.92
+    },
+    {
+      name: "a Current account's growthRatePct over currentRatePct",
+      s: {
+        accounts: [account("Current", 5000, { growthRatePct: 1 })],
+        settings: { ...defaultSettings, currentRatePct: 2 },
+      },
+      expected: 5050,
+    },
+    {
+      name: "independent default rates for Current and Savings",
+      s: {
+        accounts: [
+          account("Current", 1000, { id: "c-1" }),
+          account("Savings", 1000, { id: "s-1" }),
+        ],
+        settings: { ...defaultSettings, currentRatePct: 1, savingsRatePct: 5 },
+      },
+      expected: 2061, // ≈1010.05 + ≈1051.16
+    },
+    {
+      name: "a per-account growthRatePct over the household default",
+      s: { accounts: [account("Savings", 10000, { growthRatePct: 10 })] },
+      expected: 11047, // FV(10000, 0, 10%, 1y) ≈ 11047.13
+    },
+    {
+      name: "DEFAULT_SETTINGS when householdSettings is null",
+      s: { accounts: [account("Savings", 10000)], settings: null },
+      expected: 10407, // savingsRatePct 4: ≈ 10407.42
+    },
+  ])("applies $name", async ({ s, expected }) => {
+    expect((await project(s, 1)).netWorth[1]!.nominal).toBe(expected);
   });
 
   it("real value deflates nominal by inflation", async () => {
-    prismaMock.account.findMany.mockResolvedValue([
-      mockAccount({ type: "Savings", balance: 10000, growthRatePct: 0 }),
-    ] as any);
-    prismaMock.asset.findMany.mockResolvedValue([] as any);
-    prismaMock.householdSettings.findUnique.mockResolvedValue({
-      ...defaultSettings,
-      currentRatePct: 0,
-      savingsRatePct: 0,
-      investmentRatePct: 0,
-      pensionRatePct: 0,
-      inflationRatePct: 2.5,
-    } as any);
-    prismaMock.member.findMany.mockResolvedValue([] as any);
-
-    const result = await forecastService.getProjections("hh-1", 1);
-
-    // Year 1 nominal = 10000 (no growth), real = 10000 / 1.025 ≈ 9756
+    const result = await project(
+      {
+        accounts: [account("Savings", 10000, { growthRatePct: 0 })],
+        settings: {
+          ...defaultSettings,
+          savingsRatePct: 0,
+          investmentRatePct: 0,
+          pensionRatePct: 0,
+        },
+      },
+      1
+    );
+    // Nominal 10000 (no growth), real = 10000 / 1.025 ≈ 9756
     expect(result.netWorth[1]!.real).toBe(9756);
-  });
-
-  it("falls back to DEFAULT_SETTINGS when householdSettings is null", async () => {
-    prismaMock.account.findMany.mockResolvedValue([
-      mockAccount({ type: "Savings", balance: 10000 }),
-    ] as any);
-    prismaMock.asset.findMany.mockResolvedValue([] as any);
-    prismaMock.householdSettings.findUnique.mockResolvedValue(null);
-    prismaMock.member.findMany.mockResolvedValue([] as any);
-
-    const result = await forecastService.getProjections("hh-1", 1);
-
-    // DEFAULT_SETTINGS savingsRatePct: 4, monthly compounding: FV(10000,0,4%,1y) ≈ 10407.42 → 10407
-    expect(result.netWorth[1]!.nominal).toBe(10407);
   });
 });
 
-describe("forecastService.getProjections — surplus", () => {
+describe("forecastService.getProjections — surplus and retirement", () => {
   it("year 0 surplus is 0, year N is monthlySurplus * 12 * N", async () => {
-    prismaMock.account.findMany.mockResolvedValue([] as any);
-    prismaMock.asset.findMany.mockResolvedValue([] as any);
-    prismaMock.householdSettings.findUnique.mockResolvedValue(defaultSettings as any);
-    prismaMock.member.findMany.mockResolvedValue([] as any);
-    waterfallServiceMock.getWaterfallSummary.mockResolvedValue({
-      surplus: { amount: 500 },
-    } as any);
-
-    const result = await forecastService.getProjections("hh-1", 3);
-
+    const result = await project({ surplus: 500 }, 3);
     expect(result.surplus[0]!.cumulative).toBe(0);
     expect(result.surplus[1]!.cumulative).toBe(6000);
     expect(result.surplus[3]!.cumulative).toBe(18000);
   });
-});
 
-describe("forecastService.getProjections — retirement", () => {
   it("pension series includes only pension accounts assigned to the member", async () => {
-    prismaMock.account.findMany.mockResolvedValue([
-      mockAccount({ id: "p1", type: "Pension", balance: 20000, memberId: "m-1" }),
-      mockAccount({ id: "p2", type: "Pension", balance: 30000, memberId: "m-2" }),
-    ] as any);
-    prismaMock.asset.findMany.mockResolvedValue([] as any);
-    prismaMock.householdSettings.findUnique.mockResolvedValue(defaultSettings as any);
-    prismaMock.member.findMany.mockResolvedValue([
+    const result = await project(
       {
-        id: "m-1",
-        householdId: "hh-1",
-        userId: "user-1",
-        retirementYear: 2055,
-        user: { id: "user-1", name: "Alice" },
+        accounts: [
+          account("Pension", 20000, { id: "p1", memberId: "m-1" }),
+          account("Pension", 30000, { id: "p2", memberId: "m-2" }),
+        ],
+        members: [member("m-1", "Alice", 2055), member("m-2", "Bob", 2060)],
       },
-      {
-        id: "m-2",
-        householdId: "hh-1",
-        userId: "user-2",
-        retirementYear: 2060,
-        user: { id: "user-2", name: "Bob" },
-      },
-    ] as any);
-
-    const result = await forecastService.getProjections("hh-1", 1);
-
-    const alice = result.retirement.find((m) => m.memberId === "m-1")!;
-    const bob = result.retirement.find((m) => m.memberId === "m-2")!;
-
-    expect(alice.series[0]!.pension).toBe(20000);
-    expect(bob.series[0]!.pension).toBe(30000);
+      1
+    );
+    const pension = (id: string) =>
+      result.retirement.find((m) => m.memberId === id)!.series[0]!.pension;
+    expect(pension("m-1")).toBe(20000);
+    expect(pension("m-2")).toBe(30000);
   });
 
   it("passes through null retirementYear", async () => {
-    prismaMock.account.findMany.mockResolvedValue([] as any);
-    prismaMock.asset.findMany.mockResolvedValue([] as any);
-    prismaMock.householdSettings.findUnique.mockResolvedValue(defaultSettings as any);
-    prismaMock.member.findMany.mockResolvedValue([
-      {
-        id: "m-1",
-        householdId: "hh-1",
-        userId: "user-1",
-        retirementYear: null,
-        user: { id: "user-1", name: "Alice" },
-      },
-    ] as any);
-
-    const result = await forecastService.getProjections("hh-1", 1);
-
+    const result = await project({ members: [member("m-1", "Alice", null)] }, 1);
     expect(result.retirement[0]!.retirementYear).toBeNull();
   });
 
   it("returns all-zero series when no accounts or assets exist", async () => {
-    prismaMock.account.findMany.mockResolvedValue([] as any);
-    prismaMock.asset.findMany.mockResolvedValue([] as any);
-    prismaMock.householdSettings.findUnique.mockResolvedValue(defaultSettings as any);
-    prismaMock.member.findMany.mockResolvedValue([] as any);
-    waterfallServiceMock.getWaterfallSummary.mockResolvedValue({ surplus: { amount: 0 } } as any);
-
-    const result = await forecastService.getProjections("hh-1", 3);
-
+    const result = await project({ surplus: 0 }, 3);
     expect(result.netWorth.every((p) => p.nominal === 0)).toBe(true);
     expect(result.surplus.every((p) => p.cumulative === 0)).toBe(true);
     expect(result.retirement).toHaveLength(0);
@@ -342,168 +240,107 @@ describe("forecastService.getProjections — retirement", () => {
 });
 
 describe("forecastService.getProjections — monthlyContributionsByScope", () => {
-  it("sums non-pension linked contributions into netWorth scope", async () => {
-    prismaMock.account.findMany.mockResolvedValue([
-      mockAccount({
-        id: "savings-1",
-        type: "Savings",
-        balance: 5000,
-        linkedItems: [{ id: "item-savings", spendType: "monthly" }],
-      }),
-      mockAccount({
-        id: "pension-1",
-        type: "Pension",
-        balance: 20000,
-        linkedItems: [{ id: "item-pension", spendType: "monthly" }],
-        memberId: "m-1",
-      }),
-    ] as any);
-    prismaMock.asset.findMany.mockResolvedValue([] as any);
-    prismaMock.householdSettings.findUnique.mockResolvedValue(defaultSettings as any);
-    prismaMock.member.findMany.mockResolvedValue([
-      {
-        id: "m-1",
-        householdId: "hh-1",
-        userId: "user-1",
-        retirementYear: null,
-        user: { id: "user-1", name: "Alice" },
+  it.each([
+    {
+      name: "sums non-pension contributions into netWorth and pension into retirement",
+      s: {
+        accounts: [
+          account("Savings", 5000, { id: "savings-1", contribItem: "item-sav" }),
+          account("Pension", 20000, { id: "pension-1", contribItem: "item-pen", memberId: "m-1" }),
+        ],
+        members: [member("m-1", "Alice", null)],
+        periods: [contrib("item-sav", 300), contrib("item-pen", 200)],
       },
-    ] as any);
-    prismaMock.itemAmountPeriod.findMany.mockResolvedValue([
-      {
-        id: "p1",
-        itemType: "discretionary_item",
-        itemId: "item-savings",
-        startDate: new Date("2026-01-01"),
-        endDate: null,
-        amount: 300,
-        createdAt: new Date(),
+      expected: { netWorth: 300, retirement: 200, savings: 300, stocksAndShares: 0 },
+    },
+    {
+      name: "sums S&S contributions into the stocksAndShares scope only",
+      s: {
+        accounts: [
+          account("StocksAndShares", 5000, { id: "ss-1", contribItem: "item-ss" }),
+          account("Savings", 5000, { id: "sav-1", contribItem: "item-sav" }),
+        ],
+        periods: [contrib("item-ss", 150), contrib("item-sav", 75)],
       },
-      {
-        id: "p2",
-        itemType: "discretionary_item",
-        itemId: "item-pension",
-        startDate: new Date("2026-01-01"),
-        endDate: null,
-        amount: 200,
-        createdAt: new Date(),
-      },
-    ] as any);
-
-    const result = await forecastService.getProjections("hh-1", 1);
-
-    expect(result.monthlyContributionsByScope.netWorth).toBe(300);
-    expect(result.monthlyContributionsByScope.retirement).toBe(200);
-    expect(result.monthlyContributionsByScope.savings).toBe(300);
-    expect(result.monthlyContributionsByScope.stocksAndShares).toBe(0);
-  });
-
-  it("returns zeroes when no linked items exist", async () => {
-    prismaMock.account.findMany.mockResolvedValue([
-      mockAccount({ type: "Savings", balance: 10000 }),
-    ] as any);
-    prismaMock.asset.findMany.mockResolvedValue([] as any);
-    prismaMock.householdSettings.findUnique.mockResolvedValue(defaultSettings as any);
-    prismaMock.member.findMany.mockResolvedValue([] as any);
-
-    const result = await forecastService.getProjections("hh-1", 1);
-
-    expect(result.monthlyContributionsByScope.netWorth).toBe(0);
-    expect(result.monthlyContributionsByScope.retirement).toBe(0);
-    expect(result.monthlyContributionsByScope.savings).toBe(0);
-    expect(result.monthlyContributionsByScope.stocksAndShares).toBe(0);
+      expected: { netWorth: 225, retirement: 0, savings: 75, stocksAndShares: 150 },
+    },
+    {
+      name: "returns zeroes when no linked items exist",
+      s: { accounts: [account("Savings", 10000)] },
+      expected: { netWorth: 0, retirement: 0, savings: 0, stocksAndShares: 0 },
+    },
+  ])("$name", async ({ s, expected }) => {
+    expect((await project(s, 1)).monthlyContributionsByScope).toMatchObject(expected);
   });
 });
 
-describe("forecastService.getProjections — savings series", () => {
+describe("forecastService.getProjections — savings and S&S series", () => {
   it("year 0 balance equals current household savings, series length = horizon + 1", async () => {
-    prismaMock.account.findMany.mockResolvedValue([
-      mockAccount({ id: "s-1", type: "Savings", balance: 7000 }),
-      mockAccount({ id: "s-2", type: "Savings", balance: 3000 }),
-      mockAccount({ id: "ss-1", type: "StocksAndShares", balance: 5000 }),
-    ] as any);
-    prismaMock.asset.findMany.mockResolvedValue([] as any);
-    prismaMock.householdSettings.findUnique.mockResolvedValue(defaultSettings as any);
-    prismaMock.member.findMany.mockResolvedValue([] as any);
-
-    const result = await forecastService.getProjections("hh-1", 3);
-
+    const result = await project(
+      {
+        accounts: [
+          account("Savings", 7000, { id: "s-1" }),
+          account("Savings", 3000, { id: "s-2" }),
+          account("StocksAndShares", 5000, { id: "ss-1" }),
+        ],
+      },
+      3
+    );
     expect(result.savings).toHaveLength(4);
     expect(result.savings[0]!.balance).toBe(10000);
   });
 
   it("applies savingsRatePct growth and monthly contributions", async () => {
-    prismaMock.account.findMany.mockResolvedValue([
-      mockAccount({
-        type: "Savings",
-        balance: 10000,
-        linkedItems: [{ id: "item-contrib", spendType: "monthly" }],
-      }),
-    ] as any);
-    prismaMock.asset.findMany.mockResolvedValue([] as any);
-    prismaMock.householdSettings.findUnique.mockResolvedValue(defaultSettings as any);
-    prismaMock.member.findMany.mockResolvedValue([] as any);
-    prismaMock.itemAmountPeriod.findMany.mockResolvedValue([
+    const result = await project(
       {
-        id: "p-contrib",
-        itemType: "discretionary_item",
-        itemId: "item-contrib",
-        startDate: new Date("2026-01-01"),
-        endDate: null,
-        amount: 100,
-        createdAt: new Date(),
+        accounts: [account("Savings", 10000, { contribItem: "item-c" })],
+        periods: [contrib("item-c", 100)],
       },
-    ] as any);
-
-    const result = await forecastService.getProjections("hh-1", 1);
-
-    // Monthly compounding: FV(10000, 100pm, 4%, 1y) ≈ 11629.66 → 11630
+      1
+    );
+    // FV(10000, 100pm, 4%, 1y) ≈ 11629.66
     expect(result.savings[1]!.balance).toBe(11630);
   });
 
   it("all-zero series when no Savings accounts exist", async () => {
-    prismaMock.account.findMany.mockResolvedValue([
-      mockAccount({ type: "Current", balance: 5000 }),
-    ] as any);
-    prismaMock.asset.findMany.mockResolvedValue([] as any);
-    prismaMock.householdSettings.findUnique.mockResolvedValue(defaultSettings as any);
-    prismaMock.member.findMany.mockResolvedValue([] as any);
-
-    const result = await forecastService.getProjections("hh-1", 3);
-
+    const result = await project({ accounts: [account("Current", 5000)] }, 3);
     expect(result.savings.every((p) => p.balance === 0)).toBe(true);
+  });
+
+  it("year 0 balance equals current household S&S, uses investmentRatePct", async () => {
+    const result = await project({ accounts: [account("StocksAndShares", 10000)] }, 1);
+    expect(result.stocksAndShares[0]!.balance).toBe(10000);
+    // investmentRatePct 7%: FV(10000, 0, 7%, 1y) ≈ 10722.90
+    expect(result.stocksAndShares[1]!.balance).toBe(10723);
+  });
+
+  it("monthly compounding parity (#163): year-10 of £0 / £500pm / 6% ≈ £81,939.67", async () => {
+    const result = await project(
+      {
+        accounts: [account("Savings", 0, { growthRatePct: 6, contribItem: "item-pm" })],
+        periods: [contrib("item-pm", 500)],
+      },
+      10
+    );
+    // Matches the Help calculator's annuity FV.
+    expect(result.savings[10]!.balance).toBe(81940);
   });
 });
 
-// ── Disposal: unit tests for internal helpers ─────────────────────────────────
+// ── Disposal ──────────────────────────────────────────────────────────────────
 
 describe("forecastService.__test__.disposalYearOffset", () => {
   const { disposalYearOffset } = forecastTest;
+  const now = new Date("2026-01-01");
 
-  it("returns null when disposedAt is null", () => {
-    expect(disposalYearOffset(null, new Date())).toBeNull();
-  });
-
-  it("returns 0 when disposal date is in the past", () => {
-    const past = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000);
-    expect(disposalYearOffset(past, new Date())).toBe(0);
-  });
-
-  it("returns 0 when disposal date equals now", () => {
-    const now = new Date();
-    expect(disposalYearOffset(now, now)).toBe(0);
-  });
-
-  it("returns approximately 2 for a date ~2 years in the future", () => {
-    const now = new Date("2026-01-01");
-    const future = new Date("2028-01-01");
-    expect(disposalYearOffset(future, now)).toBe(2);
-  });
-
-  it("returns at least 1 for any future date", () => {
-    const now = new Date("2026-01-01");
-    const nearFuture = new Date("2026-06-01");
-    expect(disposalYearOffset(nearFuture, now)!).toBeGreaterThanOrEqual(1);
+  it.each([
+    ["null when disposedAt is null", null, null],
+    ["0 when the disposal date is in the past", new Date("2025-01-01"), 0],
+    ["0 when the disposal date equals now", now, 0],
+    ["2 for a date 2 years in the future", new Date("2028-01-01"), 2],
+    ["1 (at least 1) for a near-future date", new Date("2026-06-01"), 1],
+  ])("returns %s", (_label, disposedAt, expected) => {
+    expect(disposalYearOffset(disposedAt, now)).toBe(expected);
   });
 });
 
@@ -522,257 +359,112 @@ describe("forecastService.__test__.projectBalanceSeries — disposal cut-off", (
   it("disposalYear=0 → all-zero series, no proceeds (already disposed)", () => {
     const { series, proceeds } = projectBalanceSeries(50000, 100, 0.05, 3, 0);
     expect(proceeds).toBeNull();
-    expect(series.every((v) => v === 0)).toBe(true);
-    expect(series).toHaveLength(4); // years + 1
+    expect(series).toEqual([0, 0, 0, 0]);
   });
 
   it("disposalYear=2 → series drops to 0 at year 2, proceeds captured", () => {
-    // 10000 at 10%/yr (monthly compounding), no contributions, disposed at year 2
     const { series, proceeds } = projectBalanceSeries(10000, 0, 0.1, 3, 2);
     expect(series[0]).toBe(10000);
-    expect(series[1]).toBeCloseTo(11047.13, 1); // year 1: still active
-    expect(series[2]).toBe(0); // year 2: dropped to 0
-    expect(series[3]).toBe(0); // year 3: still 0
-    expect(proceeds).not.toBeNull();
+    expect(series[1]).toBeCloseTo(11047.13, 1);
+    expect(series.slice(2)).toEqual([0, 0]);
     expect(proceeds!.yearOffset).toBe(2);
     expect(proceeds!.amount).toBeCloseTo(12203.91, 1); // FV(10000,0,10%,2y)
   });
 
   it("disposalYear=1 → series is [balance, 0], proceeds captured at year 1", () => {
     const { series, proceeds } = projectBalanceSeries(5000, 0, 0.0, 2, 1);
-    expect(series[0]).toBe(5000);
-    expect(series[1]).toBe(0);
-    expect(proceeds!.yearOffset).toBe(1);
-    expect(proceeds!.amount).toBe(5000); // 0% growth, so proceeds = initial
+    expect(series.slice(0, 2)).toEqual([5000, 0]);
+    expect(proceeds).toEqual({ yearOffset: 1, amount: 5000 }); // 0% growth
   });
 });
 
 describe("forecastService.getProjections — disposal integration", () => {
   it("asset with future disposal drops to 0 and adds proceeds to target account", async () => {
-    // Asset: £100k property, 0% growth, disposed at year 2
-    // Target: Savings account with £0 balance, 0% growth
-    // Expected: year 2 net worth = 0 (property gone) + £100k (target gained proceeds)
+    // £100k property at 0% disposed at year 2 into a £0 Savings account at 0%.
     const now = new Date("2026-01-01");
-    const disposalDate = new Date("2028-01-01"); // ~2 years from now
-
-    prismaMock.account.findMany.mockResolvedValue([
+    const result = await project(
       {
-        id: "target-acc",
-        householdId: "hh-1",
-        type: "Savings",
-        growthRatePct: 0,
-        memberId: null,
-        disposedAt: null,
-        disposalAccountId: null,
-        linkedItems: [],
-        balances: [{ value: 0, date: now }],
+        accounts: [
+          {
+            ...account("Savings", 0, { id: "target-acc", growthRatePct: 0 }),
+            disposedAt: null,
+            disposalAccountId: null,
+          },
+        ],
+        assets: [
+          {
+            ...asset("Property", 100000),
+            id: "house-1",
+            disposedAt: new Date("2028-01-01"),
+            disposalAccountId: "target-acc",
+            balances: [{ value: 100000, date: now }],
+          },
+        ],
+        settings: { ...defaultSettings, savingsRatePct: 0 },
       },
-    ] as any);
-    prismaMock.asset.findMany.mockResolvedValue([
-      {
-        id: "house-1",
-        householdId: "hh-1",
-        type: "Property",
-        growthRatePct: 0,
-        disposedAt: disposalDate,
-        disposalAccountId: "target-acc",
-        balances: [{ value: 100000, date: now }],
-      },
-    ] as any);
-    prismaMock.householdSettings.findUnique.mockResolvedValue({
-      ...defaultSettings,
-      savingsRatePct: 0,
-    } as any);
-    prismaMock.member.findMany.mockResolvedValue([] as any);
-
-    const result = await forecastService.getProjections("hh-1", 3);
-
-    // Year 0: property £100k, savings £0 → net worth £100k
-    expect(result.netWorth[0]!.nominal).toBe(100000);
-    // Year 1: property still active (disposal at year 2), savings £0 → £100k
-    expect(result.netWorth[1]!.nominal).toBe(100000);
-    // Year 2: property drops to 0, proceeds (£100k) added to target savings
-    expect(result.netWorth[2]!.nominal).toBe(100000);
-    // Year 3: savings still holds £100k (0% rate), property still 0
-    expect(result.netWorth[3]!.nominal).toBe(100000);
+      3
+    );
+    // Property until year 2, then the proceeds in savings: net worth stays £100k.
+    expect(result.netWorth.map((p) => p.nominal)).toEqual([100000, 100000, 100000, 100000]);
   });
 
   it("asset with past disposal (disposalYear=0) contributes 0 from year 0", async () => {
-    const yesterday = new Date(Date.now() - 86400_000);
-
-    prismaMock.account.findMany.mockResolvedValue([] as any);
-    prismaMock.asset.findMany.mockResolvedValue([
+    const result = await project(
       {
-        id: "old-boat",
-        householdId: "hh-1",
-        type: "Vehicle",
-        growthRatePct: 0,
-        disposedAt: yesterday,
-        disposalAccountId: "some-acc",
-        balances: [{ value: 20000, date: new Date("2025-01-01") }],
+        assets: [
+          {
+            ...asset("Vehicle", 20000),
+            id: "old-boat",
+            disposedAt: new Date(Date.now() - 86400_000),
+            disposalAccountId: "some-acc",
+            balances: [{ value: 20000, date: new Date("2025-01-01") }],
+          },
+        ],
       },
-    ] as any);
-    prismaMock.householdSettings.findUnique.mockResolvedValue(defaultSettings as any);
-    prismaMock.member.findMany.mockResolvedValue([] as any);
-
-    const result = await forecastService.getProjections("hh-1", 3);
-
-    // Already disposed → 0 at every data point
-    expect(result.netWorth[0]!.nominal).toBe(0);
-    expect(result.netWorth[1]!.nominal).toBe(0);
-    expect(result.netWorth[2]!.nominal).toBe(0);
-  });
-});
-
-describe("forecastService.getProjections — stocksAndShares series", () => {
-  it("year 0 balance equals current household S&S, uses investmentRatePct", async () => {
-    prismaMock.account.findMany.mockResolvedValue([
-      mockAccount({ type: "StocksAndShares", balance: 10000 }),
-    ] as any);
-    prismaMock.asset.findMany.mockResolvedValue([] as any);
-    prismaMock.householdSettings.findUnique.mockResolvedValue(defaultSettings as any);
-    prismaMock.member.findMany.mockResolvedValue([] as any);
-
-    const result = await forecastService.getProjections("hh-1", 1);
-
-    expect(result.stocksAndShares[0]!.balance).toBe(10000);
-    // Monthly compounding at investmentRatePct 7%: FV(10000,0,7%,1y) ≈ 10722.90 → 10723
-    expect(result.stocksAndShares[1]!.balance).toBe(10723);
-  });
-
-  it("sums linked contributions into stocksAndShares scope only", async () => {
-    prismaMock.account.findMany.mockResolvedValue([
-      mockAccount({
-        id: "ss-1",
-        type: "StocksAndShares",
-        balance: 5000,
-        linkedItems: [{ id: "item-ss", spendType: "monthly" }],
-      }),
-      mockAccount({
-        id: "sav-1",
-        type: "Savings",
-        balance: 5000,
-        linkedItems: [{ id: "item-sav", spendType: "monthly" }],
-      }),
-    ] as any);
-    prismaMock.asset.findMany.mockResolvedValue([] as any);
-    prismaMock.householdSettings.findUnique.mockResolvedValue(defaultSettings as any);
-    prismaMock.member.findMany.mockResolvedValue([] as any);
-    prismaMock.itemAmountPeriod.findMany.mockResolvedValue([
-      {
-        id: "p-ss",
-        itemType: "discretionary_item",
-        itemId: "item-ss",
-        startDate: new Date("2026-01-01"),
-        endDate: null,
-        amount: 150,
-        createdAt: new Date(),
-      },
-      {
-        id: "p-sav",
-        itemType: "discretionary_item",
-        itemId: "item-sav",
-        startDate: new Date("2026-01-01"),
-        endDate: null,
-        amount: 75,
-        createdAt: new Date(),
-      },
-    ] as any);
-
-    const result = await forecastService.getProjections("hh-1", 1);
-
-    expect(result.monthlyContributionsByScope.stocksAndShares).toBe(150);
-    expect(result.monthlyContributionsByScope.savings).toBe(75);
-  });
-});
-
-describe("forecastService.getProjections — monthly compounding parity (#163)", () => {
-  it("year-10 of £0 start / £500pm / 6% ≈ £81,939.67 (matches Help calculator)", async () => {
-    prismaMock.account.findMany.mockResolvedValue([
-      mockAccount({
-        type: "Savings",
-        balance: 0,
-        growthRatePct: 6,
-        linkedItems: [{ id: "item-pm", spendType: "monthly" }],
-      }),
-    ] as any);
-    prismaMock.asset.findMany.mockResolvedValue([] as any);
-    prismaMock.householdSettings.findUnique.mockResolvedValue(defaultSettings as any);
-    prismaMock.member.findMany.mockResolvedValue([] as any);
-    prismaMock.itemAmountPeriod.findMany.mockResolvedValue([
-      {
-        id: "p-pm",
-        itemType: "discretionary_item",
-        itemId: "item-pm",
-        startDate: new Date("2026-01-01"),
-        endDate: null,
-        amount: 500,
-        createdAt: new Date(),
-      },
-    ] as any);
-
-    const result = await forecastService.getProjections("hh-1", 10);
-
-    // Monthly-compounding annuity FV(0, 500pm, 6%, 10y) = 81939.67 (rounded to £)
-    expect(result.savings[10]!.balance).toBe(81940);
+      3
+    );
+    expect(result.netWorth.map((p) => p.nominal)).toEqual([0, 0, 0, 0]);
   });
 });
 
 describe("computeDisposalProceeds (#128)", () => {
   const now = new Date("2026-01-01");
-
-  it("zero contributions → pure monthly-compounded growth", () => {
-    // 10000 at 5% from balance date == now to disposal in exactly 1 year
-    const v = computeDisposalProceeds({
+  const proceeds = (o: {
+    startBalanceDate?: Date | null;
+    disposedAt: string;
+    monthlyContribution?: number;
+  }) =>
+    computeDisposalProceeds({
       startBalance: 10000,
-      startBalanceDate: now,
-      disposedAt: new Date("2027-01-01"),
+      startBalanceDate: o.startBalanceDate === undefined ? now : o.startBalanceDate,
+      disposedAt: new Date(o.disposedAt),
       annualRate: 0.05,
-      monthlyContribution: 0,
+      monthlyContribution: o.monthlyContribution ?? 200,
       now,
     });
+
+  it("zero contributions → pure monthly-compounded growth", () => {
     // 365 days / 365.25 ≈ 0.99932 yr at 5% monthly compounding → ≈ 10511.26
-    expect(v!).toBeCloseTo(10511.26, 1);
+    expect(proceeds({ disposedAt: "2027-01-01", monthlyContribution: 0 })!).toBeCloseTo(
+      10511.26,
+      1
+    );
   });
 
   it("partial-year accrual (10k / 5% / £200pm / ~3 months)", () => {
     // forecast and cashflow share this helper → identical proceeds
-    const startBalanceDate = now;
-    const disposedAt = new Date("2026-04-02"); // ~0.25 year (91 days)
-    const v = computeDisposalProceeds({
-      startBalance: 10000,
-      startBalanceDate,
-      disposedAt,
-      annualRate: 0.05,
-      monthlyContribution: 200,
-      now,
-    });
-    // Some growth on 10000 plus ~3 months of £200 contributions
-    expect(v!).toBeGreaterThan(10000 + 200 * 2);
-    expect(v!).toBeLessThan(10800);
+    const v = proceeds({ disposedAt: "2026-04-02" })!;
+    expect(v).toBeGreaterThan(10000 + 200 * 2);
+    expect(v).toBeLessThan(10800);
   });
 
   it("past disposal (before now) yields the starting balance unchanged", () => {
-    const v = computeDisposalProceeds({
-      startBalance: 10000,
-      startBalanceDate: new Date("2025-01-01"),
-      disposedAt: new Date("2025-06-01"),
-      annualRate: 0.05,
-      monthlyContribution: 200,
-      now,
-    });
-    expect(v).toBe(10000);
+    expect(proceeds({ startBalanceDate: new Date("2025-01-01"), disposedAt: "2025-06-01" })).toBe(
+      10000
+    );
   });
 
   it("null start balance date → null (cannot project from nothing)", () => {
-    const v = computeDisposalProceeds({
-      startBalance: 10000,
-      startBalanceDate: null,
-      disposedAt: new Date("2027-01-01"),
-      annualRate: 0.05,
-      monthlyContribution: 200,
-      now,
-    });
-    expect(v).toBeNull();
+    expect(proceeds({ startBalanceDate: null, disposedAt: "2027-01-01" })).toBeNull();
   });
 });

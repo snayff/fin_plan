@@ -1,155 +1,65 @@
-import { describe, it, expect, beforeEach } from "bun:test";
-import { mock } from "bun:test";
+import { describe, it, expect, beforeEach, mock } from "bun:test";
 import { prismaMock, resetPrismaMocks } from "../test/mocks/prisma";
 
 mock.module("../config/database", () => ({ prisma: prismaMock }));
 
 import { querySecurityActivity } from "./security-activity.service";
 
+const row = (i: number, metadata: { ip: string } | null = null) => ({
+  id: `log-${i}`,
+  action: "LOGIN_SUCCESS",
+  createdAt: new Date(Date.UTC(2024, 0, 15 - i, 10)),
+  metadata,
+});
+const findManyArgs = (call = 0) => prismaMock.auditLog.findMany.mock.calls[call]?.[0];
+
 beforeEach(() => resetPrismaMocks());
 
-const makeRow = (
-  overrides: Partial<{
-    id: string;
-    action: string;
-    createdAt: Date;
-    metadata: unknown;
-  }> = {}
-) => ({
-  id: "log-1",
-  action: "LOGIN_SUCCESS",
-  createdAt: new Date("2024-01-15T10:00:00.000Z"),
-  metadata: null,
-  ...overrides,
-});
-
 describe("querySecurityActivity", () => {
-  it("returns only the requesting user's events (householdId null filter)", async () => {
-    const rows = [makeRow()];
-    prismaMock.auditLog.findMany.mockResolvedValue(rows as any);
-
-    await querySecurityActivity({ userId: "user-1", limit: 50 });
-
-    expect(prismaMock.auditLog.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          userId: "user-1",
-          householdId: null,
-        }),
-      })
-    );
-  });
-
-  it("excludes TOKEN_REFRESH events", async () => {
-    prismaMock.auditLog.findMany.mockResolvedValue([] as any);
-
-    await querySecurityActivity({ userId: "user-1", limit: 50 });
-
-    expect(prismaMock.auditLog.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          action: { not: "TOKEN_REFRESH" },
-        }),
-      })
-    );
-  });
-
-  it("never returns ipAddress or userAgent fields", async () => {
-    const rows = [makeRow()];
-    prismaMock.auditLog.findMany.mockResolvedValue(rows as any);
+  it("queries only the user's own non-refresh events, selecting no ip or user agent", async () => {
+    prismaMock.auditLog.findMany.mockResolvedValue([row(0, { ip: "1.2.3.4" })]);
 
     const result = await querySecurityActivity({ userId: "user-1", limit: 50 });
 
-    for (const entry of result.entries) {
-      expect(entry).not.toHaveProperty("ipAddress");
-      expect(entry).not.toHaveProperty("userAgent");
-    }
-
-    // Verify the select clause does not request those fields
-    expect(prismaMock.auditLog.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        select: expect.not.objectContaining({
-          ipAddress: expect.anything(),
-          userAgent: expect.anything(),
-        }),
-      })
-    );
-  });
-
-  it("returns entries with expected shape", async () => {
-    const rows = [
-      makeRow({
-        id: "log-1",
-        action: "LOGIN_SUCCESS",
-        createdAt: new Date("2024-01-15T10:00:00.000Z"),
-        metadata: { ip: "1.2.3.4" },
-      }),
-    ];
-    prismaMock.auditLog.findMany.mockResolvedValue(rows as any);
-
-    const result = await querySecurityActivity({ userId: "user-1", limit: 50 });
-
-    expect(result.entries).toHaveLength(1);
-    expect(result.entries[0]).toEqual({
-      id: "log-1",
-      action: "LOGIN_SUCCESS",
-      createdAt: "2024-01-15T10:00:00.000Z",
-      metadata: { ip: "1.2.3.4" },
+    expect(findManyArgs()).toEqual({
+      where: { userId: "user-1", householdId: null, action: { not: "TOKEN_REFRESH" } },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: 51,
+      select: { id: true, action: true, createdAt: true, metadata: true },
     });
-    expect(result.nextCursor).toBeNull();
+    expect(result).toEqual({
+      entries: [
+        {
+          id: "log-0",
+          action: "LOGIN_SUCCESS",
+          createdAt: "2024-01-15T10:00:00.000Z",
+          metadata: { ip: "1.2.3.4" },
+        },
+      ],
+      nextCursor: null,
+    });
   });
 
-  it("paginates with cursor — returns nextCursor when more rows exist", async () => {
-    // Return limit+1 rows to trigger hasNext
-    const rows = Array.from({ length: 3 }, (_, i) =>
-      makeRow({ id: `log-${i + 1}`, createdAt: new Date(`2024-01-${15 - i}T10:00:00.000Z`) })
-    );
-    prismaMock.auditLog.findMany.mockResolvedValue(rows as any);
+  it("pages with a cursor: limit+1 rows yield a cursor that seeks past the last entry", async () => {
+    prismaMock.auditLog.findMany.mockResolvedValueOnce([row(0), row(1), row(2)]);
+    const page = await querySecurityActivity({ userId: "user-1", limit: 2 });
+    expect(page.entries.map((e) => e.id)).toEqual(["log-0", "log-1"]);
+    expect(page.nextCursor).toEqual(expect.any(String));
 
-    const result = await querySecurityActivity({ userId: "user-1", limit: 2 });
-
-    expect(result.entries).toHaveLength(2);
-    expect(result.nextCursor).not.toBeNull();
-    expect(typeof result.nextCursor).toBe("string");
-  });
-
-  it("nextCursor is null when no further pages exist", async () => {
-    const rows = [makeRow()];
-    prismaMock.auditLog.findMany.mockResolvedValue(rows as any);
-
-    const result = await querySecurityActivity({ userId: "user-1", limit: 50 });
-
-    expect(result.nextCursor).toBeNull();
-  });
-
-  it("passes cursor filter to query when cursor provided", async () => {
-    // First call to get a valid cursor
-    const firstRows = Array.from({ length: 3 }, (_, i) =>
-      makeRow({ id: `log-${i + 1}`, createdAt: new Date(`2024-01-${15 - i}T10:00:00.000Z`) })
-    );
-    prismaMock.auditLog.findMany.mockResolvedValueOnce(firstRows as any);
-
-    const firstPage = await querySecurityActivity({
+    prismaMock.auditLog.findMany.mockResolvedValueOnce([]);
+    await querySecurityActivity({ userId: "user-1", limit: 2, cursor: page.nextCursor! });
+    expect(findManyArgs(1)?.where).toMatchObject({
       userId: "user-1",
-      limit: 2,
+      OR: [
+        { createdAt: { lt: row(1).createdAt } },
+        { createdAt: row(1).createdAt, id: { lt: "log-1" } },
+      ],
     });
-    const cursor = firstPage.nextCursor!;
-
-    // Second call with cursor
-    prismaMock.auditLog.findMany.mockResolvedValueOnce([] as any);
-    await querySecurityActivity({ userId: "user-1", limit: 2, cursor });
-
-    const secondCall = (prismaMock.auditLog.findMany as any).mock.calls[1][0];
-    expect(secondCall.where).toHaveProperty("OR");
   });
 
-  it("throws 400 for invalid cursor", async () => {
+  it("throws 400 for an invalid cursor", async () => {
     await expect(
-      querySecurityActivity({
-        userId: "user-1",
-        limit: 50,
-        cursor: "not-valid-base64!!",
-      })
+      querySecurityActivity({ userId: "user-1", limit: 50, cursor: "not-valid-base64!!" })
     ).rejects.toMatchObject({ statusCode: 400 });
   });
 });

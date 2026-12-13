@@ -1,35 +1,5 @@
 const now = new Date("2026-01-15T12:00:00Z");
 
-// ─── Empty Household ──────────────────────────────────────────────────────────
-
-export const emptyHousehold = {
-  user: {
-    id: "user-empty",
-    email: "owner@empty.test",
-    passwordHash: "$hashed",
-    name: "Solo Owner",
-    createdAt: now,
-    updatedAt: now,
-    preferences: {},
-    activeHouseholdId: "hh-empty",
-  },
-  household: {
-    id: "hh-empty",
-    name: "Empty Household",
-    createdAt: now,
-    updatedAt: now,
-  },
-  member: {
-    householdId: "hh-empty",
-    userId: "user-empty",
-    role: "owner" as const,
-    joinedAt: now,
-  },
-  incomeSources: [],
-  committedItems: [],
-  discretionaryItems: [],
-};
-
 // ─── Dual Income Household ────────────────────────────────────────────────────
 
 export const dualIncomeHousehold = {
