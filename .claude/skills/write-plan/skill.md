@@ -32,7 +32,6 @@ Then read supporting files in two tiers — the distinction matters for token ef
 **Context reads (excerpt only — 20–40 lines of the relevant section):**
 
 - `apps/backend/prisma/schema.prisma` — confirm which models exist; read the relevant model definitions only, not the whole file
-- `docs/4. planning/_implementation-plan.md` — phase context; read the section for this feature's phase only
 
 **Full reads (needed completely to write accurate plan code):**
 

@@ -137,10 +137,10 @@ If the user chooses to fix, address issues in priority order (Critical → High 
 
 Once all verification issues are resolved (or none were found), commit all changes introduced during this execution.
 
-Use `git diff HEAD --name-only` to enumerate exactly the files that changed — do not manually guess or list files:
+Use `git status --porcelain` to enumerate exactly the files that changed or were added — do not manually guess or list files (`git diff HEAD` leaves out new, untracked files):
 
 ```bash
-git diff HEAD --name-only
+git status --porcelain
 ```
 
 Review the list. Stage and commit in logical atomic units — each commit should represent one coherent change (schema, service layer, router, frontend, etc.):
@@ -152,7 +152,7 @@ git commit -m "<type>(<scope>): <description>"
 
 Do not use `git add -A` or `git add .`. If something in the diff list looks unrelated to this feature, pause and ask the user before staging it.
 
-**Note:** If a worktree was used, run this step inside the worktree directory — `git diff HEAD` is scoped to that branch automatically.
+**Note:** If a worktree was used, run this step inside the worktree directory — `git status` is scoped to that worktree automatically.
 
 ## Step 8: Mark as Implemented
 
