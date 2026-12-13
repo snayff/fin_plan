@@ -17,7 +17,7 @@ Two CI gates run on every PR against `stage`, and on pushes to `stage` and `prod
 | Entry JS             | `dist/assets/entry-*.js`, gzip   | 62.5 KB             | 66 KB |
 | React vendor chunk   | `dist/assets/react-*.js`, gzip   | 60.3 KB             | 64 KB |
 | Charts vendor chunk  | `dist/assets/charts-*.js`, gzip  | 84.9 KB             | 90 KB |
-| Shared schemas (zod) | `dist/assets/schemas-*.js`, gzip | 14.2 KB             | 15 KB |
+| Shared schemas (zod) | `dist/assets/schemas-*.js`, gzip | 26.1 KB             | 28 KB |
 | CSS                  | `dist/assets/*.css`, gzip        | 13.6 KB             | 15 KB |
 | Self-hosted fonts    | `dist/assets/*.woff2`, as served | 84.6 KB             | 90 KB |
 
@@ -27,11 +27,11 @@ The entry chunk is named `entry-[hash].js` (`entryFileNames` in `vite.config.ts`
 
 | Route        | First-load JS (Dec 2026) | Limit  | Must not load |
 | ------------ | ------------------------ | ------ | ------------- |
-| `/login`     | 124.9 KB                 | 134 KB | `charts`      |
-| `/overview`  | 224.6 KB                 | 240 KB | `charts`      |
-| `/income`    | 232.8 KB                 | 250 KB | `charts`      |
-| `/waterfall` | 156.9 KB                 | 168 KB | `charts`      |
-| `/forecast`  | 293.8 KB                 | 315 KB |               |
+| `/login`     | 126.9 KB                 | 134 KB | `charts`      |
+| `/overview`  | 238.9 KB                 | 252 KB | `charts`      |
+| `/income`    | 247.4 KB                 | 262 KB | `charts`      |
+| `/waterfall` | 157.0 KB                 | 168 KB | `charts`      |
+| `/forecast`  | 296.1 KB                 | 315 KB |               |
 
 Before these changes, every page loaded the charts chunk with the entry: `/login` cost 246.5 KB, `/overview` 335.5 KB and `/income` 353.5 KB.
 

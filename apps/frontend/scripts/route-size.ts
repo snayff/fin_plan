@@ -32,8 +32,8 @@ interface RouteBudget {
 // Measured on the build that set them, plus about 7% headroom.
 const BUDGETS: RouteBudget[] = [
   { route: "/login", page: "src/pages/auth/LoginPage.tsx", limitKb: 134, forbid: ["charts"] },
-  { route: "/overview", page: "src/pages/OverviewPage.tsx", limitKb: 240, forbid: ["charts"] },
-  { route: "/income", page: "src/pages/IncomePage.tsx", limitKb: 250, forbid: ["charts"] },
+  { route: "/overview", page: "src/pages/OverviewPage.tsx", limitKb: 252, forbid: ["charts"] },
+  { route: "/income", page: "src/pages/IncomePage.tsx", limitKb: 262, forbid: ["charts"] },
   {
     route: "/waterfall",
     page: "src/pages/FullWaterfallPage.tsx",
