@@ -9,9 +9,9 @@ name: "CodeQL"
 
 on:
   push:
-    branches: [main, stage, production]
+    branches: [main, stage]
   pull_request:
-    branches: [main, stage, production]
+    branches: [main, stage]
 
 jobs:
   analyze:

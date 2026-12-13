@@ -1,7 +1,7 @@
 name: Release
 
 # Creates the GitHub release for the version in package.json, but only once CI
-# has passed on the production push. workflow_run fires when CI completes; the
+# has passed on the push to main. workflow_run fires when CI completes; the
 # job is skipped unless that run succeeded. (workflow_run reads this file from
 # the default branch, so changes here take effect once merged into stage.)
 
@@ -9,7 +9,7 @@ on:
   workflow_run:
     workflows: [CI]
     types: [completed]
-    branches: [production]
+    branches: [main]
 
 permissions:
   contents: write
