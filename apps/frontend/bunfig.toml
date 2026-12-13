@@ -6,3 +6,7 @@ preload = ["./src/test/happydom.ts", "./src/test/setup.ts"]
 # One merged lcov for the whole run; the repo-root gate (scripts/check-coverage.ts) reads it.
 coverageReporter = ["lcov"]
 coverageDir = "coverage"
+
+# bun add saves exact versions (see the root bunfig.toml).
+[install]
+exact = true

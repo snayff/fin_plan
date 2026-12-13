@@ -85,6 +85,7 @@ docs/
 ## Conventions
 
 - **Package manager:** Bun — use `bun add`, `bun install`, `bun run`
+- **Dependencies:** pinned to exact versions, no update bot; upgrades are deliberate PRs. See `docs/3. architecture/dependency-management.md`
 - **TypeScript:** Strict mode with `noUnusedLocals`, `noUnusedParameters`, `noUncheckedIndexedAccess`. Prefix intentionally unused vars with `_`
 - **Linting:** ESLint zero warnings — always run `bun run lint` before committing. Each app's `src/` uses its own `eslint.config.js`; everything else (shared, e2e, scripts, tooling configs) uses the root `eslint.config.js`. Coverage map: `docs/3. architecture/dev-tooling.md`.
 - **Line endings:** LF everywhere, enforced by `.gitattributes`.
@@ -186,7 +187,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on PRs to `stage` and on pushes
 - **Tests run as parallel jobs:** `test-backend` (with the postgres service), `test-frontend` and `test-shared` each upload their lcov; the `Test` job merges them and runs the coverage gate (`scripts/check-coverage.ts`).
 - **Deploy is disabled** (`if: false`) until the self-hosted runner in `docs/4. planning/_future/ci-self-hosted-runner/plan.md` exists. When re-enabled it runs on push to `main` and `needs` all eleven check jobs: lint-and-typecheck, test-backend, test-frontend, test-shared, test, check-compile, docker-build, security-audit, privacy-scan, frontend-perf-size, frontend-perf-lhci.
 - **Release** (`.github/workflows/release.yml`) runs via `workflow_run` only after CI succeeds on a push to `main`.
-- **Actions are pinned by commit SHA** with a `# vX.Y.Z` comment; Renovate keeps the digests current.
+- **Actions are pinned by commit SHA** with a `# vX.Y.Z` comment; raise them by hand (`docs/3. architecture/dependency-management.md`).
 
 CodeQL (`.github/workflows/codeql.yml`) scans pushes to `main`/`stage` and PRs into them.
 
