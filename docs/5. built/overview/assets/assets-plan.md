@@ -13,7 +13,7 @@ category: overview
 **Goal:** Replace legacy WealthAccount system with a clean Assets + Accounts feature supporting point-in-time balance history, member assignment, growth rate overrides, and staleness tracking.
 **Spec:** `docs/4. planning/assets/assets-spec.md`
 **Architecture:** Two new Prisma models (Asset, Account) each with append-only balance history tables (AssetBalance, AccountBalance). A single backend route module (`assets.routes.ts`) covers all asset and account operations. Frontend uses a TwoPanelLayout matching the existing income/committed/discretionary pattern.
-**Tech Stack:** Fastify · Prisma · tRPC · Zod · React 18 · TanStack Query · Zustand · Tailwind
+**Tech Stack:** Fastify · Prisma · Zod · React 18 · TanStack Query · Zustand · Tailwind
 
 **Infrastructure Impact:**
 

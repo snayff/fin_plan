@@ -3,19 +3,12 @@ import { createQueryClient } from "@/lib/queryClient";
 import { renderHook, waitFor, act } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
+import { mockApi } from "@/test/mockApi";
 
-const mockSaveSubcategories = mock(async () => []);
-const mockGetSubcategoryCounts = mock(async () => ({}));
-const mockResetSubcategories = mock(async () => ({ success: true }));
-
-mock.module("@/services/waterfall.service", () => ({
-  waterfallService: {
-    getSubcategories: mock(async () => []),
-    getSubcategoryCounts: mockGetSubcategoryCounts,
-    saveSubcategories: mockSaveSubcategories,
-    resetSubcategories: mockResetSubcategories,
-  },
-}));
+const api = mockApi({
+  "GET /api/waterfall/subcategories/:tier/counts": { "sub-1": 3 },
+  "PUT /api/waterfall/subcategories/:tier": [],
+});
 
 const mockShowError = mock((_msg: string) => {});
 
@@ -34,16 +27,17 @@ function wrapper({ children }: { children: any }) {
 
 describe("useSubcategoryCounts", () => {
   it("fetches item counts for a tier", async () => {
-    mockGetSubcategoryCounts.mockResolvedValue({ "sub-1": 3 });
     const { result } = renderHook(() => useSubcategoryCounts("income"), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toEqual({ "sub-1": 3 });
+    expect(api).toHaveBeenCalledWith("GET /api/waterfall/subcategories/:tier/counts", {
+      params: { tier: "income" },
+    });
   });
 });
 
 describe("useSaveSubcategories", () => {
   it("calls saveSubcategories and invalidates queries", async () => {
-    mockSaveSubcategories.mockResolvedValue([]);
     const { result } = renderHook(() => useSaveSubcategories(), { wrapper });
 
     await act(async () => {
@@ -54,13 +48,15 @@ describe("useSaveSubcategories", () => {
     });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(mockSaveSubcategories).toHaveBeenCalled();
+    expect(api).toHaveBeenCalledWith("PUT /api/waterfall/subcategories/:tier", {
+      params: { tier: "income" },
+      body: { subcategories: [{ name: "Other", sortOrder: 0 }], reassignments: [] },
+    });
   });
 });
 
 describe("useResetSubcategories", () => {
   it("calls resetSubcategories", async () => {
-    mockResetSubcategories.mockResolvedValue({ success: true });
     const { result } = renderHook(() => useResetSubcategories(), { wrapper });
 
     await act(async () => {
@@ -68,13 +64,15 @@ describe("useResetSubcategories", () => {
     });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(mockResetSubcategories).toHaveBeenCalled();
+    expect(api).toHaveBeenCalledWith("POST /api/waterfall/subcategories/reset", {
+      body: { reassignments: [] },
+    });
   });
 });
 
 describe("useSaveSubcategories onError", () => {
   it("calls showError on failure", async () => {
-    mockSaveSubcategories.mockRejectedValueOnce(new Error("Reassignment required"));
+    api.mockRejectedValueOnce(new Error("Reassignment required"));
     mockShowError.mockClear();
 
     const { result } = renderHook(() => useSaveSubcategories(), { wrapper });

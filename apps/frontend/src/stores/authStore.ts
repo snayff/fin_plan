@@ -1,7 +1,7 @@
 import { create } from "zustand";
-import type { LoginInput, RegisterInput } from "@finplan/shared";
-import { authService, NO_SESSION, type User } from "../services/auth.service";
-import type { ApiError } from "../lib/api";
+import type { LoginInput, RegisterInput, UserResponse as User } from "@finplan/shared";
+import { api, type ApiError } from "../lib/api";
+import { NO_SESSION, refreshToken } from "../lib/session";
 import { decodeAccessTokenExpMs } from "../lib/jwt";
 import { resetClientCaches } from "../lib/sessionCleanup";
 
@@ -62,7 +62,7 @@ function scheduleProactiveRefresh(token: string): void {
 
 async function runScheduledRefresh(): Promise<void> {
   try {
-    const { accessToken } = await authService.refreshToken();
+    const { accessToken } = await refreshToken();
     // Route through updateAccessToken so the next refresh is scheduled.
     useAuthStore.getState().updateAccessToken(accessToken);
   } catch {
@@ -120,7 +120,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       try {
         // The refresh returns the user too, so start-up is one round-trip
         // (plus the CSRF token, which index.html preloads).
-        const { accessToken, user } = await authService.refreshToken();
+        const { accessToken, user } = await refreshToken();
         get().setUser(user, accessToken);
       } catch (error) {
         const apiError = error as ApiError;
@@ -142,7 +142,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   register: async (data) => {
     set({ isLoading: true, error: null });
     try {
-      const response = await authService.register(data);
+      const response = await api("POST /api/auth/register", { body: data });
       get().setUser(response.user, response.accessToken);
       set({ isLoading: false });
     } catch (error) {
@@ -158,7 +158,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   login: async (data) => {
     set({ isLoading: true, error: null });
     try {
-      const response = await authService.login(data);
+      const response = await api("POST /api/auth/login", { body: data });
       get().setUser(response.user, response.accessToken);
       set({ isLoading: false });
     } catch (error) {
@@ -175,7 +175,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const { accessToken } = get();
     if (accessToken) {
       try {
-        await authService.logout(accessToken);
+        await api("POST /api/auth/logout", { body: {}, token: accessToken });
       } catch (error) {
         if (import.meta.env.DEV) console.error("Logout error:", error);
       }

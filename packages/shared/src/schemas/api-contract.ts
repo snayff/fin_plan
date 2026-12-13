@@ -5,8 +5,9 @@
  *
  * - `res` — the success body. `noContent` marks a route that answers 204.
  * - `params`, `query`, `body` — the request inputs the backend parses (see
- *   `defineRoute` in the backend). A route without one takes none, or reads
- *   it raw.
+ *   `defineRoute` in the backend). A route without `query` or `body` takes
+ *   none, or reads it raw. Path params without a `params` schema are ids
+ *   (`idSchema`), see `paramsSchema`.
  *
  * The backend registers and validates every route from this map, and its
  * journey tests parse every response through it (a test fails if a registered
@@ -73,7 +74,6 @@ import { householdExportSchema, importResultSchema } from "./export-import.schem
 import {
   accountTypeParamSchema,
   assetTypeParamSchema,
-  balanceEntryParamSchema,
   closeAccountSchema,
   createAccountSchema,
   createAssetSchema,
@@ -95,13 +95,12 @@ import {
 } from "./auth.schemas";
 import {
   bulkUpdateLinkedAccountsSchema,
-  cashflowAccountIdParamSchema,
   cashflowMonthDetailQuerySchema,
   cashflowProjectionQuerySchema,
   cashflowShortfallQuerySchema,
   updateLinkedAccountSchema,
 } from "./cashflow.schemas";
-import { idParamSchema, yearParamSchema, yearQuerySchema } from "./common.schemas";
+import { idSchema, yearParamSchema, yearQuerySchema } from "./common.schemas";
 import { importOptionsSchema } from "./export-import.schemas";
 import { ForecastQuerySchema } from "./forecast.schemas";
 import {
@@ -122,10 +121,7 @@ import {
   createHouseholdSchema,
   createMemberSchema,
   deleteMemberSchema,
-  inviteParamsSchema,
   inviteTokenParamsSchema,
-  memberParamsSchema,
-  memberRoleParamsSchema,
   renameHouseholdSchema,
   updateMemberRoleSchema,
   updateMemberSchema,
@@ -188,44 +184,32 @@ export const apiContract = {
   // ── Households and members ──────────────────────────────────────────────
   "GET /api/households": { res: list(membershipResponseSchema) },
   "POST /api/households": { res: householdResponseSchema, body: createHouseholdSchema },
-  "GET /api/households/:id": { res: householdDetailResponseSchema, params: idParamSchema },
-  "PATCH /api/households/:id": {
-    res: householdResponseSchema,
-    params: idParamSchema,
-    body: renameHouseholdSchema,
-  },
-  "DELETE /api/households/:id": { res: noContent, params: idParamSchema },
-  "POST /api/households/:id/switch": { res: noContent, params: idParamSchema },
-  "DELETE /api/households/:id/leave": { res: noContent, params: idParamSchema },
+  "GET /api/households/:id": { res: householdDetailResponseSchema },
+  "PATCH /api/households/:id": { res: householdResponseSchema, body: renameHouseholdSchema },
+  "DELETE /api/households/:id": { res: noContent },
+  "POST /api/households/:id/switch": { res: noContent },
+  "DELETE /api/households/:id/leave": { res: noContent },
   "POST /api/households/:id/invite": {
     res: inviteCreateResponseSchema,
-    params: idParamSchema,
     body: createHouseholdInviteSchema,
   },
-  "DELETE /api/households/:id/invites/:inviteId": { res: noContent, params: inviteParamsSchema },
-  "DELETE /api/households/:id/members/:memberId": { res: noContent, params: memberParamsSchema },
+  "DELETE /api/households/:id/invites/:inviteId": { res: noContent },
+  "DELETE /api/households/:id/members/:memberId": { res: noContent },
   "PATCH /api/households/:householdId/members/:userId/role": {
     res: memberResponseSchema,
-    params: memberRoleParamsSchema,
     body: updateMemberRoleSchema,
   },
-  "GET /api/households/:id/member-profiles": {
-    res: list(memberWithUserResponseSchema),
-    params: idParamSchema,
-  },
+  "GET /api/households/:id/member-profiles": { res: list(memberWithUserResponseSchema) },
   "POST /api/households/:id/member-profiles": {
     res: memberResponseSchema,
-    params: idParamSchema,
     body: createMemberSchema,
   },
   "PATCH /api/households/:id/member-profiles/:memberId": {
     res: memberResponseSchema,
-    params: memberParamsSchema,
     body: updateMemberSchema,
   },
   "DELETE /api/households/:id/member-profiles/:memberId": {
     res: noContent,
-    params: memberParamsSchema,
     body: deleteMemberSchema.optional(),
   },
 
@@ -245,14 +229,10 @@ export const apiContract = {
   "POST /api/waterfall/income": { res: incomeSourceResponseSchema, body: createIncomeSourceSchema },
   "PATCH /api/waterfall/income/:id": {
     res: incomeSourceResponseSchema,
-    params: idParamSchema,
     body: updateIncomeSourceSchema,
   },
-  "DELETE /api/waterfall/income/:id": { res: noContent, params: idParamSchema },
-  "POST /api/waterfall/income/:id/confirm": {
-    res: incomeSourceResponseSchema,
-    params: idParamSchema,
-  },
+  "DELETE /api/waterfall/income/:id": { res: noContent },
+  "POST /api/waterfall/income/:id/confirm": { res: incomeSourceResponseSchema },
   "GET /api/waterfall/committed": { res: list(committedItemResponseSchema) },
   "POST /api/waterfall/committed": {
     res: committedItemResponseSchema,
@@ -260,14 +240,10 @@ export const apiContract = {
   },
   "PATCH /api/waterfall/committed/:id": {
     res: committedItemResponseSchema,
-    params: idParamSchema,
     body: updateCommittedItemSchema,
   },
-  "DELETE /api/waterfall/committed/:id": { res: noContent, params: idParamSchema },
-  "POST /api/waterfall/committed/:id/confirm": {
-    res: committedItemResponseSchema,
-    params: idParamSchema,
-  },
+  "DELETE /api/waterfall/committed/:id": { res: noContent },
+  "POST /api/waterfall/committed/:id/confirm": { res: committedItemResponseSchema },
   "GET /api/waterfall/discretionary": { res: list(discretionaryItemResponseSchema) },
   "POST /api/waterfall/discretionary": {
     res: discretionaryItemResponseSchema,
@@ -275,26 +251,18 @@ export const apiContract = {
   },
   "PATCH /api/waterfall/discretionary/:id": {
     res: discretionaryItemResponseSchema,
-    params: idParamSchema,
     body: updateDiscretionaryItemSchema,
   },
-  "DELETE /api/waterfall/discretionary/:id": { res: noContent, params: idParamSchema },
-  "POST /api/waterfall/discretionary/:id/confirm": {
-    res: discretionaryItemResponseSchema,
-    params: idParamSchema,
-  },
+  "DELETE /api/waterfall/discretionary/:id": { res: noContent },
+  "POST /api/waterfall/discretionary/:id/confirm": { res: discretionaryItemResponseSchema },
   "DELETE /api/waterfall/all": { res: noContent, body: deleteAllWaterfallSchema },
   "GET /api/waterfall/periods/:itemType/:itemId": {
     res: list(periodResponseSchema),
     params: periodItemParamsSchema,
   },
   "POST /api/waterfall/periods": { res: periodResponseSchema, body: createPeriodSchema },
-  "PATCH /api/waterfall/periods/:id": {
-    res: periodResponseSchema,
-    params: idParamSchema,
-    body: updatePeriodSchema,
-  },
-  "DELETE /api/waterfall/periods/:id": { res: noContent, params: idParamSchema },
+  "PATCH /api/waterfall/periods/:id": { res: periodResponseSchema, body: updatePeriodSchema },
+  "DELETE /api/waterfall/periods/:id": { res: noContent },
   "GET /api/waterfall/subcategories/:tier": {
     res: list(subcategoryResponseSchema),
     params: waterfallTierParamSchema,
@@ -323,31 +291,19 @@ export const apiContract = {
     query: listDisposedQuerySchema,
   },
   "POST /api/assets/assets": { res: assetResponseSchema, body: createAssetSchema },
-  "PATCH /api/assets/assets/:id": {
-    res: assetResponseSchema,
-    params: idParamSchema,
-    body: updateAssetSchema,
-  },
-  "DELETE /api/assets/assets/:id": { res: noContent, params: idParamSchema },
+  "PATCH /api/assets/assets/:id": { res: assetResponseSchema, body: updateAssetSchema },
+  "DELETE /api/assets/assets/:id": { res: noContent },
   "POST /api/assets/assets/:id/balance": {
     res: assetBalanceResponseSchema,
-    params: idParamSchema,
     body: recordAssetBalanceSchema,
   },
-  "GET /api/assets/assets/:id/balances": {
-    res: list(assetBalanceResponseSchema),
-    params: idParamSchema,
-  },
+  "GET /api/assets/assets/:id/balances": { res: list(assetBalanceResponseSchema) },
   "PATCH /api/assets/assets/:id/balances/:balanceId": {
     res: assetBalanceResponseSchema,
-    params: balanceEntryParamSchema,
     body: updateBalanceEntrySchema,
   },
-  "DELETE /api/assets/assets/:id/balances/:balanceId": {
-    res: noContent,
-    params: balanceEntryParamSchema,
-  },
-  "POST /api/assets/assets/:id/confirm": { res: assetResponseSchema, params: idParamSchema },
+  "DELETE /api/assets/assets/:id/balances/:balanceId": { res: noContent },
+  "POST /api/assets/assets/:id/confirm": { res: assetResponseSchema },
   "GET /api/assets/accounts/isa-allowance": { res: isaAllowanceResponseSchema },
   "GET /api/assets/accounts/:type": {
     res: list(accountItemResponseSchema),
@@ -355,36 +311,20 @@ export const apiContract = {
     query: listDisposedQuerySchema,
   },
   "POST /api/assets/accounts": { res: accountResponseSchema, body: createAccountSchema },
-  "PATCH /api/assets/accounts/:id": {
-    res: accountResponseSchema,
-    params: idParamSchema,
-    body: updateAccountSchema,
-  },
-  "DELETE /api/assets/accounts/:id": { res: noContent, params: idParamSchema },
+  "PATCH /api/assets/accounts/:id": { res: accountResponseSchema, body: updateAccountSchema },
+  "DELETE /api/assets/accounts/:id": { res: noContent },
   "POST /api/assets/accounts/:id/balance": {
     res: accountBalanceResponseSchema,
-    params: idParamSchema,
     body: recordAccountBalanceSchema,
   },
-  "GET /api/assets/accounts/:id/balances": {
-    res: list(accountBalanceResponseSchema),
-    params: idParamSchema,
-  },
+  "GET /api/assets/accounts/:id/balances": { res: list(accountBalanceResponseSchema) },
   "PATCH /api/assets/accounts/:id/balances/:balanceId": {
     res: accountBalanceResponseSchema,
-    params: balanceEntryParamSchema,
     body: updateBalanceEntrySchema,
   },
-  "DELETE /api/assets/accounts/:id/balances/:balanceId": {
-    res: noContent,
-    params: balanceEntryParamSchema,
-  },
-  "POST /api/assets/accounts/:id/close": {
-    res: accountResponseSchema,
-    params: idParamSchema,
-    body: closeAccountSchema,
-  },
-  "POST /api/assets/accounts/:id/confirm": { res: accountResponseSchema, params: idParamSchema },
+  "DELETE /api/assets/accounts/:id/balances/:balanceId": { res: noContent },
+  "POST /api/assets/accounts/:id/close": { res: accountResponseSchema, body: closeAccountSchema },
+  "POST /api/assets/accounts/:id/confirm": { res: accountResponseSchema },
 
   // ── Cashflow and forecast ───────────────────────────────────────────────
   "GET /api/cashflow/projection": {
@@ -402,7 +342,6 @@ export const apiContract = {
   "GET /api/cashflow/linkable-accounts": { res: list(linkableAccountResponseSchema) },
   "PATCH /api/cashflow/linkable-accounts/:accountId": {
     res: linkedAccountUpdateResponseSchema,
-    params: cashflowAccountIdParamSchema,
     body: updateLinkedAccountSchema,
   },
   "POST /api/cashflow/linkable-accounts/bulk": {
@@ -426,24 +365,12 @@ export const apiContract = {
     query: yearQuerySchema,
   },
   "POST /api/gifts/people": { res: giftPersonResponseSchema, body: createGiftPersonSchema },
-  "GET /api/gifts/people/:id": {
-    res: giftPersonDetailResponseSchema,
-    params: idParamSchema,
-    query: yearQuerySchema,
-  },
-  "PATCH /api/gifts/people/:id": {
-    res: giftPersonResponseSchema,
-    params: idParamSchema,
-    body: updateGiftPersonSchema,
-  },
-  "DELETE /api/gifts/people/:id": { res: noContent, params: idParamSchema },
+  "GET /api/gifts/people/:id": { res: giftPersonDetailResponseSchema, query: yearQuerySchema },
+  "PATCH /api/gifts/people/:id": { res: giftPersonResponseSchema, body: updateGiftPersonSchema },
+  "DELETE /api/gifts/people/:id": { res: noContent },
   "POST /api/gifts/events": { res: giftEventResponseSchema, body: createGiftEventSchema },
-  "PATCH /api/gifts/events/:id": {
-    res: giftEventResponseSchema,
-    params: idParamSchema,
-    body: updateGiftEventSchema,
-  },
-  "DELETE /api/gifts/events/:id": { res: noContent, params: idParamSchema },
+  "PATCH /api/gifts/events/:id": { res: giftEventResponseSchema, body: updateGiftEventSchema },
+  "DELETE /api/gifts/events/:id": { res: noContent },
   "PUT /api/gifts/allocations/:personId/:eventId/:year": {
     res: giftAllocationResponseSchema,
     params: giftAllocationParamsSchema,
@@ -480,6 +407,13 @@ export interface ApiContractEntry {
 
 export type ApiRoute = keyof typeof apiContract;
 
+/** The `:name` segments of a contract key's path. */
+export type PathParamNames<P extends string> = P extends `${string}:${infer Name}/${infer Rest}`
+  ? Name | PathParamNames<`/${Rest}`>
+  : P extends `${string}:${infer Name}`
+    ? Name
+    : never;
+
 type Entry<K extends ApiRoute> = (typeof apiContract)[K];
 type Part<K extends ApiRoute, P extends keyof ApiContractEntry> =
   Entry<K> extends Record<P, infer S extends z.ZodTypeAny> ? S : undefined;
@@ -493,10 +427,26 @@ export type ApiInput<K extends ApiRoute, P extends "params" | "query" | "body"> 
 
 /** A request input as the backend handler receives it, after parsing. */
 export type ApiParsed<K extends ApiRoute, P extends "params" | "query" | "body"> =
-  Part<K, P> extends z.ZodTypeAny ? z.output<Part<K, P>> : unknown;
+  Part<K, P> extends z.ZodTypeAny
+    ? z.output<Part<K, P>>
+    : P extends "params"
+      ? Record<PathParamNames<K>, string>
+      : unknown;
 
 /** Split a contract key into its method and path. */
 export function splitRoute(key: ApiRoute): { method: string; path: string } {
   const [method, path] = key.split(" ") as [string, string];
   return { method, path };
+}
+
+/**
+ * A route's params schema: its own, or, for a path with `:name` segments and
+ * no `params` entry, an object of ids. Undefined for a path without params.
+ */
+export function paramsSchema(key: ApiRoute): z.ZodTypeAny | undefined {
+  const entry: ApiContractEntry = apiContract[key];
+  if (entry.params) return entry.params;
+  const names = [...splitRoute(key).path.matchAll(/:(\w+)/g)].map((m) => m[1]!);
+  if (names.length === 0) return undefined;
+  return z.object(Object.fromEntries(names.map((name) => [name, idSchema])));
 }

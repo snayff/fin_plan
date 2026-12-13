@@ -3,8 +3,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuthStore } from "../../stores/authStore";
-import { householdService } from "../../services/household.service";
-import type { ApiError } from "../../lib/api";
+import { api, type ApiError } from "../../lib/api";
 import { refreshHouseholdContext } from "../../lib/householdContext";
 import { Input } from "@/components/ui/input";
 
@@ -52,7 +51,7 @@ export default function AcceptInvitePage() {
       setError("");
       setPageState({ status: "joining", householdName });
       try {
-        await householdService.joinViaInvite(token);
+        await api("POST /api/auth/invite/:token/join", { params: { token } });
         setPageState({ status: "success", householdName });
         await refreshHouseholdContext(qc);
         setTimeout(() => navigate("/overview"), 1500);
@@ -72,8 +71,7 @@ export default function AcceptInvitePage() {
       return;
     }
 
-    householdService
-      .validateInvite(token)
+    api("GET /api/auth/invite/:token", { params: { token } })
       .then((info) => {
         setPageState({
           status: "ready",
@@ -110,10 +108,9 @@ export default function AcceptInvitePage() {
     setIsSubmitting(true);
     setError("");
     try {
-      const result = await householdService.acceptInvite(token, {
-        name,
-        email,
-        password,
+      const result = await api("POST /api/auth/invite/:token/accept", {
+        params: { token },
+        body: { name, email, password },
       });
       setUser(result.user, result.accessToken);
       setPageState({ status: "success", householdName: pageState.householdName });

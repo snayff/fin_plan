@@ -2,6 +2,7 @@ import { describe, it, expect, mock } from "bun:test";
 import { createQueryClient } from "@/lib/queryClient";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderWithProviders } from "@/test/helpers/render";
+import { mockApi } from "@/test/mockApi";
 import { HouseholdSwitcher } from "./HouseholdSwitcher";
 
 function useAuthStoreMock(selector: (state: unknown) => unknown) {
@@ -18,16 +19,12 @@ useAuthStoreMock.getState = () => ({ accessToken: "token", setUser: () => {} });
 
 mock.module("@/stores/authStore", () => ({ useAuthStore: useAuthStoreMock }));
 
-mock.module("@/services/household.service", () => ({
-  householdService: {
-    getHouseholds: async () => [
-      { household: { id: "h1", name: "Smith household" } },
-      { household: { id: "h2", name: "Parents" } },
-    ],
-    switchHousehold: async () => ({}),
-    createHousehold: async () => ({}),
-  },
-}));
+const api = mockApi({
+  "GET /api/households": [
+    { household: { id: "h1", name: "Smith household" } },
+    { household: { id: "h2", name: "Parents" } },
+  ],
+});
 
 describe("HouseholdSwitcher dropdown", () => {
   it("shows two groups with correct entries when open", async () => {
@@ -67,6 +64,7 @@ describe("HouseholdSwitcher dropdown", () => {
     fireEvent.click(item);
 
     await waitFor(() => {
+      expect(api).toHaveBeenCalledWith("POST /api/households/:id/switch", { params: { id: "h2" } });
       expect(qc.getQueryData(["accounts"])).toBeUndefined();
       expect(qc.getQueryData(["waterfall", "summary"])).toBeUndefined();
     });

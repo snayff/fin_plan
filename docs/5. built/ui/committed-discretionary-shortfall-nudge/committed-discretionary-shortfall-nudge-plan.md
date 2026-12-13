@@ -19,7 +19,7 @@ implemented_date: 2026-07-05
 
 **Architecture:** A new `cashflowService.getShortfallItems` method reuses `loadPlanContext` and `buildEvents` from the existing cashflow service. It walks events in date order, maintains a running balance (incl. discretionary daily baseline), and emits `{ itemType, itemId, itemName, tierKey, dueDate, amount }` for any event that, when applied, drops the running balance below £0. The result is exposed at `GET /api/cashflow/shortfall`. Frontend introduces `useShortfall()` (full payload) and `useTierShortfall(tierKey)` (filtered + derived `daysToFirst`); a generic `AttentionStrip` component (just added to the design system) plus `ShortfallTooltip` and `ShortfallBadge` are wired into `WaterfallLeftPanel` and `TierPage`. Item mutation hooks gain `["cashflow"]`-prefix cache invalidation so the nudge updates as users edit.
 
-**Tech Stack:** Fastify · Prisma · tRPC · Zod · React 18 · TanStack Query · Zustand · Tailwind
+**Tech Stack:** Fastify · Prisma · Zod · React 18 · TanStack Query · Zustand · Tailwind
 
 **Infrastructure Impact:**
 

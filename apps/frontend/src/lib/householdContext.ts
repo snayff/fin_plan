@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { authService } from "@/services/auth.service";
+import { api } from "@/lib/api";
 import { useAuthStore } from "@/stores/authStore";
 import { purgeStaleQueries } from "./queryClient";
 
@@ -16,7 +16,7 @@ export async function refreshHouseholdContext(client: QueryClient): Promise<void
   const { accessToken, setUser } = useAuthStore.getState();
   if (accessToken) {
     try {
-      const user = await authService.getCurrentUser(accessToken);
+      const user = await api("GET /api/auth/me", { token: accessToken });
       setUser(user, accessToken);
     } catch {
       // Resyncs on the next request.

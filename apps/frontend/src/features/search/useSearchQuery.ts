@@ -1,7 +1,7 @@
 import { useMemo, useEffect, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { queryKeys } from "@/hooks/queryKeys";
-import { searchService } from "../../services/search.service";
+import { api } from "@/lib/api";
 import type { SearchResult } from "@finplan/shared";
 import { ALL_ACTIONS, type PaletteAction } from "./actions";
 import { matchHelp, type HelpMatch } from "./helpMatch";
@@ -27,7 +27,7 @@ export function useSearchQuery(query: string) {
 
   const dataQuery = useQuery({
     queryKey: queryKeys.search.results(debounced),
-    queryFn: () => searchService.search(debounced),
+    queryFn: () => api("GET /api/search", { query: { q: debounced } }),
     enabled: debounced.length > 0,
     staleTime: 15_000,
     // Keep the last results listed while the next query loads, so typing

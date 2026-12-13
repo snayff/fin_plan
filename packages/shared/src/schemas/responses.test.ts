@@ -9,7 +9,7 @@ import {
   financialSummaryResponseSchema,
   isaAllowanceResponseSchema,
 } from "./responses";
-import { apiContract, noContent } from "./api-contract";
+import { apiContract, noContent, paramsSchema, splitRoute } from "./api-contract";
 
 // The backend journey tests check these schemas against real responses
 // (apps/backend/src/test/journeys/api-contract.journey.test.ts). The tests here
@@ -193,5 +193,24 @@ describe("apiContract", () => {
     expect(apiContract["POST /api/auth/logout"].res).toBe(noContent);
     expect(noContent.safeParse(undefined).success).toBe(true);
     expect(noContent.safeParse({}).success).toBe(false);
+  });
+
+  it("splits a key into method and path", () => {
+    expect(splitRoute("PATCH /api/waterfall/income/:id")).toEqual({
+      method: "PATCH",
+      path: "/api/waterfall/income/:id",
+    });
+  });
+
+  it("validates path params as ids unless the route names a params schema", () => {
+    const balance = paramsSchema("PATCH /api/assets/assets/:id/balances/:balanceId")!;
+    expect(balance.parse({ id: "a1", balanceId: "b1" })).toEqual({ id: "a1", balanceId: "b1" });
+    expect(balance.safeParse({ id: "", balanceId: "b1" }).success).toBe(false);
+    expect(balance.safeParse({ id: "a1" }).success).toBe(false);
+
+    expect(paramsSchema("GET /api/waterfall/subcategories/:tier")).toBe(
+      apiContract["GET /api/waterfall/subcategories/:tier"].params
+    );
+    expect(paramsSchema("GET /api/settings")).toBeUndefined();
   });
 });

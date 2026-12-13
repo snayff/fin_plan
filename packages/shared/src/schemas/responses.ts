@@ -45,6 +45,15 @@ const isoDatetime = z.string().datetime({ offset: true });
 /** A calendar date computed on the server, `YYYY-MM-DD`. */
 const calendarDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
+/** A stored row's creation and last-update times. */
+const timestamps = { createdAt: isoDatetime, updatedAt: isoDatetime };
+
+/** A stored row that belongs to a household. */
+const householdRow = { id: z.string(), householdId: z.string() };
+
+/** The keys of {@link householdRow} and {@link timestamps} besides `id`, for `.omit`. */
+const storedOnly = { householdId: true, createdAt: true, updatedAt: true } as const;
+
 // ─── Health ─────────────────────────────────────────────────────────────────
 
 export const healthResponseSchema = z
@@ -101,27 +110,20 @@ export type CsrfTokenResponse = z.infer<typeof csrfTokenResponseSchema>;
 // ─── Household, members and invites ─────────────────────────────────────────
 
 export const householdResponseSchema = z
-  .object({
-    id: z.string(),
-    name: z.string(),
-    createdAt: isoDatetime,
-    updatedAt: isoDatetime,
-  })
+  .object({ id: z.string(), name: z.string(), ...timestamps })
   .strict();
 
 /** A member profile: a household member, with or without a user account. */
 export const memberResponseSchema = z
   .object({
-    id: z.string(),
-    householdId: z.string(),
+    ...householdRow,
     userId: z.string().nullable(),
     name: z.string(),
     role: HouseholdRoleEnum,
     dateOfBirth: isoDatetime.nullable(),
     retirementYear: z.number().int().nullable(),
     joinedAt: isoDatetime,
-    createdAt: isoDatetime,
-    updatedAt: isoDatetime,
+    ...timestamps,
   })
   .strict();
 
@@ -180,16 +182,14 @@ export type InviteDetailResponse = z.infer<typeof inviteDetailResponseSchema>;
 
 export const subcategoryResponseSchema = z
   .object({
-    id: z.string(),
-    householdId: z.string(),
+    ...householdRow,
     tier: WaterfallTierEnum,
     name: z.string(),
     sortOrder: z.number().int(),
     isLocked: z.boolean(),
     isDefault: z.boolean(),
     lockedByPlanner: z.boolean(),
-    createdAt: isoDatetime,
-    updatedAt: isoDatetime,
+    ...timestamps,
   })
   .strict();
 
@@ -198,8 +198,7 @@ export const subcategoryCountsResponseSchema = z.record(z.string(), z.number().i
 
 export const periodResponseSchema = z
   .object({
-    id: z.string(),
-    householdId: z.string(),
+    ...householdRow,
     itemType: PeriodItemTypeEnum,
     itemId: z.string(),
     startDate: isoDatetime,
@@ -213,75 +212,43 @@ export const periodResponseSchema = z
 // Each item row is the stored item; the item itself adds the current amount
 // and lifecycle state (from its amount periods) and the periods.
 
+const itemRowFields = {
+  ...householdRow,
+  subcategoryId: z.string(),
+  name: z.string(),
+  notes: z.string().nullable(),
+  memberId: z.string().nullable(),
+  sortOrder: z.number().int(),
+  lastReviewedAt: isoDatetime,
+  ...timestamps,
+};
+
 const incomeSourceRowSchema = z
   .object({
-    id: z.string(),
-    householdId: z.string(),
-    subcategoryId: z.string(),
-    name: z.string(),
+    ...itemRowFields,
     frequency: FrequencyEnum,
     incomeType: IncomeTypeEnum,
     dueDate: isoDatetime,
-    memberId: z.string().nullable(),
-    sortOrder: z.number().int(),
-    lastReviewedAt: isoDatetime,
-    createdAt: isoDatetime,
-    updatedAt: isoDatetime,
-    notes: z.string().nullable(),
   })
   .strict();
 
 const committedItemRowSchema = z
-  .object({
-    id: z.string(),
-    householdId: z.string(),
-    subcategoryId: z.string(),
-    name: z.string(),
-    spendType: FrequencyEnum,
-    notes: z.string().nullable(),
-    memberId: z.string().nullable(),
-    dueDate: isoDatetime,
-    sortOrder: z.number().int(),
-    lastReviewedAt: isoDatetime,
-    createdAt: isoDatetime,
-    updatedAt: isoDatetime,
-  })
+  .object({ ...itemRowFields, spendType: FrequencyEnum, dueDate: isoDatetime })
   .strict();
 
-const discretionaryItemRowSchema = z
-  .object({
-    id: z.string(),
-    householdId: z.string(),
-    subcategoryId: z.string(),
-    name: z.string(),
-    spendType: FrequencyEnum,
-    notes: z.string().nullable(),
-    memberId: z.string().nullable(),
-    dueDate: isoDatetime.nullable(),
-    sortOrder: z.number().int(),
-    lastReviewedAt: isoDatetime,
-    isPlannerOwned: z.boolean(),
-    linkedAccountId: z.string().nullable(),
-    createdAt: isoDatetime,
-    updatedAt: isoDatetime,
-  })
-  .strict();
+const discretionaryItemRowSchema = committedItemRowSchema.extend({
+  dueDate: isoDatetime.nullable(),
+  isPlannerOwned: z.boolean(),
+  linkedAccountId: z.string().nullable(),
+});
 
 const currentAmount = { amount: z.number(), lifecycleState: ItemLifecycleStateEnum };
+const withPeriods = { ...currentAmount, periods: z.array(periodResponseSchema) };
 
-export const incomeSourceResponseSchema = incomeSourceRowSchema.extend({
-  ...currentAmount,
-  periods: z.array(periodResponseSchema),
-});
-
-export const committedItemResponseSchema = committedItemRowSchema.extend({
-  ...currentAmount,
-  periods: z.array(periodResponseSchema),
-});
-
+export const incomeSourceResponseSchema = incomeSourceRowSchema.extend(withPeriods);
+export const committedItemResponseSchema = committedItemRowSchema.extend(withPeriods);
 export const discretionaryItemResponseSchema = discretionaryItemRowSchema.extend({
-  ...currentAmount,
-  periods: z.array(periodResponseSchema),
+  ...withPeriods,
   linkedAccount: z
     .object({ id: z.string(), name: z.string(), type: accountTypeSchema })
     .strict()
@@ -431,8 +398,7 @@ export const accountBalanceResponseSchema = z
 
 export const assetResponseSchema = z
   .object({
-    id: z.string(),
-    householdId: z.string(),
+    ...householdRow,
     memberId: z.string().nullable(),
     name: z.string(),
     type: assetTypeSchema,
@@ -440,8 +406,7 @@ export const assetResponseSchema = z
     lastReviewedAt: isoDatetime.nullable(),
     disposedAt: isoDatetime.nullable(),
     disposalAccountId: z.string().nullable(),
-    createdAt: isoDatetime,
-    updatedAt: isoDatetime,
+    ...timestamps,
   })
   .strict();
 
@@ -451,25 +416,14 @@ export const assetItemResponseSchema = assetResponseSchema.extend({
   currentBalanceDate: isoDatetime.nullable(),
 });
 
-export const accountResponseSchema = z
-  .object({
-    id: z.string(),
-    householdId: z.string(),
-    memberId: z.string().nullable(),
-    name: z.string(),
-    type: accountTypeSchema,
-    growthRatePct: z.number().nullable(),
-    monthlyContributionLimit: z.number().nullable(),
-    isISA: z.boolean(),
-    isaYearContribution: z.number().nullable(),
-    isCashflowLinked: z.boolean(),
-    lastReviewedAt: isoDatetime.nullable(),
-    disposedAt: isoDatetime.nullable(),
-    disposalAccountId: z.string().nullable(),
-    createdAt: isoDatetime,
-    updatedAt: isoDatetime,
-  })
-  .strict();
+/** An account is an asset with an account type, a contribution cap and ISA details. */
+export const accountResponseSchema = assetResponseSchema.extend({
+  type: accountTypeSchema,
+  monthlyContributionLimit: z.number().nullable(),
+  isISA: z.boolean(),
+  isaYearContribution: z.number().nullable(),
+  isCashflowLinked: z.boolean(),
+});
 
 export const linkedContributionItemResponseSchema = z
   .object({
@@ -544,8 +498,7 @@ export type IsaMemberPosition = IsaAllowanceSummary["byMember"][number];
 
 export const householdSettingsResponseSchema = z
   .object({
-    id: z.string(),
-    householdId: z.string(),
+    ...householdRow,
     surplusBenchmarkPct: z.number(),
     isaAnnualLimit: z.number(),
     stalenessThresholds: stalenessThresholdsSchema.strict(),
@@ -559,8 +512,7 @@ export const householdSettingsResponseSchema = z
     propertyRatePct: z.number(),
     vehicleRatePct: z.number(),
     otherAssetRatePct: z.number(),
-    createdAt: isoDatetime,
-    updatedAt: isoDatetime,
+    ...timestamps,
   })
   .strict();
 
@@ -570,6 +522,7 @@ export type HouseholdSettingsResponse = z.infer<typeof householdSettingsResponse
 
 const balancePoint = z.object({ value: z.number(), day: z.number().int() }).strict();
 const datedBalance = z.object({ value: z.number(), date: calendarDate }).strict();
+const yearMonth = { year: z.number().int(), month: z.number().int() };
 
 export const linkableAccountResponseSchema = z
   .object({
@@ -592,8 +545,7 @@ export const linkedAccountUpdateResponseSchema = linkableAccountResponseSchema.p
 
 export const cashflowProjectionMonthResponseSchema = z
   .object({
-    year: z.number().int(),
-    month: z.number().int(),
+    ...yearMonth,
     netChange: z.number(),
     openingBalance: z.number(),
     closingBalance: z.number(),
@@ -607,7 +559,7 @@ export const cashflowProjectionResponseSchema = z
   .object({
     startingBalance: z.number(),
     latestKnownBalance: z.number(),
-    windowStart: z.object({ year: z.number().int(), month: z.number().int() }).strict(),
+    windowStart: z.object(yearMonth).strict(),
     months: z.array(cashflowProjectionMonthResponseSchema),
     projectedEndBalance: z.number(),
     tightestDip: datedBalance,
@@ -639,8 +591,7 @@ export const cashflowEventResponseSchema = z
 
 export const cashflowMonthDetailResponseSchema = z
   .object({
-    year: z.number().int(),
-    month: z.number().int(),
+    ...yearMonth,
     startingBalance: z.number(),
     endBalance: z.number(),
     netChange: z.number(),
@@ -705,20 +656,57 @@ export const giftBudgetSummaryResponseSchema = z
   })
   .strict();
 
-export const giftPersonRowResponseSchema = z
+export const giftPersonResponseSchema = z
   .object({
-    id: z.string(),
+    ...householdRow,
     name: z.string(),
     notes: z.string().nullable(),
     sortOrder: z.number().int(),
+    memberId: z.string().nullable(),
+    ...timestamps,
+  })
+  .strict();
+
+export const giftConfigPersonResponseSchema = giftPersonResponseSchema
+  .omit(storedOnly)
+  .extend({ plannedCount: z.number().int(), boughtCount: z.number().int() });
+
+export const giftPersonRowResponseSchema = giftConfigPersonResponseSchema
+  .omit({ memberId: true })
+  .extend({
     isHouseholdMember: z.boolean(),
-    plannedCount: z.number().int(),
-    boughtCount: z.number().int(),
     plannedTotal: z.number(),
     spentTotal: z.number(),
     hasOverspend: z.boolean(),
+  });
+
+export const giftAllocationResponseSchema = z
+  .object({
+    ...householdRow,
+    giftPersonId: z.string(),
+    giftEventId: z.string(),
+    year: z.number().int(),
+    planned: z.number(),
+    spent: z.number().nullable(),
+    status: GiftAllocationStatusEnum,
+    notes: z.string().nullable(),
+    dateMonth: z.number().int().nullable(),
+    dateDay: z.number().int().nullable(),
+    ...timestamps,
   })
   .strict();
+
+/** A person's allocation for one event; `id` is null until one is saved. */
+export const giftAllocationRowResponseSchema = giftAllocationResponseSchema
+  .omit(storedOnly)
+  .extend({
+    id: z.string().nullable(),
+    eventName: z.string(),
+    eventDateType: GiftDateTypeEnum,
+    eventIsLocked: z.boolean(),
+    resolvedMonth: z.number().int().nullable(),
+    resolvedDay: z.number().int().nullable(),
+  });
 
 export const giftPlannerStateResponseSchema = z
   .object({
@@ -728,27 +716,6 @@ export const giftPlannerStateResponseSchema = z
     budget: giftBudgetSummaryResponseSchema,
     people: z.array(giftPersonRowResponseSchema),
     rolloverPending: z.boolean(),
-  })
-  .strict();
-
-/** A person's allocation for one event; `id` is null until one is saved. */
-export const giftAllocationRowResponseSchema = z
-  .object({
-    id: z.string().nullable(),
-    giftPersonId: z.string(),
-    giftEventId: z.string(),
-    eventName: z.string(),
-    eventDateType: GiftDateTypeEnum,
-    eventIsLocked: z.boolean(),
-    year: z.number().int(),
-    planned: z.number(),
-    spent: z.number().nullable(),
-    status: GiftAllocationStatusEnum,
-    notes: z.string().nullable(),
-    dateMonth: z.number().int().nullable(),
-    dateDay: z.number().int().nullable(),
-    resolvedMonth: z.number().int().nullable(),
-    resolvedDay: z.number().int().nullable(),
   })
   .strict();
 
@@ -805,43 +772,16 @@ export const giftUpcomingResponseSchema = z
   })
   .strict();
 
-export const giftPersonResponseSchema = z
-  .object({
-    id: z.string(),
-    householdId: z.string(),
-    name: z.string(),
-    notes: z.string().nullable(),
-    sortOrder: z.number().int(),
-    memberId: z.string().nullable(),
-    createdAt: isoDatetime,
-    updatedAt: isoDatetime,
-  })
-  .strict();
-
 export const giftEventResponseSchema = z
   .object({
-    id: z.string(),
-    householdId: z.string(),
+    ...householdRow,
     name: z.string(),
     dateType: GiftDateTypeEnum,
     dateMonth: z.number().int().nullable(),
     dateDay: z.number().int().nullable(),
     isLocked: z.boolean(),
     sortOrder: z.number().int(),
-    createdAt: isoDatetime,
-    updatedAt: isoDatetime,
-  })
-  .strict();
-
-export const giftConfigPersonResponseSchema = z
-  .object({
-    id: z.string(),
-    name: z.string(),
-    notes: z.string().nullable(),
-    sortOrder: z.number().int(),
-    memberId: z.string().nullable(),
-    plannedCount: z.number().int(),
-    boughtCount: z.number().int(),
+    ...timestamps,
   })
   .strict();
 
@@ -855,24 +795,6 @@ export const giftQuickAddMatrixResponseSchema = z
       z.object({ personId: z.string(), eventId: z.string(), planned: z.number() }).strict()
     ),
     budget: z.object({ annual: z.number(), currentPlanned: z.number() }).strict(),
-  })
-  .strict();
-
-export const giftAllocationResponseSchema = z
-  .object({
-    id: z.string(),
-    householdId: z.string(),
-    giftPersonId: z.string(),
-    giftEventId: z.string(),
-    year: z.number().int(),
-    planned: z.number(),
-    spent: z.number().nullable(),
-    status: GiftAllocationStatusEnum,
-    notes: z.string().nullable(),
-    dateMonth: z.number().int().nullable(),
-    dateDay: z.number().int().nullable(),
-    createdAt: isoDatetime,
-    updatedAt: isoDatetime,
   })
   .strict();
 

@@ -1,6 +1,7 @@
 import { describe, it, expect, mock } from "bun:test";
 import { screen } from "@testing-library/react";
 import { renderWithProviders } from "@/test/helpers/render";
+import { mockApi } from "@/test/mockApi";
 import ProfileSettingsPage from "./ProfileSettingsPage";
 
 function useAuthStoreMock(selector: (state: unknown) => unknown) {
@@ -33,9 +34,7 @@ mock.module("@/hooks/useSettings", () => ({
   }),
 }));
 
-mock.module("@/services/auth.service", () => ({
-  authService: { updateProfile: async () => ({ user: { name: "Jane Smith" } }) },
-}));
+mockApi({ "PATCH /api/auth/me": { name: "Jane Smith" } });
 
 describe("ProfileSettingsPage", () => {
   it("renders Profile title and two nav items", () => {

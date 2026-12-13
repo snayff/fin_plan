@@ -1,6 +1,6 @@
 import { Input } from "@/components/ui/input";
 import { useAuthStore } from "@/stores/authStore";
-import { authService } from "@/services/auth.service";
+import { api } from "@/lib/api";
 import { SettingsSection } from "./SettingsSection";
 import { AutoSaveField } from "./AutoSaveField";
 import { useAutoSave } from "@/hooks/useAutoSave";
@@ -14,7 +14,7 @@ export function ProfileSection() {
     initialValue: user?.name ?? "",
     onSave: async (next) => {
       if (!accessToken) throw new Error("Not authenticated");
-      const updated = await authService.updateProfile(accessToken, { name: next });
+      const updated = await api("PATCH /api/auth/me", { body: { name: next }, token: accessToken });
       setUser(updated, accessToken);
     },
   });

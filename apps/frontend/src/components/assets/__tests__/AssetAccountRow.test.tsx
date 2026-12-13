@@ -2,7 +2,7 @@ import { describe, it, expect, mock } from "bun:test";
 import { screen, fireEvent } from "@testing-library/react";
 import { AssetAccountRow } from "../AssetAccountRow";
 import { renderWithProviders } from "@/test/helpers/render";
-import type { AssetItem, AccountItem } from "../../../services/assets.service";
+import type { AssetItem, AccountItem } from "@finplan/shared";
 
 const STALE_DATE = "2020-01-01T00:00:00.000Z";
 

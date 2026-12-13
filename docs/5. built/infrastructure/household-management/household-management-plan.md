@@ -14,7 +14,7 @@ status: pending
 **Goal:** Complete the household management feature by adding the missing `leaveHousehold` capability — the only acceptance criterion not yet satisfied.
 **Spec:** `docs/4. planning/household-management/household-management-spec.md`
 **Architecture:** All household CRUD, invite flow (QR + URL), role enforcement, HouseholdSwitcher, and AcceptInvitePage are already implemented. The remaining work is: (1) a `leaveHousehold` service method with sole-owner guard and active-household handoff, (2) its route, (3) a frontend API method + hook, and (4) a leave button in HouseholdSection with confirmation dialog. Also fixes an existing bug where AcceptInvitePage redirects to `/dashboard` (a non-existent route) instead of `/overview`.
-**Tech Stack:** Fastify · Prisma · tRPC · Zod · React 18 · TanStack Query · Zustand · Tailwind
+**Tech Stack:** Fastify · Prisma · Zod · React 18 · TanStack Query · Zustand · Tailwind
 
 ## Pre-conditions
 

@@ -1,10 +1,22 @@
 import { describe, it, expect, mock, beforeEach, afterEach, jest } from "bun:test";
-import { useAuthStore } from "./authStore";
-import { setAuthenticated, mockUser } from "../test/helpers/auth";
-import { authService, NO_SESSION } from "../services/auth.service";
-import { ApiError } from "../lib/api";
+import { mockApi } from "../test/mockApi";
 import { queryClient } from "../lib/queryClient";
 import { SEARCH_RECENTS_STORAGE_PREFIX } from "../features/search/useSearchRecents";
+
+const loginMock = mock(async (_opts: unknown): Promise<unknown> => undefined);
+const logoutMock = mock(async (_opts: unknown): Promise<unknown> => undefined);
+const refreshTokenMock = mock(async (): Promise<unknown> => undefined);
+
+const api = mockApi({
+  "POST /api/auth/login": (opts: unknown) => loginMock(opts),
+  "POST /api/auth/logout": (opts: unknown) => logoutMock(opts),
+});
+mock.module("../lib/session", () => ({ NO_SESSION: "NO_SESSION", refreshToken: refreshTokenMock }));
+
+const { useAuthStore } = await import("./authStore");
+const { setAuthenticated, mockUser } = await import("../test/helpers/auth");
+const { ApiError } = await import("../lib/api");
+const { NO_SESSION } = await import("../lib/session");
 
 function base64url(value: string): string {
   return btoa(value).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -27,24 +39,11 @@ async function fireDueTimers(): Promise<void> {
   await new Promise((r) => setImmediate(r));
 }
 
-const loginMock = mock(() => {});
-const registerMock = mock(() => {});
-const logoutMock = mock(() => {});
-const refreshTokenMock = mock(() => {});
-const getCurrentUserMock = mock(() => {});
-
 beforeEach(() => {
   loginMock.mockReset();
-  registerMock.mockReset();
   logoutMock.mockReset();
   refreshTokenMock.mockReset();
-  getCurrentUserMock.mockReset();
-
-  (authService as any).login = loginMock;
-  (authService as any).register = registerMock;
-  (authService as any).logout = logoutMock;
-  (authService as any).refreshToken = refreshTokenMock;
-  (authService as any).getCurrentUser = getCurrentUserMock;
+  api.mockClear();
 
   useAuthStore.setState({
     user: null,
@@ -98,7 +97,7 @@ describe("useAuthStore", () => {
 
   describe("initializeAuth", () => {
     it("hydrates auth state from the refresh response alone", async () => {
-      (authService.refreshToken as any).mockResolvedValue({
+      refreshTokenMock.mockResolvedValue({
         accessToken: "new-access-token",
         user: mockUser,
       });
@@ -109,7 +108,7 @@ describe("useAuthStore", () => {
       expect(state.accessToken).toBe("new-access-token");
       expect(state.user).toEqual(mockUser);
       // One round-trip on cold start: no separate GET /me after the refresh.
-      expect(getCurrentUserMock).not.toHaveBeenCalled();
+      expect(api).not.toHaveBeenCalled();
       expect(state.isAuthenticated).toBe(true);
       expect(state.authStatus).toBe("authenticated");
     });
@@ -119,7 +118,7 @@ describe("useAuthStore", () => {
       const original = console.warn;
       console.warn = warn;
       try {
-        (authService.refreshToken as any).mockRejectedValue(
+        refreshTokenMock.mockRejectedValue(
           new ApiError({ message: "No session", code: NO_SESSION, statusCode: 204 })
         );
         await useAuthStore.getState().initializeAuth();
@@ -131,7 +130,7 @@ describe("useAuthStore", () => {
     });
 
     it("sets unauthenticated state when refresh fails", async () => {
-      (authService.refreshToken as any).mockRejectedValue({ message: "Refresh failed" });
+      refreshTokenMock.mockRejectedValue({ message: "Refresh failed" });
 
       await useAuthStore.getState().initializeAuth();
 
@@ -146,7 +145,7 @@ describe("useAuthStore", () => {
   describe("login", () => {
     it("sets isLoading during request", async () => {
       let loadingDuringRequest = false;
-      (authService.login as any).mockImplementation(async () => {
+      loginMock.mockImplementation(async () => {
         loadingDuringRequest = useAuthStore.getState().isLoading;
         return { user: mockUser, accessToken: "token" };
       });
@@ -156,13 +155,16 @@ describe("useAuthStore", () => {
     });
 
     it("sets user and token on success", async () => {
-      (authService.login as any).mockResolvedValue({
+      loginMock.mockResolvedValue({
         user: mockUser,
         accessToken: "access-token",
       });
 
       await useAuthStore.getState().login({ email: "test@test.com", password: "password123456" });
 
+      expect(api).toHaveBeenCalledWith("POST /api/auth/login", {
+        body: { email: "test@test.com", password: "password123456" },
+      });
       const state = useAuthStore.getState();
       expect(state.user).toEqual(mockUser);
       expect(state.accessToken).toBe("access-token");
@@ -172,7 +174,7 @@ describe("useAuthStore", () => {
     });
 
     it("sets error on failure", async () => {
-      (authService.login as any).mockRejectedValue({ message: "Invalid credentials" });
+      loginMock.mockRejectedValue({ message: "Invalid credentials" });
 
       try {
         await useAuthStore.getState().login({ email: "test@test.com", password: "wrong" });
@@ -186,7 +188,7 @@ describe("useAuthStore", () => {
 
     it("re-throws error for callers", async () => {
       const error = { message: "Invalid credentials" };
-      (authService.login as any).mockRejectedValue(error);
+      loginMock.mockRejectedValue(error);
 
       await expect(
         useAuthStore.getState().login({ email: "test@test.com", password: "wrong" })
@@ -197,7 +199,7 @@ describe("useAuthStore", () => {
   describe("logout", () => {
     it("clears all auth state", async () => {
       setAuthenticated();
-      (authService.logout as any).mockResolvedValue(undefined);
+      logoutMock.mockResolvedValue(undefined);
 
       await useAuthStore.getState().logout();
 
@@ -208,17 +210,20 @@ describe("useAuthStore", () => {
       expect(state.authStatus).toBe("unauthenticated");
     });
 
-    it("calls authService.logout", async () => {
+    it("posts the logout with the access token", async () => {
       setAuthenticated();
-      (authService.logout as any).mockResolvedValue(undefined);
+      logoutMock.mockResolvedValue(undefined);
 
       await useAuthStore.getState().logout();
-      expect(authService.logout).toHaveBeenCalled();
+      expect(api).toHaveBeenCalledWith("POST /api/auth/logout", {
+        body: {},
+        token: "mock-access-token",
+      });
     });
 
     it("handles logout API failure gracefully", async () => {
       setAuthenticated();
-      (authService.logout as any).mockRejectedValue(new Error("Network error"));
+      logoutMock.mockRejectedValue(new Error("Network error"));
 
       await useAuthStore.getState().logout();
 
@@ -250,7 +255,7 @@ describe("useAuthStore", () => {
 
     it("empties the query cache and removes persisted recents on logout", async () => {
       setAuthenticated();
-      (authService.logout as any).mockResolvedValue(undefined);
+      logoutMock.mockResolvedValue(undefined);
       queryClient.setQueryData(["waterfall", "summary"], { surplus: 1234 });
       queryClient.setQueryData(["accounts"], [{ id: "ac1", name: "Current account" }]);
       localStorage.setItem(recentsKey, JSON.stringify([{ kind: "data", id: "ac1" }]));
@@ -276,7 +281,7 @@ describe("useAuthStore", () => {
 
     it("clears caches even when the logout API call fails", async () => {
       setAuthenticated();
-      (authService.logout as any).mockRejectedValue(new Error("Network error"));
+      logoutMock.mockRejectedValue(new Error("Network error"));
       queryClient.setQueryData(["accounts"], [{ id: "ac1", name: "Current account" }]);
       localStorage.setItem(recentsKey, "[]");
 
@@ -287,7 +292,7 @@ describe("useAuthStore", () => {
     });
 
     it("clears caches when session restore fails on startup", async () => {
-      (authService.refreshToken as any).mockRejectedValue({ message: "Refresh failed" });
+      refreshTokenMock.mockRejectedValue({ message: "Refresh failed" });
       queryClient.setQueryData(["accounts"], [{ id: "ac1", name: "Current account" }]);
       localStorage.setItem(recentsKey, "[]");
 
@@ -301,7 +306,7 @@ describe("useAuthStore", () => {
       jest.useFakeTimers();
       try {
         setAuthenticated(mockUser, tokenExpiringInMs(60 * 60 * 1000));
-        (authService.refreshToken as any).mockRejectedValue({ message: "expired" });
+        refreshTokenMock.mockRejectedValue({ message: "expired" });
         queryClient.setQueryData(["forecast"], { years: [2026] });
         localStorage.setItem(recentsKey, "[]");
 
@@ -347,7 +352,7 @@ describe("useAuthStore", () => {
 
     it("triggers refresh almost immediately when setUser receives a near-expiry token", async () => {
       const replacement = tokenExpiringInMs(60 * 60 * 1000);
-      (authService.refreshToken as any).mockResolvedValue({ accessToken: replacement });
+      refreshTokenMock.mockResolvedValue({ accessToken: replacement });
 
       useAuthStore.getState().setUser(mockUser, tokenExpiringInMs(50));
 
@@ -373,7 +378,7 @@ describe("useAuthStore", () => {
 
     it("reschedules when updateAccessToken receives a new near-expiry token", async () => {
       const replacement = tokenExpiringInMs(60 * 60 * 1000);
-      (authService.refreshToken as any).mockResolvedValue({ accessToken: replacement });
+      refreshTokenMock.mockResolvedValue({ accessToken: replacement });
 
       useAuthStore.getState().setUser(mockUser, tokenExpiringInMs(60 * 60 * 1000));
       useAuthStore.getState().updateAccessToken(tokenExpiringInMs(50));
@@ -384,7 +389,7 @@ describe("useAuthStore", () => {
 
     it("clears auth state when the scheduled refresh fails", async () => {
       setAuthenticated(mockUser, tokenExpiringInMs(60 * 60 * 1000));
-      (authService.refreshToken as any).mockRejectedValue({ message: "expired" });
+      refreshTokenMock.mockRejectedValue({ message: "expired" });
 
       useAuthStore.getState().updateAccessToken(tokenExpiringInMs(50));
 

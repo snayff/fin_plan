@@ -2,7 +2,7 @@ import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ACCOUNT_TYPE_LABELS, ASSET_TYPE_LABELS } from "@finplan/shared";
 import { holdingHooksFor, useCloseAccount, useSetCurrentValue } from "../../hooks/useAssets.js";
-import type { AccountItem, AssetItem } from "../../services/assets.service.js";
+import type { AccountItem, AssetItem } from "@finplan/shared";
 import { AssetAccountRow } from "./AssetAccountRow.js";
 import type { AssetsSelection } from "./assetsSelection.js";
 import { AssetForm } from "./AssetForm.js";

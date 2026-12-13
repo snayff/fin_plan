@@ -2,8 +2,8 @@ import type { FastifyInstance, RouteShorthandOptions, onRequestHookHandler } fro
 import { householdService } from "../services/household.service";
 import { inviteFlowService } from "../services/invite-flow.service";
 import { userOnlyAuth } from "../middleware/auth.middleware";
-import { acceptInviteSchema, inviteTokenParamsSchema } from "@finplan/shared";
 import { actorIdentity } from "../lib/actor-ctx.js";
+import { defineRoute } from "../lib/define-route.js";
 import { replyWithSession } from "../lib/session-reply.js";
 
 export async function inviteRoutes(fastify: FastifyInstance) {
@@ -20,30 +20,33 @@ export async function inviteRoutes(fastify: FastifyInstance) {
 
   // Validate an invite token — returns household name and the masked invited
   // email. No auth required (the invite landing page shows it before sign-up).
-  fastify.get("/invite/:token", async (request, reply) => {
-    const { token } = inviteTokenParamsSchema.parse(request.params);
-    return reply.send(await inviteFlowService.describeInvite(token));
-  });
+  defineRoute(fastify, "GET /api/auth/invite/:token", {}, async ({ params }) =>
+    inviteFlowService.describeInvite(params.token)
+  );
 
   // New user accepts invite — creates account and joins household.
   // No auth required. The session is issued by authService.issueSession, the
   // same path as login/register, and is remembered (persistent cookie).
-  fastify.post("/invite/:token/accept", acceptOpts, async (request, reply) => {
-    const { token } = inviteTokenParamsSchema.parse(request.params);
-    const body = acceptInviteSchema.parse(request.body);
-    const session = await inviteFlowService.acceptInvite(token, body, {
-      ipAddress: request.ip,
-      userAgent: request.headers["user-agent"],
-    });
-    return replyWithSession(reply, session, { rememberMe: true, statusCode: 201 });
-  });
+  defineRoute(
+    fastify,
+    "POST /api/auth/invite/:token/accept",
+    acceptOpts,
+    async ({ req, reply, params, body }) => {
+      const session = await inviteFlowService.acceptInvite(params.token, body, {
+        ipAddress: req.ip,
+        userAgent: req.headers["user-agent"],
+      });
+      return replyWithSession(reply, session, { rememberMe: true, statusCode: 201 });
+    }
+  );
 
   // Existing logged-in user joins household via invite. User-scoped auth: the
   // user may have no active household yet (e.g. just registered).
-  fastify.post("/invite/:token/join", { preHandler: [userOnlyAuth] }, async (request, reply) => {
-    const { token } = inviteTokenParamsSchema.parse(request.params);
-    const userId = request.user!.userId;
-    const household = await householdService.joinViaInvite(token, userId, actorIdentity(request));
-    return reply.send(household);
-  });
+  defineRoute(
+    fastify,
+    "POST /api/auth/invite/:token/join",
+    { preHandler: [userOnlyAuth] },
+    async ({ req, params }) =>
+      householdService.joinViaInvite(params.token, req.user!.userId, actorIdentity(req))
+  );
 }

@@ -178,8 +178,6 @@ export const updateBalanceEntrySchema = z
     message: "Provide at least one field to update",
   });
 
-export const balanceEntryParamSchema = z.object({ id: idSchema, balanceId: idSchema });
-
 export type AssetType = z.infer<typeof assetTypeSchema>;
 export type AccountType = z.infer<typeof accountTypeSchema>;
 export type CreateAssetInput = z.infer<typeof createAssetSchema>;

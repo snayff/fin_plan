@@ -1,5 +1,15 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { giftsApi } from "@/services/gifts.service";
+import { api } from "@/lib/api";
+import type {
+  BulkUpsertAllocationsInput,
+  CreateGiftEventInput,
+  CreateGiftPersonInput,
+  SetGiftBudgetInput,
+  SetGiftPlannerModeInput,
+  UpdateGiftEventInput,
+  UpdateGiftPersonInput,
+  UpsertGiftAllocationInput,
+} from "@finplan/shared";
 import { queryKeys } from "@/hooks/queryKeys";
 import { allWaterfallDependents } from "@/hooks/invalidation";
 
@@ -8,14 +18,14 @@ import { allWaterfallDependents } from "@/hooks/invalidation";
 export function useGiftsState(year: number) {
   return useQuery({
     queryKey: queryKeys.gifts.state(year),
-    queryFn: () => giftsApi.getState(year),
+    queryFn: () => api("GET /api/gifts/state", { query: { year } }),
   });
 }
 
 export function useGiftPlannerSettings(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: queryKeys.gifts.settings,
-    queryFn: () => giftsApi.getSettings(),
+    queryFn: () => api("GET /api/gifts/settings"),
     enabled: options?.enabled ?? true,
   });
 }
@@ -23,7 +33,7 @@ export function useGiftPlannerSettings(options?: { enabled?: boolean }) {
 export function useGiftPerson(id: string, year: number) {
   return useQuery({
     queryKey: queryKeys.gifts.person(id, year),
-    queryFn: () => giftsApi.getPerson(id, year),
+    queryFn: () => api("GET /api/gifts/people/:id", { params: { id }, query: { year } }),
     enabled: !!id,
   });
 }
@@ -31,35 +41,35 @@ export function useGiftPerson(id: string, year: number) {
 export function useGiftsUpcoming(year: number) {
   return useQuery({
     queryKey: queryKeys.gifts.upcoming(year),
-    queryFn: () => giftsApi.getUpcoming(year),
+    queryFn: () => api("GET /api/gifts/upcoming", { query: { year } }),
   });
 }
 
 export function useGiftsYears() {
   return useQuery({
     queryKey: queryKeys.gifts.years,
-    queryFn: () => giftsApi.listYears(),
+    queryFn: () => api("GET /api/gifts/years"),
   });
 }
 
 export function useConfigPeople(filter: "all" | "household" | "non-household", year: number) {
   return useQuery({
     queryKey: queryKeys.gifts.configPeople(filter, year),
-    queryFn: () => giftsApi.listConfigPeople(filter, year),
+    queryFn: () => api("GET /api/gifts/config/people", { query: { filter, year } }),
   });
 }
 
 export function useConfigEvents() {
   return useQuery({
     queryKey: queryKeys.gifts.configEvents,
-    queryFn: () => giftsApi.listConfigEvents(),
+    queryFn: () => api("GET /api/gifts/config/events"),
   });
 }
 
 export function useQuickAddMatrix(year: number) {
   return useQuery({
     queryKey: queryKeys.gifts.quickAddMatrix(year),
-    queryFn: () => giftsApi.getQuickAddMatrix(year),
+    queryFn: () => api("GET /api/gifts/config/quick-add-matrix", { query: { year } }),
   });
 }
 
@@ -67,7 +77,7 @@ export function useQuickAddMatrix(year: number) {
 
 export function useCreateGiftPerson() {
   return useMutation({
-    mutationFn: (data: Parameters<typeof giftsApi.createPerson>[0]) => giftsApi.createPerson(data),
+    mutationFn: (body: CreateGiftPersonInput) => api("POST /api/gifts/people", { body }),
     // Adding a person changes the upcoming-gifts view (prefix matches all years).
     meta: {
       errorMessage: "Failed to add person",
@@ -83,8 +93,8 @@ export function useCreateGiftPerson() {
 
 export function useUpdateGiftPerson() {
   return useMutation({
-    mutationFn: ({ id, data }: { id: string; data: Parameters<typeof giftsApi.updatePerson>[1] }) =>
-      giftsApi.updatePerson(id, data),
+    mutationFn: ({ id, data }: { id: string; data: UpdateGiftPersonInput }) =>
+      api("PATCH /api/gifts/people/:id", { params: { id }, body: data }),
     // Renaming a person updates how they appear in every gifts view.
     meta: {
       errorMessage: "Failed to update person",
@@ -101,7 +111,7 @@ export function useUpdateGiftPerson() {
 
 export function useDeleteGiftPerson() {
   return useMutation({
-    mutationFn: (id: string) => giftsApi.deletePerson(id),
+    mutationFn: (id: string) => api("DELETE /api/gifts/people/:id", { params: { id } }),
     meta: {
       errorMessage: "Failed to delete person",
       invalidates: [
@@ -118,7 +128,7 @@ export function useDeleteGiftPerson() {
 
 export function useCreateGiftEvent() {
   return useMutation({
-    mutationFn: (data: Parameters<typeof giftsApi.createEvent>[0]) => giftsApi.createEvent(data),
+    mutationFn: (body: CreateGiftEventInput) => api("POST /api/gifts/events", { body }),
     meta: {
       errorMessage: "Failed to add event",
       invalidates: [
@@ -132,8 +142,8 @@ export function useCreateGiftEvent() {
 
 export function useUpdateGiftEvent() {
   return useMutation({
-    mutationFn: ({ id, data }: { id: string; data: Parameters<typeof giftsApi.updateEvent>[1] }) =>
-      giftsApi.updateEvent(id, data),
+    mutationFn: ({ id, data }: { id: string; data: UpdateGiftEventInput }) =>
+      api("PATCH /api/gifts/events/:id", { params: { id }, body: data }),
     meta: {
       errorMessage: "Failed to update event",
       invalidates: [
@@ -148,7 +158,7 @@ export function useUpdateGiftEvent() {
 
 export function useDeleteGiftEvent() {
   return useMutation({
-    mutationFn: (id: string) => giftsApi.deleteEvent(id),
+    mutationFn: (id: string) => api("DELETE /api/gifts/events/:id", { params: { id } }),
     meta: {
       errorMessage: "Failed to delete event",
       invalidates: [
@@ -184,15 +194,19 @@ export function useUpsertAllocation() {
       personId: string;
       eventId: string;
       year: number;
-      data: Parameters<typeof giftsApi.upsertAllocation>[3];
-    }) => giftsApi.upsertAllocation(personId, eventId, year, data),
+      data: UpsertGiftAllocationInput;
+    }) =>
+      api("PUT /api/gifts/allocations/:personId/:eventId/:year", {
+        params: { personId, eventId, year },
+        body: data,
+      }),
     onMutate: async ({ personId, eventId, year, data }) => {
       const matrixKey = queryKeys.gifts.quickAddMatrix(year);
       await queryClient.cancelQueries({ queryKey: matrixKey });
       const snapshot = queryClient.getQueryData<QuickAddMatrix>(matrixKey);
       // Only patch the matrix when `planned` is actually changing — a spent-only or
       // date-only write must not optimistically zero the cell.
-      const planned = (data as { planned?: number }).planned;
+      const planned = data.planned;
       if (snapshot?.allocations && planned !== undefined) {
         const others = snapshot.allocations.filter(
           (a) => !(a.personId === personId && a.eventId === eventId)
@@ -227,7 +241,8 @@ export function useUpsertAllocation() {
 
 export function useBulkUpsertAllocations() {
   return useMutation({
-    mutationFn: (data: Parameters<typeof giftsApi.bulkUpsert>[0]) => giftsApi.bulkUpsert(data),
+    mutationFn: (body: BulkUpsertAllocationsInput) =>
+      api("POST /api/gifts/allocations/bulk", { body }),
     meta: {
       errorMessage: "Failed to update allocations",
       invalidates: [
@@ -246,13 +261,8 @@ export function useSetGiftBudget() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({
-      year,
-      data,
-    }: {
-      year: number;
-      data: Parameters<typeof giftsApi.setBudget>[1];
-    }) => giftsApi.setBudget(year, data),
+    mutationFn: ({ year, data }: { year: number; data: SetGiftBudgetInput }) =>
+      api("PUT /api/gifts/budget/:year", { params: { year }, body: data }),
     onSuccess: (_data, { year }) => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.gifts.state(year) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.gifts.quickAddMatrix(year) });
@@ -267,7 +277,7 @@ export function useSetGiftMode() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (data: Parameters<typeof giftsApi.setMode>[0]) => giftsApi.setMode(data),
+    mutationFn: (body: SetGiftPlannerModeInput) => api("PUT /api/gifts/mode", { body }),
     onMutate: async (data) => {
       const settingsKey = queryKeys.gifts.settings;
       await queryClient.cancelQueries({ queryKey: settingsKey });
@@ -275,7 +285,7 @@ export function useSetGiftMode() {
       if (snapshot) {
         queryClient.setQueryData(settingsKey, {
           ...snapshot,
-          mode: (data as { mode?: string }).mode,
+          mode: data.mode,
         });
       }
       return { snapshot };
@@ -304,7 +314,8 @@ export function useDismissRollover() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (year: number) => giftsApi.dismissRollover(year),
+    mutationFn: (year: number) =>
+      api("DELETE /api/gifts/rollover-banner/:year", { params: { year } }),
     onSuccess: (_data, year) => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.gifts.state(year) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.gifts.settings });

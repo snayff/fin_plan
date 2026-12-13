@@ -14,7 +14,7 @@ implemented_date: 2026-07-05
 **Goal:** Close the auth-event visibility gap, wrap the ~10 unaudited household mutations, tighten the audit taxonomy and diff quality, and introduce 180-day retention — all without a schema change.
 **Spec:** `docs/4. planning/richer-audit-logging/richer-audit-logging-spec.md`
 **Architecture:** Two UI surfaces over the existing `AuditLog` table. A new `/api/security-activity` endpoint returns the caller's own auth events (`householdId IS NULL`, `userId = caller`, excluding `TOKEN_REFRESH`). The existing `/api/audit-log` endpoint is unchanged. A shared `AuditAction` const and extended `ResourceSlugEnum` centralise the taxonomy. `computeDiff` gains a `FLAT_JSON_ALLOWLIST` for one-level descent. A new `retentionService` + module-load `setInterval(...).unref()` purges rows older than 180 days (mirrors `tokenBlacklist`). Every currently-unaudited mutation is wrapped via `audited()`; bulk and cascade operations emit a single summary row with `metadata.counts` or `metadata.cascaded`. `actorCtx` becomes a required parameter on every service function that mutates household data.
-**Tech Stack:** Fastify · Prisma · tRPC (via direct Fastify routes) · Zod · React 18 · TanStack Query · Zustand · Tailwind
+**Tech Stack:** Fastify · Prisma · Zod · React 18 · TanStack Query · Zustand · Tailwind
 **Infrastructure Impact:**
 
 - Touches `packages/shared/`: yes

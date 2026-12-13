@@ -32,11 +32,6 @@ export const userFixture = fixture("GET /api/auth/me", {
   },
 });
 
-export const authSessionFixture = fixture("POST /api/auth/login", {
-  user: userFixture,
-  accessToken: "test-token",
-});
-
 export const householdFixture = fixture("POST /api/households", {
   id: HOUSEHOLD_ID,
   name: "Test Household",

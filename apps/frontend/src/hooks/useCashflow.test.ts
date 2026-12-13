@@ -3,19 +3,10 @@ import { createQueryClient } from "@/lib/queryClient";
 import { renderHook, waitFor, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
+import { mockApi } from "@/test/mockApi";
 
-const mockUpdateLinkedAccount = mock((): Promise<unknown> => Promise.resolve({}));
+const api = mockApi({ "PATCH /api/cashflow/linkable-accounts/:accountId": {} });
 const mockShowError = mock((_msg: string) => {});
-
-mock.module("@/services/cashflow.service", () => ({
-  cashflowService: {
-    getProjection: mock(async () => ({})),
-    getMonthDetail: mock(async () => ({})),
-    listLinkableAccounts: mock(async () => []),
-    updateLinkedAccount: mockUpdateLinkedAccount,
-    bulkUpdateLinkedAccounts: mock(async () => ({})),
-  },
-}));
 
 mock.module("@/lib/toast", () => ({
   showError: mockShowError,
@@ -41,7 +32,7 @@ describe("useUpdateLinkedAccount optimistic", () => {
     ]);
 
     let resolveUpdate: (v: unknown) => void;
-    mockUpdateLinkedAccount.mockImplementationOnce(() => new Promise((r) => (resolveUpdate = r)));
+    api.mockImplementationOnce(() => new Promise((r) => (resolveUpdate = r)));
 
     const { result } = renderHook(() => useUpdateLinkedAccount(), {
       wrapper: makeWrapper(qc),
@@ -59,6 +50,10 @@ describe("useUpdateLinkedAccount optimistic", () => {
 
     resolveUpdate!({});
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(api).toHaveBeenCalledWith("PATCH /api/cashflow/linkable-accounts/:accountId", {
+      params: { accountId: "a1" },
+      body: { isCashflowLinked: true },
+    });
   });
 
   it("rolls back the cache and shows an error toast when the mutation fails", async () => {
@@ -69,7 +64,7 @@ describe("useUpdateLinkedAccount optimistic", () => {
       { id: "a1", name: "Bank", isCashflowLinked: false },
     ]);
 
-    mockUpdateLinkedAccount.mockRejectedValueOnce(new Error("Server boom"));
+    api.mockRejectedValueOnce(new Error("Server boom"));
     mockShowError.mockClear();
 
     const { result } = renderHook(() => useUpdateLinkedAccount(), {

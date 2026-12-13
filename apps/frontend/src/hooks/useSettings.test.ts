@@ -3,54 +3,10 @@ import { createQueryClient } from "@/lib/queryClient";
 import { renderHook, waitFor, act } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
+import { mockApi } from "@/test/mockApi";
 
-const mockUpdateSettings = mock(async () => ({}));
+const api = mockApi();
 const mockShowError = mock((_msg: string) => {});
-
-mock.module("@/services/settings.service", () => ({
-  settingsService: {
-    getSettings: mock(async () => ({})),
-    updateSettings: mockUpdateSettings,
-    dismissWaterfallTip: mock(async () => ({})),
-  },
-}));
-
-mock.module("@/services/snapshot.service", () => ({
-  snapshotService: {
-    listSnapshots: mock(async () => []),
-    getSnapshot: mock(async () => ({})),
-    createSnapshot: mock(async () => ({})),
-    renameSnapshot: mock(async () => ({})),
-    deleteSnapshot: mock(async () => undefined),
-  },
-}));
-
-mock.module("@/services/household.service", () => ({
-  householdService: {
-    getHouseholdDetails: mock(async () => ({})),
-    renameHousehold: mock(async () => ({})),
-    inviteMember: mock(async () => ({})),
-    cancelInvite: mock(async () => ({})),
-    removeMember: mock(async () => ({})),
-    leaveHousehold: mock(async () => ({})),
-    createMember: mock(async () => ({})),
-    updateMember: mock(async () => ({})),
-    deleteMember: mock(async () => ({})),
-  },
-}));
-
-mock.module("@/services/auth.service", () => ({
-  authService: { getCurrentUser: mock(async () => ({})) },
-}));
-
-mock.module("@/services/auditLog.service", () => ({
-  fetchAuditLog: mock(async () => ({ items: [], nextCursor: null })),
-  updateMemberRole: mock(async () => ({})),
-}));
-
-mock.module("@/services/securityActivity.service", () => ({
-  fetchSecurityActivity: mock(async () => ({ items: [], nextCursor: null })),
-}));
 
 mock.module("@/stores/authStore", () => ({
   useAuthStore: Object.assign(
@@ -92,16 +48,9 @@ function wrapper({ children }: { children: any }) {
   return createElement(QueryClientProvider, { client: qc }, children);
 }
 
-describe("settingsService.dismissWaterfallTip", () => {
-  it("exists as a function (preserved from prior smoke test)", async () => {
-    const mod = await import("@/services/settings.service");
-    expect(typeof (mod.settingsService as any).dismissWaterfallTip).toBe("function");
-  });
-});
-
 describe("useUpdateSettings onError", () => {
   it("calls showError with the API error message on failure", async () => {
-    mockUpdateSettings.mockRejectedValueOnce(new Error("Save failed"));
+    api.mockRejectedValueOnce(new Error("Save failed"));
     mockShowError.mockClear();
 
     const { result } = renderHook(() => useUpdateSettings(), { wrapper });
@@ -130,8 +79,7 @@ describe("useUpdateMemberRole optimistic", () => {
       ],
     });
 
-    const mod = await import("@/services/auditLog.service");
-    (mod.updateMemberRole as any).mockRejectedValueOnce(new Error("forbidden"));
+    api.mockRejectedValueOnce(new Error("forbidden"));
     mockShowError.mockClear();
 
     const localWrapper = ({ children }: { children: any }) =>

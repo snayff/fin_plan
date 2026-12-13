@@ -2,8 +2,8 @@ import { describe, it, expect, mock, beforeEach } from "bun:test";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "@/test/helpers/render";
+import { mockApi } from "@/test/mockApi";
 
-const changePassword = mock(() => Promise.resolve({ message: "ok" }));
 const logout = mock(() => Promise.resolve());
 
 function useAuthStoreMock(selector: (state: unknown) => unknown) {
@@ -15,15 +15,12 @@ function useAuthStoreMock(selector: (state: unknown) => unknown) {
 useAuthStoreMock.setState = () => {};
 
 mock.module("@/stores/authStore", () => ({ useAuthStore: useAuthStoreMock }));
-mock.module("@/services/auth.service", () => ({
-  authService: { changePassword },
-}));
+const api = mockApi();
 
 import { ChangePasswordSection } from "./ChangePasswordSection";
 
 beforeEach(() => {
-  changePassword.mockClear();
-  changePassword.mockResolvedValue({ message: "ok" });
+  api.mockClear();
   logout.mockClear();
 });
 
@@ -49,7 +46,7 @@ describe("ChangePasswordSection", () => {
     await waitFor(() => {
       expect(screen.getByText(/passwords do not match/i)).toBeTruthy();
     });
-    expect(changePassword).not.toHaveBeenCalled();
+    expect(api).not.toHaveBeenCalled();
   });
 
   it("blocks submission when the new password is shorter than 12 characters", async () => {
@@ -64,10 +61,10 @@ describe("ChangePasswordSection", () => {
     await waitFor(() => {
       expect(screen.getByText(/at least 12 characters/i)).toBeTruthy();
     });
-    expect(changePassword).not.toHaveBeenCalled();
+    expect(api).not.toHaveBeenCalled();
   });
 
-  it("calls authService.changePassword with the current token and payload", async () => {
+  it("posts the change with the current token and payload", async () => {
     const user = userEvent.setup();
     renderWithProviders(<ChangePasswordSection />);
 
@@ -77,9 +74,9 @@ describe("ChangePasswordSection", () => {
     await user.click(screen.getByRole("button", { name: /change password/i }));
 
     await waitFor(() => {
-      expect(changePassword).toHaveBeenCalledWith("test-token", {
-        currentPassword: "current-password-123",
-        newPassword: NEW_PASSWORD,
+      expect(api).toHaveBeenCalledWith("POST /api/auth/change-password", {
+        body: { currentPassword: "current-password-123", newPassword: NEW_PASSWORD },
+        token: "test-token",
       });
     });
   });

@@ -1,4 +1,10 @@
-import { splitRoute, type ApiInput, type ApiResponse, type ApiRoute } from "@finplan/shared";
+import {
+  splitRoute,
+  type ApiInput,
+  type ApiResponse,
+  type ApiRoute,
+  type PathParamNames,
+} from "@finplan/shared";
 import { decodeAccessTokenExpMs } from "./jwt";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "";
@@ -250,8 +256,8 @@ export class ApiClient {
         const authStore = useAuthStore.getState();
 
         // Call refresh endpoint - refreshToken is in httpOnly cookie
-        const { authService } = await import("../services/auth.service");
-        const { accessToken, user } = await authService.refreshToken();
+        const { refreshToken } = await import("./session");
+        const { accessToken, user } = await refreshToken();
 
         if (authStore.user) {
           authStore.updateAccessToken(accessToken);
@@ -293,13 +299,6 @@ export class ApiClient {
 export const apiClient = new ApiClient();
 
 // ─── Contract client ──────────────────────────────────────────────────────────
-
-/** The `:name` segments of a contract key's path. */
-type PathParamNames<P extends string> = P extends `${string}:${infer Name}/${infer Rest}`
-  ? Name | PathParamNames<`/${Rest}`>
-  : P extends `${string}:${infer Name}`
-    ? Name
-    : never;
 
 type QueryValue = string | number | boolean | null | undefined;
 

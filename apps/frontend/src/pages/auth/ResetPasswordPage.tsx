@@ -1,8 +1,7 @@
 import { NEW_PASSWORD_MIN } from "@finplan/shared";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { authService } from "../../services/auth.service";
-import type { ApiError } from "../../lib/api";
+import { api, type ApiError } from "../../lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -40,7 +39,7 @@ export default function ResetPasswordPage() {
 
     setIsLoading(true);
     try {
-      await authService.resetPassword({ token, newPassword: password });
+      await api("POST /api/auth/reset-password", { body: { token, newPassword: password } });
       setSucceeded(true);
     } catch (err) {
       const apiError = err as ApiError;

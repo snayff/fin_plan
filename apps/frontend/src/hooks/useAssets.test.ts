@@ -3,33 +3,10 @@ import { createQueryClient } from "@/lib/queryClient";
 import { renderHook, waitFor, act } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
+import { mockApi } from "@/test/mockApi";
 
-const mockCreateAsset = mock(async () => ({ id: "a1" }));
+const api = mockApi({ "POST /api/assets/assets/:id/confirm": {} });
 const mockShowError = mock((_msg: string) => {});
-
-mock.module("../services/assets.service.js", () => ({
-  assetsApiService: {
-    createAsset: mockCreateAsset,
-    updateAsset: mock(async () => ({})),
-    deleteAsset: mock(async () => undefined),
-    recordAssetBalance: mock(async () => ({})),
-    createAccount: mock(async () => ({})),
-    updateAccount: mock(async () => ({})),
-    deleteAccount: mock(async () => undefined),
-    recordAccountBalance: mock(async () => ({})),
-    confirmAsset: mock(async () => ({})),
-    confirmAccount: mock(async () => ({})),
-    getSummary: mock(async () => ({})),
-    listAssetsByType: mock(async () => []),
-    listAccountsByType: mock(async () => []),
-  },
-  balanceEntriesApiService: {
-    list: mock(async () => []),
-    record: mock(async () => ({})),
-    update: mock(async () => ({})),
-    remove: mock(async () => undefined),
-  },
-}));
 
 mock.module("@/lib/toast", () => ({
   showError: mockShowError,
@@ -47,7 +24,7 @@ function wrapper({ children }: { children: any }) {
 
 describe("asset useCreate onError", () => {
   it("calls showError with the API error message on failure", async () => {
-    mockCreateAsset.mockRejectedValueOnce(new Error("Validation failed"));
+    api.mockRejectedValueOnce(new Error("Validation failed"));
     mockShowError.mockClear();
 
     const { result } = renderHook(() => holdingHooks.asset.useCreate(), { wrapper });
@@ -76,10 +53,7 @@ describe("asset useConfirm optimistic", () => {
     );
 
     let resolveConfirm: (v: unknown) => void;
-    const mod = await import("../services/assets.service.js");
-    (mod.assetsApiService.confirmAsset as any).mockImplementationOnce(
-      () => new Promise((r) => (resolveConfirm = r))
-    );
+    api.mockImplementationOnce(() => new Promise((r) => (resolveConfirm = r)));
 
     const localWrapper = ({ children }: { children: any }) =>
       createElement(QueryClientProvider, { client: qc }, children);
@@ -98,5 +72,9 @@ describe("asset useConfirm optimistic", () => {
 
     resolveConfirm!({});
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(api).toHaveBeenCalledWith("POST /api/assets/assets/:id/confirm", {
+      params: { id: "a1" },
+      body: {},
+    });
   });
 });

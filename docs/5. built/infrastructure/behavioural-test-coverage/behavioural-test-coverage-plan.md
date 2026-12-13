@@ -17,7 +17,7 @@ implemented_date: 2026-07-05
 
 **Architecture:** Playwright lives in `apps/frontend/` (chromium-only) and runs against the existing `docker-compose.dev.yml` stack via a `globalSetup` that resets the database between runs using a dedicated `seed-e2e.ts` baseline. Each flow test sets up its own users via the public API to avoid shared mutable state. Accessibility is enforced through two complementary layers: `eslint-plugin-jsx-a11y` at write time (recommended preset) and `@axe-core/playwright` + `jest-axe` at test time on serious/critical rules. A new `e2e` CI job runs after the existing `test` job and gates PR merge to `stage`.
 
-**Tech Stack:** Fastify · Prisma · tRPC · Zod · React 18 · TanStack Query · Zustand · Tailwind · Playwright · jest-axe · @axe-core/playwright · eslint-plugin-jsx-a11y
+**Tech Stack:** Fastify · Prisma · Zod · React 18 · TanStack Query · Zustand · Tailwind · Playwright · jest-axe · @axe-core/playwright · eslint-plugin-jsx-a11y
 
 **Infrastructure Impact:**
 

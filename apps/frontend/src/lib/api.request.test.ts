@@ -13,11 +13,8 @@ mock.module("../stores/authStore", () => ({
   useAuthStore: { getState: () => authState, setState: mock(() => {}) },
 }));
 
-const authService = {
-  refreshToken: mock(async () => ({ accessToken: "refreshed-token" })),
-  getCurrentUser: mock(async () => ({ id: "u1" })),
-};
-mock.module("../services/auth.service", () => ({ authService }));
+const refreshToken = mock(async () => ({ accessToken: "refreshed-token" }));
+mock.module("./session", () => ({ refreshToken }));
 
 const decodeExp = mock((_t: string) => null as number | null);
 mock.module("./jwt", () => ({ decodeAccessTokenExpMs: decodeExp }));
@@ -56,7 +53,7 @@ beforeEach(() => {
   authState.accessToken = "stored-token";
   authState.user = { id: "u1" };
   decodeExp.mockReturnValue(null);
-  authService.refreshToken.mockClear();
+  refreshToken.mockClear();
   authState.updateAccessToken.mockClear();
   (global as any).fetch = mock(async (url: string) => {
     if (String(url).includes("/api/auth/csrf-token")) return csrfResponse;
@@ -64,11 +61,11 @@ beforeEach(() => {
   });
 });
 
-describe("ApiClient.get", () => {
+describe("ApiClient GET", () => {
   it("returns parsed JSON and attaches the bearer token", async () => {
     mainQueue.push(res({ value: 42 }));
     const client = new ApiClient("");
-    const out = await client.get<{ value: number }>("/api/data");
+    const out = await client.send<{ value: number }>("GET", "/api/data");
     expect(out).toEqual({ value: 42 });
     const call = ((global as any).fetch.mock.calls.at(-1) as any)[1];
     expect(call.headers.Authorization).toBe("Bearer stored-token");
@@ -77,7 +74,7 @@ describe("ApiClient.get", () => {
   it("does not attach auth on unauthenticated endpoints", async () => {
     mainQueue.push(res({ ok: true }));
     const client = new ApiClient("");
-    await client.get("/api/auth/me");
+    await client.send("GET", "/api/auth/me");
     const call = ((global as any).fetch.mock.calls.at(-1) as any)[1];
     expect(call.headers.Authorization).toBeUndefined();
   });
@@ -85,7 +82,7 @@ describe("ApiClient.get", () => {
   it("returns undefined for a 204 No Content response", async () => {
     mainQueue.push(res(undefined, 204));
     const client = new ApiClient("");
-    const out = await client.get("/api/data");
+    const out = await client.send("GET", "/api/data");
     expect(out).toBeUndefined();
   });
 });
@@ -94,7 +91,7 @@ describe("ApiClient state-changing requests", () => {
   it("fetches a CSRF token and sends it on POST", async () => {
     mainQueue.push(res({ created: true }));
     const client = new ApiClient("");
-    await client.post("/api/things", { name: "x" });
+    await client.send("POST", "/api/things", { name: "x" });
     const call = ((global as any).fetch.mock.calls.at(-1) as any)[1];
     expect(call.headers["X-CSRF-Token"]).toBe("csrf-1");
     expect(call.headers["Content-Type"]).toBe("application/json");
@@ -106,15 +103,15 @@ describe("ApiClient state-changing requests", () => {
     mainQueue.push(res({ ok: true }));
     mainQueue.push(res({ ok: true }));
     const client = new ApiClient("");
-    await client.patch("/api/things/1", { a: 1 });
-    await client.delete("/api/things/1", { b: 2 });
+    await client.send("PATCH", "/api/things/1", { a: 1 });
+    await client.send("DELETE", "/api/things/1", { b: 2 });
     expect((global as any).fetch).toHaveBeenCalled();
   });
 
   it("sends the CSRF token on PATCH requests", async () => {
     mainQueue.push(res({ ok: true }));
     const client = new ApiClient("");
-    await client.patch("/api/things/1", { a: 1 });
+    await client.send("PATCH", "/api/things/1", { a: 1 });
     const call = ((global as any).fetch.mock.calls.at(-1) as any)[1];
     expect(call.headers["X-CSRF-Token"]).toBe("csrf-1");
   });
@@ -123,7 +120,7 @@ describe("ApiClient state-changing requests", () => {
     mainQueue.push(res({ error: { code: "FST_CSRF_INVALID_TOKEN" } }, 403));
     mainQueue.push(res({ ok: true }));
     const client = new ApiClient("");
-    const out = await client.put<{ ok: boolean }>("/api/things/1", { a: 1 });
+    const out = await client.send<{ ok: boolean }>("PUT", "/api/things/1", { a: 1 });
     expect(out).toEqual({ ok: true });
   });
 });
@@ -132,7 +129,7 @@ describe("ApiClient error handling", () => {
   it("throws an ApiError carrying the server message and status", async () => {
     mainQueue.push(res({ error: { message: "Nope", code: "BAD" } }, 400));
     const client = new ApiClient("");
-    await expect(client.get("/api/data")).rejects.toMatchObject({
+    await expect(client.send("GET", "/api/data")).rejects.toMatchObject({
       message: "Nope",
       code: "BAD",
       statusCode: 400,
@@ -142,7 +139,7 @@ describe("ApiClient error handling", () => {
   it("throws a real Error so `instanceof Error` call sites keep the server message", async () => {
     mainQueue.push(res({ error: { message: "Managed elsewhere", code: "VALIDATION" } }, 400));
     const client = new ApiClient("");
-    const err = await client.delete("/api/data/1").catch((e: unknown) => e);
+    const err = await client.send("DELETE", "/api/data/1").catch((e: unknown) => e);
     expect(err).toBeInstanceOf(Error);
     expect(err).toBeInstanceOf(ApiError);
     expect((err as Error).message).toBe("Managed elsewhere");
@@ -153,7 +150,7 @@ describe("ApiClient error handling", () => {
       throw new Error("connection refused");
     });
     const client = new ApiClient("");
-    await expect(client.get("/api/data")).rejects.toMatchObject({
+    await expect(client.send("GET", "/api/data")).rejects.toMatchObject({
       message: "Network error",
       statusCode: 0,
     });
@@ -163,9 +160,9 @@ describe("ApiClient error handling", () => {
     mainQueue.push(res({ error: { message: "expired" } }, 401));
     mainQueue.push(res({ value: "ok" }));
     const client = new ApiClient("");
-    const out = await client.get<{ value: string }>("/api/data");
+    const out = await client.send<{ value: string }>("GET", "/api/data");
     expect(out).toEqual({ value: "ok" });
-    expect(authService.refreshToken).toHaveBeenCalled();
+    expect(refreshToken).toHaveBeenCalled();
     expect(authState.updateAccessToken).toHaveBeenCalledWith("refreshed-token");
   });
 
@@ -173,28 +170,28 @@ describe("ApiClient error handling", () => {
     mainQueue.push(resBadBody(401));
     mainQueue.push(res({ value: "ok" }));
     const client = new ApiClient("");
-    const out = await client.get<{ value: string }>("/api/data");
+    const out = await client.send<{ value: string }>("GET", "/api/data");
     expect(out).toEqual({ value: "ok" });
-    expect(authService.refreshToken).toHaveBeenCalled();
+    expect(refreshToken).toHaveBeenCalled();
   });
 
   it("surfaces the real status for a non-JSON 502 body, not statusCode 0 (#141)", async () => {
     mainQueue.push(resBadBody(502));
     const client = new ApiClient("");
-    await expect(client.get("/api/data")).rejects.toMatchObject({
+    await expect(client.send("GET", "/api/data")).rejects.toMatchObject({
       message: "Request failed",
       statusCode: 502,
     });
-    expect(authService.refreshToken).not.toHaveBeenCalled();
+    expect(refreshToken).not.toHaveBeenCalled();
   });
 
   it("does not treat a 429 as a 401 (no refresh) (#141)", async () => {
     mainQueue.push(resBadBody(429));
     const client = new ApiClient("");
-    await expect(client.get("/api/data")).rejects.toMatchObject({
+    await expect(client.send("GET", "/api/data")).rejects.toMatchObject({
       statusCode: 429,
     });
-    expect(authService.refreshToken).not.toHaveBeenCalled();
+    expect(refreshToken).not.toHaveBeenCalled();
   });
 });
 
@@ -203,8 +200,8 @@ describe("ApiClient pre-flight refresh on request", () => {
     decodeExp.mockReturnValue(Date.now() + 1000); // inside 5s window
     mainQueue.push(res({ value: "ok" }));
     const client = new ApiClient("");
-    await client.get("/api/data");
-    expect(authService.refreshToken).toHaveBeenCalled();
+    await client.send("GET", "/api/data");
+    expect(refreshToken).toHaveBeenCalled();
     const call = ((global as any).fetch.mock.calls.at(-1) as any)[1];
     expect(call.headers.Authorization).toBe("Bearer refreshed-token");
   });
@@ -213,8 +210,8 @@ describe("ApiClient pre-flight refresh on request", () => {
     decodeExp.mockReturnValue(Date.now() + 60_000);
     mainQueue.push(res({ value: "ok" }));
     const client = new ApiClient("");
-    await client.get("/api/data");
-    expect(authService.refreshToken).not.toHaveBeenCalled();
+    await client.send("GET", "/api/data");
+    expect(refreshToken).not.toHaveBeenCalled();
   });
 });
 
@@ -229,7 +226,7 @@ describe("ApiClient.fetchCsrfToken retry", () => {
       return res({ ok: true });
     });
     const client = new ApiClient("");
-    await client.post("/api/things", { a: 1 });
+    await client.send("POST", "/api/things", { a: 1 });
     expect(csrfCalls).toBe(2);
     const call = ((global as any).fetch.mock.calls.at(-1) as any)[1];
     expect(call.headers["X-CSRF-Token"]).toBe("csrf-2");

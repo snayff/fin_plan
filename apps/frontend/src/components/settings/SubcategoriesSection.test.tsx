@@ -3,6 +3,7 @@ import { createQueryClient } from "@/lib/queryClient";
 import { render, screen, waitFor } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
+import { mockApi } from "@/test/mockApi";
 
 const mockSubcategories = [
   {
@@ -34,14 +35,11 @@ const mockSubcategories = [
   },
 ];
 
-mock.module("@/services/waterfall.service", () => ({
-  waterfallService: {
-    getSubcategories: mock(async () => mockSubcategories),
-    getSubcategoryCounts: mock(async () => ({ "sub-salary": 2, "sub-div": 1 })),
-    saveSubcategories: mock(async () => mockSubcategories),
-    resetSubcategories: mock(async () => ({ success: true })),
-  },
-}));
+mockApi({
+  "GET /api/waterfall/subcategories/:tier": mockSubcategories,
+  "GET /api/waterfall/subcategories/:tier/counts": { "sub-salary": 2, "sub-div": 1 },
+  "PUT /api/waterfall/subcategories/:tier": mockSubcategories,
+});
 
 mock.module("@/stores/authStore", () => {
   const fn = mock((selector: any) => selector({ user: { id: "u1", activeHouseholdId: "hh-1" } }));

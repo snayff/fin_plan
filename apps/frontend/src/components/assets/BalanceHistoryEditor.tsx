@@ -5,10 +5,9 @@ import {
   useBalanceHistory,
   useDeleteBalanceEntry,
 } from "../../hooks/useAssets.js";
-import type { BalanceOwnerKind } from "../../services/assets.service.js";
 
 interface Props {
-  kind: BalanceOwnerKind;
+  kind: "asset" | "account";
   ownerId: string;
   showPence: boolean;
 }
