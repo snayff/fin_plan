@@ -22,7 +22,7 @@ Note the track label (`feature`, `enhancement`, or `bug`) and the **slug** from 
 ## Step 2a: Enhancement / Bug track
 
 1. Branch off `stage`, prefixing with the track label: `git checkout stage && git pull && git checkout -b <enhancement|bug>/<slug>`.
-2. Implement using TDD (see `superpowers:test-driven-development`).
+2. Implement test-first: write a failing test, make it pass, then tidy up.
 3. Run `bun run lint && bun run type-check && bun run test`. Fix all failures.
 4. Tick the "Done when" boxes in the issue body (`gh issue edit <N> --body ...`).
 5. Open a PR into `stage` with `Closes #<N>`.
