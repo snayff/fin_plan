@@ -42,23 +42,10 @@ const envSchema = z.object({
   // Cookie Security
   COOKIE_SECRET: strongSecret("COOKIE_SECRET"),
 
-  // CSRF Protection
-  CSRF_SECRET: z
-    .string()
-    .min(32)
-    .optional()
-    .refine(
-      (val) => {
-        if (process.env.NODE_ENV === "production") {
-          return val !== undefined && val.length >= 32 && !isWeakSecret(val);
-        }
-        return true;
-      },
-      {
-        message:
-          "CSRF_SECRET is required in production (min 32 chars) and must be a strong random string. Generate with: openssl rand -base64 64",
-      }
-    ),
+  // CSRF Protection. Required and strong in production: checked on the whole
+  // object below, because zod skips an optional field's refinement when the
+  // key is absent.
+  CSRF_SECRET: z.string().min(32).optional(),
 
   // CORS
   CORS_ORIGIN: z.string().default("http://localhost:3000"),
@@ -94,11 +81,22 @@ const envSchema = z.object({
 // at the first password reset.
 const SMTP_KEYS = ["SMTP_HOST", "SMTP_USER", "SMTP_PASS"] as const;
 const validatedEnvSchema = envSchema.superRefine((env, ctx) => {
+  if (
+    process.env.NODE_ENV === "production" &&
+    (env.CSRF_SECRET === undefined || isWeakSecret(env.CSRF_SECRET))
+  ) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["CSRF_SECRET"],
+      message:
+        "CSRF_SECRET is required in production (min 32 chars) and must be a strong random string. Generate with: openssl rand -base64 64",
+    });
+  }
   const set = SMTP_KEYS.filter((key) => Boolean(env[key]));
   if (set.length > 0 && set.length < SMTP_KEYS.length) {
     const missing = SMTP_KEYS.filter((key) => !env[key]);
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: "custom",
       path: [missing.join("/")],
       message: `SMTP is partially configured: set ${missing.join(", ")} as well, or unset all of ${SMTP_KEYS.join(", ")}`,
     });
@@ -127,10 +125,8 @@ function validateEnv(): Env {
     return validatedEnvSchema.parse(definedEnv());
   } catch (error) {
     if (error instanceof z.ZodError) {
-      const missingVars = error.errors.map((err) => err.path.join(".")).join(", ");
-      const details = error.errors
-        .filter((err) => err.code === z.ZodIssueCode.custom)
-        .map((err) => err.message);
+      const missingVars = error.issues.map((err) => err.path.join(".")).join(", ");
+      const details = error.issues.filter((err) => err.code === "custom").map((err) => err.message);
       throw new Error(
         [`Missing or invalid environment variables: ${missingVars}`, ...details].join(". "),
         { cause: error }

@@ -5,6 +5,7 @@ import {
   nonNegativeMoneySchema,
   notesSchema,
   positiveMoneySchema,
+  patchOf,
 } from "./common.schemas";
 
 // List query (shared by the assets and accounts list-by-type routes).
@@ -75,10 +76,10 @@ const assetFields = z.object({
 
 export const createAssetSchema = assetFields.refine(disposalRefine, disposalRefineMessage);
 
-export const updateAssetSchema = assetFields
-  .omit(CREATE_ONLY)
-  .partial()
-  .refine(disposalRefine, disposalRefineMessage);
+export const updateAssetSchema = patchOf(assetFields.omit(CREATE_ONLY)).refine(
+  disposalRefine,
+  disposalRefineMessage
+);
 
 // Zero is allowed: a sold/closed holding is recorded as a £0 balance.
 export const recordAssetBalanceSchema = z.object({
@@ -147,9 +148,7 @@ export const createAccountSchema = accountFields
   .refine(isaRefine, isaRefineMessage)
   .refine(pensionRefine, pensionRefineMessage);
 
-export const updateAccountSchema = accountFields
-  .omit(CREATE_ONLY)
-  .partial()
+export const updateAccountSchema = patchOf(accountFields.omit(CREATE_ONLY))
   .refine(disposalRefine, disposalRefineMessage)
   .refine(isaRefine, isaRefineMessage);
 

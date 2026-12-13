@@ -8,6 +8,7 @@ import {
   yearSchema,
   yearQuerySchema,
   yearStringSchema,
+  patchOf,
 } from "./common.schemas";
 
 // ─── Enums ────────────────────────────────────────────────────────────────────
@@ -44,7 +45,7 @@ export const createGiftPersonSchema = z.object({
   sortOrder: sortOrderSchema.optional(),
 });
 
-export const updateGiftPersonSchema = createGiftPersonSchema.partial();
+export const updateGiftPersonSchema = patchOf(createGiftPersonSchema);
 
 export type CreateGiftPersonInput = z.infer<typeof createGiftPersonSchema>;
 export type UpdateGiftPersonInput = z.infer<typeof updateGiftPersonSchema>;
@@ -81,7 +82,7 @@ export const createGiftEventSchema = giftEventFields.superRefine((val, ctx) => {
 });
 
 /** The date type is fixed at creation; an update may clear the event's own date. */
-export const updateGiftEventSchema = giftEventFields.omit({ dateType: true }).partial().extend({
+export const updateGiftEventSchema = patchOf(giftEventFields.omit({ dateType: true })).extend({
   dateMonth: dateMonthSchema.nullable().optional(),
   dateDay: dateDaySchema.nullable().optional(),
 });

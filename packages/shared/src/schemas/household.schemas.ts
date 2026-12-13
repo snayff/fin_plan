@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { newPasswordSchema } from "./auth.schemas";
 import { EMAIL_MAX, NAME_MAX } from "../constants";
-import { idSchema } from "./common.schemas";
+import { idSchema, patchOf } from "./common.schemas";
 
 export const HouseholdRoleEnum = z.enum(["owner", "admin", "member"]);
 export type HouseholdRole = z.infer<typeof HouseholdRoleEnum>;
@@ -41,7 +41,7 @@ export const createMemberSchema = z.object({
   retirementYear: z.number().int().min(2000).max(2100).nullable().optional(),
 });
 
-export const updateMemberSchema = createMemberSchema.partial();
+export const updateMemberSchema = patchOf(createMemberSchema);
 
 export const deleteMemberSchema = z.object({
   reassignToMemberId: idSchema.optional(),

@@ -47,7 +47,9 @@ const DATE_YEAR_MAX = 2200;
  * accepts year 99999 (and Infinity-derived dates), which poisons forecasts and
  * date arithmetic. Use this anywhere a date arrives from user input.
  */
-export const boundedDate = z.coerce.date().refine((d) => {
+// The input type stays `Date` (zod 4 defaults a coerced input to `unknown`),
+// so `z.input` types built from these schemas keep a usable date field.
+export const boundedDate = z.coerce.date<Date>().refine((d) => {
   const y = d.getUTCFullYear();
   return y >= DATE_YEAR_MIN && y <= DATE_YEAR_MAX;
 }, "date out of range");
@@ -97,3 +99,29 @@ export const yearParamSchema = z.object({ year: yearStringSchema });
 export const yearQuerySchema = z.object({
   year: yearStringSchema.optional().transform((y) => y ?? new Date().getFullYear()),
 });
+
+// ─── Update schemas ──────────────────────────────────────────────────────────
+
+type WithoutDefault<S> = S extends z.ZodDefault<infer Inner> ? Inner : S;
+
+/** The shape `patchOf` produces: every field optional, create defaults removed. */
+export type PatchShape<T extends z.ZodRawShape> = {
+  [K in keyof T]: z.ZodOptional<WithoutDefault<T[K]>>;
+};
+
+/**
+ * The update (PATCH) form of a create object schema: every field optional,
+ * and no create default applied. Zod 4's `.partial()` keeps `.default()`, so a
+ * patch that omits a defaulted field would reset it to the default; derive
+ * update schemas with this instead.
+ */
+export function patchOf<T extends z.ZodRawShape>(
+  schema: z.ZodObject<T>
+): z.ZodObject<PatchShape<T>> {
+  const withoutDefaults: Record<string, z.ZodType> = {};
+  for (const [key, field] of Object.entries(schema.shape)) {
+    if (field instanceof z.ZodDefault)
+      withoutDefaults[key] = (field.unwrap() as z.ZodType).optional();
+  }
+  return schema.partial().extend(withoutDefaults) as unknown as z.ZodObject<PatchShape<T>>;
+}

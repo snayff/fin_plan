@@ -29,41 +29,44 @@ const HOSTILE_NUMBERS: ReadonlyArray<readonly [string, number]> = [
 ];
 const MEGABYTE_STRING = "x".repeat(1_000_000);
 
-// Minimal structural view of zod v3 internals used for traversal.
+// Minimal structural view of zod v4 internals (`schema._zod.def`) used for traversal.
 interface AnyDef {
-  typeName: string;
-  innerType?: z.ZodTypeAny;
-  schema?: z.ZodTypeAny;
-  type?: z.ZodTypeAny;
-  shape?: () => Record<string, z.ZodTypeAny>;
-  valueType?: z.ZodTypeAny;
-  keyType?: z.ZodTypeAny;
-  items?: z.ZodTypeAny[];
-  options?: z.ZodTypeAny[];
-  left?: z.ZodTypeAny;
-  right?: z.ZodTypeAny;
-  getter?: () => z.ZodTypeAny;
-  in?: z.ZodTypeAny;
+  type: string;
+  innerType?: z.ZodType;
+  shape?: Record<string, z.ZodType>;
+  element?: z.ZodType;
+  keyType?: z.ZodType;
+  valueType?: z.ZodType;
+  items?: z.ZodType[];
+  options?: z.ZodType[];
+  left?: z.ZodType;
+  right?: z.ZodType;
+  getter?: () => z.ZodType;
+  in?: z.ZodType;
+  out?: z.ZodType;
 }
 
-const defOf = (t: z.ZodTypeAny): AnyDef => t._def as AnyDef;
+const defOf = (t: z.ZodType): AnyDef => t._zod.def as unknown as AnyDef;
 
-function unwrap(t: z.ZodTypeAny): z.ZodTypeAny {
+function unwrap(t: z.ZodType): z.ZodType {
   for (;;) {
     const def = defOf(t);
-    switch (def.typeName) {
-      case "ZodOptional":
-      case "ZodNullable":
-      case "ZodDefault":
-      case "ZodCatch":
-      case "ZodReadonly":
+    switch (def.type) {
+      case "optional":
+      case "nullable":
+      case "default":
+      case "prefault":
+      case "catch":
+      case "readonly":
+      case "nonoptional":
         t = def.innerType!;
         break;
-      case "ZodEffects":
-        t = def.schema!;
-        break;
-      case "ZodBranded":
-        t = def.type!;
+      case "pipe":
+        // `.transform()` is a pipe into a transform; z.preprocess is a pipe out
+        // of one. Either way the validating schema is the other side.
+        if (defOf(def.out!).type === "transform") t = def.in!;
+        else if (defOf(def.in!).type === "transform") t = def.out!;
+        else return t;
         break;
       default:
         return t;
@@ -76,81 +79,80 @@ interface SweepState {
   violations: string[];
 }
 
-function probeLeaf(t: z.ZodTypeAny, kind: string, name: string, path: string, state: SweepState) {
+function probeLeaf(t: z.ZodType, kind: string, name: string, path: string, state: SweepState) {
   state.leavesProbed++;
-  if (kind === "ZodNumber") {
+  if (kind === "number") {
     for (const [label, value] of HOSTILE_NUMBERS) {
       if (t.safeParse(value).success) {
         state.violations.push(`${name} :: ${path} accepts ${label}`);
       }
     }
-  } else if (kind === "ZodString") {
+  } else if (kind === "string") {
     if (t.safeParse(MEGABYTE_STRING).success) {
       state.violations.push(`${name} :: ${path} accepts a 1MB string`);
     }
   }
 }
 
-function walk(t: z.ZodTypeAny, name: string, path: string, depth: number, state: SweepState) {
+function walk(t: z.ZodType, name: string, path: string, depth: number, state: SweepState) {
   if (depth > 12) return;
   t = unwrap(t);
   const def = defOf(t);
-  switch (def.typeName) {
-    case "ZodObject": {
-      const shape = def.shape!();
+  switch (def.type) {
+    case "object": {
+      const shape = def.shape!;
       for (const key of Object.keys(shape)) {
         walk(shape[key]!, name, path ? `${path}.${key}` : key, depth + 1, state);
       }
       return;
     }
-    case "ZodArray":
-      walk(def.type!, name, `${path}[*]`, depth + 1, state);
+    case "array":
+      walk(def.element!, name, `${path}[*]`, depth + 1, state);
       return;
-    case "ZodRecord":
+    case "record":
       walk(def.valueType!, name, `${path}{value}`, depth + 1, state);
       return;
-    case "ZodMap":
+    case "map":
       walk(def.keyType!, name, `${path}{key}`, depth + 1, state);
       walk(def.valueType!, name, `${path}{value}`, depth + 1, state);
       return;
-    case "ZodTuple":
+    case "tuple":
       def.items!.forEach((item, i) => walk(item, name, `${path}[${i}]`, depth + 1, state));
       return;
-    case "ZodUnion":
-    case "ZodDiscriminatedUnion":
+    case "union":
       def.options!.forEach((option, i) => walk(option, name, `${path}|${i}`, depth + 1, state));
       return;
-    case "ZodIntersection":
+    case "intersection":
       walk(def.left!, name, `${path}&left`, depth + 1, state);
       walk(def.right!, name, `${path}&right`, depth + 1, state);
       return;
-    case "ZodLazy":
+    case "lazy":
       walk(def.getter!(), name, path, depth + 1, state);
       return;
-    case "ZodPipeline":
+    case "pipe":
       // Probe the whole pipeline (covers z.coerce.number().pipe(...)).
-      probeLeaf(t, defOf(unwrap(def.in!)).typeName, name, path, state);
+      probeLeaf(t, defOf(unwrap(def.in!)).type, name, path, state);
       return;
-    case "ZodNumber":
-    case "ZodString":
-      probeLeaf(t, def.typeName, name, path, state);
+    case "number":
+    case "string":
+      probeLeaf(t, def.type, name, path, state);
       return;
     default:
       return; // enums, dates, booleans, literals, etc.
   }
 }
 
-function collectInputSchemas(): Array<[string, z.ZodTypeAny]> {
-  const result: Array<[string, z.ZodTypeAny]> = [];
+function collectInputSchemas(): Array<[string, z.ZodType]> {
+  const result: Array<[string, z.ZodType]> = [];
   for (const [name, value] of Object.entries(schemaExports)) {
     if (!(value instanceof z.ZodType)) continue;
     if (EXTRA_INPUT_SCHEMAS.has(name)) {
-      result.push([name, value as z.ZodTypeAny]);
+      result.push([name, value as z.ZodType]);
       continue;
     }
     if (EXCLUDE.test(name)) continue;
     if (!INPUT_NAME.test(name) && !QUERY_NAME.test(name)) continue;
-    result.push([name, value as z.ZodTypeAny]);
+    result.push([name, value as z.ZodType]);
   }
   return result;
 }
