@@ -53,7 +53,9 @@ describe("App protected route handling", () => {
       import("./pages/GoalsPage"),
       import("./pages/GiftsPage"),
     ]);
-  });
+    // A cold import of five pages can outlast the default 5s hook timeout when
+    // every core is busy running other test files in parallel.
+  }, 30_000);
 
   beforeEach(() => {
     setAuthenticated(

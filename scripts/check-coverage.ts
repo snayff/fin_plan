@@ -11,8 +11,8 @@ export interface PackageSpec {
 }
 
 /**
- * Each package's isolated test runner emits one lcov report per test file under
- * `<package>/coverage/`. The gate merges them all into true whole-codebase
+ * Each package's `test:coverage` writes lcov under `<package>/coverage/` (CI
+ * downloads each test job's report there). The gate merges them into true whole-codebase
  * coverage (see scripts/coverage-lcov.ts) rather than averaging per-file
  * percentages — the only metric that can actually trend toward the 90/90 target.
  * Source files no test loads count at 0%, so the denominator is every file

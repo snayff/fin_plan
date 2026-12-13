@@ -1,2 +1,8 @@
 [test]
+# Only src/: e2e/ holds Playwright specs, which bun test would otherwise pick up.
+root = "src"
+# Order matters: happy-dom must register its globals before setup.ts imports run.
 preload = ["./src/test/happydom.ts", "./src/test/setup.ts"]
+# One merged lcov for the whole run; the repo-root gate (scripts/check-coverage.ts) reads it.
+coverageReporter = ["lcov"]
+coverageDir = "coverage"
