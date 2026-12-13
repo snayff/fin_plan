@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api, type ApiError } from "../../lib/api";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { AuthField } from "@/components/common/AuthField";
 
 /**
  * Request a password-reset email (SEC-2). To avoid account enumeration the UI
@@ -64,20 +64,14 @@ export default function ForgotPasswordPage() {
                 </div>
               )}
 
-              <div>
-                <label htmlFor="email" className="block text-sm font-medium text-foreground">
-                  Email
-                </label>
-                <Input
-                  id="email"
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="mt-1"
-                  placeholder="you@example.com"
-                />
-              </div>
+              <AuthField
+                id="email"
+                label="Email"
+                type="email"
+                value={email}
+                onValueChange={setEmail}
+                placeholder="you@example.com"
+              />
 
               <Button type="submit" size="lg" disabled={isLoading} className="w-full">
                 {isLoading ? "Sending..." : "Send reset link"}

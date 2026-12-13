@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useAuthStore } from "../../stores/authStore";
 import { api, type ApiError } from "../../lib/api";
 import { refreshHouseholdContext } from "../../lib/householdContext";
-import { Input } from "@/components/ui/input";
+import { AuthField } from "@/components/common/AuthField";
 
 type PageState =
   | { status: "loading" }
@@ -285,68 +285,41 @@ export default function AcceptInvitePage() {
         {mode === "new" ? (
           /* New user signup */
           <form onSubmit={handleSignup} className="space-y-4">
-            <div>
-              <label htmlFor="name" className="block text-sm font-medium text-foreground">
-                Your Name
-              </label>
-              <Input
-                id="name"
-                type="text"
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="mt-1"
-                placeholder="Jane Smith"
-              />
-            </div>
+            <AuthField
+              id="name"
+              label="Your Name"
+              type="text"
+              value={name}
+              onValueChange={setName}
+              placeholder="Jane Smith"
+            />
 
-            <div>
-              <label htmlFor="email" className="block text-sm font-medium text-foreground">
-                Email
-              </label>
-              <Input
-                id="email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="mt-1"
-                placeholder="your@email.com"
-              />
-            </div>
+            <AuthField
+              id="email"
+              label="Email"
+              type="email"
+              value={email}
+              onValueChange={setEmail}
+              placeholder="your@email.com"
+            />
 
-            <div>
-              <label htmlFor="password" className="block text-sm font-medium text-foreground">
-                Password
-              </label>
-              <Input
-                id="password"
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="mt-1"
-                placeholder={`Min. ${NEW_PASSWORD_MIN} characters`}
-              />
-            </div>
+            <AuthField
+              id="password"
+              label="Password"
+              type="password"
+              value={password}
+              onValueChange={setPassword}
+              placeholder={`Min. ${NEW_PASSWORD_MIN} characters`}
+            />
 
-            <div>
-              <label
-                htmlFor="confirmPassword"
-                className="block text-sm font-medium text-foreground"
-              >
-                Confirm Password
-              </label>
-              <Input
-                id="confirmPassword"
-                type="password"
-                required
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                className="mt-1"
-                placeholder="Repeat password"
-              />
-            </div>
+            <AuthField
+              id="confirmPassword"
+              label="Confirm Password"
+              type="password"
+              value={confirmPassword}
+              onValueChange={setConfirmPassword}
+              placeholder="Repeat password"
+            />
 
             <button
               type="submit"
@@ -359,35 +332,23 @@ export default function AcceptInvitePage() {
         ) : (
           /* Existing user login */
           <form onSubmit={handleLogin} className="space-y-4">
-            <div>
-              <label htmlFor="login-email" className="block text-sm font-medium text-foreground">
-                Email
-              </label>
-              <Input
-                id="login-email"
-                type="email"
-                required
-                value={loginEmail}
-                onChange={(e) => setLoginEmail(e.target.value)}
-                className="mt-1"
-                placeholder="your@email.com"
-              />
-            </div>
+            <AuthField
+              id="login-email"
+              label="Email"
+              type="email"
+              value={loginEmail}
+              onValueChange={setLoginEmail}
+              placeholder="your@email.com"
+            />
 
-            <div>
-              <label htmlFor="login-password" className="block text-sm font-medium text-foreground">
-                Password
-              </label>
-              <Input
-                id="login-password"
-                type="password"
-                required
-                value={loginPassword}
-                onChange={(e) => setLoginPassword(e.target.value)}
-                className="mt-1"
-                placeholder="Your password"
-              />
-            </div>
+            <AuthField
+              id="login-password"
+              label="Password"
+              type="password"
+              value={loginPassword}
+              onValueChange={setLoginPassword}
+              placeholder="Your password"
+            />
 
             <button
               type="submit"

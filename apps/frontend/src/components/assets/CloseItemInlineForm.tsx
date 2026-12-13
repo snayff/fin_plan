@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useAllAccounts } from "@/hooks/useAssets";
 import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 import { todayISO } from "@/utils/dates";
+import { FormActions, FormField } from "@/components/common/FormField";
+import { fieldClass, inputClass } from "@/components/common/formStyles";
 
 interface Props {
   itemKind: "asset" | "account";
@@ -11,10 +13,6 @@ interface Props {
   onConfirm: (data: { date: string; transferToAccountId: string | null }) => void;
   onCancel: () => void;
 }
-
-const labelClass = "label-chart";
-const inputClass =
-  "rounded-md border border-foreground/10 bg-foreground/[0.04] px-3 py-1.5 text-sm text-text-secondary focus:outline-none focus:border-page-accent/60";
 
 /**
  * Closing keeps the item and its balance history; it just moves it to the
@@ -67,8 +65,7 @@ export function CloseItemInlineForm({
 
       {!blockedAsset && (
         <div className="grid grid-cols-2 gap-3">
-          <div className="flex flex-col gap-1">
-            <span className={labelClass}>Closed on</span>
+          <FormField label="Closed on" error={dateError}>
             <input
               type="date"
               max={todayISO()}
@@ -78,14 +75,12 @@ export function CloseItemInlineForm({
                 setDateError(null);
               }}
               aria-label="Close date"
-              className={[inputClass, dateError ? "border-attention/60" : ""].join(" ")}
+              className={fieldClass(dateError)}
             />
-            {dateError && <p className="-mt-0.5 text-xs text-attention">{dateError}</p>}
-          </div>
+          </FormField>
 
           {canTransfer && (
-            <div className="flex flex-col gap-1">
-              <span className={labelClass}>Transfer balance to</span>
+            <FormField label="Transfer balance to">
               <select
                 value={transferTo}
                 onChange={(e) => setTransferTo(e.target.value)}
@@ -99,31 +94,17 @@ export function CloseItemInlineForm({
                   </option>
                 ))}
               </select>
-            </div>
+            </FormField>
           )}
         </div>
       )}
 
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="rounded-md border border-foreground/10 px-3 py-1 text-xs text-text-tertiary hover:bg-foreground/5 transition-colors"
-        >
-          Cancel
-        </button>
-        <span className="flex-1" />
-        {!blockedAsset && (
-          <button
-            type="button"
-            onClick={handleConfirm}
-            disabled={isSaving}
-            className="rounded-md px-3 py-1 text-xs font-medium transition-colors bg-page-accent/20 text-page-accent hover:bg-page-accent/30 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            {isSaving ? "Closing…" : "Close"}
-          </button>
-        )}
-      </div>
+      <FormActions
+        onCancel={onCancel}
+        onSave={blockedAsset ? undefined : handleConfirm}
+        saveDisabled={isSaving}
+        saveLabel={isSaving ? "Closing…" : "Close"}
+      />
     </div>
   );
 }

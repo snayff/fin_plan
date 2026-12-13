@@ -5,16 +5,18 @@ import {
   useBalanceHistory,
   useDeleteBalanceEntry,
 } from "../../hooks/useAssets.js";
+import {
+  inputClass,
+  parseCurrency,
+  rowCancelButtonClass,
+  rowSaveButtonClass,
+} from "@/components/common/formStyles";
 
 interface Props {
   kind: "asset" | "account";
   ownerId: string;
   showPence: boolean;
 }
-
-const labelClass = "label-chart";
-const inputClass =
-  "rounded-md border border-foreground/10 bg-foreground/[0.04] px-3 py-1.5 text-sm text-text-secondary placeholder:italic placeholder:text-text-muted focus:outline-none focus:border-page-accent/60";
 
 function todayISO(): string {
   return new Date().toISOString().split("T")[0]!;
@@ -26,10 +28,6 @@ function formatEntryDate(date: string): string {
     month: "short",
     year: "numeric",
   });
-}
-
-function parseValue(raw: string): number {
-  return parseFloat(raw.replace(/[£,\s]/g, ""));
 }
 
 /**
@@ -52,12 +50,12 @@ export function BalanceHistoryEditor({ kind, ownerId, showPence }: Props) {
     setNewValue("");
   }
 
-  const parsedNew = parseValue(newValue);
+  const parsedNew = parseCurrency(newValue);
   const canAdd = !addEntry.isPending && newDate !== "" && newDate <= todayISO() && parsedNew > 0;
 
   return (
     <div className="flex flex-col gap-1">
-      <span className={labelClass}>Valuation history</span>
+      <span className="label-chart">Valuation history</span>
       <p className="text-xs text-text-tertiary">
         Add a valuation when the value changes, or remove one recorded in error.
       </p>
@@ -108,7 +106,7 @@ export function BalanceHistoryEditor({ kind, ownerId, showPence }: Props) {
       {isAdding ? (
         <div className="mt-1 flex flex-wrap items-end gap-2 rounded-md border border-border px-3 py-2">
           <label className="flex flex-col gap-1">
-            <span className={labelClass}>As of</span>
+            <span className="label-chart">As of</span>
             <input
               type="date"
               max={todayISO()}
@@ -119,7 +117,7 @@ export function BalanceHistoryEditor({ kind, ownerId, showPence }: Props) {
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className={labelClass}>Value</span>
+            <span className="label-chart">Value</span>
             <input
               type="text"
               inputMode="decimal"
@@ -141,15 +139,11 @@ export function BalanceHistoryEditor({ kind, ownerId, showPence }: Props) {
                 // error handled by mutation onError (toast)
               }
             }}
-            className="rounded-md bg-page-accent/20 px-2 py-1 text-xs font-medium text-page-accent hover:bg-page-accent/30 transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+            className={rowSaveButtonClass}
           >
             Add
           </button>
-          <button
-            type="button"
-            onClick={resetAdd}
-            className="px-1 py-1 text-xs text-text-muted hover:text-text-secondary transition-colors"
-          >
+          <button type="button" onClick={resetAdd} className={rowCancelButtonClass}>
             Cancel
           </button>
         </div>

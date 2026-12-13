@@ -1,5 +1,8 @@
 import { useState } from "react";
 import { todayISO } from "@/utils/dates";
+import { FormActions, FormField } from "@/components/common/FormField";
+import { fieldClass, inputClass } from "@/components/common/formStyles";
+import { useFieldErrors } from "@/hooks/useFormFields";
 
 interface Props {
   isSaving?: boolean;
@@ -7,47 +10,25 @@ interface Props {
   onCancel: () => void;
 }
 
-const labelClass = "label-chart";
-const inputClass =
-  "rounded-md border border-foreground/10 bg-foreground/[0.04] px-3 py-1.5 text-sm text-text-secondary placeholder:italic placeholder:text-text-muted focus:outline-none focus:border-page-accent/60";
-
 export function RecordBalanceInlineForm({ isSaving, onSave, onCancel }: Props) {
   const [value, setValue] = useState("");
   const [date, setDate] = useState(todayISO());
   const [note, setNote] = useState("");
-  const [valueError, setValueError] = useState<string | null>(null);
-  const [dateError, setDateError] = useState<string | null>(null);
+  const { errors, clearError, report } = useFieldErrors<"value" | "date">();
 
   function handleSave() {
-    let valid = true;
     const numValue = parseFloat(value);
-
-    if (!value || isNaN(numValue) || numValue < 0) {
-      setValueError("Value must be 0 or more");
-      valid = false;
-    } else {
-      setValueError(null);
-    }
-
-    if (date > todayISO()) {
-      setDateError("Date cannot be in the future");
-      valid = false;
-    } else {
-      setDateError(null);
-    }
-
-    if (!valid) return;
-    onSave({ value: numValue, date, note: note.trim() || null });
+    const valid = report({
+      value: !value || isNaN(numValue) || numValue < 0 ? "Value must be 0 or more" : undefined,
+      date: date > todayISO() ? "Date cannot be in the future" : undefined,
+    });
+    if (valid) onSave({ value: numValue, date, note: note.trim() || null });
   }
 
   return (
     <div className="flex flex-col gap-3 pt-1">
       <div className="grid grid-cols-2 gap-3">
-        {/* Value */}
-        <div className="flex flex-col gap-1">
-          <span className={labelClass}>
-            Value (£) <span className="text-text-muted">*</span>
-          </span>
+        <FormField label="Value (£)" required error={errors.value}>
           <input
             type="number"
             inputMode="decimal"
@@ -57,38 +38,28 @@ export function RecordBalanceInlineForm({ isSaving, onSave, onCancel }: Props) {
             value={value}
             onChange={(e) => {
               setValue(e.target.value);
-              setValueError(null);
+              clearError("value");
             }}
             aria-label="Balance value"
-            className={[inputClass, "font-numeric", valueError ? "border-attention/60" : ""].join(
-              " "
-            )}
+            className={fieldClass(errors.value, "font-numeric")}
           />
-          {valueError && <p className="-mt-0.5 text-xs text-attention">{valueError}</p>}
-        </div>
+        </FormField>
 
-        {/* Date */}
-        <div className="flex flex-col gap-1">
-          <span className={labelClass}>
-            Date <span className="text-text-muted">*</span>
-          </span>
+        <FormField label="Date" required error={errors.date}>
           <input
             type="date"
             max={todayISO()}
             value={date}
             onChange={(e) => {
               setDate(e.target.value);
-              setDateError(null);
+              clearError("date");
             }}
             aria-label="Balance date"
-            className={[inputClass, dateError ? "border-attention/60" : ""].join(" ")}
+            className={fieldClass(errors.date)}
           />
-          {dateError && <p className="-mt-0.5 text-xs text-attention">{dateError}</p>}
-        </div>
+        </FormField>
 
-        {/* Note */}
-        <div className="col-span-2 flex flex-col gap-1">
-          <span className={labelClass}>Note (optional)</span>
+        <FormField label="Note (optional)" className="col-span-2">
           <input
             type="text"
             placeholder="e.g. end of year valuation"
@@ -97,28 +68,15 @@ export function RecordBalanceInlineForm({ isSaving, onSave, onCancel }: Props) {
             aria-label="Note"
             className={inputClass}
           />
-        </div>
+        </FormField>
       </div>
 
-      {/* Actions */}
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="rounded-md border border-foreground/10 px-3 py-1 text-xs text-text-tertiary hover:bg-foreground/5 transition-colors"
-        >
-          Cancel
-        </button>
-        <span className="flex-1" />
-        <button
-          type="button"
-          onClick={handleSave}
-          disabled={isSaving}
-          className="rounded-md px-3 py-1 text-xs font-medium transition-colors bg-page-accent/20 text-page-accent hover:bg-page-accent/30 disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          {isSaving ? "Saving…" : "Save"}
-        </button>
-      </div>
+      <FormActions
+        onCancel={onCancel}
+        onSave={handleSave}
+        saveDisabled={isSaving}
+        saveLabel={isSaving ? "Saving…" : "Save"}
+      />
     </div>
   );
 }

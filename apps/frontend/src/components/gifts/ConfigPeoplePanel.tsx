@@ -2,6 +2,7 @@ import { useState, useMemo } from "react";
 import { useConfigPeople, useCreateGiftPerson, useDeleteGiftPerson } from "@/hooks/useGifts";
 import GhostAddButton from "@/components/tier/GhostAddButton";
 import { PanelState } from "@/components/common/PanelState";
+import { AddGiftPersonForm } from "./GiftAddForms";
 
 type Filter = "all" | "household" | "non-household";
 
@@ -25,8 +26,6 @@ type Props = {
 export function ConfigPeoplePanel({ readOnly, year, initialAdding = false }: Props) {
   const [filter, setFilter] = useState<Filter>("all");
   const [showAddInput, setShowAddInput] = useState(initialAdding && !readOnly);
-  const [name, setName] = useState("");
-  const [nameError, setNameError] = useState("");
   const { data: rawData, isLoading, isError, refetch } = useConfigPeople("all", year);
   const create = useCreateGiftPerson();
   const remove = useDeleteGiftPerson();
@@ -46,22 +45,6 @@ export function ConfigPeoplePanel({ readOnly, year, initialAdding = false }: Pro
     if (filter === "non-household") return allPeople.filter((p) => p.memberId === null);
     return allPeople;
   }, [allPeople, filter]);
-
-  const isDuplicate = (n: string) =>
-    allPeople.some((p) => p.name.toLowerCase() === n.toLowerCase());
-
-  const submit = () => {
-    const trimmed = name.trim();
-    if (!trimmed) return;
-    if (isDuplicate(trimmed)) {
-      setNameError("A person with that name already exists");
-      return;
-    }
-    create.mutate({ name: trimmed });
-    setName("");
-    setNameError("");
-    setShowAddInput(false);
-  };
 
   const FILTERS: { id: Filter; label: string }[] = [
     { id: "all", label: "All" },
@@ -86,60 +69,14 @@ export function ConfigPeoplePanel({ readOnly, year, initialAdding = false }: Pro
       <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-6">
         {/* Inline add form */}
         {!readOnly && showAddInput && (
-          <div className="border-t border-foreground/5 bg-foreground/[0.02] py-3 pr-4 flex flex-col gap-3 border-l-2 border-tier-discretionary pl-indent">
-            <div className="flex flex-col gap-1">
-              <label htmlFor="gift-person-name" className="label-chart">
-                Name <span className="text-text-muted">*</span>
-              </label>
-              <input
-                id="gift-person-name"
-                aria-label="Person name"
-                autoFocus
-                type="text"
-                placeholder="e.g. Mum, Best friend"
-                value={name}
-                onChange={(e) => {
-                  setName(e.target.value);
-                  setNameError("");
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") submit();
-                  if (e.key === "Escape") {
-                    setShowAddInput(false);
-                    setName("");
-                    setNameError("");
-                  }
-                }}
-                className={[
-                  "rounded-md border bg-foreground/[0.04] px-3 py-1.5 text-sm text-text-secondary placeholder:italic placeholder:text-text-muted focus:outline-none focus:border-page-accent/60",
-                  nameError ? "border-attention/60" : "border-foreground/10",
-                ].join(" ")}
-              />
-              {nameError && <p className="text-2xs text-attention">{nameError}</p>}
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowAddInput(false);
-                  setName("");
-                  setNameError("");
-                }}
-                className="rounded-md border border-foreground/10 px-3 py-1 text-xs text-text-tertiary hover:bg-foreground/5 transition-colors"
-              >
-                Cancel
-              </button>
-              <span className="flex-1" />
-              <button
-                type="button"
-                onClick={submit}
-                disabled={!name.trim()}
-                className="rounded-md px-3 py-1 text-xs font-medium bg-page-accent/20 text-page-accent hover:bg-page-accent/30 disabled:cursor-not-allowed disabled:opacity-40 transition-colors"
-              >
-                Save
-              </button>
-            </div>
-          </div>
+          <AddGiftPersonForm
+            existingNames={allPeople.map((p) => p.name)}
+            onSubmit={(name) => {
+              create.mutate({ name });
+              setShowAddInput(false);
+            }}
+            onCancel={() => setShowAddInput(false)}
+          />
         )}
 
         {/* Filter row */}

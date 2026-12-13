@@ -7,6 +7,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { holdingHooks } from "@/hooks/useAssets";
+import { FormField } from "@/components/common/FormField";
+import { selectTriggerClass } from "@/components/common/formStyles";
 
 interface Props {
   value: string | null | undefined;
@@ -15,25 +17,17 @@ interface Props {
 
 const NONE_VALUE = "__none__";
 
-const labelClass = "label-chart";
-
 export function LinkedAccountPicker({ value, onChange }: Props) {
   const { data: savingsAccounts = [] } = holdingHooks.account.useByType("Savings");
   const triggerId = useId();
 
   return (
-    <div className="col-span-2 flex flex-col gap-1">
-      <label htmlFor={triggerId} className={labelClass}>
-        Link to account
-      </label>
+    <FormField label="Link to account" htmlFor={triggerId} className="col-span-2">
       <Select
         value={value ?? NONE_VALUE}
         onValueChange={(v) => onChange(v === NONE_VALUE ? null : v)}
       >
-        <SelectTrigger
-          id={triggerId}
-          className="h-auto rounded-md border-foreground/10 bg-foreground/[0.04] py-1.5 text-sm focus:ring-page-accent/40"
-        >
+        <SelectTrigger id={triggerId} className={selectTriggerClass}>
           <SelectValue placeholder="None — no account linked" />
         </SelectTrigger>
         <SelectContent>
@@ -54,6 +48,6 @@ export function LinkedAccountPicker({ value, onChange }: Props) {
           ))}
         </SelectContent>
       </Select>
-    </div>
+    </FormField>
   );
 }

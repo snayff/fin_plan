@@ -131,3 +131,22 @@ describe("AccountForm — current value in edit mode", () => {
     expect(onSave.mock.calls[1]![0]).toMatchObject({ currentValue: 5200 });
   });
 });
+
+describe("AccountForm — validation", () => {
+  it("shows every field error at once and clears one when its field is edited", () => {
+    const onSave = mock(() => {});
+    renderForm({ mode: "add", type: "Savings", onSave, onCancel: mock(() => {}) });
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Easy Access" } });
+    fireEvent.change(screen.getByLabelText("Growth rate override"), { target: { value: "150" } });
+    fireEvent.change(screen.getByLabelText("Monthly contribution limit"), {
+      target: { value: "-1" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Save/i }));
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.getByText("Must be between 0 and 100")).toBeInTheDocument();
+    expect(screen.getByText("Must be a non-negative number")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Growth rate override"), { target: { value: "4" } });
+    expect(screen.queryByText("Must be between 0 and 100")).toBeNull();
+    expect(screen.getByText("Must be a non-negative number")).toBeInTheDocument();
+  });
+});

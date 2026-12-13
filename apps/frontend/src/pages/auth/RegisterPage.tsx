@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { useAuthStore } from "../../stores/authStore";
 import type { ApiError } from "../../lib/api";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { AuthField } from "@/components/common/AuthField";
 import { showError } from "../../lib/toast";
 
 function getPasswordStrength(pwd: string): { level: number; label: string; color: string } {
@@ -76,49 +76,32 @@ export default function RegisterPage() {
             </div>
           )}
 
-          <div>
-            <label htmlFor="name" className="block text-sm font-medium text-foreground">
-              Full Name
-            </label>
-            <Input
-              id="name"
-              type="text"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="mt-1"
-              placeholder="John Doe"
-            />
-          </div>
+          <AuthField
+            id="name"
+            label="Full Name"
+            type="text"
+            value={name}
+            onValueChange={setName}
+            placeholder="John Doe"
+          />
 
-          <div>
-            <label htmlFor="email" className="block text-sm font-medium text-foreground">
-              Email
-            </label>
-            <Input
-              id="email"
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="mt-1"
-              placeholder="you@example.com"
-            />
-          </div>
+          <AuthField
+            id="email"
+            label="Email"
+            type="email"
+            value={email}
+            onValueChange={setEmail}
+            placeholder="you@example.com"
+          />
 
-          <div>
-            <label htmlFor="password" className="block text-sm font-medium text-foreground">
-              Password
-            </label>
-            <Input
-              id="password"
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="mt-1"
-              placeholder={`Min. ${NEW_PASSWORD_MIN} characters`}
-            />
+          <AuthField
+            id="password"
+            label="Password"
+            type="password"
+            value={password}
+            onValueChange={setPassword}
+            placeholder={`Min. ${NEW_PASSWORD_MIN} characters`}
+          >
             {strength.level > 0 && (
               <div className="mt-2 space-y-1">
                 <div className="flex gap-1">
@@ -134,22 +117,16 @@ export default function RegisterPage() {
                 <p className="text-xs text-muted-foreground">{strength.label}</p>
               </div>
             )}
-          </div>
+          </AuthField>
 
-          <div>
-            <label htmlFor="confirmPassword" className="block text-sm font-medium text-foreground">
-              Confirm Password
-            </label>
-            <Input
-              id="confirmPassword"
-              type="password"
-              required
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              className="mt-1"
-              placeholder="Confirm password"
-            />
-          </div>
+          <AuthField
+            id="confirmPassword"
+            label="Confirm Password"
+            type="password"
+            value={confirmPassword}
+            onValueChange={setConfirmPassword}
+            placeholder="Confirm password"
+          />
 
           <Button type="submit" size="lg" disabled={isLoading} className="w-full">
             {isLoading ? "Creating account..." : "Create Account"}
