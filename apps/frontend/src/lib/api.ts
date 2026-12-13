@@ -1,10 +1,6 @@
-import {
-  splitRoute,
-  type ApiInput,
-  type ApiResponse,
-  type ApiRoute,
-  type PathParamNames,
-} from "@finplan/shared";
+// Type-only: a runtime import of @finplan/shared would pull zod and every
+// schema into the entry chunk, which this module is part of.
+import type { ApiInput, ApiResponse, ApiRoute, PathParamNames } from "@finplan/shared";
 import { decodeAccessTokenExpMs } from "./jwt";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "";
@@ -356,7 +352,7 @@ export function routeUrl(
  * Empty query values (`undefined`, `null`, `""`) are left out of the URL.
  */
 export function api<K extends ApiRoute>(key: K, ...[opts]: ApiArgs<K>): Promise<ApiResponse<K>> {
-  const { method, path } = splitRoute(key);
+  const [method, path] = key.split(" ") as [string, string];
   const o = (opts ?? {}) as {
     params?: Record<string, string | number>;
     query?: Record<string, QueryValue>;
