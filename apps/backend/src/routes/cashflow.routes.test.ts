@@ -1,53 +1,9 @@
-import { describe, it, expect, beforeEach, mock } from "bun:test";
-import Fastify from "fastify";
+import { describe, it, expect, mock, beforeEach } from "bun:test";
 import { prismaMock, resetPrismaMocks } from "../test/mocks/prisma";
-import { errorHandler } from "../middleware/errorHandler";
+import { itRejects, mockAuthModule, useRouteApp } from "../test/helpers/route-kit";
 
-mock.module("../config/database.js", () => ({ prisma: prismaMock }));
 mock.module("../config/database", () => ({ prisma: prismaMock }));
-
-mock.module("../middleware/auth.middleware.js", () => ({
-  authMiddleware: async (req: any) => {
-    req.householdId = "hh-1";
-    req.userId = "u-1";
-    req.user = { userId: "u-1", email: "test@test.com" };
-  },
-}));
-mock.module("../middleware/auth.middleware", () => ({
-  authMiddleware: async (req: any) => {
-    req.householdId = "hh-1";
-    req.userId = "u-1";
-    req.user = { userId: "u-1", email: "test@test.com" };
-  },
-}));
-
-mock.module("../lib/actor-ctx.js", () => ({
-  actorCtx: () => ({
-    householdId: "hh-1",
-    actorId: "u-1",
-    actorName: undefined,
-    ipAddress: undefined,
-    userAgent: undefined,
-  }),
-}));
-mock.module("../lib/actor-ctx", () => ({
-  actorCtx: () => ({
-    householdId: "hh-1",
-    actorId: "u-1",
-    actorName: undefined,
-    ipAddress: undefined,
-    userAgent: undefined,
-  }),
-}));
-
 // Audit service is called from cashflowService.updateAccountCashflowLink when ctx provided.
-mock.module("../services/audit.service.js", () => ({
-  audited: async ({ mutation }: any) => mutation(prismaMock),
-  auditEventTx: async (tx: any, entry: any) => tx.auditLog.create({ data: entry }),
-  auditEventsTx: async (tx: any, entries: any[]) => tx.auditLog.createMany({ data: entries }),
-  computeDiff: () => [],
-  actorFields: (ctx: object) => ctx,
-}));
 mock.module("../services/audit.service", () => ({
   audited: async ({ mutation }: any) => mutation(prismaMock),
   auditEventTx: async (tx: any, entry: any) => tx.auditLog.create({ data: entry }),
@@ -55,61 +11,50 @@ mock.module("../services/audit.service", () => ({
   computeDiff: () => [],
   actorFields: (ctx: object) => ctx,
 }));
+mockAuthModule();
 
 const { cashflowRoutes } = await import("./cashflow.routes.js");
 
-async function buildApp() {
-  const app = Fastify({ logger: false });
-  app.setErrorHandler(errorHandler);
-  await app.register(cashflowRoutes, { prefix: "/api/cashflow" });
-  await app.ready();
-  return app;
-}
+const api = useRouteApp(cashflowRoutes, "/api/cashflow");
 
 beforeEach(() => resetPrismaMocks());
 
+/** A household with nothing in it: every projection input is empty. */
+function emptyHousehold() {
+  for (const model of [
+    "account",
+    "incomeSource",
+    "committedItem",
+    "discretionaryItem",
+    "itemAmountPeriod",
+    "asset",
+  ] as const) {
+    prismaMock[model].findMany.mockResolvedValue([] as any);
+  }
+  prismaMock.householdSettings.findUnique.mockResolvedValue(null);
+}
+
+itRejects(api, 400, [
+  { method: "GET", url: "/api/cashflow/projection?monthCount=99", name: "monthCount bounds" },
+  { method: "GET", url: "/api/cashflow/shortfall?windowDays=120", name: "windowDays > 90" },
+]);
+
 describe("GET /api/cashflow/projection", () => {
   it("returns projection for default 12 months", async () => {
-    prismaMock.account.findMany.mockResolvedValue([] as any);
-    prismaMock.incomeSource.findMany.mockResolvedValue([] as any);
-    prismaMock.committedItem.findMany.mockResolvedValue([] as any);
-    prismaMock.discretionaryItem.findMany.mockResolvedValue([] as any);
-    prismaMock.itemAmountPeriod.findMany.mockResolvedValue([] as any);
-    prismaMock.asset.findMany.mockResolvedValue([] as any);
-    prismaMock.householdSettings.findUnique.mockResolvedValue(null);
-
-    const app = await buildApp();
-    const res = await app.inject({ method: "GET", url: "/api/cashflow/projection" });
+    emptyHousehold();
+    const res = await api.get("/api/cashflow/projection");
     expect(res.statusCode).toBe(200);
     expect(res.json().months).toHaveLength(12);
-  });
-
-  it("validates monthCount bounds", async () => {
-    const app = await buildApp();
-    const res = await app.inject({
-      method: "GET",
-      url: "/api/cashflow/projection?monthCount=99",
-    });
-    expect(res.statusCode).toBe(400);
   });
 });
 
 describe("GET /api/cashflow/month", () => {
   it("returns month detail for valid year/month", async () => {
-    prismaMock.account.findMany.mockResolvedValue([] as any);
-    prismaMock.incomeSource.findMany.mockResolvedValue([] as any);
-    prismaMock.committedItem.findMany.mockResolvedValue([] as any);
-    prismaMock.discretionaryItem.findMany.mockResolvedValue([] as any);
-    prismaMock.itemAmountPeriod.findMany.mockResolvedValue([] as any);
-    prismaMock.asset.findMany.mockResolvedValue([] as any);
-    prismaMock.householdSettings.findUnique.mockResolvedValue(null);
-
-    const app = await buildApp();
+    emptyHousehold();
     const now = new Date();
-    const res = await app.inject({
-      method: "GET",
-      url: `/api/cashflow/month?year=${now.getFullYear()}&month=${now.getMonth() + 1}`,
-    });
+    const res = await api.get(
+      `/api/cashflow/month?year=${now.getFullYear()}&month=${now.getMonth() + 1}`
+    );
     expect(res.statusCode).toBe(200);
     expect(res.json()).toHaveProperty("dailyTrace");
   });
@@ -118,8 +63,7 @@ describe("GET /api/cashflow/month", () => {
 describe("GET /api/cashflow/linkable-accounts", () => {
   it("returns array of linkable accounts", async () => {
     prismaMock.account.findMany.mockResolvedValue([] as any);
-    const app = await buildApp();
-    const res = await app.inject({ method: "GET", url: "/api/cashflow/linkable-accounts" });
+    const res = await api.get("/api/cashflow/linkable-accounts");
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual([]);
   });
@@ -135,12 +79,7 @@ describe("PATCH /api/cashflow/linkable-accounts/:id", () => {
     } as any);
     prismaMock.account.update.mockResolvedValue({ id: "a1", isCashflowLinked: true } as any);
 
-    const app = await buildApp();
-    const res = await app.inject({
-      method: "PATCH",
-      url: "/api/cashflow/linkable-accounts/a1",
-      payload: { isCashflowLinked: true },
-    });
+    const res = await api.patch("/api/cashflow/linkable-accounts/a1", { isCashflowLinked: true });
     expect(res.statusCode).toBe(200);
   });
 });
@@ -155,16 +94,11 @@ describe("POST /api/cashflow/linkable-accounts/bulk", () => {
     prismaMock.account.update.mockResolvedValue({} as any);
     prismaMock.auditLog.create.mockResolvedValue({} as any);
 
-    const app = await buildApp();
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/cashflow/linkable-accounts/bulk",
-      payload: {
-        updates: [
-          { accountId: "a1", isCashflowLinked: true },
-          { accountId: "a2", isCashflowLinked: false },
-        ],
-      },
+    const res = await api.post("/api/cashflow/linkable-accounts/bulk", {
+      updates: [
+        { accountId: "a1", isCashflowLinked: true },
+        { accountId: "a2", isCashflowLinked: false },
+      ],
     });
     expect(res.statusCode).toBe(200);
   });
@@ -172,34 +106,13 @@ describe("POST /api/cashflow/linkable-accounts/bulk", () => {
 
 describe("GET /api/cashflow/shortfall", () => {
   it("returns shortfall payload for authenticated user", async () => {
-    prismaMock.account.findMany.mockResolvedValue([] as any);
-    prismaMock.incomeSource.findMany.mockResolvedValue([] as any);
-    prismaMock.committedItem.findMany.mockResolvedValue([] as any);
-    prismaMock.discretionaryItem.findMany.mockResolvedValue([] as any);
-    prismaMock.itemAmountPeriod.findMany.mockResolvedValue([] as any);
-    prismaMock.asset.findMany.mockResolvedValue([] as any);
-    prismaMock.householdSettings.findUnique.mockResolvedValue(null);
-
-    const app = await buildApp();
-    const res = await app.inject({
-      method: "GET",
-      url: "/api/cashflow/shortfall?windowDays=30",
-    });
+    emptyHousehold();
+    const res = await api.get("/api/cashflow/shortfall?windowDays=30");
     expect(res.statusCode).toBe(200);
     const body = res.json();
-    expect(body).toHaveProperty("items");
-    expect(body).toHaveProperty("balanceToday");
-    expect(body).toHaveProperty("lowest");
-    expect(body).toHaveProperty("linkedAccountCount");
+    for (const key of ["items", "balanceToday", "lowest", "linkedAccountCount"]) {
+      expect(body).toHaveProperty(key);
+    }
     expect(Array.isArray(body.items)).toBe(true);
-  });
-
-  it("rejects windowDays > 90", async () => {
-    const app = await buildApp();
-    const res = await app.inject({
-      method: "GET",
-      url: "/api/cashflow/shortfall?windowDays=120",
-    });
-    expect(res.statusCode).toBe(400);
   });
 });
