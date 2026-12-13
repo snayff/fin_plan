@@ -160,7 +160,7 @@ No database entities required. All content is frontend-only.
 No backend API required. All content is served from frontend static data.
 
 - The Help page route (`/help`) must be added to the authenticated route set — JWT-protected, same as all other app pages.
-- No new backend endpoints, no tRPC procedures, no database queries.
+- No new backend endpoints, no database queries.
 
 ### Components
 

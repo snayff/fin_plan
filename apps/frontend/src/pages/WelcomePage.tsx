@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { GlossaryTermMarker } from "@/components/help/GlossaryTermMarker";
 import { useAuthStore } from "@/stores/authStore";
-import { householdService } from "@/services/household.service";
+import { api } from "@/lib/api";
 import { refreshHouseholdContext } from "@/lib/householdContext";
 import { usePrefersReducedMotion } from "@/utils/motion";
 
@@ -46,8 +46,8 @@ export default function WelcomePage() {
     if (!name.trim()) return;
     setSaving(true);
     try {
-      const household = await householdService.createHousehold(name.trim());
-      await householdService.switchHousehold(household.id);
+      const household = await api("POST /api/households", { body: { name: name.trim() } });
+      await api("POST /api/households/:id/switch", { params: { id: household.id } });
       // Re-read the user (new activeHouseholdId) and drop cached data.
       await refreshHouseholdContext(qc);
       setPhase("celebrate");

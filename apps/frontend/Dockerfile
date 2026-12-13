@@ -3,7 +3,7 @@
 #
 # The Bun version must match "packageManager" in the root package.json
 # (scripts/bun-version.test.ts checks it).
-ARG BUN_IMAGE=oven/bun:1.4.3-alpine
+ARG BUN_IMAGE=oven/bun:1.4.5-alpine
 
 # -- Stage 1: Build ------------------------------------------------------------
 FROM ${BUN_IMAGE} AS builder

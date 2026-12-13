@@ -1850,7 +1850,7 @@ import TierPage from "../TierPage";
 
 // Stub the data-fetching hooks TierPage uses so the render is deterministic.
 // The real hook path is identified during implementation — the mock target is
-// whatever hook (or tRPC client) TierPage calls to load the tier's items.
+// whatever hook TierPage calls to load the tier's items.
 vi.mock("@/features/tier/useTierItems", () => ({
   useTierItems: () => ({ data: [], isLoading: false }),
 }));

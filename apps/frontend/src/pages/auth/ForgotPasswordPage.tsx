@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { authService } from "../../services/auth.service";
-import type { ApiError } from "../../lib/api";
+import { api, type ApiError } from "../../lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -22,7 +21,7 @@ export default function ForgotPasswordPage() {
     setIsLoading(true);
 
     try {
-      await authService.forgotPassword(email);
+      await api("POST /api/auth/forgot-password", { body: { email } });
       // Always land on the generic confirmation, regardless of account existence.
       setSubmitted(true);
     } catch (err) {

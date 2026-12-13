@@ -14,7 +14,7 @@ implemented_date: 2026-07-05
 **Goal:** Replace the Overview page's empty right-panel default state with a Financial Summary Panel showing net worth, four waterfall tier totals, and trend sparklines powered by daily auto-snapshots.
 **Spec:** `docs/4. planning/overview-financial-summary/overview-financial-summary-spec.md`
 **Architecture:** No DB migration. Three backend changes: `snapshotService.ensureTodayAutoSnapshot` (upserts today's auto-snapshot, fire-and-forget via `onResponse` hook on all waterfall mutations), `snapshotService.getFinancialSummary` (new `GET /api/waterfall/financial-summary` endpoint returning current figures + sparkline series), and `AuthorizationError` guards on snapshot `PATCH`/`DELETE` for `isAuto: true` snapshots. Frontend: `useFinancialSummary` query drives four new components (`SummarySparkline`, `TierSummaryCard`, `NetWorthCard`, `FinancialSummaryPanel`) that replace the `analytics-placeholder` in `OverviewPage`.
-**Tech Stack:** Fastify · Prisma · tRPC · Zod · React 18 · TanStack Query · Zustand · Tailwind
+**Tech Stack:** Fastify · Prisma · Zod · React 18 · TanStack Query · Zustand · Tailwind
 **Infrastructure Impact:**
 
 - Touches `packages/shared/`: yes

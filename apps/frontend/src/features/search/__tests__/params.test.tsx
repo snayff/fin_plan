@@ -68,13 +68,27 @@ describe("useFocusParam", () => {
     await waitFor(() => expect(location()).toBe("/x"));
   });
 
-  it("keeps waiting on a cold load until the row renders, then focuses it", async () => {
-    renderAt(<FocusPage ready showAfterMs={150} />);
-    expect(location()).toBe("/x?focus=abc"); // not stripped while the row is missing
-    await waitFor(() =>
-      expect(screen.getByTestId("target").classList.contains("search-focus-pulse")).toBe(true)
-    );
-    expect(location()).toBe("/x");
+  it("keeps waiting on a cold load until the row renders, then focuses it", () => {
+    // Fake timers: on a loaded machine real timers can fire late enough to
+    // cross the 500ms deadline before the 150ms row appears.
+    jest.useFakeTimers();
+    try {
+      renderAt(<FocusPage ready showAfterMs={150} />);
+      expect(location()).toBe("/x?focus=abc"); // not stripped while the row is missing
+      // The row renders at 150ms (each act() flushes React), after two misses.
+      act(() => {
+        jest.advanceTimersByTime(150);
+      });
+      expect(location()).toBe("/x?focus=abc"); // still waiting: retries have not seen it yet
+      // The next retry, at 200ms, finds it.
+      act(() => {
+        jest.advanceTimersByTime(100);
+      });
+      expect(screen.getByTestId("target").classList.contains("search-focus-pulse")).toBe(true);
+      expect(location()).toBe("/x");
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("gives up and strips the param when the row never appears", () => {

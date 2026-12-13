@@ -68,12 +68,12 @@ See `docs/3. architecture/rulebook.md` for the entry format and enforcement valu
 - **Anti-pattern:** an assertion in a loop over thirty inputs that reports only that one failed; one test that walks eleven situations and reports a number with no situation named.
 - **Enforcement:** reviewed.
 
-### TEST-008 — Backend tests run through the isolated per-file runner
+### TEST-008 — Tests run through the package scripts, never bare `bun test` for the backend
 
-- **Rule:** Backend (and frontend) tests run through the repo's isolated runner, one subprocess per test file (`cd apps/backend && bun scripts/run-tests.ts`), never bare `bun test`. A test file never relies on mock state another file set up.
-- **Why:** Bun shares module mocks across files in one process, so a mock in one file leaks into the next and the result depends on the order files ran.
+- **Rule:** Tests run through each package's `test` script (`bun test --parallel`, which gives every file a fresh global so `mock.module()` cannot leak between files). The backend goes through `scripts/run-tests.ts` (`cd apps/backend && bun run test`, or `bun scripts/run-tests.ts [filter]`), never bare `bun test`: it migrates the test database and clones it once per worker, since the DB-backed tests empty every table. A test file never relies on state another file set up.
+- **Why:** A mock or a row left by one file would make the result depend on the order files ran; the backend runner is what gives each worker its own database.
 - **Applies to:** backend, frontend
-- **Enforcement:** automated (the `test` scripts and CI call the runner; `scripts/isolated-test-runner.test.ts` covers it).
+- **Enforcement:** automated (the `test` scripts and CI call the runner).
 
 ### TEST-009 — Frontend HTTP is mocked with MSW
 

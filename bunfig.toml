@@ -1,0 +1,4 @@
+# bun add saves exact versions: dependencies are pinned and raised by hand
+# (docs/3. architecture/dependency-management.md).
+[install]
+exact = true

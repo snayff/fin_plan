@@ -57,3 +57,10 @@ See `docs/3. architecture/rulebook.md` for the entry format and enforcement valu
 - **Why:** A hook that blocks work with no way out gets removed; the guarantee lives in CI.
 - **Applies to:** all
 - **Enforcement:** automated (CI jobs lint-and-typecheck, privacy-scan). Policy detail: `dev-tooling.md`.
+
+### CODE-009 — Dependencies are pinned to exact versions
+
+- **Rule:** Every `dependencies`, `devDependencies` and `overrides` entry in the `package.json` files is an exact version (never `^` or `~`); the only exception is the workspace package `@finplan/shared`. Versions move only in a deliberate upgrade PR of their own, with `package.json` and `bun.lock` committed together and the lockfile installed frozen in CI. Held-back pins are recorded in `dependency-management.md`.
+- **Why:** Ranges let `bun install` move versions nobody chose, and a weekly stream of bot PRs cost more review than the upgrades were worth (December 2026).
+- **Applies to:** all
+- **Enforcement:** automated (`scripts/pinned-dependencies.test.ts` fails on any range; `bunfig.toml` saves exact versions).

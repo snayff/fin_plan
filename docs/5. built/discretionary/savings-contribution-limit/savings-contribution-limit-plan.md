@@ -14,7 +14,7 @@ implemented_date: 2026-07-05
 **Goal:** Add an optional monthly contribution limit to Savings accounts and surface a single arithmetic NudgeCard for over-cap or higher-rate-target opportunities, reusing the existing linked-discretionary aggregation.
 **Spec:** `docs/4. planning/savings-contribution-limit/savings-contribution-limit-spec.md`
 **Architecture:** A nullable `monthlyContributionLimit` is added to `Account`. The existing `assetsService.listAccountsByType` is extended to derive `spareMonthly`, `isOverCap`, `hasSpareCapacityNudge`, a `higherRateTarget` object, and per-linked-item `lumpSumExceedsCap`. The frontend `AccountForm` shows the field for `Savings` type only; `AssetAccountRow` adds a capacity meter and a "Total/mo" line; a thin `SavingsContributionNudge` wraps the existing `NudgeCard` with two arithmetic-only copy templates.
-**Tech Stack:** Fastify · Prisma · tRPC · Zod · React 18 · TanStack Query · Zustand · Tailwind
+**Tech Stack:** Fastify · Prisma · Zod · React 18 · TanStack Query · Zustand · Tailwind
 **Infrastructure Impact:**
 
 - Touches `packages/shared/`: yes
@@ -1033,7 +1033,7 @@ The plan adds one nullable schema column and four additive derived fields on the
 | New per-linked-item `lumpSumExceedsCap`                                                               | Frontend `LinkedContributionItem` type             | Task 6          |
 |                                                                                                       | Frontend `AssetAccountRow` (annotation)            | Task 9          |
 
-No other consumers of the accounts list response exist — `assetsService.getSummary` reads only `balances`, and `forecast.service` projects from balances + rates and is unaffected by the new field. No tRPC consumers (the backend is plain Fastify routes for accounts). No shared-type exports were removed.
+No other consumers of the accounts list response exist — `assetsService.getSummary` reads only `balances`, and `forecast.service` projects from balances + rates and is unaffected by the new field. No shared-type exports were removed.
 
 ## Testing
 

@@ -16,7 +16,7 @@ implemented_date: 2026-07-05
 **Goal:** Replace the separate sub-label below `PageHeader` with an inline "CATEGORY / instance-name" breadcrumb that reads as static context rather than an interactive element.  
 **Spec:** `docs/superpowers/specs/2026-04-19-context-breadcrumb-header-design.md`  
 **Architecture:** Pure frontend. `PageHeader` gains an optional `contextName` prop rendered inline inside the `<h1>`. `SettingsLeftPanel` threads `contextName` through to `PageHeader` and drops its own sub-label rendering for this case. `HouseholdSettingsPage` switches from `subLabel` to `contextName`. No backend, no schema, no shared-package changes.  
-**Tech Stack:** Fastify · Prisma · tRPC · Zod · React 18 · TanStack Query · Zustand · Tailwind
+**Tech Stack:** Fastify · Prisma · Zod · React 18 · TanStack Query · Zustand · Tailwind
 
 **Infrastructure Impact:**
 

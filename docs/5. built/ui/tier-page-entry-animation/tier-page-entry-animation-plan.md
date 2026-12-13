@@ -16,7 +16,7 @@ implemented_date: 2026-07-05
 **Goal:** Add a staggered horizontal entrance animation to subcategory rows in `SubcategoryList` on tier page mount.
 **Spec:** `docs/4. planning/tier-page-entry-animation/tier-page-entry-animation-spec.md`
 **Architecture:** Single component change — `SubcategoryList.tsx`. The `div[role="tablist"]` container becomes a `motion.div` with `staggerChildren: 0.06`; each subcategory `button` becomes a `motion.button` carrying `x: -22 → 0, opacity: 0 → 1` variants. Follows the exact pattern established by `WaterfallLeftPanel`. The tier header and Total footer are untouched.
-**Tech Stack:** Fastify · Prisma · tRPC · Zod · React 18 · TanStack Query · Zustand · Tailwind
+**Tech Stack:** Fastify · Prisma · Zod · React 18 · TanStack Query · Zustand · Tailwind
 
 **Infrastructure Impact:**
 

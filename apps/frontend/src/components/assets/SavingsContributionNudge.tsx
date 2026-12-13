@@ -1,4 +1,4 @@
-import type { AccountItem } from "@/services/assets.service";
+import type { AccountItem } from "@finplan/shared";
 import { formatCurrency } from "@/utils/format";
 import { NudgeCard } from "@/components/common/NudgeCard";
 

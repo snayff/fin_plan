@@ -26,7 +26,7 @@ This file only points. It holds no rules, no design and no code layout: rules ar
 - The repo is public: no real names, emails, domains or infra detail in code, docs, fixtures or issues (SEC-009, PROC-004). Security weaknesses go to private Security Advisories.
 - Create tickets with `/create-new-ticket` and advance them with `/progress-ticket <N>`, never ad hoc (PROC-003).
 - A change that conflicts with a rule needs the user's explicit approval first; changing a rule means rewriting it in place with an ADR (PROC-005, PROC-006).
-- Backend tests use the isolated runner, never bare `bun test` (TEST-008).
+- Backend tests go through `scripts/run-tests.ts`, never bare `bun test` (TEST-008). Dependencies are pinned to exact versions (CODE-009).
 - Every new route is authenticated, scoped by `req.householdId!`, and its mutations audited (SEC-001, SEC-003, SEC-005).
 
 ---
@@ -48,8 +48,10 @@ bun run db:migrate / db:seed / db:studio
 # Quality — lint has zero warnings policy
 bun run lint / type-check / format:check / test / build
 
-# Backend tests (isolated per-file runner)
-cd apps/backend && bun scripts/run-tests.ts [pattern] [--coverage]
+# Tests (backend goes through scripts/run-tests.ts)
+cd apps/backend && bun run test            # or: bun scripts/run-tests.ts [filter]
+cd apps/backend && bun run test:coverage
+cd apps/frontend && bun run test
 ```
 
 The pre-commit hook formats staged files with Prettier and runs the privacy scan; CI fails on unformatted files (`bun run format:check`, fix with `bun run format`). Hook bypass policy, watch mode and coverage baseline updates: `docs/3. architecture/dev-tooling.md`.

@@ -91,7 +91,7 @@ Read `docs/4. planning/<feature-name>/<feature-name>-plan.md`.
 
 If it doesn't exist, ask the user to run `/write-plan <feature-name>` first.
 
-**Do NOT enter plan mode. Do NOT re-explore the codebase. Do NOT raise concerns or ask questions unless something in the plan is outright contradictory or broken.** The plan was already reviewed and approved during `/write-plan`. Proceed directly to Step 1.5.
+The plan was reviewed and approved during `/write-plan`, so go straight to Step 1.5 without re-planning or re-exploring the codebase. Raise a question only when the plan contradicts itself or can't work as written.
 
 ## Step 1.5: Execution Mode
 
@@ -111,7 +111,7 @@ Count the tasks in the plan. Ask the user:
 
 ## Step 2A: Execute Tasks (standard batch)
 
-Create a TodoWrite entry for every task in the plan.
+Add every task in the plan to your task list.
 
 Execute in batches of ~3 tasks using subagents:
 
@@ -119,11 +119,11 @@ Execute in batches of ~3 tasks using subagents:
 - After each batch, report progress and wait for user feedback before continuing
 - Stop immediately if blocked — do not guess. Ask for clarification.
 
-Never start implementation on main/master branch without explicit user consent.
+Never start implementation on `stage` or `main` without explicit user consent.
 
 ## Step 2B: Execute Tasks (three-agent-per-task)
 
-Create a TodoWrite entry for every task in the plan.
+Add every task in the plan to your task list.
 
 For each task, in sequence (never parallel — agents would conflict on shared files):
 
@@ -132,7 +132,6 @@ For each task, in sequence (never parallel — agents would conflict on shared f
 2. **Dispatch implementer subagent.** Give it the full task text (do not reference the plan file — paste the text directly). The subagent should:
    - Ask any clarifying questions upfront before writing any code
    - Follow the task's TDD steps exactly (failing test → implement → pass)
-   - Self-review before reporting back
    - Use escape hatches if needed: `BLOCKED: <reason>`, `DONE_WITH_CONCERNS: <concern>`, `NEEDS_CONTEXT: <question>`
 
 3. **If implementer reports BLOCKED or NEEDS_CONTEXT:** resolve it, then re-dispatch.
@@ -152,7 +151,7 @@ For each task, in sequence (never parallel — agents would conflict on shared f
 
 7. **Mark task `completed`** once both reviews pass.
 
-Never start implementation on main/master branch without explicit user consent.
+Never start implementation on `stage` or `main` without explicit user consent.
 
 ## Step 3: Post-Execution Quality Sequence
 
@@ -196,7 +195,7 @@ Fix all issues — zero warnings required.
 
 ## Step 4: Verify Implementation
 
-**Use the Skill tool** to invoke `verify-implementation` with argument `<feature-name>`. Do not skip this step or summarise it inline — actually call the Skill tool now.
+Invoke `verify-implementation` with the Skill tool (argument `<feature-name>`). Doing the checks inline would skip its commit and move-to-built steps.
 
 If verification surfaces issues, fix them before proceeding. Re-run verification after fixes.
 

@@ -55,13 +55,13 @@ Runs `bun run type-check` (every package through Turbo, then the root scripts). 
 ## Test watch mode
 
 ```bash
-cd apps/backend                               # or apps/frontend
-bun scripts/run-tests.ts --watch              # all files
-bun scripts/run-tests.ts auth --watch         # files matching "auth"
+cd apps/frontend && bun run test:watch        # bun test --parallel --watch
+cd apps/backend && bun run test:watch         # same, with the per-worker test databases
+cd apps/backend && bun scripts/run-tests.ts auth --watch   # files matching "auth"
 ```
 
-- Re-runs affected test file(s) on save, in a fresh `bun test` subprocess (preserves the per-file isolation guarantee). Both apps share the runner and its watch mode (`scripts/isolated-test-runner.ts`, `scripts/test-watch.ts`).
-- Source → test mapping uses a filename heuristic: `foo.service.ts` → `foo.service.test.ts`, `Foo.tsx` → `Foo.test.tsx`. When no sibling exists and a filter is active, falls back to all test files matching the filter.
+- Bun's own `--watch`: re-runs on save, still under `--parallel`, so every file keeps its fresh global (`mock.module()` never leaks).
+- The backend's watch keeps its cloned worker databases until you stop it with Ctrl+C, then drops them.
 
 ## Dead code (knip)
 
@@ -79,9 +79,12 @@ When knip reports something, delete it rather than ignore it, unless a tool knip
 CI gates **true whole-codebase coverage** for all three packages (`apps/backend`,
 `apps/frontend`, `packages/shared`), climbing toward a **90/90** target.
 
-- **How it's measured:** each package's isolated runner emits one lcov report per
-  test file under `<package>/coverage/`. `scripts/check-coverage.ts` merges them
-  all (`scripts/coverage-lcov.ts`) into real line/function coverage over the whole
+- **How it's measured:** each package's `test:coverage` runs `bun test --parallel
+--coverage`, which writes one lcov report, merged across every test file and
+  worker, to `<package>/coverage/lcov.info` (set in each `bunfig.toml`). In CI each
+  package's test job uploads it and the `Test` job downloads all three.
+  `scripts/check-coverage.ts` merges every `<package>/coverage/**/lcov.info`
+  (`scripts/coverage-lcov.ts`) into real line/function coverage over the whole
   codebase.
 - **Every source file counts.** Bun's lcov lists only the files some test loaded,
   so the gate adds every other source file in the package (`PACKAGES` in

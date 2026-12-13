@@ -87,3 +87,16 @@ export function isPrismaErrorWithCode(err: unknown, code: string): boolean {
 export function isUniqueConstraintError(err: unknown): boolean {
   return isPrismaErrorWithCode(err, "P2002");
 }
+
+/** The conflict message for a member name already taken in the household. */
+export const MEMBER_NAME_TAKEN = "A member with that name already exists in this household";
+
+/** Await `op`, turning a unique-constraint violation into a `ConflictError(message)`. */
+export async function rejectDuplicate<T>(op: Promise<T>, message: string): Promise<T> {
+  try {
+    return await op;
+  } catch (err: unknown) {
+    if (isUniqueConstraintError(err)) throw new ConflictError(message);
+    throw err;
+  }
+}

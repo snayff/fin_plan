@@ -16,9 +16,7 @@ useAuthStoreMock.setState = () => {};
 
 mock.module("@/stores/authStore", () => ({ useAuthStore: useAuthStoreMock }));
 
-mock.module("@/services/household.service", () => ({
-  householdService: { getHouseholds: async () => [] },
-}));
+// GET /api/households is answered by the default MSW handlers.
 
 describe("Layout top nav", () => {
   it("does not render a Settings nav link", () => {

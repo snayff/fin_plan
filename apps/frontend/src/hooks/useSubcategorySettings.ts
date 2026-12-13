@@ -1,5 +1,5 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { waterfallService } from "@/services/waterfall.service";
+import { api } from "@/lib/api";
 import { queryKeys } from "./queryKeys";
 import type {
   BatchSaveSubcategoriesInput,
@@ -10,7 +10,7 @@ import type {
 export function useSubcategoryCounts(tier: WaterfallTier) {
   return useQuery({
     queryKey: queryKeys.subcategorySettings.counts(tier),
-    queryFn: () => waterfallService.getSubcategoryCounts(tier),
+    queryFn: () => api("GET /api/waterfall/subcategories/:tier/counts", { params: { tier } }),
   });
 }
 
@@ -26,14 +26,15 @@ const subcategoryDependents = [
 export function useSaveSubcategories() {
   return useMutation({
     mutationFn: ({ tier, data }: { tier: WaterfallTier; data: BatchSaveSubcategoriesInput }) =>
-      waterfallService.saveSubcategories(tier, data),
+      api("PUT /api/waterfall/subcategories/:tier", { params: { tier }, body: data }),
     meta: { errorMessage: "Failed to save subcategories", invalidates: subcategoryDependents },
   });
 }
 
 export function useResetSubcategories() {
   return useMutation({
-    mutationFn: (data: ResetSubcategoriesInput) => waterfallService.resetSubcategories(data),
+    mutationFn: (body: ResetSubcategoriesInput) =>
+      api("POST /api/waterfall/subcategories/reset", { body }),
     meta: { errorMessage: "Failed to reset subcategories", invalidates: subcategoryDependents },
   });
 }

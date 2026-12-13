@@ -23,4 +23,4 @@ Not adopted: the kit's work-item model (`type:` and `status:` labels, `work/` dr
 
 ## Consequences
 
-Rules are cited by ID from tickets, reviews and tests. Produced or changed: `PROC-001` to `PROC-011`, `CODE-001` to `CODE-008`, `UI-001` to `UI-007`, `DOM-001` to `DOM-005`, `SEC-001` to `SEC-009`, `TEST-001` to `TEST-010`, `CI-001` to `CI-004`. Skills and code comments that cited CLAUDE.md sections now cite rule IDs. The kit stays a source, not an authority: finplan changes its own rules by PROC-006.
+Rules are cited by ID from tickets, reviews and tests. Produced or changed: `PROC-001` to `PROC-011`, `CODE-001` to `CODE-009`, `UI-001` to `UI-007`, `DOM-001` to `DOM-005`, `SEC-001` to `SEC-009`, `TEST-001` to `TEST-010`, `CI-001` to `CI-004`. Skills and code comments that cited CLAUDE.md sections now cite rule IDs. The kit stays a source, not an authority: finplan changes its own rules by PROC-006.

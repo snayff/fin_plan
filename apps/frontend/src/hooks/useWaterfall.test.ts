@@ -3,20 +3,13 @@ import { createQueryClient } from "@/lib/queryClient";
 import { renderHook, waitFor, act } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
+import { mockApi } from "@/test/mockApi";
 
-const mockConfirmIncome = mock(async () => ({ id: "x" }));
 const mockShowError = mock((_msg: string) => {});
-
-mock.module("@/services/waterfall.service", () => ({
-  waterfallService: {
-    confirmIncome: mockConfirmIncome,
-    confirmCommitted: mock(async () => ({ id: "x" })),
-    confirmDiscretionary: mock(async () => ({ id: "x" })),
-    updateIncome: mock(async () => ({ id: "x" })),
-    updateCommitted: mock(async () => ({ id: "x" })),
-    updateDiscretionary: mock(async () => ({ id: "x" })),
-  },
-}));
+const api = mockApi({
+  "POST /api/waterfall/income/:id/confirm": { id: "x" },
+  "PATCH /api/waterfall/committed/:id": { id: "x" },
+});
 
 mock.module("@/lib/toast", () => ({
   showError: mockShowError,
@@ -47,13 +40,6 @@ function hasKey(keys: unknown[][], key: unknown[]): boolean {
   );
 }
 
-describe("waterfallService.createSubcategory", () => {
-  it("exists as a function (preserved from prior smoke test)", async () => {
-    const mod = await import("@/services/waterfall.service");
-    expect(typeof (mod.waterfallService as any).createSubcategory).toBeDefined();
-  });
-});
-
 describe("useConfirmWaterfallItem optimistic", () => {
   it("bumps lastReviewedAt for the targeted row before server resolves", async () => {
     const qc = createQueryClient({
@@ -66,10 +52,7 @@ describe("useConfirmWaterfallItem optimistic", () => {
     );
 
     let resolveConfirm: (v: unknown) => void;
-    const mod = await import("@/services/waterfall.service");
-    (mod.waterfallService.confirmIncome as any).mockImplementationOnce(
-      () => new Promise((r) => (resolveConfirm = r))
-    );
+    api.mockImplementationOnce(() => new Promise((r) => (resolveConfirm = r)));
 
     const localWrapper = ({ children }: { children: any }) =>
       createElement(QueryClientProvider, { client: qc }, children);
@@ -91,6 +74,9 @@ describe("useConfirmWaterfallItem optimistic", () => {
 
     resolveConfirm!({});
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(api).toHaveBeenCalledWith("POST /api/waterfall/income/:id/confirm", {
+      params: { id: "i1" },
+    });
   });
 });
 
@@ -105,6 +91,10 @@ describe("useWaterfall cache invalidation (PERF-3)", () => {
     });
     await act(async () => {
       await result.current.mutateAsync({ name: "New" });
+    });
+    expect(api).toHaveBeenCalledWith("PATCH /api/waterfall/committed/:id", {
+      params: { id: "c1" },
+      body: { name: "New" },
     });
 
     expect(hasKey(keys, ["cashflow", "projection"])).toBe(true);

@@ -1,6 +1,6 @@
 ---
 name: write-spec
-description: Use after refine-requirement to write a formal fin_plan feature spec. Takes the approved design, fills any gaps through targeted questions, writes the spec using the project template, then runs UX and security review passes before presenting the final spec for approval. Invoke with `/write-spec <feature-name>`.
+description: Use after write-design to write a formal fin_plan feature spec. Takes the approved design, fills any gaps through targeted questions, writes the spec using the project template, then runs UX and security review passes before presenting the final spec for approval. Invoke with `/write-spec <feature-name>`.
 ---
 
 # Write Spec (fin_plan)
@@ -13,9 +13,8 @@ Produces a formal feature spec from an approved requirement design, with built-i
 
 Read in parallel:
 
-- `docs/4. planning/<feature-name>/<feature-name>-design.md` — primary input (design doc from `/refine-requirement`)
+- `docs/4. planning/<feature-name>/<feature-name>-design.md` — primary input (design doc from `/write-design`)
 - `docs/2. design/_design-readme.md` — consult this first to identify which design doc covers your specific need (tokens, components, patterns, anchors, or definitions)
-- `docs/4. planning/_implementation-plan.md` — current phase context
 - `template.md` (in this skill's directory) — the spec template to fill
 - `examples/sample.md` (in this skill's directory) — a fully-populated example showing the expected format and level of detail
 

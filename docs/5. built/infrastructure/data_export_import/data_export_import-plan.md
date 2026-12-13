@@ -16,7 +16,7 @@ implemented_date: 2026-07-05
 **Goal:** Decouple members from user accounts, add household creation UI, and implement JSON-based household data export/import.
 **Spec:** `docs/4. planning/data_export_import/data_export_import-spec.md`
 **Architecture:** Replace the composite-PK `HouseholdMember` join table with a standalone `Member` entity (own ID, optional userId link). Build member CRUD service with reassignment-on-delete. Rework `HouseholdSwitcher` into an always-interactive dropdown with "Create new household". Add export service that assembles all household data into a versioned JSON file, and import service that validates via Zod and supports overwrite/create-new modes — both transactional. New "Data" section in Settings page for the UI.
-**Tech Stack:** Fastify · Prisma · tRPC · Zod · React 18 · TanStack Query · Zustand · Tailwind
+**Tech Stack:** Fastify · Prisma · Zod · React 18 · TanStack Query · Zustand · Tailwind
 **Infrastructure Impact:**
 
 - Touches `packages/shared/`: yes

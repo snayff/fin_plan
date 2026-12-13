@@ -3,13 +3,14 @@ import { createQueryClient } from "@/lib/queryClient";
 import { renderHook, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
+import { mockApi } from "@/test/mockApi";
 
-const householdService = {
-  exportHousehold: mock(async () => ({ household: { name: "Test household" } })),
-  importHousehold: mock(async () => ({ success: true })),
-  validateImport: mock(async () => ({ valid: true })),
-};
-const authService = { getCurrentUser: mock(async () => ({ user: { id: "u1" } })) };
+const api = mockApi({
+  "GET /api/households/export": { household: { name: "Test household" } },
+  "POST /api/households/import": { success: true },
+  "POST /api/households/validate-import": { valid: true },
+  "GET /api/auth/me": { user: { id: "u1" } },
+});
 
 const authState = {
   accessToken: "tok",
@@ -17,8 +18,6 @@ const authState = {
   setUser: mock(() => {}),
 };
 
-mock.module("@/services/household.service", () => ({ householdService }));
-mock.module("@/services/auth.service", () => ({ authService }));
 // The global test setup calls useAuthStore.setState/getState, so the mock must
 // expose them. setState is a no-op here to keep authState stable for the file.
 const useAuthStore: any = (sel: any) => sel(authState);
@@ -41,10 +40,7 @@ function makeWrapper(qc: QueryClient) {
 }
 
 beforeEach(() => {
-  householdService.exportHousehold.mockClear();
-  householdService.importHousehold.mockClear();
-  householdService.validateImport.mockClear();
-  authService.getCurrentUser.mockClear();
+  api.mockClear();
   authState.setUser.mockClear();
 });
 
@@ -59,8 +55,11 @@ describe("useImportHousehold", () => {
       await result.current.mutateAsync({ data: { household: {} }, mode: "create_new" });
     });
 
-    expect(householdService.importHousehold).toHaveBeenCalledWith({ household: {} }, "create_new");
-    expect(authService.getCurrentUser).toHaveBeenCalledWith("tok");
+    expect(api).toHaveBeenCalledWith("POST /api/households/import", {
+      query: { mode: "create_new" },
+      body: { household: {} },
+    });
+    expect(api).toHaveBeenCalledWith("GET /api/auth/me", { token: "tok" });
     expect(authState.setUser).toHaveBeenCalled();
   });
 
@@ -92,6 +91,8 @@ describe("useValidateImport", () => {
       await result.current.mutateAsync({ some: "payload" });
     });
 
-    expect(householdService.validateImport).toHaveBeenCalledWith({ some: "payload" });
+    expect(api).toHaveBeenCalledWith("POST /api/households/validate-import", {
+      body: { some: "payload" },
+    });
   });
 });

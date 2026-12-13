@@ -11,10 +11,10 @@ See `docs/3. architecture/rulebook.md` for the entry format and enforcement valu
 
 ### CI-002 — Actions are pinned by commit SHA
 
-- **Rule:** Every GitHub Action is pinned by commit SHA with a `# vX.Y.Z` comment. Renovate keeps the digests current.
+- **Rule:** Every GitHub Action is pinned by commit SHA with a `# vX.Y.Z` comment. Raise the SHA and the comment together, by hand (`dependency-management.md`).
 - **Why:** A tag can be moved; a SHA cannot, so a compromised action cannot change what CI runs.
 - **Applies to:** infra
-- **Enforcement:** reviewed (Renovate proposes the updates).
+- **Enforcement:** reviewed.
 
 ### CI-003 — The security audit runs on a schedule and on dependency changes, not every PR
 
@@ -25,7 +25,7 @@ See `docs/3. architecture/rulebook.md` for the entry format and enforcement valu
 
 ### CI-004 — Deploy depends on every check job
 
-- **Rule:** Deploy is disabled (`if: false`) until the self-hosted runner in `docs/4. planning/_future/ci-self-hosted-runner/plan.md` exists. When re-enabled it runs on push to `main` and `needs` all eight check jobs: lint-and-typecheck, test, check-compile, docker-build, security-audit, privacy-scan, frontend-perf-size, frontend-perf-lhci. Release (`.github/workflows/release.yml`) runs through `workflow_run` only after CI succeeds on a push to `main`.
+- **Rule:** Deploy is disabled (`if: false`) until the self-hosted runner in `docs/4. planning/_future/ci-self-hosted-runner/plan.md` exists. When re-enabled it runs on push to `main` and `needs` all eleven check jobs: lint-and-typecheck, test-backend, test-frontend, test-shared, test, check-compile, docker-build, security-audit, privacy-scan, frontend-perf-size, frontend-perf-lhci. Release (`.github/workflows/release.yml`) runs through `workflow_run` only after CI succeeds on a push to `main`.
 - **Why:** Production receives only commits that passed every check.
 - **Applies to:** infra
 - **Enforcement:** reviewed.

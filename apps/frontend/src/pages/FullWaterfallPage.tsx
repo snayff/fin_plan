@@ -7,7 +7,7 @@ import { tierItemDependents } from "@/hooks/invalidation";
 import { MobileUnsupportedNotice } from "@/components/common/MobileUnsupportedNotice";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { useSettings, useDismissWaterfallTip, useHouseholdMembers } from "@/hooks/useSettings";
-import { waterfallService } from "@/services/waterfall.service";
+import { api } from "@/lib/api";
 import { WaterfallTierTable } from "@/components/waterfall/WaterfallTierTable";
 import { SurplusStrip } from "@/components/waterfall/SurplusStrip";
 import { TipBanner } from "@/components/waterfall/TipBanner";
@@ -94,12 +94,10 @@ function FullWaterfallPageBody() {
     (tier: WaterfallTier) =>
     async (id: string, name: string): Promise<unknown> => {
       try {
-        const result =
-          tier === "income"
-            ? await waterfallService.updateIncome(id, { name })
-            : tier === "committed"
-              ? await waterfallService.updateCommitted(id, { name })
-              : await waterfallService.updateDiscretionary(id, { name });
+        const result = await api(`PATCH /api/waterfall/${tier}/:id`, {
+          params: { id },
+          body: { name },
+        });
         // The same set useTierUpdateItem refreshes: item names show in the
         // summary, the tier lists and the cashflow and forecast breakdowns.
         invalidateTier(tier);
@@ -115,11 +113,13 @@ function FullWaterfallPageBody() {
     async (id: string, amount: number): Promise<unknown> => {
       try {
         const itemType = tierToItemType(tier);
-        const result = await waterfallService.createPeriod({
-          itemType,
-          itemId: id,
-          amount,
-          startDate: new Date(),
+        const result = await api("POST /api/waterfall/periods", {
+          body: {
+            itemType,
+            itemId: id,
+            amount,
+            startDate: new Date(),
+          },
         });
         invalidateTier(tier);
         return result;
@@ -133,12 +133,7 @@ function FullWaterfallPageBody() {
     (tier: WaterfallTier) =>
     async (id: string): Promise<unknown> => {
       try {
-        const result =
-          tier === "income"
-            ? await waterfallService.deleteIncome(id)
-            : tier === "committed"
-              ? await waterfallService.deleteCommitted(id)
-              : await waterfallService.deleteDiscretionary(id);
+        const result = await api(`DELETE /api/waterfall/${tier}/:id`, { params: { id } });
         invalidateTier(tier);
         return result;
       } catch (err) {

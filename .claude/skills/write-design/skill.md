@@ -34,15 +34,7 @@ If visual questions are likely, send ONLY this message — no other content in t
 
 Wait for the user's response. If they decline, proceed with text-only brainstorming.
 
-If they accept, read the visual companion guide at `/c/Users/Gabriel/.claude/plugins/cache/claude-plugins-official/superpowers/5.0.7/skills/brainstorming/visual-companion.md` for full server operation details.
-
-Start the server:
-
-```bash
-bash "/c/Users/Gabriel/.claude/plugins/cache/claude-plugins-official/superpowers/5.0.7/skills/brainstorming/scripts/start-server.sh" --project-dir "<project-root>"
-```
-
-On Windows, use `run_in_background: true` on the Bash tool call. Then parse the server-started JSON for both `screen_dir` (where HTML content files are written) and `state_dir` (where server state lives). Read `$STATE_DIR/.server-info` to get the URL and port. Tell the user to open the URL.
+The visual companion comes from the `superpowers` plugin's brainstorming skill. Only offer it when that plugin is installed; if they accept, start the server as that skill's `visual-companion.md` describes, note its `screen_dir` and `state_dir`, and tell the user the URL.
 
 If the topic has no visual questions (e.g. a backend-only feature, a data model change), skip this step entirely and proceed to Step 3.
 
@@ -134,7 +126,7 @@ Once the user approves the design:
 2. If the visual companion was used: copy key mockup HTML files from `screen_dir` to `docs/4. planning/<feature-name>/mockups/`. Reference them in the Visual Reference section by filename only (not server path).
 3. Save the design doc to `docs/4. planning/<feature-name>/<feature-name>-design.md` using the `template.md` structure.
 4. If any design doc updates were agreed (option c in Design Standard Checks): apply them now to the relevant docs in `docs/2. design/`.
-5. If the visual companion is running, stop it: `bash "/c/Users/Gabriel/.claude/plugins/cache/claude-plugins-official/superpowers/5.0.7/skills/brainstorming/scripts/stop-server.sh" $STATE_DIR`
+5. If the visual companion is running, stop it with the stop script from the superpowers brainstorming skill.
 6. Tell the user:
 
 > "Design saved to `docs/4. planning/<feature-name>/<feature-name>-design.md`.

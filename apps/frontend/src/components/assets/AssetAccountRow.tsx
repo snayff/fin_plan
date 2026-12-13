@@ -1,8 +1,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useHouseholdMembers } from "../../hooks/useSettings.js";
 import { isStale, monthsElapsed, formatShortDate, formatMonthYear } from "@/utils/dates";
-import type { AssetItem, AccountItem } from "../../services/assets.service.js";
-import type { AccountType } from "@finplan/shared";
+import type { AssetItem, AccountItem, AccountType } from "@finplan/shared";
 import { AssetForm } from "./AssetForm.js";
 import { AccountForm } from "./AccountForm.js";
 import { RecordBalanceInlineForm } from "./RecordBalanceInlineForm.js";

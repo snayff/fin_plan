@@ -5,8 +5,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ResourceSlugEnum } from "@finplan/shared";
-import type { Member } from "@/services/household.service";
+import { ResourceSlugEnum, type MemberWithUserResponse as Member } from "@finplan/shared";
 
 type Filters = {
   actorId?: string;
