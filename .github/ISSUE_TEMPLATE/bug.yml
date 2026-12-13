@@ -16,6 +16,19 @@ body:
       placeholder: isa-tax-year-boundary-off-by-one
     validations:
       required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      description: Rated by what the user can still do (PROC-010). A defect that fits two levels takes the more severe.
+      options:
+        - P1 — crash, data lost or corrupted, or security breached
+        - P2 — an outcome cannot be reached, or a journey cannot be completed
+        - P3 — reachable only by a workaround
+        - P4 — unintended friction
+        - P5 — nit or non-blocking visual issue
+    validations:
+      required: true
   - type: textarea
     id: summary
     attributes:

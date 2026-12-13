@@ -1,7 +1,7 @@
 /**
  * Design-system drift prevention — structural invariants across pages.
  *
- * Source of truth: docs/2. design/design-system.md § 3.1 and CLAUDE.md "Panel Layout".
+ * Source of truth: docs/2. design/design-system.md § 3.1 and the UI rules (UI-003 to UI-005).
  * Complements the ESLint rules in eslint.config.js — lint covers className primitives,
  * this file covers composition invariants (PageHeader presence, wrapper delegation,
  * right-panel add-button pattern) that AST selectors can't express reliably.

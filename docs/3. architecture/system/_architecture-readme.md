@@ -2,6 +2,15 @@
 
 Entry point for all architecture and pattern docs. Start here.
 
+## Rules, decisions and procedures
+
+| Doc                                         | Read when                                                          |
+| ------------------------------------------- | ------------------------------------------------------------------ |
+| [rulebook.md](../rulebook.md)               | Before changing anything: the index of every rule and what to read |
+| [where-things-go.md](../where-things-go.md) | Deciding where a new fact belongs                                  |
+| [adr/INDEX.md](../adr/INDEX.md)             | Looking for why a rule or structure was chosen                     |
+| [landing.md](../landing.md)                 | Merging a branch, releasing to `main`, or saving work in progress  |
+
 ## System Docs — what exists and why
 
 | Doc                                                    | Read when                                                          |
