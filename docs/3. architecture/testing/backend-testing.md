@@ -147,65 +147,58 @@ prismaMock.$transaction.mockImplementation(async (fn) => fn(prismaMock));
 
 **Files:** `apps/backend/src/routes/*.test.ts` (beside the route)
 
+Route tests use the route-test kit (`src/test/helpers/route-kit.ts`): one app per file with the real error handler, an auth mock the test steers through `authState`, service mocks that reset to their defaults before every test, and `it.each` tables for the cases every route shares.
+
 **Snippet:**
 
 ```typescript
-import { describe, it, expect, mock, beforeAll, beforeEach, afterAll } from "bun:test";
-import type { FastifyInstance } from "fastify";
-import { buildTestApp } from "../test/helpers/fastify";
-import { errorHandler } from "../middleware/errorHandler";
-import { AuthenticationError } from "../utils/errors";
+import { describe, it, expect, mock } from "bun:test";
+import {
+  itGatesRoles,
+  itRejects,
+  itRequiresAuth,
+  mockAuthModule,
+  serviceMock,
+  useRouteApp,
+} from "../test/helpers/route-kit";
 
-// Mock the service layer — don't test business logic here.
-// The real test mocks every method the route file uses.
-const waterfallServiceMock = {
-  getWaterfallSummary: mock(() =>
-    Promise.resolve({ income: {}, committed: {}, discretionary: {}, surplus: {} })
-  ),
-};
-mock.module("../services/waterfall.service", () => ({ waterfallService: waterfallServiceMock }));
+// Mock the service layer — don't test business logic here. A function value
+// is the default implementation; anything else is what the mock resolves to.
+const waterfallService = serviceMock({
+  getWaterfallSummary: { income: {}, committed: {}, discretionary: {}, surplus: {} },
+  deleteAll: undefined,
+});
+mock.module("../services/waterfall.service", () => ({ waterfallService }));
+mockAuthModule(); // authMiddleware + userOnlyAuth, steered by authState
 
-// Mock auth so tests control who the caller is
-mock.module("../middleware/auth.middleware", () => ({ authMiddleware: mock(() => {}) }));
-
-import { authMiddleware } from "../middleware/auth.middleware";
 import { waterfallRoutes } from "./waterfall.routes";
 
-let app: FastifyInstance;
-beforeAll(async () => {
-  app = await buildTestApp();
-  app.setErrorHandler(errorHandler);
-  await app.register(waterfallRoutes, { prefix: "/api/waterfall" });
-  await app.ready();
-});
-afterAll(async () => app.close());
+// Requests carry a bearer token unless `auth: false` is passed.
+const api = useRouteApp(waterfallRoutes, "/api/waterfall", { mocks: [waterfallService] });
 
-beforeEach(() => {
-  (authMiddleware as any).mockImplementation(async (request: any) => {
-    if (!request.headers.authorization?.startsWith("Bearer ")) {
-      throw new AuthenticationError("No authorization token provided");
-    }
-    request.user = { userId: "user-1", email: "test@test.com" };
-    request.householdId = "hh-1";
-  });
-});
+itRequiresAuth(api, [{ method: "GET", url: "/api/waterfall" }]);
+itRejects(api, 400, [{ method: "GET", url: "/api/waterfall/subcategories/surplus" }]);
+itGatesRoles(
+  api,
+  {
+    method: "DELETE",
+    url: "/api/waterfall/all",
+    payload: { confirm: true },
+    notCalled: [waterfallService.deleteAll],
+  },
+  { owner: 204, admin: 204, member: 403 }
+);
 
 describe("GET /api/waterfall", () => {
-  it("returns 401 without auth token", async () => {
-    const res = await app.inject({ method: "GET", url: "/api/waterfall" });
-    expect(res.statusCode).toBe(401);
-  });
-
   it("returns waterfall summary when authenticated", async () => {
-    const res = await app.inject({
-      method: "GET",
-      url: "/api/waterfall",
-      headers: { authorization: "Bearer valid-token" },
-    });
+    const res = await api.get("/api/waterfall");
     expect(res.statusCode).toBe(200);
+    expect(waterfallService.getWaterfallSummary).toHaveBeenCalledWith("hh-1");
   });
 });
 ```
+
+`useRouteApp(..., { auth: { householdId, role, ... } })` sets the file's caller; a test changes `authState` (or calls `authMiddleware.mockImplementation`) for one case. `api.csrfHeaders()` supplies a CSRF token and its cookie for CSRF-protected routes.
 
 ---
 
@@ -252,6 +245,7 @@ it("computes correct tax year boundary", async () => {
 | `apps/backend/src/test/mocks/prisma.ts`            | `prismaMock` (every model, typed from the Prisma client), `resetPrismaMocks()` (call in `beforeEach`), `ModelFixture` / `FullModelFixture` types                                                                         |
 | `apps/backend/src/test/route-auth.test.ts`         | Walks the registered route table: every route except the public allowlist must run `authMiddleware` or `userOnlyAuth` first                                                                                              |
 | `apps/backend/src/test/helpers/fastify.ts`         | `buildTestApp()` — minimal Fastify instance for route tests (cookie and CSRF plugins only)                                                                                                                               |
+| `apps/backend/src/test/helpers/route-kit.ts`       | Route-test kit: `useRouteApp()`, `mockAuthModule()` / `authState`, `serviceMock()`, and the `itRequiresAuth` / `itRejects` / `itGatesRoles` case tables                                                                  |
 | `apps/backend/src/test/helpers/test-db.ts`         | Real-database helpers for journey tests (for example `truncateAllTables()`); guarded to `NODE_ENV=test`                                                                                                                  |
 | `apps/backend/src/test/journeys/*.journey.test.ts` | Journey tests — build the real app and run against the real test database; each calls `enforceContract(app)` so every response is checked against the API contract ([api-contract.md](api-contract.md))                  |
 | `apps/backend/src/test/helpers/contract.ts`        | `enforceContract(app)`, `matchRoute()` and `buildAppWithRouteList()` for the API contract checks                                                                                                                         |
@@ -284,9 +278,9 @@ const member = buildMember({ role: "owner", userId: user.id, householdId: househ
 ### Route test
 
 1. Create `<name>.routes.test.ts` beside the route
-2. Mock the service module(s) and `../middleware/auth.middleware` (and `../config/database` if the route touches Prisma directly)
-3. Use `buildTestApp()`, set `errorHandler`, register the route plugin, then call `app.inject()`
-4. Assert: 401 without auth, 400 for bad input, correct status code + response body for happy path
+2. Mock the service module(s) with `serviceMock()` and call `mockAuthModule()` (mock `../config/database` too if the route touches Prisma directly)
+3. `useRouteApp(plugin, prefix, { mocks })` once per file, then call `api.get/post/...`
+4. Assert: 401 without auth (`itRequiresAuth`), 400 for bad input (`itRejects`), role gates (`itGatesRoles`), correct status code + response body for happy path
 
 ### Schema test
 
