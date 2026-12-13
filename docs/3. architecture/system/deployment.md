@@ -2,19 +2,19 @@
 
 ## Overview
 
-Finplan deploys to a self-hosted Coolify instance via GitHub Actions. The deploy job is **currently disabled** (see [CI Workflow](#ci-workflow-ciyml-deploy-job) below); when enabled, it runs on push to the production branch after the CI check jobs pass.
+Finplan deploys to a self-hosted Coolify instance via GitHub Actions. The deploy job is **currently disabled** (see [CI Workflow](#ci-workflow-ciyml-deploy-job) below); when enabled, it runs on push to `main` (the production branch) after the CI check jobs pass.
 
 Concrete deployment values (server address, SSH user, internal service ports, webhook URLs, `authorized_keys` contents) are **not** stored in this repository — it is public. They live in the private deployment runbook alongside the other infrastructure credentials. Placeholders such as `<DEPLOY_USER>` below refer to entries in that runbook.
 
-## The `production` Branch
+## The `main` Branch
 
-Coolify clones the `production` branch on every deploy. If the branch is missing, the deploy fails at `git clone` with exit code 128.
+`main` is the production branch: Coolify clones it on every deploy. (It replaced the old `production` branch in December 2026; before that, `main` had been renamed to `stage` in April 2026.) If the branch is missing, the deploy fails at `git clone` with exit code 128.
 
-- `production` is a **protected branch** and must never be deleted. The repo has "automatically delete head branches" enabled, and only branch protection exempts a branch from it.
-- **Never open a PR with `production` as its head branch** (e.g. to sync a release back into `stage`). Cut a temporary branch from it instead, so the temporary branch is what gets deleted on merge:
+- `main` is a **protected branch** (classic protection plus the "Protect Main" ruleset) and must never be deleted. The repo has "automatically delete head branches" enabled, and only branch protection exempts a branch from it.
+- **Never open a PR with `main` as its head branch** (e.g. to sync a release back into `stage`). Cut a temporary branch from it instead, so the temporary branch is what gets deleted on merge:
 
   ```bash
-  git push origin origin/production:refs/heads/sync/production-to-stage
+  git push origin origin/main:refs/heads/sync/main-to-stage
   ```
 
 ## Required Coolify Configuration
@@ -59,7 +59,7 @@ Coolify's webhook API listens on an internal-only port that is firewalled from e
 **Solution:** GitHub Actions SSHs into the server and runs the `curl` command from inside — where the webhook port is accessible via `localhost`.
 
 ```
-Push to production
+Push to main
   → GitHub Actions (CI passes)
     → SSH into <DEPLOY_HOST> as <DEPLOY_USER>
       → curl the Coolify webhook on its internal port
@@ -95,7 +95,7 @@ The server's SSH host key is stored in `COOLIFY_HOST_KEY` and written to `known_
 deploy:
   name: Deploy to Coolify
   runs-on: ubuntu-latest
-  if: github.event_name == 'push' && github.ref == 'refs/heads/production'
+  if: github.event_name == 'push' && github.ref == 'refs/heads/main'
   needs:
     [
       lint-and-typecheck,
@@ -120,7 +120,7 @@ deploy:
       run: ssh -i ~/.ssh/deploy_key -o ConnectTimeout=10 "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}"
 ```
 
-When the job is re-enabled, the `needs:` list gates the deploy on every check job (lint/type-check, test, compile, dependency audit, privacy scan, bundle size and Lighthouse) — a direct push to the production branch cannot deploy unless those jobs pass on that push.
+When the job is re-enabled, the `needs:` list gates the deploy on every check job (lint/type-check, test, compile, dependency audit, privacy scan, bundle size and Lighthouse) — a direct push to `main` cannot deploy unless those jobs pass on that push.
 
 ## If You Need to Rotate the Key
 

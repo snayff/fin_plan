@@ -5,7 +5,7 @@ on:
   pull_request:
     branches: [stage]
   push:
-    branches: [stage, production]
+    branches: [stage, main]
 
 permissions:
   contents: read
@@ -179,7 +179,7 @@ jobs:
         run: docker compose -f docker-compose.dev.yml down -v
 
   # ─────────────────────────────────────────
-  # Security Audit (push to production only — release gate)
+  # Security Audit (push to main only — release gate)
   # ─────────────────────────────────────────
   # The audit lives in security-audit.yml, which runs on a schedule and on PRs
   # that change a manifest or the lockfile, so a newly published upstream
@@ -187,7 +187,7 @@ jobs:
   # release still waits on a clean audit.
   security-audit:
     name: Security Audit
-    if: github.event_name == 'push' && github.ref == 'refs/heads/production'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     uses: ./.github/workflows/security-audit.yml
 
   # ─────────────────────────────────────────
@@ -419,11 +419,11 @@ jobs:
   # Deploy — DISABLED until the self-hosted runner lands
   # ─────────────────────────────────────────
   # A GitHub-hosted runner can't complete this deploy, so the job is switched
-  # off rather than left failing on every push to production. It comes back
+  # off rather than left failing on every push to main. It comes back
   # with the self-hosted runner described in
   # docs/4. planning/_future/ci-self-hosted-runner/plan.md. To re-enable,
   # restore the condition:
-  #   if: github.event_name == 'push' && github.ref == 'refs/heads/production'
+  #   if: github.event_name == 'push' && github.ref == 'refs/heads/main'
   deploy:
     name: Deploy to Coolify
     runs-on: ubuntu-latest
