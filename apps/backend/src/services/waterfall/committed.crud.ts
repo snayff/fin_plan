@@ -1,19 +1,24 @@
 import { prisma } from "../../config/database.js";
-import { AuditAction } from "@finplan/shared";
-import { audited } from "../audit.service.js";
 import type { ActorCtx } from "../audit.service.js";
 import type { CreateCommittedItemInput, UpdateCommittedItemInput } from "@finplan/shared";
-import { periodService } from "../period.service.js";
-import { assertOwned } from "../ownership.js";
+import { findOwned } from "../crud.js";
 import {
-  createInitialPeriod,
-  openingPeriod,
   enrichItemsWithPeriods,
   validateMemberOwnership,
   validateSubcategoryOwnership,
 } from "./shared.js";
+import {
+  confirmTierItem,
+  createTierItem,
+  deleteTierItem,
+  updateTierItem,
+  type TierSpec,
+} from "./tier-mutations.js";
 
 // ─── Committed items ──────────────────────────────────────────────────────────
+
+const COMMITTED: TierSpec<"committedItem"> = { model: "committedItem", itemType: "committed_item" };
+const LABEL = "Committed item";
 
 export async function listCommitted(householdId: string) {
   const items = await prisma.committedItem.findMany({
@@ -25,10 +30,18 @@ export async function listCommitted(householdId: string) {
 
 /** One committed item as the lists return it: with its amount and periods. */
 export async function getCommitted(householdId: string, id: string) {
-  const item = await prisma.committedItem.findUnique({ where: { id } });
-  assertOwned(item, householdId, "Committed item");
-  const [enriched] = await enrichItemsWithPeriods(householdId, [item!], "committed_item");
+  const item = await findOwned("committedItem", householdId, id, LABEL);
+  const [enriched] = await enrichItemsWithPeriods(householdId, [item], "committed_item");
   return enriched!;
+}
+
+async function validateRefs(householdId: string, data: UpdateCommittedItemInput) {
+  if (data.subcategoryId) {
+    await validateSubcategoryOwnership(householdId, data.subcategoryId, "committed");
+  }
+  if (data.memberId) {
+    await validateMemberOwnership(householdId, data.memberId);
+  }
 }
 
 export async function createCommitted(
@@ -36,31 +49,10 @@ export async function createCommitted(
   data: CreateCommittedItemInput,
   ctx: ActorCtx
 ) {
-  await validateSubcategoryOwnership(householdId, data.subcategoryId, "committed");
-  if (data.memberId) {
-    await validateMemberOwnership(householdId, data.memberId);
-  }
+  await validateRefs(householdId, data);
   const { amount: _amount, startDate: _startDate, endDate: _endDate, ...itemData } = data;
-  return audited({
-    db: prisma,
-    ctx,
-    action: "CREATE_COMMITTED_ITEM",
-    resource: "committed-item",
-    resourceId: (created: { id: string }) => created.id,
-    beforeFetch: async () => null,
-    mutation: async (tx) => {
-      const item = await tx.committedItem.create({
-        data: {
-          ...itemData,
-          householdId,
-          spendType: data.spendType ?? "monthly",
-          lastReviewedAt: new Date(),
-        },
-      });
-      await createInitialPeriod(tx, householdId, "committed_item", item.id, openingPeriod(data));
-      return item;
-    },
-  });
+  const row = { ...itemData, spendType: data.spendType ?? "monthly" };
+  return createTierItem(COMMITTED, householdId, data, row, ctx);
 }
 
 export async function updateCommitted(
@@ -69,89 +61,17 @@ export async function updateCommitted(
   data: UpdateCommittedItemInput,
   ctx: ActorCtx
 ) {
-  const existing = await prisma.committedItem.findUnique({ where: { id } });
-  assertOwned(existing, householdId, "Committed item");
-  if (data.subcategoryId) {
-    await validateSubcategoryOwnership(householdId, data.subcategoryId, "committed");
-  }
-  if (data.memberId) {
-    await validateMemberOwnership(householdId, data.memberId);
-  }
-
-  const { amount, ...itemData } = data;
-
-  return audited({
-    db: prisma,
-    ctx,
-    action: "UPDATE_COMMITTED_ITEM",
-    resource: "committed-item",
-    resourceId: id,
-    beforeFetch: async (tx) => {
-      const row = await tx.committedItem.findUnique({ where: { id } });
-      if (!row) return null;
-      const before: Record<string, unknown> = { ...row };
-      if (amount !== undefined) {
-        before.amount = await periodService.getCurrentAmount(tx, householdId, "committed_item", id);
-      }
-      return before;
-    },
-    mutation: async (tx) => {
-      const updated = await tx.committedItem.update({
-        where: { id },
-        data: { ...itemData, lastReviewedAt: new Date() },
-      });
-      if (itemData.dueDate instanceof Date) {
-        await periodService.syncCurrentDueDate(
-          tx,
-          householdId,
-          "committed_item",
-          id,
-          itemData.dueDate
-        );
-      }
-      if (amount !== undefined) {
-        await periodService.setCurrentAmount(tx, householdId, "committed_item", id, amount);
-        return { ...updated, amount };
-      }
-      return updated;
-    },
-  });
+  await findOwned("committedItem", householdId, id, LABEL);
+  await validateRefs(householdId, data);
+  return updateTierItem(COMMITTED, householdId, id, data, ctx);
 }
 
 export async function deleteCommitted(householdId: string, id: string, ctx: ActorCtx) {
-  const existing = await prisma.committedItem.findUnique({ where: { id } });
-  assertOwned(existing, householdId, "Committed item");
-  await audited({
-    db: prisma,
-    ctx,
-    action: "DELETE_COMMITTED_ITEM",
-    resource: "committed-item",
-    resourceId: id,
-    beforeFetch: async (tx) =>
-      tx.committedItem.findUnique({ where: { id } }) as Promise<Record<string, unknown> | null>,
-    mutation: async (tx) => {
-      // Periods reference items polymorphically (itemType/itemId) with no FK,
-      // so they must be removed explicitly or they orphan.
-      await tx.itemAmountPeriod.deleteMany({
-        where: { householdId, itemType: "committed_item", itemId: id },
-      });
-      await tx.committedItem.delete({ where: { id } });
-      return null;
-    },
-  });
+  await findOwned("committedItem", householdId, id, LABEL);
+  await deleteTierItem(COMMITTED, householdId, id, ctx);
 }
 
 export async function confirmCommitted(householdId: string, id: string, ctx: ActorCtx) {
-  const existing = await prisma.committedItem.findUnique({ where: { id } });
-  assertOwned(existing, householdId, "Committed item");
-  return audited({
-    db: prisma,
-    ctx,
-    action: AuditAction.CONFIRM_WATERFALL_ITEM,
-    resource: "committed-item",
-    resourceId: id,
-    beforeFetch: async () => null,
-    mutation: async (tx) =>
-      tx.committedItem.update({ where: { id }, data: { lastReviewedAt: new Date() } }),
-  });
+  await findOwned("committedItem", householdId, id, LABEL);
+  return confirmTierItem(COMMITTED, id, ctx);
 }

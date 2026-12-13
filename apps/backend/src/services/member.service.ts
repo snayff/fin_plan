@@ -1,13 +1,14 @@
 import { prisma } from "../config/database.js";
 import {
-  ConflictError,
+  MEMBER_NAME_TAKEN,
   NotFoundError,
   ValidationError,
-  isUniqueConstraintError,
+  rejectDuplicate,
 } from "../utils/errors.js";
 import type { CreateMemberInput, UpdateMemberInput } from "@finplan/shared";
 import { AuditAction } from "@finplan/shared";
-import { audited, auditEventTx } from "./audit.service.js";
+import { auditEventTx } from "./audit.service.js";
+import { auditedCreate, auditedUpdate, findOwned } from "./crud.js";
 import type { ActorCtx } from "./audit.service.js";
 import { requireOwnerOrAdmin } from "./authorisation.js";
 
@@ -20,44 +21,31 @@ export const memberService = {
   ) {
     await requireOwnerOrAdmin(householdId, callerUserId);
 
-    try {
-      const created = await audited({
-        db: prisma,
-        ctx,
-        action: AuditAction.CREATE_MEMBER_PROFILE,
-        resource: "member-profile",
-        resourceId: (after: { id: string }) => after.id,
-        beforeFetch: async () => null,
-        // The member and its gift-planner person commit together.
-        mutation: async (tx) => {
-          const member = await tx.member.create({
-            data: {
-              householdId,
-              userId: null,
-              name: data.name,
-              dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth) : null,
-              retirementYear: data.retirementYear ?? null,
-              role: "member",
-            },
-          });
-          // A gift person of the same name may already exist: leave it as it
-          // is. (An upsert, because a failed insert would abort the transaction.)
-          await tx.giftPerson.upsert({
-            where: { householdId_name: { householdId, name: member.name } },
-            create: { householdId, name: member.name, memberId: member.id },
-            update: {},
-          });
-          return member;
-        },
-      });
-
-      return created;
-    } catch (err: unknown) {
-      if (isUniqueConstraintError(err)) {
-        throw new ConflictError("A member with that name already exists in this household");
-      }
-      throw err;
-    }
+    // The member and its gift-planner person commit together.
+    const target = { ctx, action: AuditAction.CREATE_MEMBER_PROFILE, resource: "member-profile" };
+    return rejectDuplicate(
+      auditedCreate(target, async (tx) => {
+        const member = await tx.member.create({
+          data: {
+            householdId,
+            userId: null,
+            name: data.name,
+            dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth) : null,
+            retirementYear: data.retirementYear ?? null,
+            role: "member",
+          },
+        });
+        // A gift person of the same name may already exist: leave it as it
+        // is. (An upsert, because a failed insert would abort the transaction.)
+        await tx.giftPerson.upsert({
+          where: { householdId_name: { householdId, name: member.name } },
+          create: { householdId, name: member.name, memberId: member.id },
+          update: {},
+        });
+        return member;
+      }),
+      MEMBER_NAME_TAKEN
+    );
   },
 
   async listMembers(householdId: string) {
@@ -77,10 +65,7 @@ export const memberService = {
     data: UpdateMemberInput,
     ctx: ActorCtx
   ) {
-    const member = await prisma.member.findUnique({ where: { id: memberId } });
-    if (!member || member.householdId !== householdId) {
-      throw new NotFoundError("Member not found");
-    }
+    const member = await findOwned("member", householdId, memberId, "Member");
 
     // A member may edit their own profile; any other target requires
     // owner-or-admin authority (the household capability matrix).
@@ -89,36 +74,15 @@ export const memberService = {
       await requireOwnerOrAdmin(householdId, callerUserId);
     }
 
-    try {
-      return await audited({
-        db: prisma,
-        ctx,
-        action: AuditAction.UPDATE_MEMBER_PROFILE,
-        resource: "member-profile",
-        resourceId: memberId,
-        beforeFetch: async (tx) =>
-          tx.member.findUnique({ where: { id: memberId } }) as Promise<Record<
-            string,
-            unknown
-          > | null>,
-        mutation: (tx) =>
-          tx.member.update({
-            where: { id: memberId },
-            data: {
-              ...(data.name !== undefined ? { name: data.name } : {}),
-              ...(data.dateOfBirth !== undefined
-                ? { dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth) : null }
-                : {}),
-              ...(data.retirementYear !== undefined ? { retirementYear: data.retirementYear } : {}),
-            },
-          }),
-      });
-    } catch (err: unknown) {
-      if (isUniqueConstraintError(err)) {
-        throw new ConflictError("A member with that name already exists in this household");
-      }
-      throw err;
-    }
+    const target = { ctx, action: AuditAction.UPDATE_MEMBER_PROFILE, resource: "member-profile" };
+    const patch = {
+      ...(data.name !== undefined ? { name: data.name } : {}),
+      ...(data.dateOfBirth !== undefined
+        ? { dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth) : null }
+        : {}),
+      ...(data.retirementYear !== undefined ? { retirementYear: data.retirementYear } : {}),
+    };
+    return rejectDuplicate(auditedUpdate("member", memberId, target, patch), MEMBER_NAME_TAKEN);
   },
 
   async deleteMember(
@@ -130,10 +94,7 @@ export const memberService = {
   ) {
     await requireOwnerOrAdmin(householdId, callerUserId);
 
-    const member = await prisma.member.findUnique({ where: { id: memberId } });
-    if (!member || member.householdId !== householdId) {
-      throw new NotFoundError("Member not found");
-    }
+    const member = await findOwned("member", householdId, memberId, "Member");
     if (member.userId) {
       throw new ValidationError(
         "Cannot delete a member with a linked user account. Use 'Remove member' instead."

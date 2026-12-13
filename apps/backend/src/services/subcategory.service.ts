@@ -8,12 +8,7 @@ import { AuditAction } from "@finplan/shared";
 import { prisma } from "../config/database.js";
 import { actorFields, auditEventTx, computeDiff } from "./audit.service.js";
 import type { ActorCtx } from "./audit.service.js";
-import {
-  ConflictError,
-  ValidationError,
-  isUniqueConstraintError,
-  isPrismaErrorWithCode,
-} from "../utils/errors.js";
+import { ValidationError, rejectDuplicate, isPrismaErrorWithCode } from "../utils/errors.js";
 
 /**
  * A Prisma client or an interactive-transaction client. `seedDefaults` accepts
@@ -336,12 +331,12 @@ export const subcategoryService = {
 
   async create(householdId: string, tier: WaterfallTier, name: string, ctx: ActorCtx) {
     const trimmedName = name.trim();
-    try {
-      // The cap check and insert must be atomic: two concurrent creates that
-      // each see 6 rows would otherwise both insert and breach the 7-per-tier
-      // cap. Serializable isolation makes the re-count + insert a single
-      // conflict-detected unit, so exactly one of a racing pair succeeds (#136).
-      return await prisma.$transaction(
+    // The cap check and insert must be atomic: two concurrent creates that
+    // each see 6 rows would otherwise both insert and breach the 7-per-tier
+    // cap. Serializable isolation makes the re-count + insert a single
+    // conflict-detected unit, so exactly one of a racing pair succeeds (#136).
+    return rejectDuplicate(
+      prisma.$transaction(
         async (tx) => {
           const existing = await tx.subcategory.count({ where: { householdId, tier } });
           if (existing >= 7) {
@@ -376,13 +371,9 @@ export const subcategoryService = {
           return created;
         },
         { isolationLevel: "Serializable" }
-      );
-    } catch (err: unknown) {
-      if (isUniqueConstraintError(err)) {
-        throw new ConflictError("A subcategory with that name already exists");
-      }
-      throw err;
-    }
+      ),
+      "A subcategory with that name already exists"
+    );
   },
 
   getDefaults() {
