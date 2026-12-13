@@ -1,5 +1,4 @@
-import { describe, it, expect, beforeEach } from "bun:test";
-import { mock } from "bun:test";
+import { describe, it, expect, beforeEach, mock } from "bun:test";
 import { prismaMock, resetPrismaMocks } from "../test/mocks/prisma";
 
 mock.module("../config/database.js", () => ({ prisma: prismaMock }));
@@ -54,25 +53,43 @@ beforeEach(() => {
   };
 });
 
+const SUMMARY = {
+  incomeTotalMonthly: 4000,
+  income: { total: 4000 },
+  committed: { monthlyTotal: 1200, monthlyAvg12: 100 },
+  discretionary: { total: 500 },
+  surplus: { amount: 2200 },
+};
+
+/** The one createMany a snapshot write makes, for the given name and SUMMARY. */
+const snapshotWrite = (name: string, extra: object = {}) => ({
+  data: [
+    expect.objectContaining({
+      householdId: "hh-1",
+      name,
+      isAuto: true,
+      income: 4000,
+      committed: 1300,
+      discretionary: 500,
+      surplus: 2200,
+      assetsTotal: 50000,
+      data: expect.objectContaining({ assetsTotal: 50000, surplus: { amount: 2200 } }),
+      ...extra,
+    }),
+  ],
+  // Two first loads can race on the unique name.
+  skipDuplicates: true,
+});
+
 describe("snapshotService.ensureBaselineSnapshot", () => {
-  it("creates auto:init snapshot when no auto-snapshots exist", async () => {
+  it("writes auto:init, totals in their own columns from the payload's figures, when none exist", async () => {
+    mockSummary = SUMMARY;
+    mockGrandTotal = 50000;
     prismaMock.snapshot.count.mockResolvedValue(0);
-    prismaMock.snapshot.createMany.mockResolvedValue({ count: 1 });
 
     await snapshotService.ensureBaselineSnapshot("hh-1");
 
-    expect(prismaMock.snapshot.createMany).toHaveBeenCalledWith({
-      data: [
-        expect.objectContaining({
-          householdId: "hh-1",
-          name: "auto:init",
-          isAuto: true,
-          income: 0,
-          assetsTotal: 0,
-        }),
-      ],
-      skipDuplicates: true,
-    });
+    expect(prismaMock.snapshot.createMany).toHaveBeenCalledWith(snapshotWrite("auto:init"));
   });
 
   it("does nothing when auto-snapshots already exist", async () => {
@@ -81,35 +98,6 @@ describe("snapshotService.ensureBaselineSnapshot", () => {
     await snapshotService.ensureBaselineSnapshot("hh-1");
 
     expect(prismaMock.snapshot.createMany).not.toHaveBeenCalled();
-  });
-
-  it("stores the summary totals in their own columns, from the same figures as the payload", async () => {
-    mockSummary = {
-      incomeTotalMonthly: 4000,
-      income: { total: 4000 },
-      committed: { monthlyTotal: 1200, monthlyAvg12: 100 },
-      discretionary: { total: 500 },
-      surplus: { amount: 2200 },
-    };
-    mockGrandTotal = 50000;
-    prismaMock.snapshot.count.mockResolvedValue(0);
-    prismaMock.snapshot.createMany.mockResolvedValue({ count: 1 });
-
-    await snapshotService.ensureBaselineSnapshot("hh-1");
-
-    expect(prismaMock.snapshot.createMany).toHaveBeenCalledWith({
-      skipDuplicates: true,
-      data: [
-        expect.objectContaining({
-          income: 4000,
-          committed: 1300,
-          discretionary: 500,
-          surplus: 2200,
-          assetsTotal: 50000,
-          data: expect.objectContaining({ assetsTotal: 50000, surplus: { amount: 2200 } }),
-        }),
-      ],
-    });
   });
 });
 
@@ -132,13 +120,12 @@ describe("snapshotService.getFinancialSummary", () => {
         assetsTotal: true,
       },
     });
-    const take = prismaMock.snapshot.findMany.mock.calls[0]![0]!.take;
-    expect(take).toBeGreaterThan(0);
+    expect(prismaMock.snapshot.findMany.mock.calls[0]![0]!.take).toBeGreaterThan(0);
   });
 
-  it("builds sparklines in chronological order even though the query returns desc", async () => {
+  it("builds sparklines oldest first and skips totals an old snapshot did not record", async () => {
     prismaMock.snapshot.findMany.mockResolvedValue([
-      stored("2026-03-01T00:00:00Z", { income: 3000, assetsTotal: 300 }),
+      stored("2026-03-01T00:00:00Z", { income: 3000 }),
       stored("2026-02-01T00:00:00Z", { income: 2000, assetsTotal: 200 }),
       stored("2026-01-01T00:00:00Z", { income: 1000, assetsTotal: 100 }),
     ]);
@@ -155,19 +142,7 @@ describe("snapshotService.getFinancialSummary", () => {
     expect(result.sparklines.netWorth).toEqual([
       { date: "2026-01-01", value: 100 },
       { date: "2026-02-01", value: 200 },
-      { date: "2026-03-01", value: 300 },
     ]);
-  });
-
-  it("skips a total an old snapshot did not record", async () => {
-    prismaMock.snapshot.findMany.mockResolvedValue([
-      stored("2026-02-01T00:00:00Z", { income: 2000 }),
-      stored("2026-01-01T00:00:00Z", { income: 1000, assetsTotal: 100 }),
-    ]);
-
-    const result = await snapshotService.getFinancialSummary("hh-1");
-
-    expect(result.sparklines.netWorth).toEqual([{ date: "2026-01-01", value: 100 }]);
   });
 
   it("ends each sparkline on the live headline value when snapshots are stale", async () => {
@@ -179,12 +154,11 @@ describe("snapshotService.getFinancialSummary", () => {
     ]);
 
     const result = await snapshotService.getFinancialSummary("hh-1");
-    const today = new Date().toISOString().slice(0, 10);
 
     expect(result.current.netWorth).toBe(12345.67);
     expect(result.sparklines.netWorth).toEqual([
       { date: "2026-08-01", value: 20000 },
-      { date: today, value: 12345.67 },
+      { date: new Date().toISOString().slice(0, 10), value: 12345.67 },
     ]);
   });
 
@@ -203,53 +177,55 @@ describe("snapshotService.getFinancialSummary", () => {
       { date: today, value: 500 },
     ]);
   });
+
+  it("returns one point per date when the baseline and today's snapshot share a day", async () => {
+    // A household's first mutation writes auto:init (the empty plan), and its
+    // first Overview load that day writes auto:<today> on the same date.
+    prismaMock.snapshot.findMany.mockResolvedValue([
+      stored("2026-04-10T09:05:00Z", { income: 2500, assetsTotal: 900 }),
+      stored("2026-04-10T09:00:00Z", { income: 0, assetsTotal: 0 }),
+    ]);
+
+    const result = await snapshotService.getFinancialSummary("hh-1");
+
+    expect(result.sparklines.netWorth).toEqual([{ date: "2026-04-10", value: 900 }]);
+    expect(result.sparklines.income[0]).toEqual({ date: "2026-04-10", value: 2500 });
+    expect(result.sparklines.income.filter((p) => p.date === "2026-04-10")).toHaveLength(1);
+  });
+
+  it("rounds halfway sparkline and live headline values symmetrically with toGBP", async () => {
+    // 0.125 and 10.125 are exact in binary, so these are true halfway cases.
+    mockGrandTotal = 1000.125;
+    prismaMock.snapshot.findMany.mockResolvedValue([
+      stored("2026-04-10T00:00:00Z", { income: 10.125, committed: 10.125, surplus: -0.125 }),
+    ]);
+
+    const result = await snapshotService.getFinancialSummary("hh-1");
+
+    expect(result.sparklines.income[0]!.value).toBe(10.13);
+    expect(result.sparklines.committed[0]!.value).toBe(10.13);
+    expect(result.sparklines.surplus[0]!.value).toBe(-0.13);
+    expect(result.current.netWorth).toBe(1000.13);
+  });
 });
 
 describe("snapshotService.getFinancialSummary — daily history", () => {
   const now = new Date("2026-06-30T23:30:00Z");
 
-  it("stores the live figures as today's auto-snapshot on the first load of the day", async () => {
-    mockSummary = {
-      incomeTotalMonthly: 4000,
-      income: { total: 4000 },
-      committed: { monthlyTotal: 1000, monthlyAvg12: 50 },
-      discretionary: { total: 600 },
-      surplus: { amount: 2350 },
-    };
-    mockGrandTotal = 9000;
-    prismaMock.snapshot.findMany.mockResolvedValue([
-      stored("2026-06-29T12:00:00Z", { income: 3900 }),
-    ]);
+  it.each([
+    ["on the first load of the day", [stored("2026-06-29T12:00:00Z", { income: 3900 })]],
+    ["on a household's first load ever", []],
+  ])("stores the live figures as today's auto-snapshot %s", async (_name, rows) => {
+    mockSummary = SUMMARY;
+    mockGrandTotal = 50000;
+    prismaMock.snapshot.findMany.mockResolvedValue(rows);
 
     await snapshotService.getFinancialSummary("hh-1", now);
 
     expect(prismaMock.snapshot.createMany).toHaveBeenCalledTimes(1);
-    expect(prismaMock.snapshot.createMany).toHaveBeenCalledWith({
-      data: [
-        expect.objectContaining({
-          householdId: "hh-1",
-          name: "auto:2026-06-30",
-          isAuto: true,
-          createdAt: now,
-          income: 4000,
-          committed: 1050,
-          discretionary: 600,
-          surplus: 2350,
-          assetsTotal: 9000,
-          data: expect.objectContaining({ assetsTotal: 9000 }),
-        }),
-      ],
-      // Two first loads of the day can race on the name.
-      skipDuplicates: true,
-    });
-  });
-
-  it("writes on a household's first load ever", async () => {
-    prismaMock.snapshot.findMany.mockResolvedValue([]);
-
-    await snapshotService.getFinancialSummary("hh-1", now);
-
-    expect(prismaMock.snapshot.createMany).toHaveBeenCalledTimes(1);
+    expect(prismaMock.snapshot.createMany).toHaveBeenCalledWith(
+      snapshotWrite("auto:2026-06-30", { createdAt: now })
+    );
   });
 
   it("writes nothing once today has an auto-snapshot", async () => {
@@ -287,57 +263,41 @@ describe("snapshotService.getFinancialSummary — daily history", () => {
 });
 
 describe("snapshotService.ensureJan1Snapshot", () => {
-  it("creates auto snapshot when now is Jan 1", async () => {
-    const jan1 = new Date("2026-01-01T10:00:00Z");
+  const JAN1_NAME = "January 2026 — Auto";
 
+  // Gated on the UTC date: in a negative-offset zone 00:30 UTC on 1 January is
+  // still 31 December locally, and 23:30 UTC on 31 December is already 1 January
+  // in a positive-offset one.
+  it.each([
+    ["10:00 UTC on 1 January", "2026-01-01T10:00:00Z", true],
+    ["00:30 UTC on 1 January", "2026-01-01T00:30:00Z", true],
+    ["15 February", "2026-02-15T10:00:00Z", false],
+    ["23:30 UTC on 31 December", "2025-12-31T23:30:00Z", false],
+  ])("at %s writes the year's auto snapshot: %p", async (_name, at, writes) => {
+    mockSummary = SUMMARY;
+    mockGrandTotal = 50000;
     prismaMock.snapshot.findUnique.mockResolvedValue(null);
-    prismaMock.snapshot.create.mockResolvedValue({
-      id: "snap-1",
-      name: "January 2026 — Auto",
-    } as any);
-    // Mock for createSnapshot's internal getWaterfallSummary call
-    prismaMock.incomeSource.findMany.mockResolvedValue([]);
-    prismaMock.committedItem.findMany.mockResolvedValue([]);
-    prismaMock.discretionaryItem.findMany.mockResolvedValue([]);
-    prismaMock.householdSettings.findUnique.mockResolvedValue(null);
 
-    await snapshotService.ensureJan1Snapshot("hh-1", jan1);
+    await snapshotService.ensureJan1Snapshot("hh-1", new Date(at));
 
-    expect(prismaMock.snapshot.findUnique).toHaveBeenCalledWith({
-      where: { householdId_name: { householdId: "hh-1", name: "January 2026 — Auto" } },
-    });
-  });
-
-  it("does nothing when now is not Jan 1", async () => {
-    const feb15 = new Date("2026-02-15T10:00:00Z");
-
-    await snapshotService.ensureJan1Snapshot("hh-1", feb15);
-
-    expect(prismaMock.snapshot.findUnique).not.toHaveBeenCalled();
-  });
-
-  it("does nothing when auto snapshot already exists", async () => {
-    const jan1 = new Date("2026-01-01T10:00:00Z");
-
-    prismaMock.snapshot.findUnique.mockResolvedValue({ id: "snap-existing" } as any);
-
-    await snapshotService.ensureJan1Snapshot("hh-1", jan1);
-
+    if (writes) {
+      expect(prismaMock.snapshot.findUnique).toHaveBeenCalledWith({
+        where: { householdId_name: { householdId: "hh-1", name: JAN1_NAME } },
+      });
+      expect(prismaMock.snapshot.createMany).toHaveBeenCalledWith(snapshotWrite(JAN1_NAME));
+    } else {
+      expect(prismaMock.snapshot.findUnique).not.toHaveBeenCalled();
+      expect(prismaMock.snapshot.createMany).not.toHaveBeenCalled();
+    }
     expect(prismaMock.snapshot.create).not.toHaveBeenCalled();
-    expect(prismaMock.snapshot.createMany).not.toHaveBeenCalled();
   });
 
-  it("skips duplicates so two first loads of the year cannot collide on the name", async () => {
-    prismaMock.snapshot.findUnique.mockResolvedValue(null);
-    prismaMock.snapshot.createMany.mockResolvedValue({ count: 1 });
+  it("does nothing when the year's auto snapshot already exists", async () => {
+    prismaMock.snapshot.findUnique.mockResolvedValue({ id: "snap-existing" } as any);
 
     await snapshotService.ensureJan1Snapshot("hh-1", new Date("2026-01-01T10:00:00Z"));
 
-    expect(prismaMock.snapshot.createMany).toHaveBeenCalledWith({
-      data: [expect.objectContaining({ name: "January 2026 — Auto", isAuto: true, income: 0 })],
-      skipDuplicates: true,
-    });
-    expect(prismaMock.snapshot.create).not.toHaveBeenCalled();
+    expect(prismaMock.snapshot.createMany).not.toHaveBeenCalled();
   });
 
   it("lets a database error reach the caller instead of swallowing it", async () => {
@@ -346,74 +306,5 @@ describe("snapshotService.ensureJan1Snapshot", () => {
     await expect(
       snapshotService.ensureJan1Snapshot("hh-1", new Date("2026-01-01T10:00:00Z"))
     ).rejects.toThrow("db down");
-  });
-
-  it("gates on UTC date, not local time (early-UTC Jan 1 still triggers)", async () => {
-    // 00:30 UTC on Jan 1 — in any negative-offset local TZ this is still
-    // Dec 31 locally, so a getMonth()/getDate() implementation would skip it.
-    // UTC accessors must classify it as Jan 1 and use the UTC year.
-    const earlyJan1 = new Date(Date.UTC(2026, 0, 1, 0, 30, 0));
-
-    prismaMock.snapshot.findUnique.mockResolvedValue(null);
-    prismaMock.snapshot.create.mockResolvedValue({ id: "snap-1" } as any);
-    prismaMock.incomeSource.findMany.mockResolvedValue([]);
-    prismaMock.committedItem.findMany.mockResolvedValue([]);
-    prismaMock.discretionaryItem.findMany.mockResolvedValue([]);
-    prismaMock.householdSettings.findUnique.mockResolvedValue(null);
-
-    await snapshotService.ensureJan1Snapshot("hh-1", earlyJan1);
-
-    expect(prismaMock.snapshot.findUnique).toHaveBeenCalledWith({
-      where: { householdId_name: { householdId: "hh-1", name: "January 2026 — Auto" } },
-    });
-  });
-
-  it("does not trigger for a late-UTC Dec 31 even if local time is Jan 1", async () => {
-    // 23:30 UTC on Dec 31 — in any positive-offset local TZ this is already
-    // Jan 1 locally, but UTC accessors must keep it gated out.
-    const lateDec31 = new Date(Date.UTC(2025, 11, 31, 23, 30, 0));
-
-    await snapshotService.ensureJan1Snapshot("hh-1", lateDec31);
-
-    expect(prismaMock.snapshot.findUnique).not.toHaveBeenCalled();
-  });
-});
-
-describe("snapshotService.getFinancialSummary — first day and rounding", () => {
-  it("returns one point per date when the baseline and today's snapshot share a day", async () => {
-    // A household's first mutation writes auto:init (the empty plan), and its
-    // first Overview load that day writes auto:<today> on the same date.
-    prismaMock.snapshot.findMany.mockResolvedValue([
-      stored("2026-04-10T09:05:00Z", { income: 2500, assetsTotal: 900 }),
-      stored("2026-04-10T09:00:00Z", { income: 0, assetsTotal: 0 }),
-    ]);
-
-    const result = await snapshotService.getFinancialSummary("hh-1");
-
-    expect(result.sparklines.netWorth).toEqual([{ date: "2026-04-10", value: 900 }]);
-    expect(result.sparklines.income[0]).toEqual({ date: "2026-04-10", value: 2500 });
-    expect(result.sparklines.income.filter((p) => p.date === "2026-04-10")).toHaveLength(1);
-  });
-
-  it("rounds halfway sparkline values symmetrically with toGBP", async () => {
-    // 0.125 and 10.125 are exact in binary, so these are true halfway cases.
-    prismaMock.snapshot.findMany.mockResolvedValue([
-      stored("2026-04-10T00:00:00Z", { income: 10.125, committed: 10.125, surplus: -0.125 }),
-    ]);
-
-    const result = await snapshotService.getFinancialSummary("hh-1");
-
-    expect(result.sparklines.income[0]!.value).toBe(10.13);
-    expect(result.sparklines.committed[0]!.value).toBe(10.13);
-    expect(result.sparklines.surplus[0]!.value).toBe(-0.13);
-  });
-
-  it("rounds the live headline values with the same rule", async () => {
-    mockGrandTotal = 1000.125;
-    prismaMock.snapshot.findMany.mockResolvedValue([]);
-
-    const result = await snapshotService.getFinancialSummary("hh-1");
-
-    expect(result.current.netWorth).toBe(1000.13);
   });
 });

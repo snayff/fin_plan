@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from "bun:test";
+import { describe, it, expect, beforeAll, afterAll, spyOn } from "bun:test";
 import { prisma } from "../config/database.js";
 import { createTestHousehold } from "../test/helpers/test-db.js";
 import { searchService } from "./search.service.js";
@@ -69,8 +69,33 @@ describe("searchService.search (database)", () => {
     );
   });
 
-  it("treats LIKE wildcards in the query literally", async () => {
-    const res = await searchService.search(householdId, "%");
+  it("returns the subtitle, route and focus id, with no scoping field for gift people", async () => {
+    const res = await searchService.search(householdId, "payroll");
+    expect(res.results).toEqual([
+      {
+        kind: "gift_person",
+        id: expect.any(String),
+        name: "Payroll bonus",
+        subtitle: "Gifts · Person",
+        route: "/gifts",
+        focusId: expect.any(String),
+      },
+    ]);
+    expect(res.results[0]?.focusId).toBe(res.results[0]!.id);
+  });
+
+  it.each(["%", "_", "\\", "zzz-no-match"])("returns nothing for %p", async (q) => {
+    const res = await searchService.search(householdId, q);
     expect(res.results).toEqual([]);
+  });
+
+  it("returns nothing for a whitespace-only query without querying", async () => {
+    const spy = spyOn(prisma, "$queryRaw");
+    try {
+      expect(await searchService.search(householdId, "   ")).toEqual({ results: [] });
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

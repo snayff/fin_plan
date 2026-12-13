@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach } from "bun:test";
-import { mock } from "bun:test";
+import { describe, it, expect, beforeEach, mock, spyOn } from "bun:test";
+import type { PrismaClient } from "@prisma/client";
 import { prismaMock, resetPrismaMocks } from "../test/mocks/prisma";
 
 mock.module("../config/database", () => ({ prisma: prismaMock }));
@@ -9,40 +9,31 @@ import {
   purgeOldAuditLogs,
   RETENTION_DAYS,
   runRetentionPass,
+  startRetentionJob,
 } from "./retention.service";
 
-beforeEach(() => resetPrismaMocks());
+const db = prismaMock as unknown as PrismaClient;
+const DAY = 24 * 60 * 60 * 1000;
 
-describe("purgeOldAuditLogs", () => {
-  it("deletes rows older than RETENTION_DAYS and returns the count", async () => {
-    prismaMock.auditLog.deleteMany.mockResolvedValue({ count: 5 } as any);
-    const deleted = await purgeOldAuditLogs(prismaMock as any);
-    expect(deleted).toBe(5);
-    expect(prismaMock.auditLog.deleteMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          createdAt: expect.objectContaining({ lt: expect.any(Date) }),
-        }),
-      })
-    );
-  });
+beforeEach(() => {
+  resetPrismaMocks();
+  prismaMock.auditLog.deleteMany.mockResolvedValue({ count: 5 });
+  prismaMock.refreshToken.deleteMany.mockResolvedValue({ count: 3 });
+});
 
-  it("does not write an audit row for its own activity", async () => {
-    prismaMock.auditLog.deleteMany.mockResolvedValue({ count: 0 } as any);
-    await purgeOldAuditLogs(prismaMock as any);
+describe("retention purges", () => {
+  it("purgeOldAuditLogs deletes rows older than 180 days, without auditing itself", async () => {
+    expect(RETENTION_DAYS).toBe(180);
+    expect(await purgeOldAuditLogs(db)).toBe(5);
+    const cutoff = prismaMock.auditLog.deleteMany.mock.calls[0]?.[0]?.where?.createdAt as {
+      lt: Date;
+    };
+    expect(Math.abs(cutoff.lt.getTime() - (Date.now() - 180 * DAY))).toBeLessThan(5_000);
     expect(prismaMock.auditLog.create).not.toHaveBeenCalled();
   });
 
-  it("RETENTION_DAYS is 180", () => {
-    expect(RETENTION_DAYS).toBe(180);
-  });
-});
-
-describe("purgeExpiredRefreshTokens", () => {
-  it("deletes idle- or absolutely-expired refresh tokens and returns the count", async () => {
-    prismaMock.refreshToken.deleteMany.mockResolvedValue({ count: 3 } as any);
-    const removed = await purgeExpiredRefreshTokens(prismaMock as any);
-    expect(removed).toBe(3);
+  it("purgeExpiredRefreshTokens deletes idle- or absolutely-expired tokens", async () => {
+    expect(await purgeExpiredRefreshTokens(db)).toBe(3);
     expect(prismaMock.refreshToken.deleteMany).toHaveBeenCalledWith({
       where: {
         OR: [
@@ -55,24 +46,38 @@ describe("purgeExpiredRefreshTokens", () => {
 });
 
 describe("runRetentionPass", () => {
-  it("runs both the audit-log and the refresh-token purge", async () => {
-    prismaMock.auditLog.deleteMany.mockResolvedValue({ count: 0 } as any);
-    prismaMock.refreshToken.deleteMany.mockResolvedValue({ count: 0 } as any);
-    await runRetentionPass(prismaMock as any);
+  it("runs both purges", async () => {
+    await runRetentionPass(db);
     expect(prismaMock.auditLog.deleteMany).toHaveBeenCalledTimes(1);
     expect(prismaMock.refreshToken.deleteMany).toHaveBeenCalledTimes(1);
   });
 
   it("still purges refresh tokens when the audit-log purge fails, and does not throw", async () => {
     prismaMock.auditLog.deleteMany.mockRejectedValue(new Error("db down"));
-    prismaMock.refreshToken.deleteMany.mockResolvedValue({ count: 1 } as any);
-    const origError = console.error;
-    console.error = () => {};
+    const errSpy = spyOn(console, "error").mockImplementation(() => {});
     try {
-      await expect(runRetentionPass(prismaMock as any)).resolves.toBeUndefined();
+      await expect(runRetentionPass(db)).resolves.toBeUndefined();
+      expect(errSpy).toHaveBeenCalled();
     } finally {
-      console.error = origError;
+      errSpy.mockRestore();
     }
     expect(prismaMock.refreshToken.deleteMany).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("startRetentionJob", () => {
+  it("schedules the boot pass and the daily interval once, however often it is called", () => {
+    const timeout = spyOn(globalThis, "setTimeout");
+    const interval = spyOn(globalThis, "setInterval");
+    try {
+      startRetentionJob(db);
+      startRetentionJob(db);
+      expect(timeout).toHaveBeenCalledTimes(1);
+      expect(interval).toHaveBeenCalledTimes(1);
+    } finally {
+      // The timers are unref'd, so they never hold the process open.
+      timeout.mockRestore();
+      interval.mockRestore();
+    }
   });
 });
