@@ -1,3 +1,4 @@
+import { splitRoute, type ApiInput, type ApiResponse, type ApiRoute } from "@finplan/shared";
 import { decodeAccessTokenExpMs } from "./jwt";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "";
@@ -279,40 +280,10 @@ export class ApiClient {
     return this.refreshPromise;
   }
 
-  async get<T>(endpoint: string, token?: string): Promise<T> {
+  /** Send one request; `token` overrides the stored access token. */
+  async send<T>(method: string, endpoint: string, data?: unknown, token?: string): Promise<T> {
     return this.request<T>(endpoint, {
-      method: "GET",
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
-  }
-
-  async post<T>(endpoint: string, data?: unknown, token?: string): Promise<T> {
-    return this.request<T>(endpoint, {
-      method: "POST",
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-      body: data ? JSON.stringify(data) : undefined,
-    });
-  }
-
-  async put<T>(endpoint: string, data?: unknown, token?: string): Promise<T> {
-    return this.request<T>(endpoint, {
-      method: "PUT",
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-      body: data ? JSON.stringify(data) : undefined,
-    });
-  }
-
-  async patch<T>(endpoint: string, data?: unknown, token?: string): Promise<T> {
-    return this.request<T>(endpoint, {
-      method: "PATCH",
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-      body: data ? JSON.stringify(data) : undefined,
-    });
-  }
-
-  async delete<T>(endpoint: string, data?: unknown, token?: string): Promise<T> {
-    return this.request<T>(endpoint, {
-      method: "DELETE",
+      method,
       headers: token ? { Authorization: `Bearer ${token}` } : {},
       body: data ? JSON.stringify(data) : undefined,
     });
@@ -320,3 +291,78 @@ export class ApiClient {
 }
 
 export const apiClient = new ApiClient();
+
+// ─── Contract client ──────────────────────────────────────────────────────────
+
+/** The `:name` segments of a contract key's path. */
+type PathParamNames<P extends string> = P extends `${string}:${infer Name}/${infer Rest}`
+  ? Name | PathParamNames<`/${Rest}`>
+  : P extends `${string}:${infer Name}`
+    ? Name
+    : never;
+
+type QueryValue = string | number | boolean | null | undefined;
+
+type ParamsOption<K extends ApiRoute> = [PathParamNames<K>] extends [never]
+  ? { params?: never }
+  : { params: Record<PathParamNames<K>, string | number> };
+
+type BodyOption<K extends ApiRoute> =
+  ApiInput<K, "body"> extends undefined
+    ? { body?: unknown }
+    : undefined extends ApiInput<K, "body">
+      ? { body?: ApiInput<K, "body"> }
+      : { body: ApiInput<K, "body"> };
+
+type QueryOption<K extends ApiRoute> =
+  ApiInput<K, "query"> extends undefined
+    ? { query?: never }
+    : { query?: { [Q in keyof ApiInput<K, "query">]?: QueryValue } };
+
+/** What one call of `api()` takes: path params, query, body and an optional token. */
+export type ApiOptions<K extends ApiRoute> = ParamsOption<K> &
+  BodyOption<K> &
+  QueryOption<K> & { token?: string };
+
+type RequiredKeys<T> = { [P in keyof T]-?: object extends Pick<T, P> ? never : P }[keyof T];
+
+/** The options argument is optional when nothing in it is required. */
+type ApiArgs<K extends ApiRoute> = [RequiredKeys<ApiOptions<K>>] extends [never]
+  ? [opts?: ApiOptions<K>]
+  : [opts: ApiOptions<K>];
+
+/** The URL a contract route resolves to: path params filled in, query appended. */
+export function routeUrl(
+  path: string,
+  params: Record<string, string | number> = {},
+  query: Record<string, QueryValue> = {}
+): string {
+  const url = path.replace(/:(\w+)/g, (_, name: string) => {
+    const value = params[name];
+    if (value === undefined) throw new Error(`Missing path param "${name}" for ${path}`);
+    return encodeURIComponent(String(value));
+  });
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query)) {
+    if (value !== undefined && value !== null && value !== "") search.append(name, String(value));
+  }
+  const qs = search.toString();
+  return qs ? `${url}?${qs}` : url;
+}
+
+/**
+ * Call an API route by its contract key, e.g.
+ * `api("PATCH /api/waterfall/income/:id", { params: { id }, body })`. Params,
+ * query and body are typed from the shared `apiContract`, as is the result.
+ * Empty query values (`undefined`, `null`, `""`) are left out of the URL.
+ */
+export function api<K extends ApiRoute>(key: K, ...[opts]: ApiArgs<K>): Promise<ApiResponse<K>> {
+  const { method, path } = splitRoute(key);
+  const o = (opts ?? {}) as {
+    params?: Record<string, string | number>;
+    query?: Record<string, QueryValue>;
+    body?: unknown;
+    token?: string;
+  };
+  return apiClient.send<ApiResponse<K>>(method, routeUrl(path, o.params, o.query), o.body, o.token);
+}

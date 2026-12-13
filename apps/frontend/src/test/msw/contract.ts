@@ -20,7 +20,7 @@ function splitKey(key: ApiRoute): { method: Method; path: string } {
 
 /** Parse a body against the route's schema; throws a readable error on drift. */
 export function parseFor<K extends ApiRoute>(key: K, body: unknown): ApiResponse<K> {
-  const result = apiContract[key].safeParse(body);
+  const result = apiContract[key].res.safeParse(body);
   if (!result.success) {
     throw new Error(
       `MSW fixture for "${key}" does not match the API contract:\n${result.error.message}`

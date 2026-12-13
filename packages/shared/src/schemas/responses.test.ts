@@ -190,7 +190,7 @@ describe("apiContract", () => {
   });
 
   it("result-less routes are 204s with no body", () => {
-    expect(apiContract["POST /api/auth/logout"]).toBe(noContent);
+    expect(apiContract["POST /api/auth/logout"].res).toBe(noContent);
     expect(noContent.safeParse(undefined).success).toBe(true);
     expect(noContent.safeParse({}).success).toBe(false);
   });
