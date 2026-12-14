@@ -312,9 +312,50 @@ describe.concurrent("import", () => {
     ).toEqual(["IMPORT_DATA"]);
   });
 
-  // Bug: the purge's `NOT: { userId }` skips rows whose userId is NULL, so a
-  // member without an account survives an overwrite.
-  it.todo("overwrite removes members that have no user account");
+  it("overwrite removes members that have no user account", async () => {
+    const { id: target, ownerId } = await seedOwnedHousehold();
+    await prisma.member.create({ data: { householdId: target, name: "Old partner" } });
+
+    await importService.importHousehold(target, userId, envelope, "overwrite", ctxFor(target));
+
+    const members = await prisma.member.findMany({
+      where: { householdId: target },
+      orderBy: { name: "asc" },
+    });
+    expect(members.map((m) => m.name)).toEqual(["Jane Smith", "John Smith"]);
+    expect(members.find((m) => m.userId === userId)?.id).toBe(ownerId);
+  });
+
+  it("overwrite removes a referenced accountless member whose name the file reuses", async () => {
+    const { id: target, ownerId } = await seedOwnedHousehold();
+    // An accountless "John Smith" that owns an item and is an invite
+    // placeholder: the import's own "John Smith" must replace it.
+    const stale = await prisma.member.create({
+      data: { householdId: target, name: "John Smith" },
+    });
+    await prisma.account.create({
+      data: { householdId: target, memberId: stale.id, name: "Old savings", type: "Savings" },
+    });
+    await prisma.householdInvite.create({
+      data: {
+        householdId: target,
+        email: "old@test.com",
+        tokenHash: randomUUID(),
+        expiresAt: new Date(),
+        createdByUserId: userId,
+        memberId: stale.id,
+      },
+    });
+
+    await importService.importHousehold(target, userId, envelope, "overwrite", ctxFor(target));
+
+    expect(await prisma.member.findUnique({ where: { id: stale.id } })).toBeNull();
+    expect(await prisma.account.count({ where: { memberId: stale.id } })).toBe(0);
+    expect(await prisma.member.findFirst({ where: { householdId: target, userId } })).toMatchObject(
+      { id: ownerId }
+    );
+    expect(portable(await exportService.buildExport(target, userId))).toEqual(portable(envelope));
+  });
 
   it("imports a version 2 file, writing its 'annual' income frequency as 'yearly'", async () => {
     const v2 = {
