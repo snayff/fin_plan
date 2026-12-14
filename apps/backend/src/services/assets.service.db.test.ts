@@ -94,6 +94,47 @@ describe.each(["asset", "account"] as const)("%s balances (database)", (kind) =>
     expect((await api.list(householdId, id)).map((b) => b.value)).toEqual([1000]);
   });
 
+  it("records the removed entry's fields in the delete's audit row", async () => {
+    const { id } = await api.create("2026-01-15");
+    const entry = await api.record(
+      householdId,
+      id,
+      { value: 2500, date: "2026-02-02", note: "payday" },
+      ctx
+    );
+
+    await api.remove(householdId, id, entry.id, ctx);
+
+    const rows = await prisma.auditLog.findMany({
+      where: { householdId, action: `DELETE_${kind.toUpperCase()}_BALANCE`, resourceId: entry.id },
+    });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.changes).toEqual(
+      expect.arrayContaining([
+        { field: "value", before: 2500 },
+        { field: "date", before: "2026-02-02T00:00:00.000Z" },
+        { field: "note", before: "payday" },
+      ])
+    );
+  });
+
+  it("deleting a missing or foreign entry throws not found and writes no audit row", async () => {
+    const { id } = await api.create();
+    const [entry] = await api.list(householdId, id);
+    const otherId = (await createTestHousehold()).id;
+    const deleteRows = () =>
+      prisma.auditLog.count({ where: { action: `DELETE_${kind.toUpperCase()}_BALANCE` } });
+    const before = await deleteRows();
+
+    await expect(api.remove(householdId, id, "missing-balance", ctx)).rejects.toThrow(
+      "Balance not found"
+    );
+    await expect(api.remove(otherId, id, entry!.id, ctx)).rejects.toThrow("Balance not found");
+
+    expect(await deleteRows()).toBe(before);
+    expect(await api.list(householdId, id)).toHaveLength(1);
+  });
+
   it("confirms the item as reviewed, then deletes it", async () => {
     const { id } = await api.create();
 

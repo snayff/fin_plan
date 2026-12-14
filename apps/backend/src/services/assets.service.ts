@@ -165,8 +165,7 @@ function holdingSteps<K extends Kind>(kind: K) {
     async deleteBalance(householdId: string, id: string, balanceId: string, ctx: ActorCtx) {
       await ownedBalance(householdId, id, balanceId);
       const target = { ctx, action: `DELETE_${name}_BALANCE`, resource };
-      // Kept as before: the audit row diffs the removed entry against itself.
-      return auditedDelete(HOLDINGS[kind].balance, balanceId, target, { deletes: false });
+      return auditedDelete(HOLDINGS[kind].balance, balanceId, target);
     },
   };
 }
