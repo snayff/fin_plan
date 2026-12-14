@@ -33,14 +33,21 @@ const PERSON_EXISTS = "A gift person with that name already exists";
 const EVENT_EXISTS = "A gift event with that name already exists";
 
 export const giftsService = {
+  /**
+   * The household's planner settings, created in synced mode on first access.
+   * The insert is ON CONFLICT DO NOTHING, so concurrent first calls can't both
+   * insert and an existing row is never touched. Prisma's `upsert` falls back
+   * to read-then-create here, and catching the unique violation would abort a
+   * caller's transaction, hence `createMany` with `skipDuplicates`.
+   */
   async getOrCreateSettings(householdId: string, db: PrismaLike = prisma) {
-    const existing = await db.giftPlannerSettings.findUnique({
-      where: { householdId },
-    });
+    const existing = await db.giftPlannerSettings.findUnique({ where: { householdId } });
     if (existing) return existing;
-    return db.giftPlannerSettings.create({
-      data: { householdId, mode: "synced" },
+    await db.giftPlannerSettings.createMany({
+      data: [{ householdId, mode: "synced" }],
+      skipDuplicates: true,
     });
+    return db.giftPlannerSettings.findUniqueOrThrow({ where: { householdId } });
   },
 
   /** The planner settings the client needs: the mode and the synced item, if any. */

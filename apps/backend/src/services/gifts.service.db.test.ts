@@ -65,6 +65,42 @@ afterAll(async () => {
   await prisma.user.deleteMany({ where: { id: { in: users } } });
 });
 
+describe.concurrent("getOrCreateSettings", () => {
+  const rows = (householdId: string) =>
+    prisma.giftPlannerSettings.findMany({ where: { householdId } });
+
+  it("creates one synced row when concurrent calls race on a fresh household", async () => {
+    const h = await household();
+    const results = await Promise.all(
+      Array.from({ length: 5 }, () => giftsService.getOrCreateSettings(h))
+    );
+    const stored = await rows(h);
+    expect(stored).toHaveLength(1);
+    expect(stored[0]!.mode).toBe("synced");
+    expect(new Set(results.map((r) => r.id))).toEqual(new Set([stored[0]!.id]));
+  });
+
+  it("creates one row when concurrent transactions race on a fresh household", async () => {
+    const h = await household();
+    await Promise.all(
+      Array.from({ length: 5 }, () =>
+        prisma.$transaction((tx) => giftsService.getOrCreateSettings(h, tx))
+      )
+    );
+    expect(await rows(h)).toHaveLength(1);
+  });
+
+  it("returns an existing row unchanged rather than resetting it", async () => {
+    const h = await household();
+    const existing = await prisma.giftPlannerSettings.create({
+      data: { householdId: h, mode: "independent", syncedDiscretionaryItemId: "item-1" },
+    });
+    const returned = await giftsService.getOrCreateSettings(h);
+    expect(returned).toEqual(existing);
+    expect(await rows(h)).toEqual([existing]);
+  });
+});
+
 describe.concurrent("people and events", () => {
   it("creates, updates and deletes a person, auditing each step", async () => {
     const h = await household();
