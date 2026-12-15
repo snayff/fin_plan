@@ -30,7 +30,7 @@ If the item reveals a current weakness in the live app (missing auth control, in
 
 ## Step 4: Gather fields
 
-Collect the slug (kebab-case) and the body fields for the chosen track. Reuse the user's wording for Summary/Intent but **sanitize** it.
+Collect the slug (kebab-case) and the body fields for the chosen track. Reuse the user's wording for Summary/Intent but **sanitize** it. For a `bug`, also rate its priority P1 to P5 by what the user can still do (PROC-010) and put it on the `**Priority:**` line; ask if unclear.
 
 ## Step 5: Privacy check (mandatory)
 
