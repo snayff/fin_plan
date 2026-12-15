@@ -1,63 +1,77 @@
 # Dependency Management
 
-Automated dependency updates are handled by **Renovate** (hosted GitHub App
-by Mend). Config lives at `renovate.json` in the repo root.
+No bot raises dependency versions. Every version is **pinned exactly** and
+moves only when someone decides to upgrade it, in a change of its own that CI
+proves. The one automated path is security: Dependabot opens a PR when an
+advisory affects a pinned version.
 
-## Why Renovate (not Dependabot)
+This replaced Renovate (December 2026). A weekly stream of grouped bot PRs
+cost more review than the upgrades were worth, and ranges let `bun install`
+move versions nobody had chosen.
 
-Renovate supports a release-age cooldown (`minimumReleaseAge`), which we
-require to avoid landing freshly-published versions before the ecosystem has
-had a chance to flag regressions or compromise. Dependabot has no equivalent.
-Renovate also regenerates `bun.lock` natively, so no companion workflow is
-needed.
+## Pinning
 
-## Cadence
+- **npm packages:** every `dependencies`, `devDependencies` and `overrides`
+  entry in the four `package.json` files is an exact version (`1.2.3`, never
+  `^1.2.3` or `~1.2.3`). The only exception is `@finplan/shared`, a workspace
+  package that resolves to the local copy.
+  `scripts/pinned-dependencies.test.ts` fails on any range.
+- **`bun add` saves exact versions:** `exact = true` under `[install]` in the
+  root, backend and frontend `bunfig.toml`.
+- **Lockfile:** `bun.lock` is committed and CI installs with
+  `--frozen-lockfile`, so transitive versions only move when the lockfile does.
+- **Bun:** one version, `packageManager` in the root `package.json`. CI reads
+  it; the Dockerfiles' `oven/bun` tags must match
+  (`scripts/bun-version.test.ts`).
+- **GitHub Actions:** pinned by commit SHA with a `# vX.Y.Z` comment. Raise
+  both together.
 
-- **Weekly:** npm, GitHub Actions and lock-file maintenance
-  (`lockFileMaintenance`), Mondays 06:00–09:00 Europe/London.
-- **Hold-back: 48 hours.** No non-security PR opens for a version that was
-  published less than 48 hours ago. Cooldown applies per-package, per-version.
-- **Immediate:** security advisories bypass the 48h cooldown via the
-  `vulnerabilityAlerts` block and open as soon as Renovate's next run detects
-  them.
+## Upgrading
 
-## Grouping
+An upgrade is ordinary work: a branch off `stage`, a PR, CI green.
 
-- **Dev-dependencies (minor/patch):** single grouped PR per week.
-- **Prod dependencies (minor/patch):** single grouped PR per week.
-- **GitHub Actions (minor/patch and SHA digest):** single grouped PR per week.
-  Actions are pinned by commit SHA; Renovate bumps the SHA and its version
-  comment together.
-- **Major bumps:** individual PRs (not grouped) so they get full attention.
-- **Security advisories:** always individual (default).
+1. Pick what to raise and read its changelog or release notes, not just the
+   version number. A major version gets its own PR.
+2. Prefer versions published at least 48 hours ago, so the ecosystem has had
+   time to flag a regression or a compromised release.
+3. Set the exact version in `package.json` (or `bun add <pkg>@<version>`),
+   run `bun install`, and commit `package.json` and `bun.lock` together.
+4. For Bun, change `packageManager` and every `oven/bun` tag in one commit.
+5. Run `bun run lint && bun run type-check`, the tests and
+   `bun run format:check` (a Prettier upgrade can reformat files).
+6. When a pin is held back on purpose, record it under **Held versions**
+   below with the reason, so the next upgrade knows why.
 
-## Ignored Majors
+There is no fixed cadence. Upgrade when a fix or feature is needed, when an
+advisory lands, or as a periodic sweep before a release.
 
-Major bumps are disabled for these high-risk packages and tracked manually:
+## Held versions
 
-- `fastify`, `@fastify/**`
-- `prisma`, `@prisma/client`
-- `react`, `react-dom`
-- `vite`
+Versions deliberately kept below the latest release, and why. Remove a row
+when the hold is lifted.
 
-Minor and patch updates for these packages still flow through Renovate.
+| Package | Held at | Reason |
+| ------- | ------- | ------ |
+| _none_  |         |        |
 
-## Review Policy
+## Security
 
-- **No auto-merge.** `renovate.json` does not configure auto-merge, so every
-  Renovate PR needs human approval.
-- **CVE triage SLA: 48 hours.** Security advisory PRs must be reviewed and
-  merged (or explicitly deferred with a documented reason) within 48 hours of
-  the PR opening.
-- **Review depth:** scan the changelog / release notes linked in the PR body
-  — not just the version bump.
+- **Dependabot alerts** are on for the repository.
+- **Dependabot security updates** are on: when an advisory affects a pinned
+  version, Dependabot opens a PR against `stage` with the patched version.
+  Review it like any upgrade; it must keep exact versions (the pinning test
+  fails otherwise).
+- **CVE triage: 48 hours.** A security PR is merged, or explicitly deferred
+  with a reason in the audit allow-list, within 48 hours of opening.
+- Routine version updates from Dependabot are **not** enabled: the repository
+  has no `.github/dependabot.yml`, and must not gain one.
 
 ## CI Audit Gate
 
 The Security Audit workflow (`.github/workflows/security-audit.yml`) runs
 `bun scripts/check-audit.ts`, which wraps `bun audit --json` with severity
 gating. It runs daily, on PRs and `stage` pushes that change a `package.json`,
-`bun.lock` or the gate itself, and from `ci.yml` on push to `production`. It
+`bun.lock` or the gate itself, and from `ci.yml` on push to `main`. It
 does not run on every PR: a newly published advisory would otherwise turn
 unrelated PRs red. The daily run surfaces those instead.
 
@@ -77,35 +91,5 @@ Accepted advisories live in `scripts/audit-allowlist.json`. To accept one:
    entries (`stale allow-list entry no longer matched`) so they are easy to
    spot and prune.
 
-The allow-list is reviewed as part of the weekly Renovate pass: every entry is
+The allow-list is reviewed whenever dependencies are upgraded: every entry is
 a deferred upgrade, not a permanent exception.
-
-## Target Branch
-
-All Renovate PRs target `stage`, never `main`/`prod`, per repo branching
-policy.
-
-## Dependency Dashboard
-
-Renovate maintains a single tracking issue ("Dependency Dashboard") in the
-repo's Issues tab. It lists every pending update, every blocked update (with
-reason — e.g. "awaiting release age"), every ignored package, and every
-config error. Check it weekly; it is the source of truth for Renovate state.
-
-## Bun Lockfile
-
-Renovate has first-class Bun support and regenerates `bun.lock` as part of
-every PR. No companion workflow is needed; CI's `bun install --frozen-lockfile`
-succeeds on Renovate PRs out of the box.
-
-## Escape Valves
-
-- **Ignore a dependency temporarily:** add a `packageRules` entry to
-  `renovate.json` with `matchPackageNames` and `enabled: false`.
-- **Pause Renovate entirely:** uncheck "Auto-merge / open PRs" on the
-  dependency dashboard issue, or set `"enabled": false` at the top of
-  `renovate.json`.
-- **Re-enable an ignored major:** remove the package from the ignored-majors
-  `packageRules` entry.
-- **Force a run outside the schedule:** tick the relevant checkbox on the
-  dependency dashboard issue.

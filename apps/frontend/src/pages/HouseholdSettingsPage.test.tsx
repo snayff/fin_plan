@@ -1,77 +1,60 @@
-import { describe, it, expect, mock, afterEach } from "bun:test";
+import { describe, it, expect, mock, afterEach, beforeEach } from "bun:test";
 import { screen } from "@testing-library/react";
 import { renderWithProviders } from "@/test/helpers/render";
 import HouseholdSettingsPage from "./HouseholdSettingsPage";
 
-function mockRole(role: "owner" | "admin" | "member") {
-  const useAuthStore = (selector: (state: unknown) => unknown) =>
-    selector({
-      user: { id: "u1", name: "Jane", email: "jane@example.com", activeHouseholdId: "h1" },
-      accessToken: "t",
-      setUser: () => {},
-      setState: () => {},
-    });
-  // Setup teardown in setup.ts calls useAuthStore.setState — attach a no-op so it doesn't throw
-  (useAuthStore as unknown as { setState: () => void }).setState = () => {};
-  mock.module("@/stores/authStore", () => ({ useAuthStore }));
-  mock.module("@/hooks/useSettings", () => ({
-    useSettings: () => ({
-      data: { surplusBenchmarkPct: 10 },
-      isLoading: false,
-      isError: false,
-      refetch: () => {},
-    }),
-    useUpdateSettings: () => ({
-      mutate: () => {},
-      mutateAsync: async () => ({}),
-      isPending: false,
-    }),
-    useHouseholdDetails: () => ({
-      data: {
-        id: "h1",
-        name: "Smith household",
-        memberProfiles: [{ userId: "u1", id: "m1", role, name: "Jane" }],
-        invites: [],
-      },
-      isLoading: false,
-    }),
-    useRenameHousehold: () => ({
-      mutateAsync: async () => ({}),
-      isPending: false,
-    }),
-  }));
-}
+let role: "owner" | "admin" | "member" = "owner";
+
+const useAuthStore = (selector: (state: unknown) => unknown) =>
+  selector({
+    user: { id: "u1", name: "Jane", email: "jane@example.com", activeHouseholdId: "h1" },
+    accessToken: "t",
+    setUser: () => {},
+  });
+// Setup teardown in setup.ts calls useAuthStore.setState — attach a no-op so it doesn't throw
+useAuthStore.setState = () => {};
+mock.module("@/stores/authStore", () => ({ useAuthStore }));
+
+const mutation = () => ({ mutate: () => {}, mutateAsync: async () => ({}), isPending: false });
+mock.module("@/hooks/useSettings", () => ({
+  useSettings: () => ({
+    data: { surplusBenchmarkPct: 10 },
+    isLoading: false,
+    isError: false,
+    refetch: () => {},
+  }),
+  useUpdateSettings: mutation,
+  useHouseholdDetails: () => ({
+    data: {
+      id: "h1",
+      name: "Smith household",
+      memberProfiles: [{ userId: "u1", id: "m1", role, name: "Jane" }],
+      invites: [],
+    },
+    isLoading: false,
+  }),
+  useRenameHousehold: mutation,
+}));
+
+beforeEach(() => {
+  role = "owner";
+});
 
 describe("HouseholdSettingsPage role-based visibility", () => {
-  it("owner sees Data, Growth rates, Audit log entries", () => {
-    mockRole("owner");
+  it.each([
+    ["owner", ["Data", "Growth rates", "Audit log"], []],
+    ["admin", ["Growth rates", "Audit log"], ["Data"]],
+    ["member", [], ["Data", "Growth rates", "Audit log"]],
+  ] as const)("%s sees %p and not %p", (r, visible, hidden) => {
+    role = r;
     renderWithProviders(<HouseholdSettingsPage />);
-    expect(screen.getByRole("button", { name: "Data" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Growth rates" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Audit log" })).toBeTruthy();
-  });
-
-  it("admin sees Growth rates and Audit log but not Data", () => {
-    mockRole("admin");
-    renderWithProviders(<HouseholdSettingsPage />);
-    expect(screen.queryByRole("button", { name: "Data" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Growth rates" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Audit log" })).toBeTruthy();
-  });
-
-  it("member sees neither Data, Growth rates, nor Audit log", () => {
-    mockRole("member");
-    renderWithProviders(<HouseholdSettingsPage />);
-    expect(screen.queryByRole("button", { name: "Data" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Growth rates" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Audit log" })).toBeNull();
+    for (const name of visible) expect(screen.getByRole("button", { name })).toBeTruthy();
+    for (const name of hidden) expect(screen.queryByRole("button", { name })).toBeNull();
   });
 
   it("shows household name inline in the page header heading", () => {
-    mockRole("owner");
     renderWithProviders(<HouseholdSettingsPage />);
-    const heading = screen.getByRole("heading", { level: 1 });
-    expect(heading.textContent).toContain("Smith household");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("Smith household");
   });
 });
 
@@ -93,7 +76,6 @@ describe("HouseholdSettingsPage on mobile", () => {
         removeListener: () => {},
         dispatchEvent: () => false,
       }) as unknown as MediaQueryList;
-    mockRole("owner");
     renderWithProviders(<HouseholdSettingsPage />);
     const notice = screen.getByTestId("mobile-unsupported-notice");
     expect(notice.getAttribute("data-page-name")).toBe("Household Settings");

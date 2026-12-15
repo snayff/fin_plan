@@ -240,9 +240,12 @@ export const importService = {
           // Using deleteMany to avoid errors if the row is missing
           await tx.householdSettings.deleteMany({ where: { householdId } });
 
-          // Delete all non-caller members; preserve caller's owner Member record
+          // Delete all non-caller members; preserve caller's owner Member record.
+          // Accountless members need their own branch: in SQL `user_id <> $1`
+          // is never true for a NULL user_id. Every FK to a member is
+          // onDelete: SetNull, and the rows that use them are purged above.
           await tx.member.deleteMany({
-            where: { householdId, NOT: { userId: callerUserId } },
+            where: { householdId, OR: [{ userId: null }, { userId: { not: callerUserId } }] },
           });
           // The caller's member name can differ from their account name (a
           // renamed account keeps its member profile's name), and it is the

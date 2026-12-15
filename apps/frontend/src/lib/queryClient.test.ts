@@ -1,23 +1,14 @@
 import { describe, it, expect, afterEach } from "bun:test";
-import { renderHook, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider, useQuery, useMutation } from "@tanstack/react-query";
-import { createElement, type ReactNode } from "react";
+import { waitFor } from "@testing-library/react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { createTestQueryClient, renderHookWithProviders } from "@/test/helpers/render";
 import { purgeStaleQueries, queryClient } from "./queryClient";
-
-function makeClient() {
-  return new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
-}
-
-function makeWrapper(client: QueryClient) {
-  return ({ children }: { children: ReactNode }) =>
-    createElement(QueryClientProvider, { client }, children);
-}
 
 describe("purgeStaleQueries", () => {
   it("removes cached data for queries with no active observers", () => {
-    const qc = makeClient();
+    const qc = createTestQueryClient();
+    // gcTime kept so only the purge can drop the seeded data.
+    qc.setDefaultOptions({ queries: { gcTime: Infinity } });
     qc.setQueryData(["accounts"], [{ id: "ac1", name: "Old account" }]);
     qc.setQueryData(["waterfall", "summary"], { surplus: 100 });
 
@@ -29,16 +20,15 @@ describe("purgeStaleQueries", () => {
   });
 
   it("invalidates actively observed queries so they refetch", async () => {
-    const qc = makeClient();
     let fetchCount = 0;
-    const { result } = renderHook(
+    const { result, queryClient: qc } = renderHookWithProviders(
       () =>
         useQuery({
           queryKey: ["households"],
           queryFn: async () => ++fetchCount,
           staleTime: Infinity,
         }),
-      { wrapper: makeWrapper(qc) }
+      { router: false }
     );
     await waitFor(() => expect(result.current.data).toBe(1));
 
@@ -69,14 +59,14 @@ describe("queryClient mutation 401 handling", () => {
     setAuthenticated();
     queryClient.setQueryData(["accounts"], [{ id: "ac1", name: "Old account" }]);
 
-    const { result } = renderHook(
+    const { result } = renderHookWithProviders(
       () =>
         useMutation({
           mutationFn: async () => {
             throw { message: "Unauthorized", statusCode: 401 };
           },
         }),
-      { wrapper: makeWrapper(queryClient) }
+      { queryClient, router: false }
     );
 
     result.current.mutate();

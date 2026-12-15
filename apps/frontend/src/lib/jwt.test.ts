@@ -7,44 +7,28 @@ function base64url(value: string): string {
 
 function makeToken(payload: Record<string, unknown>): string {
   const header = base64url(JSON.stringify({ alg: "HS256", typ: "JWT" }));
-  const body = base64url(JSON.stringify(payload));
-  return `${header}.${body}.signature`;
+  return `${header}.${base64url(JSON.stringify(payload))}.signature`;
 }
 
 describe("decodeAccessTokenExpMs", () => {
-  it("returns the exp claim in milliseconds", () => {
-    const expSeconds = Math.floor(Date.now() / 1000) + 900;
-    const token = makeToken({ sub: "user-1", exp: expSeconds });
+  const exp = Math.floor(Date.now() / 1000) + 900;
 
-    expect(decodeAccessTokenExpMs(token)).toBe(expSeconds * 1000);
+  it.each([
+    ["a standard token", makeToken({ sub: "user-1", exp })],
+    // base64url-specific characters (-, _) without padding
+    ["a payload with base64url-specific characters", makeToken({ data: ">>>>???", exp })],
+  ])("returns the exp claim in milliseconds for %s", (_name, token) => {
+    expect(decodeAccessTokenExpMs(token)).toBe(exp * 1000);
   });
 
-  it("returns null when token has no exp claim", () => {
-    const token = makeToken({ sub: "user-1" });
+  it.each([
+    ["the token has no exp claim", makeToken({ sub: "user-1" })],
+    ["exp is not numeric", makeToken({ sub: "user-1", exp: "not-a-number" })],
+    ["there are too many segments", "not.a.jwt.at.all"],
+    ["there is only one segment", "only-one-segment"],
+    ["the payload is not valid base64url JSON", "aaa.!!!.zzz"],
+    ["the input is empty", ""],
+  ])("returns null when %s", (_name, token) => {
     expect(decodeAccessTokenExpMs(token)).toBeNull();
-  });
-
-  it("returns null when exp is not numeric", () => {
-    const token = makeToken({ sub: "user-1", exp: "not-a-number" });
-    expect(decodeAccessTokenExpMs(token)).toBeNull();
-  });
-
-  it("returns null when token is malformed (wrong segment count)", () => {
-    expect(decodeAccessTokenExpMs("not.a.jwt.at.all")).toBeNull();
-    expect(decodeAccessTokenExpMs("only-one-segment")).toBeNull();
-  });
-
-  it("returns null when payload is not valid base64url JSON", () => {
-    expect(decodeAccessTokenExpMs("aaa.!!!.zzz")).toBeNull();
-  });
-
-  it("returns null for empty input", () => {
-    expect(decodeAccessTokenExpMs("")).toBeNull();
-  });
-
-  it("decodes base64url-specific characters (-, _) without padding", () => {
-    const expSeconds = 1700000000;
-    const token = makeToken({ data: ">>>>???", exp: expSeconds });
-    expect(decodeAccessTokenExpMs(token)).toBe(expSeconds * 1000);
   });
 });

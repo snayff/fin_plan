@@ -1,94 +1,63 @@
 import { describe, it, expect, mock } from "bun:test";
-import { createQueryClient } from "@/lib/queryClient";
-import { renderHook, waitFor, act } from "@testing-library/react";
-import { QueryClientProvider } from "@tanstack/react-query";
-import { createElement } from "react";
+import { waitFor, act } from "@testing-library/react";
+import { mockApi } from "@/test/mockApi";
+import { renderHookWithProviders } from "@/test/helpers/render";
 
-const mockSaveSubcategories = mock(async () => []);
-const mockGetSubcategoryCounts = mock(async () => ({}));
-const mockResetSubcategories = mock(async () => ({ success: true }));
-
-mock.module("@/services/waterfall.service", () => ({
-  waterfallService: {
-    getSubcategories: mock(async () => []),
-    getSubcategoryCounts: mockGetSubcategoryCounts,
-    saveSubcategories: mockSaveSubcategories,
-    resetSubcategories: mockResetSubcategories,
-  },
-}));
-
+const api = mockApi({
+  "GET /api/waterfall/subcategories/:tier/counts": { "sub-1": 3 },
+  "PUT /api/waterfall/subcategories/:tier": [],
+});
 const mockShowError = mock((_msg: string) => {});
-
-mock.module("@/lib/toast", () => ({
-  showError: mockShowError,
-  showSuccess: mock(() => {}),
-}));
+mock.module("@/lib/toast", () => ({ showError: mockShowError, showSuccess: mock(() => {}) }));
 
 const { useSubcategoryCounts, useSaveSubcategories, useResetSubcategories } =
   await import("./useSubcategorySettings");
 
-function wrapper({ children }: { children: any }) {
-  const qc = createQueryClient({ defaultOptions: { queries: { retry: false } } });
-  return createElement(QueryClientProvider, { client: qc }, children);
-}
+const render = <R>(hook: () => R) => renderHookWithProviders(hook, { router: false });
+const saveArg = {
+  tier: "income" as const,
+  data: { subcategories: [{ name: "Other", sortOrder: 0 }], reassignments: [] },
+};
 
-describe("useSubcategoryCounts", () => {
-  it("fetches item counts for a tier", async () => {
-    mockGetSubcategoryCounts.mockResolvedValue({ "sub-1": 3 });
-    const { result } = renderHook(() => useSubcategoryCounts("income"), { wrapper });
+describe("useSubcategorySettings", () => {
+  it("useSubcategoryCounts fetches item counts for a tier", async () => {
+    const { result } = render(() => useSubcategoryCounts("income"));
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toEqual({ "sub-1": 3 });
-  });
-});
-
-describe("useSaveSubcategories", () => {
-  it("calls saveSubcategories and invalidates queries", async () => {
-    mockSaveSubcategories.mockResolvedValue([]);
-    const { result } = renderHook(() => useSaveSubcategories(), { wrapper });
-
-    await act(async () => {
-      result.current.mutate({
-        tier: "income",
-        data: { subcategories: [{ name: "Other", sortOrder: 0 }], reassignments: [] },
-      });
+    expect(api).toHaveBeenCalledWith("GET /api/waterfall/subcategories/:tier/counts", {
+      params: { tier: "income" },
     });
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(mockSaveSubcategories).toHaveBeenCalled();
   });
-});
 
-describe("useResetSubcategories", () => {
-  it("calls resetSubcategories", async () => {
-    mockResetSubcategories.mockResolvedValue({ success: true });
-    const { result } = renderHook(() => useResetSubcategories(), { wrapper });
-
+  it.each<[string, () => { mutateAsync: (v: any) => Promise<unknown> }, unknown, string, unknown]>([
+    [
+      "useSaveSubcategories",
+      () => useSaveSubcategories(),
+      saveArg,
+      "PUT /api/waterfall/subcategories/:tier",
+      { params: { tier: "income" }, body: saveArg.data },
+    ],
+    [
+      "useResetSubcategories",
+      () => useResetSubcategories(),
+      { reassignments: [] },
+      "POST /api/waterfall/subcategories/reset",
+      { body: { reassignments: [] } },
+    ],
+  ])("%s calls its route", async (_name, hook, arg, route, opts) => {
+    const { result } = render(hook);
     await act(async () => {
-      result.current.mutate({ reassignments: [] });
+      await result.current.mutateAsync(arg);
     });
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(mockResetSubcategories).toHaveBeenCalled();
+    expect(api).toHaveBeenCalledWith(route as any, opts);
   });
-});
 
-describe("useSaveSubcategories onError", () => {
-  it("calls showError on failure", async () => {
-    mockSaveSubcategories.mockRejectedValueOnce(new Error("Reassignment required"));
-    mockShowError.mockClear();
-
-    const { result } = renderHook(() => useSaveSubcategories(), { wrapper });
+  it("useSaveSubcategories toasts the API error on failure", async () => {
+    api.mockRejectedValueOnce(new Error("Reassignment required"));
+    const { result } = render(() => useSaveSubcategories());
     await act(async () => {
-      try {
-        await result.current.mutateAsync({
-          tier: "income",
-          data: { subcategories: [], reassignments: [] },
-        });
-      } catch {
-        /* expected */
-      }
+      await result.current.mutateAsync(saveArg).catch(() => {});
     });
-
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(mockShowError).toHaveBeenCalledWith("Reassignment required");
   });

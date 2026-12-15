@@ -1,6 +1,7 @@
 import { describe, it, expect, mock } from "bun:test";
 import { screen } from "@testing-library/react";
 import { renderWithProviders } from "@/test/helpers/render";
+import { mockApi } from "@/test/mockApi";
 import ProfileSettingsPage from "./ProfileSettingsPage";
 
 function useAuthStoreMock(selector: (state: unknown) => unknown) {
@@ -33,31 +34,16 @@ mock.module("@/hooks/useSettings", () => ({
   }),
 }));
 
-mock.module("@/services/auth.service", () => ({
-  authService: { updateProfile: async () => ({ user: { name: "Jane Smith" } }) },
-}));
+mockApi({ "PATCH /api/auth/me": { name: "Jane Smith" } });
 
 describe("ProfileSettingsPage", () => {
-  it("renders Profile title and two nav items", () => {
+  it("renders the Profile title, nav items and right-panel sections", () => {
     renderWithProviders(<ProfileSettingsPage />);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Profile");
-    expect(screen.getByRole("button", { name: "Account" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Display" })).toBeTruthy();
-  });
-
-  it("renders Account and Display sections in the right panel", () => {
-    renderWithProviders(<ProfileSettingsPage />);
-    const headings = screen.getAllByRole("heading", { level: 3 });
-    const titles = headings.map((h) => h.textContent);
-    expect(titles).toContain("Account");
-    expect(titles).toContain("Display");
-  });
-
-  it("renders Security activity nav item and section", () => {
-    renderWithProviders(<ProfileSettingsPage />);
-    expect(screen.getByRole("button", { name: "Security activity" })).toBeTruthy();
-    const headings = screen.getAllByRole("heading", { level: 3 });
-    const titles = headings.map((h) => h.textContent);
-    expect(titles).toContain("Security activity");
+    const sections = screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
+    for (const name of ["Account", "Display", "Security activity"]) {
+      expect(screen.getByRole("button", { name })).toBeTruthy();
+      expect(sections).toContain(name);
+    }
   });
 });

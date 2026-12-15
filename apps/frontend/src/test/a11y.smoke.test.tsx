@@ -13,7 +13,6 @@
 
 import { afterEach, beforeEach, describe, mock, test } from "bun:test";
 import { render } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
 import type { ReactNode } from "react";
 import { renderWithProviders } from "./helpers/render";
 import { expectNoA11yViolations } from "./a11y";
@@ -33,31 +32,44 @@ mock.module("@/hooks/useAnimatedValue", () => ({
   useAnimatedValue: (target: number) => target,
 }));
 
-type MqlListener = (e: MediaQueryListEvent) => void;
 const originalMatchMedia = window.matchMedia;
 
 function setViewport(mobile: boolean) {
-  const listeners = new Set<MqlListener>();
-  window.matchMedia = (query: string): MediaQueryList =>
-    ({
-      matches: mobile,
-      media: query,
-      onchange: null,
-      addEventListener: (event: string, listener: MqlListener) => {
-        if (event === "change") listeners.add(listener);
-      },
-      removeEventListener: (event: string, listener: MqlListener) => {
-        if (event === "change") listeners.delete(listener);
-      },
-      addListener: () => {},
-      removeListener: () => {},
-      dispatchEvent: () => false,
-    }) as unknown as MediaQueryList;
+  window.matchMedia = ((media: string) => ({
+    matches: mobile,
+    media,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  })) as unknown as typeof window.matchMedia;
 }
 
-function withRouter(node: ReactNode) {
-  return <MemoryRouter>{node}</MemoryRouter>;
-}
+const twoPanel = (extra: { selectedKey?: null }, detail: string) => (
+  <div className="h-[600px]">
+    <TwoPanelLayout
+      label="Income"
+      {...extra}
+      left={
+        <div className="flex h-full flex-col">
+          <PageHeader title="Income" />
+          <div className="flex-1 overflow-y-auto" />
+        </div>
+      }
+      right={<div className="p-4">{detail}</div>}
+    />
+  </div>
+);
+
+const dialog = (variant: "sheet" | "fullscreen", title: string, id: string, type?: string) => (
+  <Dialog open>
+    <ResponsiveDialogContent variant={variant}>
+      <DialogTitle>{title}</DialogTitle>
+      <div>
+        <Label htmlFor={id}>{title}</Label>
+        <Input id={id} type={type} />
+      </div>
+    </ResponsiveDialogContent>
+  </Dialog>
+);
 
 describe("a11y smoke — mobile-accessibility primitives", () => {
   beforeEach(() => setViewport(false));
@@ -92,95 +104,45 @@ describe("a11y smoke — mobile-accessibility primitives", () => {
     await expectNoA11yViolations(container);
   });
 
-  test("PageHeader (no back button) — clean on desktop", async () => {
-    setViewport(false);
-    const { container } = renderWithProviders(<PageHeader title="Income" total={3500} />);
-    await expectNoA11yViolations(container);
-  });
-
-  test("PageHeader (with onBack) — mobile back button has accessible name", async () => {
-    setViewport(true);
-    const { container } = renderWithProviders(<PageHeader title="Pension" onBack={() => {}} />);
-    await expectNoA11yViolations(container);
-  });
-
-  test("TwoPanelLayout — desktop mode renders both panels cleanly", async () => {
-    setViewport(false);
-    const { container } = render(
-      withRouter(
-        <div className="h-[600px]">
-          <TwoPanelLayout
-            label="Income"
-            left={
-              <div className="flex h-full flex-col">
-                <PageHeader title="Income" />
-                <div className="flex-1 overflow-y-auto" />
-              </div>
-            }
-            right={<div className="p-4">Detail content</div>}
-          />
-        </div>
-      )
-    );
-    await expectNoA11yViolations(container);
-  });
-
-  test("TwoPanelLayout — mobile push-nav (left only) is clean", async () => {
-    setViewport(true);
-    const { container } = render(
-      withRouter(
-        <div className="h-[600px]">
-          <TwoPanelLayout
-            label="Income"
-            selectedKey={null}
-            left={
-              <div className="flex h-full flex-col">
-                <PageHeader title="Income" />
-                <div className="flex-1 overflow-y-auto" />
-              </div>
-            }
-            right={<div className="p-4">Detail</div>}
-          />
-        </div>
-      )
-    );
-    await expectNoA11yViolations(container);
-  });
-
-  test("MobileUnsupportedNotice — soft-block screen is accessible", async () => {
-    const { container } = render(withRouter(<MobileUnsupportedNotice pageName="Goals" />));
-    await expectNoA11yViolations(container);
-  });
-
-  test("ResponsiveDialog — sheet variant on mobile is a11y-clean", async () => {
-    setViewport(true);
-    const { container } = render(
-      <Dialog open>
-        <ResponsiveDialogContent variant="sheet">
-          <DialogTitle>Edit asset</DialogTitle>
-          <div>
-            <Label htmlFor="name">Name</Label>
-            <Input id="name" />
-          </div>
-        </ResponsiveDialogContent>
-      </Dialog>
-    );
-    await expectNoA11yViolations(container);
-  });
-
-  test("ResponsiveDialog — fullscreen variant on mobile is a11y-clean", async () => {
-    setViewport(true);
-    const { container } = render(
-      <Dialog open>
-        <ResponsiveDialogContent variant="fullscreen">
-          <DialogTitle>Search</DialogTitle>
-          <div>
-            <Label htmlFor="q">Query</Label>
-            <Input id="q" type="search" />
-          </div>
-        </ResponsiveDialogContent>
-      </Dialog>
-    );
+  test.each<[string, boolean, () => ReactNode]>([
+    [
+      "PageHeader (no back button) — clean on desktop",
+      false,
+      () => <PageHeader title="Income" total={3500} />,
+    ],
+    [
+      "PageHeader (with onBack) — mobile back button has accessible name",
+      true,
+      () => <PageHeader title="Pension" onBack={() => {}} />,
+    ],
+    [
+      "TwoPanelLayout — desktop mode renders both panels cleanly",
+      false,
+      () => twoPanel({}, "Detail content"),
+    ],
+    [
+      "TwoPanelLayout — mobile push-nav (left only) is clean",
+      true,
+      () => twoPanel({ selectedKey: null }, "Detail"),
+    ],
+    [
+      "MobileUnsupportedNotice — soft-block screen is accessible",
+      false,
+      () => <MobileUnsupportedNotice pageName="Goals" />,
+    ],
+    [
+      "ResponsiveDialog — sheet variant on mobile is a11y-clean",
+      true,
+      () => dialog("sheet", "Edit asset", "name"),
+    ],
+    [
+      "ResponsiveDialog — fullscreen variant on mobile is a11y-clean",
+      true,
+      () => dialog("fullscreen", "Search", "q", "search"),
+    ],
+  ])("%s", async (_name, mobile, ui) => {
+    setViewport(mobile);
+    const { container } = renderWithProviders(ui());
     await expectNoA11yViolations(container);
   });
 });

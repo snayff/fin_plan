@@ -1,15 +1,34 @@
 import { describe, it, expect, mock, afterEach } from "bun:test";
-import { createQueryClient } from "@/lib/queryClient";
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router-dom";
+import { renderWithProviders } from "@/test/helpers/render";
 import Layout from "./Layout";
 import { useAuthStore } from "@/stores/authStore";
 
+let showBanner = false;
 mock.module("@/hooks/useStaleDataBanner", () => ({
-  useStaleDataBanner: () => ({ showBanner: false, erroredAt: null }),
+  useStaleDataBanner: () => ({ showBanner, erroredAt: showBanner ? new Date() : null }),
 }));
+
+const originalMatchMedia = window.matchMedia;
+function setViewport(mobile: boolean) {
+  window.matchMedia = (query: string) =>
+    ({
+      matches: mobile,
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    }) as unknown as MediaQueryList;
+}
+
+afterEach(() => {
+  showBanner = false;
+  window.matchMedia = originalMatchMedia;
+});
 
 function renderLayout(path = "/overview") {
   useAuthStore.setState({
@@ -18,88 +37,48 @@ function renderLayout(path = "/overview") {
     isAuthenticated: true,
     authStatus: "authenticated",
   } as any);
-  const qc = createQueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={[path]}>
-        <Layout>
-          <div>content</div>
-        </Layout>
-      </MemoryRouter>
-    </QueryClientProvider>
+  return renderWithProviders(
+    <Layout>
+      <div>content</div>
+    </Layout>,
+    { initialEntries: [path] }
   );
 }
 
 describe("TopNav", () => {
-  it("renders all 8 nav items", () => {
+  it("renders the nav items in two separated groups, a Help link, the avatar, and no Settings link", () => {
     renderLayout();
-    expect(screen.getByRole("link", { name: /overview/i })).toBeTruthy();
-    expect(screen.getByRole("link", { name: /income/i })).toBeTruthy();
-    expect(screen.getByRole("link", { name: /committed/i })).toBeTruthy();
-    expect(screen.getByRole("link", { name: /discretionary/i })).toBeTruthy();
-    expect(screen.getByRole("link", { name: /surplus/i })).toBeTruthy();
-    expect(screen.getByRole("link", { name: /goals/i })).toBeTruthy();
-    expect(screen.getByRole("link", { name: /gifts/i })).toBeTruthy();
+    for (const name of [
+      /overview/i,
+      /income/i,
+      /committed/i,
+      /discretionary/i,
+      /surplus/i,
+      /goals/i,
+      /gifts/i,
+    ]) {
+      expect(screen.getByRole("link", { name })).toBeTruthy();
+    }
     expect(screen.queryByRole("link", { name: /settings/i })).toBeNull();
+    expect(screen.getAllByRole("separator")).toHaveLength(2);
+    expect(screen.getByRole("link", { name: "Help" }).getAttribute("href")).toContain("/help");
+    expect(screen.getByRole("button", { name: /profile menu/i })).toBeTruthy();
   });
 
   it("marks the active route with aria-current", () => {
     renderLayout("/income");
-    const incomeLink = screen.getByRole("link", { name: /income/i });
-    expect(incomeLink.getAttribute("aria-current")).toBe("page");
-    const overviewLink = screen.getByRole("link", { name: /overview/i });
-    expect(overviewLink.getAttribute("aria-current")).toBeNull();
-  });
-
-  it("renders two separators between nav groups", () => {
-    renderLayout();
-    const separators = screen.getAllByRole("separator");
-    expect(separators).toHaveLength(2);
+    expect(screen.getByRole("link", { name: /income/i }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("link", { name: /overview/i }).getAttribute("aria-current")).toBeNull();
   });
 
   it("shows StaleDataBanner when showBanner is true", () => {
-    mock.module("@/hooks/useStaleDataBanner", () => ({
-      useStaleDataBanner: () => ({ showBanner: true, erroredAt: new Date() }),
-    }));
+    showBanner = true;
     renderLayout();
     expect(screen.getByText(/couldn't sync/i)).toBeTruthy();
-  });
-
-  it("renders a Help nav link pointing to /help", () => {
-    renderLayout();
-    const helpLink = screen.getByRole("link", { name: "Help" });
-    expect(helpLink).toBeTruthy();
-    expect(helpLink.getAttribute("href")).toContain("/help");
   });
 });
 
 describe("mobile search trigger", () => {
-  type MqlListener = (e: MediaQueryListEvent) => void;
-  const originalMatchMedia = window.matchMedia;
-
-  function setViewport(mobile: boolean) {
-    const listeners = new Set<MqlListener>();
-    window.matchMedia = (query: string): MediaQueryList =>
-      ({
-        matches: mobile,
-        media: query,
-        onchange: null,
-        addEventListener: (event: string, listener: MqlListener) => {
-          if (event === "change") listeners.add(listener);
-        },
-        removeEventListener: (event: string, listener: MqlListener) => {
-          if (event === "change") listeners.delete(listener);
-        },
-        addListener: () => {},
-        removeListener: () => {},
-        dispatchEvent: () => false,
-      }) as unknown as MediaQueryList;
-  }
-
-  afterEach(() => {
-    window.matchMedia = originalMatchMedia;
-  });
-
   it("shows a 44px search button in the mobile header that opens the palette", async () => {
     setViewport(true);
     const user = userEvent.setup();

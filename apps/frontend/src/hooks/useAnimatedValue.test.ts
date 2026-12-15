@@ -19,12 +19,8 @@ function stubReducedMotion(matches: boolean): () => void {
     ({
       matches,
       media: query,
-      onchange: null,
       addEventListener: () => {},
       removeEventListener: () => {},
-      addListener: () => {},
-      removeListener: () => {},
-      dispatchEvent: () => false,
     }) as unknown as MediaQueryList) as typeof window.matchMedia;
   return () => {
     window.matchMedia = original;
@@ -89,13 +85,7 @@ describe("useAnimatedValue", () => {
     clock = null;
   });
 
-  it("jumps straight to the target when prefers-reduced-motion is set", () => {
-    restore = stubReducedMotion(true);
-    const { result } = renderHook(() => useAnimatedValue(1000));
-    expect(result.current).toBe(1000);
-  });
-
-  it("updates instantly to the new target on target change under reduced motion", () => {
+  it("jumps straight to the target, and to each new target, under prefers-reduced-motion", () => {
     restore = stubReducedMotion(true);
     const { result, rerender } = renderHook(({ t }) => useAnimatedValue(t), {
       initialProps: { t: 500 },

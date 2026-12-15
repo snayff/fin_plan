@@ -67,6 +67,9 @@ export const queryKeys = {
       ["assets", "assets", type, includeDisposed ? "all" : "active"] as const,
     accountsByType: (type: AccountType, includeDisposed = false) =>
       ["assets", "accounts", type, includeDisposed ? "all" : "active"] as const,
+    /** Full valuation history for one asset or account (nested under `all` so asset invalidation refreshes it). */
+    balanceHistory: (kind: "asset" | "account", ownerId: string) =>
+      ["assets", "balances", kind, ownerId] as const,
   },
 
   isaAllowance: ["isa-allowance"] as const,

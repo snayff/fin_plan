@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Check, ChevronDown, Plus, Settings } from "lucide-react";
-import { householdService } from "@/services/household.service";
+import { api } from "@/lib/api";
 import { useAuthStore } from "@/stores/authStore";
 import { refreshHouseholdContext } from "@/lib/householdContext";
 import { queryKeys } from "@/hooks/queryKeys";
@@ -21,12 +21,12 @@ export function HouseholdSwitcher() {
 
   const { data } = useQuery({
     queryKey: queryKeys.settings.householdsList,
-    queryFn: () => householdService.getHouseholds(),
+    queryFn: () => api("GET /api/households"),
     enabled: !!user,
   });
 
   const switchMutation = useMutation({
-    mutationFn: (id: string) => householdService.switchHousehold(id),
+    mutationFn: (id: string) => api("POST /api/households/:id/switch", { params: { id } }),
     onSuccess: async () => {
       await refreshHouseholdContext(qc);
       navigate("/overview");
@@ -36,7 +36,7 @@ export function HouseholdSwitcher() {
   });
 
   const createMutation = useMutation({
-    mutationFn: (name: string) => householdService.createHousehold(name),
+    mutationFn: (name: string) => api("POST /api/households", { body: { name } }),
     onSuccess: async () => {
       await refreshHouseholdContext(qc);
       navigate("/overview");

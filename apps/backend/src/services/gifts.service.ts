@@ -4,9 +4,9 @@ import type { PrismaClient } from "@prisma/client";
 import { prisma } from "../config/database.js";
 import {
   NotFoundError,
-  ConflictError,
   ValidationError,
   isUniqueConstraintError,
+  rejectDuplicate,
 } from "../utils/errors.js";
 import type {
   CreateGiftPersonInput,
@@ -22,19 +22,32 @@ import { AuditAction } from "@finplan/shared";
 import { actorFields, audited, auditEventTx, computeDiff } from "./audit.service.js";
 import type { ActorCtx } from "./audit.service.js";
 import { assertOwned } from "./ownership.js";
+import { auditedCreate, auditedDelete, auditedUpdate, findOwned } from "./crud.js";
 
 /** A Prisma client or an interactive-transaction client. */
 type PrismaLike = PrismaClient | Prisma.TransactionClient;
 
+const PERSON = (ctx: ActorCtx, action: string) => ({ ctx, action, resource: "gift-person" });
+const EVENT = (ctx: ActorCtx, action: string) => ({ ctx, action, resource: "gift-event" });
+const PERSON_EXISTS = "A gift person with that name already exists";
+const EVENT_EXISTS = "A gift event with that name already exists";
+
 export const giftsService = {
+  /**
+   * The household's planner settings, created in synced mode on first access.
+   * The insert is ON CONFLICT DO NOTHING, so concurrent first calls can't both
+   * insert and an existing row is never touched. Prisma's `upsert` falls back
+   * to read-then-create here, and catching the unique violation would abort a
+   * caller's transaction, hence `createMany` with `skipDuplicates`.
+   */
   async getOrCreateSettings(householdId: string, db: PrismaLike = prisma) {
-    const existing = await db.giftPlannerSettings.findUnique({
-      where: { householdId },
-    });
+    const existing = await db.giftPlannerSettings.findUnique({ where: { householdId } });
     if (existing) return existing;
-    return db.giftPlannerSettings.create({
-      data: { householdId, mode: "synced" },
+    await db.giftPlannerSettings.createMany({
+      data: [{ householdId, mode: "synced" }],
+      skipDuplicates: true,
     });
+    return db.giftPlannerSettings.findUniqueOrThrow({ where: { householdId } });
   },
 
   /** The planner settings the client needs: the mode and the synced item, if any. */
@@ -128,63 +141,26 @@ export const giftsService = {
   },
 
   async createPerson(householdId: string, data: CreateGiftPersonInput, ctx: ActorCtx) {
-    try {
-      return await audited({
-        db: prisma,
-        ctx,
-        action: AuditAction.CREATE_GIFT_PERSON,
-        resource: "gift-person",
-        resourceId: (after: { id: string }) => after.id,
-        beforeFetch: async () => null,
-        mutation: (tx) => tx.giftPerson.create({ data: { householdId, ...data } }),
-      });
-    } catch (err: unknown) {
-      if (isUniqueConstraintError(err)) {
-        throw new ConflictError("A gift person with that name already exists");
-      }
-      throw err;
-    }
+    return rejectDuplicate(
+      auditedCreate(PERSON(ctx, AuditAction.CREATE_GIFT_PERSON), (tx) =>
+        tx.giftPerson.create({ data: { householdId, ...data } })
+      ),
+      PERSON_EXISTS
+    );
   },
 
   async updatePerson(householdId: string, id: string, data: UpdateGiftPersonInput, ctx: ActorCtx) {
-    const existing = await prisma.giftPerson.findUnique({ where: { id } });
-    assertOwned(existing, householdId, "Gift person");
-    try {
-      return await audited({
-        db: prisma,
-        ctx,
-        action: AuditAction.UPDATE_GIFT_PERSON,
-        resource: "gift-person",
-        resourceId: id,
-        beforeFetch: async (tx) =>
-          tx.giftPerson.findUnique({ where: { id } }) as Promise<Record<string, unknown> | null>,
-        mutation: (tx) => tx.giftPerson.update({ where: { id }, data }),
-      });
-    } catch (err: unknown) {
-      if (isUniqueConstraintError(err)) {
-        throw new ConflictError("A gift person with that name already exists");
-      }
-      throw err;
-    }
+    await findOwned("giftPerson", householdId, id, "Gift person");
+    const target = PERSON(ctx, AuditAction.UPDATE_GIFT_PERSON);
+    return rejectDuplicate(auditedUpdate("giftPerson", id, target, data), PERSON_EXISTS);
   },
 
   async deletePerson(householdId: string, id: string, ctx: ActorCtx) {
-    const existing = await prisma.giftPerson.findUnique({ where: { id } });
-    assertOwned(existing, householdId, "Gift person");
-    if (existing!.memberId) {
+    const existing = await findOwned("giftPerson", householdId, id, "Gift person");
+    if (existing.memberId) {
       throw new ValidationError("Household members cannot be deleted from the gift planner");
     }
-    await audited({
-      db: prisma,
-      ctx,
-      action: AuditAction.DELETE_GIFT_PERSON,
-      resource: "gift-person",
-      resourceId: id,
-      beforeFetch: async (tx) =>
-        tx.giftPerson.findUnique({ where: { id } }) as Promise<Record<string, unknown> | null>,
-      mutation: (tx) => tx.giftPerson.delete({ where: { id } }),
-      deletes: true,
-    });
+    await auditedDelete("giftPerson", id, PERSON(ctx, AuditAction.DELETE_GIFT_PERSON));
   },
 
   // ─── Events ─────────────────────────────────────────────────────────────────
@@ -207,66 +183,29 @@ export const giftsService = {
       payload.dateDay = data.dateDay;
     }
     if (data.sortOrder !== undefined) payload.sortOrder = data.sortOrder;
-    try {
-      return await audited({
-        db: prisma,
-        ctx,
-        action: AuditAction.CREATE_GIFT_EVENT,
-        resource: "gift-event",
-        resourceId: (after: { id: string }) => after.id,
-        beforeFetch: async () => null,
-        mutation: (tx) => tx.giftEvent.create({ data: payload }),
-      });
-    } catch (err: unknown) {
-      if (isUniqueConstraintError(err)) {
-        throw new ConflictError("A gift event with that name already exists");
-      }
-      throw err;
-    }
+    return rejectDuplicate(
+      auditedCreate(EVENT(ctx, AuditAction.CREATE_GIFT_EVENT), (tx) =>
+        tx.giftEvent.create({ data: payload })
+      ),
+      EVENT_EXISTS
+    );
   },
 
   async updateEvent(householdId: string, id: string, data: UpdateGiftEventInput, ctx: ActorCtx) {
-    const existing = await prisma.giftEvent.findUnique({ where: { id } });
-    assertOwned(existing, householdId, "Gift event");
-    if (existing!.isLocked && data.name !== undefined) {
+    const existing = await findOwned("giftEvent", householdId, id, "Gift event");
+    if (existing.isLocked && data.name !== undefined) {
       throw new ValidationError("Locked events cannot be renamed");
     }
-    try {
-      return await audited({
-        db: prisma,
-        ctx,
-        action: AuditAction.UPDATE_GIFT_EVENT,
-        resource: "gift-event",
-        resourceId: id,
-        beforeFetch: async (tx) =>
-          tx.giftEvent.findUnique({ where: { id } }) as Promise<Record<string, unknown> | null>,
-        mutation: (tx) => tx.giftEvent.update({ where: { id }, data }),
-      });
-    } catch (err: unknown) {
-      if (isUniqueConstraintError(err)) {
-        throw new ConflictError("A gift event with that name already exists");
-      }
-      throw err;
-    }
+    const target = EVENT(ctx, AuditAction.UPDATE_GIFT_EVENT);
+    return rejectDuplicate(auditedUpdate("giftEvent", id, target, data), EVENT_EXISTS);
   },
 
   async deleteEvent(householdId: string, id: string, ctx: ActorCtx) {
-    const existing = await prisma.giftEvent.findUnique({ where: { id } });
-    assertOwned(existing, householdId, "Gift event");
-    if (existing!.isLocked) {
+    const existing = await findOwned("giftEvent", householdId, id, "Gift event");
+    if (existing.isLocked) {
       throw new ValidationError("Locked events cannot be deleted");
     }
-    await audited({
-      db: prisma,
-      ctx,
-      action: AuditAction.DELETE_GIFT_EVENT,
-      resource: "gift-event",
-      resourceId: id,
-      beforeFetch: async (tx) =>
-        tx.giftEvent.findUnique({ where: { id } }) as Promise<Record<string, unknown> | null>,
-      mutation: (tx) => tx.giftEvent.delete({ where: { id } }),
-      deletes: true,
-    });
+    await auditedDelete("giftEvent", id, EVENT(ctx, AuditAction.DELETE_GIFT_EVENT));
   },
 
   // ─── Locked event seeding ───────────────────────────────────────────────────
@@ -656,8 +595,7 @@ export const giftsService = {
       }
     }
 
-    const person = await prisma.giftPerson.findUnique({ where: { id: personId } });
-    assertOwned(person, householdId, "Gift person");
+    const person = await findOwned("giftPerson", householdId, personId, "Gift person");
     const [events, allocations] = await Promise.all([
       prisma.giftEvent.findMany({
         where: { householdId },
@@ -697,11 +635,11 @@ export const giftsService = {
 
     return {
       person: {
-        id: person!.id,
-        name: person!.name,
-        notes: person!.notes,
-        sortOrder: person!.sortOrder,
-        isHouseholdMember: person!.memberId !== null,
+        id: person.id,
+        name: person.name,
+        notes: person.notes,
+        sortOrder: person.sortOrder,
+        isHouseholdMember: person.memberId !== null,
         plannedCount: rows.filter((r) => r.status === "planned" && r.id !== null).length,
         boughtCount: rows.filter((r) => r.status === "bought").length,
         plannedTotal: rows.reduce((s, r) => s + r.planned, 0),

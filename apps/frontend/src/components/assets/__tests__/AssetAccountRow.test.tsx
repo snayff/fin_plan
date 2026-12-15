@@ -2,7 +2,7 @@ import { describe, it, expect, mock } from "bun:test";
 import { screen, fireEvent } from "@testing-library/react";
 import { AssetAccountRow } from "../AssetAccountRow";
 import { renderWithProviders } from "@/test/helpers/render";
-import type { AssetItem, AccountItem } from "../../../services/assets.service";
+import type { AssetItem, AccountItem } from "@finplan/shared";
 
 const STALE_DATE = "2020-01-01T00:00:00.000Z";
 
@@ -57,160 +57,148 @@ function makeAccount(overrides: Partial<AccountItem> = {}): AccountItem {
   };
 }
 
-const noopHandlers = {
-  onToggle: mock(() => {}),
-  onStartEdit: mock(() => {}),
-  onStartRecord: mock(() => {}),
-  onCancelEdit: mock(() => {}),
-  onCancelRecord: mock(() => {}),
-  onDeleteRequest: mock(() => {}),
-  onConfirm: mock(() => {}),
-  onSaveEdit: mock(() => {}),
-  onSaveRecord: mock(() => {}),
-};
+type RowProps = Partial<React.ComponentProps<typeof AssetAccountRow>>;
 
-function baseProps(item: AssetItem | AccountItem, itemKind: "asset" | "account") {
-  return {
-    item,
-    itemKind,
-    stalenessThresholdMonths: 12,
-    isExpanded: false,
-    isEditing: false,
-    isRecording: false,
-    isSavingEdit: false,
-    isSavingRecord: false,
-    isSavingConfirm: false,
-    ...noopHandlers,
-  };
+function renderRow(
+  item: AssetItem | AccountItem,
+  itemKind: "asset" | "account",
+  props: RowProps = {}
+) {
+  const noop = () => mock(() => {});
+  renderWithProviders(
+    <AssetAccountRow
+      item={item}
+      itemKind={itemKind}
+      stalenessThresholdMonths={12}
+      isExpanded={false}
+      isEditing={false}
+      isRecording={false}
+      isSavingEdit={false}
+      isSavingRecord={false}
+      isSavingConfirm={false}
+      onToggle={noop()}
+      onStartEdit={noop()}
+      onStartRecord={noop()}
+      onCancelEdit={noop()}
+      onCancelRecord={noop()}
+      onDeleteRequest={noop()}
+      onConfirm={noop()}
+      onSaveEdit={noop()}
+      onSaveRecord={noop()}
+      {...props}
+    />
+  );
 }
+const renderAsset = (o: Partial<AssetItem> = {}, props?: RowProps) =>
+  renderRow(makeAsset(o), "asset", props);
+const renderAccount = (o: Partial<AccountItem> = {}, props?: RowProps) =>
+  renderRow(makeAccount(o), "account", props);
+
+const balance = (id: string, value: number, date: string) => ({
+  id,
+  assetId: "as1",
+  value,
+  date,
+  note: null,
+  createdAt: "x",
+});
 
 describe("AssetAccountRow — collapsed header", () => {
-  it("shows the name, balance and 'Never recorded' when no balance date", () => {
-    renderWithProviders(
-      <AssetAccountRow {...baseProps(makeAccount({ currentBalanceDate: null }), "account")} />
-    );
+  it("shows name, 'Never recorded', type · 'Household' metadata, and a /mo contribution badge", () => {
+    renderAccount({ currentBalanceDate: null, monthlyContribution: 200 });
     expect(screen.getByText("Joint Current")).toBeInTheDocument();
     expect(screen.getByText("Never recorded")).toBeInTheDocument();
-  });
-
-  it("renders type · member metadata, falling back to 'Household' when unassigned", () => {
-    renderWithProviders(<AssetAccountRow {...baseProps(makeAccount(), "account")} />);
     expect(screen.getByText(/Current · Household/)).toBeInTheDocument();
-  });
-
-  it("shows a monthly-contribution badge for accounts that contribute", () => {
-    renderWithProviders(
-      <AssetAccountRow {...baseProps(makeAccount({ monthlyContribution: 200 }), "account")} />
-    );
     expect(screen.getByText(/\/mo/)).toBeInTheDocument();
   });
 
-  it("calls onToggle when the header is clicked while not editing", () => {
+  it.each([
+    [false, 1],
+    [true, 0],
+  ])("header click while isEditing=%p calls onToggle %d time(s)", (isEditing, times) => {
     const onToggle = mock(() => {});
-    renderWithProviders(
-      <AssetAccountRow {...baseProps(makeAccount(), "account")} onToggle={onToggle} />
-    );
+    renderAccount({}, { isEditing, onToggle });
     fireEvent.click(screen.getByRole("button", { name: /Joint Current/ }));
-    expect(onToggle).toHaveBeenCalledTimes(1);
+    expect(onToggle).toHaveBeenCalledTimes(times);
   });
 
-  it("does NOT call onToggle when the header is clicked while editing", () => {
-    const onToggle = mock(() => {});
-    renderWithProviders(
-      <AssetAccountRow {...baseProps(makeAccount(), "account")} isEditing onToggle={onToggle} />
-    );
-    fireEvent.click(screen.getByRole("button", { name: /Joint Current/ }));
-    expect(onToggle).not.toHaveBeenCalled();
+  it.each([
+    ["past the staleness threshold", { lastReviewedAt: STALE_DATE }],
+    ["over its cap", { isOverCap: true }],
+  ])("shows the stale dot when an account is %s", (_label, o) => {
+    renderAccount(o);
+    expect(screen.getByTestId("account-row-dot-ac1")).toBeInTheDocument();
   });
 
-  it("shows the stale dot when an item is past the staleness threshold", () => {
-    const item = makeAccount({ lastReviewedAt: STALE_DATE });
-    renderWithProviders(<AssetAccountRow {...baseProps(item, "account")} />);
-    expect(screen.getByTestId(`account-row-dot-${item.id}`)).toBeInTheDocument();
-  });
-
-  it("shows the stale dot when an account is over its cap", () => {
-    const item = makeAccount({ isOverCap: true });
-    renderWithProviders(<AssetAccountRow {...baseProps(item, "account")} />);
-    expect(screen.getByTestId(`account-row-dot-${item.id}`)).toBeInTheDocument();
-  });
-
-  it("renders a 'Disposed' tag for an asset already disposed", () => {
-    const item = makeAsset({ disposedAt: "2020-03-01T00:00:00.000Z" });
-    renderWithProviders(<AssetAccountRow {...baseProps(item, "asset")} />);
-    expect(screen.getByText(/Disposed/)).toBeInTheDocument();
-  });
-
-  it("renders a 'Sells' tag for an asset disposing in the future", () => {
-    const item = makeAsset({ disposedAt: "2099-03-01T00:00:00.000Z" });
-    renderWithProviders(<AssetAccountRow {...baseProps(item, "asset")} />);
-    expect(screen.getByText(/Sells/)).toBeInTheDocument();
+  it.each([
+    ["Disposed", "2020-03-01T00:00:00.000Z"],
+    ["Sells", "2099-03-01T00:00:00.000Z"],
+  ])("renders a '%s' tag for an asset disposal on %s", (tag, disposedAt) => {
+    renderAsset({ disposedAt });
+    expect(screen.getByText(new RegExp(tag))).toBeInTheDocument();
   });
 });
 
 describe("AssetAccountRow — expanded accordion", () => {
   it("shows an empty balance-history message when there are no balances", () => {
-    renderWithProviders(<AssetAccountRow {...baseProps(makeAsset(), "asset")} isExpanded />);
+    renderAsset({}, { isExpanded: true });
     expect(screen.getByText(/No balances recorded yet/)).toBeInTheDocument();
   });
 
   it("lists recorded balances", () => {
-    const item = makeAsset({
-      balances: [
-        {
-          id: "b1",
-          assetId: "as1",
-          value: 1000,
-          date: "2025-01-01T00:00:00.000Z",
-          note: null,
-          createdAt: "x",
-        },
-        {
-          id: "b2",
-          assetId: "as1",
-          value: 2000,
-          date: "2025-02-01T00:00:00.000Z",
-          note: null,
-          createdAt: "x",
-        },
-      ],
-    });
-    renderWithProviders(<AssetAccountRow {...baseProps(item, "asset")} isExpanded />);
+    renderAsset(
+      {
+        balances: [
+          balance("b1", 1000, "2025-01-01T00:00:00.000Z"),
+          balance("b2", 2000, "2025-02-01T00:00:00.000Z"),
+        ],
+      },
+      { isExpanded: true }
+    );
     expect(screen.getByText("Balance History")).toBeInTheDocument();
     expect(screen.getByText("£1,000")).toBeInTheDocument();
     expect(screen.getByText("£2,000")).toBeInTheDocument();
   });
 
   it("shows a Last Reviewed row when the item is stale", () => {
-    const item = makeAsset({ lastReviewedAt: STALE_DATE });
-    renderWithProviders(<AssetAccountRow {...baseProps(item, "asset")} isExpanded />);
+    renderAsset({ lastReviewedAt: STALE_DATE }, { isExpanded: true });
     expect(screen.getByText("Last Reviewed")).toBeInTheDocument();
     expect(screen.getByText(/months ago/)).toBeInTheDocument();
   });
 
   it("renders linked contributions with a total when no cap is set", () => {
-    const item = makeAccount({
-      monthlyContribution: 300,
-      linkedItems: [
-        { id: "li1", name: "Pension", spendType: "monthly", amount: 300, lumpSumExceedsCap: false },
-      ],
-    });
-    renderWithProviders(<AssetAccountRow {...baseProps(item, "account")} isExpanded />);
+    renderAccount(
+      {
+        monthlyContribution: 300,
+        linkedItems: [
+          {
+            id: "li1",
+            name: "Pension",
+            spendType: "monthly",
+            amount: 300,
+            lumpSumExceedsCap: false,
+          },
+        ],
+      },
+      { isExpanded: true }
+    );
     expect(screen.getByText("Monthly Contributions")).toBeInTheDocument();
     expect(screen.getByText("Pension")).toBeInTheDocument();
     expect(screen.getByText("Total/mo")).toBeInTheDocument();
   });
 
   it("renders an over-cap warning when contributions exceed the limit", () => {
-    const item = makeAccount({
-      monthlyContribution: 600,
-      monthlyContributionLimit: 500,
-      isOverCap: true,
-      linkedItems: [
-        { id: "li1", name: "ISA", spendType: "monthly", amount: 600, lumpSumExceedsCap: true },
-      ],
-    });
-    renderWithProviders(<AssetAccountRow {...baseProps(item, "account")} isExpanded />);
+    renderAccount(
+      {
+        monthlyContribution: 600,
+        monthlyContributionLimit: 500,
+        isOverCap: true,
+        linkedItems: [
+          { id: "li1", name: "ISA", spendType: "monthly", amount: 600, lumpSumExceedsCap: true },
+        ],
+      },
+      { isExpanded: true }
+    );
     expect(screen.getByText(/Over cap by/)).toBeInTheDocument();
     expect(screen.getByText(/over cap \(raw\)/)).toBeInTheDocument();
   });
@@ -218,14 +206,7 @@ describe("AssetAccountRow — expanded accordion", () => {
   it("shows Record Balance and Edit actions, wired to their handlers", () => {
     const onStartRecord = mock(() => {});
     const onStartEdit = mock(() => {});
-    renderWithProviders(
-      <AssetAccountRow
-        {...baseProps(makeAsset(), "asset")}
-        isExpanded
-        onStartRecord={onStartRecord}
-        onStartEdit={onStartEdit}
-      />
-    );
+    renderAsset({}, { isExpanded: true, onStartRecord, onStartEdit });
     fireEvent.click(screen.getByRole("button", { name: "Record Balance" }));
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     expect(onStartRecord).toHaveBeenCalledTimes(1);
@@ -233,40 +214,25 @@ describe("AssetAccountRow — expanded accordion", () => {
   });
 
   it("renders the inline record form when recording", () => {
-    renderWithProviders(
-      <AssetAccountRow {...baseProps(makeAsset(), "asset")} isExpanded isRecording />
-    );
-    // RecordBalanceInlineForm exposes a value input
+    renderAsset({}, { isExpanded: true, isRecording: true });
     expect(screen.getByLabelText(/New value|Value/i)).toBeInTheDocument();
   });
 });
 
 describe("AssetAccountRow — editing", () => {
-  it("renders the AssetForm in edit mode for an asset", () => {
-    renderWithProviders(<AssetAccountRow {...baseProps(makeAsset(), "asset")} isEditing />);
-    // AssetForm has a Save button and a Name field
-    expect(screen.getByLabelText("Name")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
-  });
-
-  it("renders the AccountForm in edit mode for an account, with ISA banner when handler present", () => {
-    const item = makeAccount({ type: "Savings", isISA: true, isaYearContribution: 1000 });
-    renderWithProviders(
-      <AssetAccountRow
-        {...baseProps(item, "account")}
-        isEditing
-        onZeroIsaContribution={mock(() => {})}
-      />
-    );
-    expect(screen.getByLabelText("Name")).toBeInTheDocument();
-  });
-
-  it("propagates onSaveEdit when the edit form is saved", () => {
+  it("renders the AssetForm for an asset and propagates onSaveEdit on save", () => {
     const onSaveEdit = mock(() => {});
-    renderWithProviders(
-      <AssetAccountRow {...baseProps(makeAsset(), "asset")} isEditing onSaveEdit={onSaveEdit} />
-    );
+    renderAsset({}, { isEditing: true, onSaveEdit });
+    expect(screen.getByLabelText("Name")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(onSaveEdit).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders the AccountForm in edit mode for an ISA account with the zero handler", () => {
+    renderAccount(
+      { type: "Savings", isISA: true, isaYearContribution: 1000 },
+      { isEditing: true, onZeroIsaContribution: mock(() => {}) }
+    );
+    expect(screen.getByLabelText("Name")).toBeInTheDocument();
   });
 });

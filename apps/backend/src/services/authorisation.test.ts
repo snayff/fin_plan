@@ -15,19 +15,21 @@ import { AuthorizationError, NotFoundError } from "../utils/errors";
 
 beforeEach(() => resetPrismaMocks());
 
-const member = (role: string) => ({ id: "m-1", householdId: "hh-1", userId: "u-1", role });
+const memberIs = (role: "owner" | "admin" | "member" | null) =>
+  prismaMock.member.findFirst.mockResolvedValue(
+    role ? { id: "m-1", householdId: "hh-1", userId: "u-1", role } : null
+  );
 
 describe("assertActiveHousehold", () => {
   it("passes when the URL id is the active household", () => {
     expect(() => assertActiveHousehold("hh-1", "hh-1")).not.toThrow();
   });
 
-  it("masks a different household as not found", () => {
-    expect(() => assertActiveHousehold("hh-2", "hh-1")).toThrow(NotFoundError);
-  });
-
-  it("masks a missing active household as not found", () => {
-    expect(() => assertActiveHousehold("hh-1", undefined)).toThrow(NotFoundError);
+  it.each([
+    ["a different household", "hh-2", "hh-1"],
+    ["a missing active household", "hh-1", undefined],
+  ])("masks %s as not found", (_label, url, active) => {
+    expect(() => assertActiveHousehold(url, active)).toThrow(NotFoundError);
   });
 });
 
@@ -43,38 +45,33 @@ describe("assertRole / assertOwnerOrAdmin", () => {
   });
 });
 
-describe("requireMembership", () => {
+describe("requireMembership / requireOwner / requireOwnerOrAdmin", () => {
   it("returns the membership for a member", async () => {
-    prismaMock.member.findFirst.mockResolvedValue(member("member") as any);
+    memberIs("member");
     await expect(requireMembership("hh-1", "u-1")).resolves.toMatchObject({ role: "member" });
     expect(prismaMock.member.findFirst).toHaveBeenCalledWith({
       where: { householdId: "hh-1", userId: "u-1" },
     });
   });
 
-  it("throws NotFoundError for a non-member, same as a missing household", async () => {
-    prismaMock.member.findFirst.mockResolvedValue(null);
-    await expect(requireMembership("hh-1", "u-1")).rejects.toThrow(NotFoundError);
-    await expect(requireMembership("hh-1", "u-1")).rejects.toThrow("Household not found");
-  });
-});
-
-describe("requireOwner / requireOwnerOrAdmin", () => {
-  it("non-members get 404 before any role check", async () => {
-    prismaMock.member.findFirst.mockResolvedValue(null);
-    await expect(requireOwner("hh-1", "u-1")).rejects.toThrow(NotFoundError);
-    await expect(requireOwnerOrAdmin("hh-1", "u-1")).rejects.toThrow(NotFoundError);
-  });
+  it.each([requireMembership, requireOwner, requireOwnerOrAdmin])(
+    "%p gives a non-member 404 'Household not found' before any role check",
+    async (guard) => {
+      memberIs(null);
+      await expect(guard("hh-1", "u-1")).rejects.toThrow(NotFoundError);
+      await expect(guard("hh-1", "u-1")).rejects.toThrow("Household not found");
+    }
+  );
 
   it("requireOwner rejects an admin with 403", async () => {
-    prismaMock.member.findFirst.mockResolvedValue(member("admin") as any);
+    memberIs("admin");
     await expect(requireOwner("hh-1", "u-1")).rejects.toThrow(AuthorizationError);
   });
 
   it("requireOwnerOrAdmin accepts an admin and rejects a member", async () => {
-    prismaMock.member.findFirst.mockResolvedValue(member("admin") as any);
+    memberIs("admin");
     await expect(requireOwnerOrAdmin("hh-1", "u-1")).resolves.toMatchObject({ role: "admin" });
-    prismaMock.member.findFirst.mockResolvedValue(member("member") as any);
+    memberIs("member");
     await expect(requireOwnerOrAdmin("hh-1", "u-1")).rejects.toThrow(AuthorizationError);
   });
 });

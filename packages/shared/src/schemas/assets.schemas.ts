@@ -5,6 +5,7 @@ import {
   nonNegativeMoneySchema,
   notesSchema,
   positiveMoneySchema,
+  patchOf,
 } from "./common.schemas";
 
 // List query (shared by the assets and accounts list-by-type routes).
@@ -34,7 +35,9 @@ export const assetTypeParamSchema = z.object({ type: assetTypeSchema });
 export const accountTypeParamSchema = z.object({ type: accountTypeSchema });
 
 // ─── Disposal helpers ────────────────────────────────────────────────────────
-// `disposedAt` and `disposalAccountId` must be set together (or both cleared).
+// `disposedAt` closes the item (it moves to history but keeps its balance history).
+// `disposalAccountId` is optional: when set, proceeds are transferred to that account;
+// when null the item is simply closed. An account without a date is invalid.
 // undefined = field not in the patch (no change); null = explicit clear.
 const isoDateString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be YYYY-MM-DD");
 
@@ -46,18 +49,13 @@ const disposalPair = {
 type DisposalShape = { disposedAt?: string | null; disposalAccountId?: string | null };
 
 function disposalRefine(data: DisposalShape): boolean {
-  const dateProvided = data.disposedAt !== undefined;
-  const acctProvided = data.disposalAccountId !== undefined;
-  if (!dateProvided && !acctProvided) return true;
-  // When either field is in the patch, both must be present and match (both set or both null).
-  if (dateProvided !== acctProvided) return false;
-  const dateSet = data.disposedAt != null;
-  const acctSet = data.disposalAccountId != null;
-  return dateSet === acctSet;
+  // A proceeds account only makes sense alongside a disposal date.
+  if (data.disposalAccountId == null) return true;
+  return data.disposedAt != null;
 }
 
 const disposalRefineMessage: { message: string; path: (string | number)[] } = {
-  message: "disposedAt and disposalAccountId must be set or cleared together",
+  message: "disposalAccountId requires disposedAt",
   path: ["disposedAt"],
 };
 
@@ -78,13 +76,14 @@ const assetFields = z.object({
 
 export const createAssetSchema = assetFields.refine(disposalRefine, disposalRefineMessage);
 
-export const updateAssetSchema = assetFields
-  .omit(CREATE_ONLY)
-  .partial()
-  .refine(disposalRefine, disposalRefineMessage);
+export const updateAssetSchema = patchOf(assetFields.omit(CREATE_ONLY)).refine(
+  disposalRefine,
+  disposalRefineMessage
+);
 
+// Zero is allowed: a sold/closed holding is recorded as a £0 balance.
 export const recordAssetBalanceSchema = z.object({
-  value: positiveMoneySchema,
+  value: nonNegativeMoneySchema,
   date: isoDateString,
   note: notesSchema.nullable().optional(),
 });
@@ -149,17 +148,34 @@ export const createAccountSchema = accountFields
   .refine(isaRefine, isaRefineMessage)
   .refine(pensionRefine, pensionRefineMessage);
 
-export const updateAccountSchema = accountFields
-  .omit(CREATE_ONLY)
-  .partial()
+export const updateAccountSchema = patchOf(accountFields.omit(CREATE_ONLY))
   .refine(disposalRefine, disposalRefineMessage)
   .refine(isaRefine, isaRefineMessage);
 
 export const recordAccountBalanceSchema = z.object({
-  value: positiveMoneySchema,
+  value: nonNegativeMoneySchema,
   date: isoDateString,
   note: notesSchema.nullable().optional(),
 });
+
+// Closing an account: records £0 at `date`, optionally moving the closing balance
+// into another account in the same step. Assets close via updateAssetSchema
+// (disposedAt) once their balance is £0.
+export const closeAccountSchema = z.object({
+  date: isoDateString,
+  transferToAccountId: idSchema.nullable().optional(),
+});
+
+// Editing / removing an individual valuation entry (asset or account balance).
+export const updateBalanceEntrySchema = z
+  .object({
+    value: nonNegativeMoneySchema.optional(),
+    date: isoDateString.optional(),
+    note: notesSchema.nullable().optional(),
+  })
+  .refine((d) => d.value !== undefined || d.date !== undefined || d.note !== undefined, {
+    message: "Provide at least one field to update",
+  });
 
 export type AssetType = z.infer<typeof assetTypeSchema>;
 export type AccountType = z.infer<typeof accountTypeSchema>;
@@ -169,3 +185,5 @@ export type RecordAssetBalanceInput = z.infer<typeof recordAssetBalanceSchema>;
 export type CreateAccountInput = z.infer<typeof createAccountSchema>;
 export type UpdateAccountInput = z.infer<typeof updateAccountSchema>;
 export type RecordAccountBalanceInput = z.infer<typeof recordAccountBalanceSchema>;
+export type CloseAccountInput = z.infer<typeof closeAccountSchema>;
+export type UpdateBalanceEntryInput = z.infer<typeof updateBalanceEntrySchema>;

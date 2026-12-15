@@ -109,7 +109,7 @@ Enhancement and bug tickets share one canonical body — both are implemented di
 - [ ] `bun run lint && bun run type-check && bun run test` pass
 ```
 
-For a `bug`, the Summary should describe the defect (observed vs expected); for an `enhancement`, it describes the improvement and its motivation.
+For a `bug`, the Summary should describe the defect (observed vs expected) and the body carries a `**Priority:** P1`–`P5` line under the slug, rated by PROC-010 (P1 crash, data loss or security breach; P2 outcome unreachable; P3 reachable only by a workaround; P4 friction; P5 nit). For an `enhancement`, the Summary describes the improvement and its motivation.
 
 ---
 

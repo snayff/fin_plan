@@ -1,29 +1,51 @@
 # The API Contract
 
-One map, `apiContract` in `packages/shared/src/schemas/api-contract.ts`, names every backend route and the schema of its success body. The backend tests check real responses against it, and the frontend's MSW handlers are built from it. A response shape can no longer drift between the backend, the frontend's types and the test fixtures without a test failing.
+One map, `apiContract` in `packages/shared/src/schemas/api-contract.ts`, names every backend route with the schemas of its inputs and its success body. The backend registers and validates its routes from it, the frontend calls them through it, the backend tests check real responses against it, and the frontend's MSW handlers are built from it. A path, an input or a response shape can no longer drift between the backend, the frontend and the test fixtures without a type error or a failing test.
 
 ## The map
 
 ```typescript
 export const apiContract = {
-  "GET /api/settings": householdSettingsResponseSchema,
-  "PATCH /api/settings": householdSettingsResponseSchema,
-  "GET /api/waterfall/income": list(incomeSourceResponseSchema),
-  "DELETE /api/waterfall/income/:id": noContent,
+  "GET /api/settings": { res: householdSettingsResponseSchema },
+  "PATCH /api/settings": { res: householdSettingsResponseSchema, body: updateSettingsSchema },
+  "GET /api/waterfall/income": { res: list(incomeSourceResponseSchema) },
+  "DELETE /api/waterfall/income/:id": { res: noContent, params: idParamSchema },
   // …every route
-} as const satisfies Record<string, z.ZodTypeAny>;
+} as const satisfies Record<string, ApiContractEntry>;
 
 export type ApiRoute = keyof typeof apiContract;
-export type ApiResponse<K extends ApiRoute> = z.infer<(typeof apiContract)[K]>;
+export type ApiResponse<K extends ApiRoute> = z.infer<(typeof apiContract)[K]["res"]>;
+// ApiInput<K, "params" | "query" | "body">: what the client sends
+// ApiParsed<K, "params" | "query" | "body">: what the backend handler receives
 ```
 
 - **Keys** are `"METHOD /path/:param"`, spelt exactly as the backend registers the route (param names included).
-- **Values** are the response schemas in `responses.ts`. They are `.strict()`, so an extra field fails as well as a missing one.
+- **`res`** is the response schema from `responses.ts`. Response schemas are `.strict()`, so an extra field fails as well as a missing one.
+- **`params`, `query`, `body`** are the input schemas the route validates. A route without one takes none, or reads it raw (the import routes take an unvalidated export file).
 - **Wire types, not database types.** Dates are ISO strings (`isoDatetime`), and computed calendar dates are `YYYY-MM-DD` (`calendarDate`). The backend services keep their Prisma `Date` types; the shared types describe what arrives over HTTP.
 - **Routes return the bare record or list.** A route with no result answers 204, marked `noContent` (`z.undefined()`).
 - **Error bodies** (4xx/5xx) always match `errorResponseSchema`: `{ error: { code, message, statusCode?, details? } }`.
 
-The frontend's response types are inferred from these schemas (`UserResponse`, `HouseholdDetailResponse`, `IncomeSourceResponse`, …). The services in `apps/frontend/src/services` use them directly, so there is one type per entity on the wire. Don't declare a local interface for a response.
+The frontend's response types are inferred from these schemas (`UserResponse`, `HouseholdDetailResponse`, `IncomeSourceResponse`, …), so there is one type per entity on the wire. Don't declare a local interface for a response.
+
+## Using it
+
+**Backend.** Routes are registered with `defineRoute` (`apps/backend/src/lib/define-route.ts`). It takes the full contract key, registers the path relative to the plugin prefix, and parses `params`, `query` and `body` before the handler runs. A `ZodError` reaches the error handler as a 400. Auth, rate limits and other route options are passed as usual:
+
+```typescript
+defineRoute(fastify, "PATCH /api/settings", pre, async ({ req, body }) =>
+  settingsService.updateSettings(req.householdId!, body, actorCtx(req))
+);
+```
+
+**Frontend.** `api()` (`apps/frontend/src/lib/api.ts`) calls a route by its key. Params, query and body are typed from the contract, and so is the result. There is no per-domain service layer:
+
+```typescript
+api("PATCH /api/waterfall/income/:id", { params: { id }, body: data });
+api("GET /api/gifts/state", { query: { year } }); // empty query values are left out
+```
+
+In hook and component unit tests, `mockApi({ key: answer })` (`src/test/mockApi.ts`) replaces `api()` with a mock that answers by key. Use MSW (below) when a test should check the wire shape.
 
 ## Backend: every response is checked
 
@@ -37,8 +59,8 @@ Every journey test calls `enforceContract(app)` right after `buildApp()`, so eac
 
 **Adding a route:**
 
-1. Add its response schema to `responses.ts` (strict, wire types).
-2. Add the key to `apiContract`. Until you do, the coverage test fails.
+1. Add its response schema to `responses.ts` (strict, wire types). Compose it from existing schemas where the fields are the same.
+2. Add the key to `apiContract`, with its input schemas, and register the route with `defineRoute`. Until the key exists, the route won't compile, and a route registered any other way fails the coverage test.
 3. Call it in `api-contract.journey.test.ts`. Until you do, that journey fails.
 
 ## Frontend: MSW built from the contract

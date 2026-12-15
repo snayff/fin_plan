@@ -1,11 +1,13 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useHouseholdMembers } from "../../hooks/useSettings.js";
 import { isStale, monthsElapsed, formatShortDate, formatMonthYear } from "@/utils/dates";
-import type { AssetItem, AccountItem } from "../../services/assets.service.js";
-import type { AccountType } from "@finplan/shared";
+import type { AssetItem, AccountItem, AccountType } from "@finplan/shared";
 import { AssetForm } from "./AssetForm.js";
 import { AccountForm } from "./AccountForm.js";
 import { RecordBalanceInlineForm } from "./RecordBalanceInlineForm.js";
+import { BalanceHistoryEditor } from "./BalanceHistoryEditor.js";
+import { useBalanceHistory } from "../../hooks/useAssets.js";
+import { CloseItemInlineForm } from "./CloseItemInlineForm.js";
 import { IsaTaxYearBanner } from "./IsaTaxYearBanner.js";
 import { useFormatCurrency, useShowPence } from "@/hooks/useFormatCurrency";
 
@@ -39,9 +41,16 @@ interface BaseProps {
     disposedAt: string | null;
     disposalAccountId: string | null;
     initialValue?: number;
+    currentValue?: number;
   }) => void;
   onSaveRecord: (data: { value: number; date: string; note: string | null }) => void;
   onZeroIsaContribution?: () => void;
+  // Close flow (optional so callers that don't offer closing are unaffected)
+  isClosing?: boolean;
+  isSavingClose?: boolean;
+  onStartClose?: () => void;
+  onCancelClose?: () => void;
+  onConfirmClose?: (data: { date: string; transferToAccountId: string | null }) => void;
 }
 
 const rowVariants = {
@@ -79,6 +88,11 @@ export function AssetAccountRow({
   onSaveEdit,
   onSaveRecord,
   onZeroIsaContribution,
+  isClosing = false,
+  isSavingClose = false,
+  onStartClose,
+  onCancelClose,
+  onConfirmClose,
 }: BaseProps) {
   const { data: members } = useHouseholdMembers();
   const formatCurrency = useFormatCurrency();
@@ -95,6 +109,15 @@ export function AssetAccountRow({
   const monthsAgo = stale && item.lastReviewedAt ? monthsElapsed(item.lastReviewedAt) : 0;
 
   const isActive = isExpanded || isEditing;
+
+  // The list endpoint only carries the latest valuation; load the full history
+  // when the read-only accordion is open (the edit form loads its own).
+  const { data: fullHistory } = useBalanceHistory(itemKind, item.id, isExpanded && !isEditing);
+  const historyEntries = fullHistory ?? item.balances;
+  const initialCurrentValue = item.balances.length > 0 ? item.currentBalance : null;
+  const historySlot = (
+    <BalanceHistoryEditor kind={itemKind} ownerId={item.id} showPence={showPence} />
+  );
 
   return (
     <div className="border-b border-foreground/5">
@@ -190,6 +213,8 @@ export function AssetAccountRow({
                 initialGrowthRatePct={(item as AssetItem).growthRatePct ?? null}
                 initialDisposedAt={item.disposedAt ?? null}
                 initialDisposalAccountId={item.disposalAccountId ?? null}
+                initialCurrentValue={initialCurrentValue}
+                historySlot={historySlot}
                 isSaving={isSavingEdit}
                 isSavingConfirm={isSavingConfirm}
                 isStale={stale}
@@ -213,6 +238,8 @@ export function AssetAccountRow({
                 initialIsaYearContribution={(item as AccountItem).isaYearContribution ?? null}
                 initialDisposedAt={item.disposedAt ?? null}
                 initialDisposalAccountId={item.disposalAccountId ?? null}
+                initialCurrentValue={initialCurrentValue}
+                historySlot={historySlot}
                 isSaving={isSavingEdit}
                 isSavingConfirm={isSavingConfirm}
                 isStale={stale}
@@ -245,11 +272,11 @@ export function AssetAccountRow({
                 {/* Balance history */}
                 <div>
                   <span className="block label-chart mb-1">Balance History</span>
-                  {item.balances.length === 0 ? (
+                  {historyEntries.length === 0 ? (
                     <p className="text-xs italic text-text-muted">No balances recorded yet</p>
                   ) : (
                     <div className="flex flex-col gap-1">
-                      {item.balances.map((b) => (
+                      {historyEntries.map((b) => (
                         <div key={b.id} className="flex justify-between text-xs">
                           <span className="text-text-tertiary">{formatShortDate(b.date)}</span>
                           <span className="font-numeric text-text-secondary">
@@ -354,8 +381,25 @@ export function AssetAccountRow({
                     onSave={onSaveRecord}
                     onCancel={onCancelRecord}
                   />
+                ) : isClosing ? (
+                  <CloseItemInlineForm
+                    itemKind={itemKind}
+                    itemId={item.id}
+                    currentBalance={item.currentBalance}
+                    isSaving={isSavingClose}
+                    onConfirm={(d) => onConfirmClose?.(d)}
+                    onCancel={() => onCancelClose?.()}
+                  />
                 ) : (
                   <div className="flex justify-end gap-2 pb-1">
+                    {onStartClose && !item.disposedAt && (
+                      <button
+                        onClick={onStartClose}
+                        className="mr-auto rounded-md border border-foreground/10 px-3 py-1 text-xs text-text-tertiary hover:bg-foreground/5 transition-colors"
+                      >
+                        Close
+                      </button>
+                    )}
                     <button
                       onClick={onStartRecord}
                       className="rounded-md border border-foreground/10 px-3 py-1 text-xs text-text-tertiary hover:bg-foreground/5 transition-colors"

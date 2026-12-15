@@ -47,21 +47,16 @@ describe("latestBalanceInclude", () => {
   });
 });
 
-describe("resolveGrowthRates", () => {
-  it("defaults every rate when the household has no settings row", () => {
+describe("growth rates", () => {
+  it("resolveGrowthRates defaults a missing settings row and keeps set rates, even zero", () => {
     expect(resolveGrowthRates(null)).toEqual({ ...DEFAULT_GROWTH_RATES });
-  });
-
-  it("keeps the household's own rates, including zero", () => {
     expect(resolveGrowthRates({ savingsRatePct: 0, pensionRatePct: 9 })).toEqual({
       ...DEFAULT_GROWTH_RATES,
       savingsRatePct: 0,
       pensionRatePct: 9,
     });
   });
-});
 
-describe("accountEffectiveRate", () => {
   const rates = {
     currentRatePct: 1,
     savingsRatePct: 2,
@@ -70,23 +65,20 @@ describe("accountEffectiveRate", () => {
     inflationRatePct: 5,
   };
 
-  it("uses the account's own rate when set, even zero", () => {
-    expect(accountEffectiveRate({ growthRatePct: 6, type: "Savings" }, rates)).toBe(0.06);
-    expect(accountEffectiveRate({ growthRatePct: 0, type: "Savings" }, rates)).toBe(0);
+  // The account's own rate wins, even zero; else the household's rate for its type.
+  it.each([
+    [6, "Savings", 0.06],
+    [0, "Savings", 0],
+    [null, "Current", 0.01],
+    [null, "Savings", 0.02],
+    [null, "StocksAndShares", 0.03],
+    [null, "Pension", 0.04],
+    [null, "Other", 0],
+  ] as const)("accountEffectiveRate(%p, %s) is %p", (growthRatePct, type, expected) => {
+    expect(accountEffectiveRate({ growthRatePct, type }, rates)).toBe(expected);
   });
 
-  it("falls back to the household's rate for the account type", () => {
-    const rate = (type: string) => accountEffectiveRate({ growthRatePct: null, type }, rates);
-    expect(rate("Current")).toBe(0.01);
-    expect(rate("Savings")).toBe(0.02);
-    expect(rate("StocksAndShares")).toBe(0.03);
-    expect(rate("Pension")).toBe(0.04);
-    expect(rate("Other")).toBe(0);
-  });
-});
-
-describe("assetEffectiveRate", () => {
-  it("uses the asset's own rate, else 0", () => {
+  it("assetEffectiveRate uses the asset's own rate, else 0", () => {
     expect(assetEffectiveRate({ growthRatePct: -15 })).toBe(-0.15);
     expect(assetEffectiveRate({ growthRatePct: null })).toBe(0);
   });

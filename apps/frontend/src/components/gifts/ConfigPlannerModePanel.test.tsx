@@ -14,16 +14,11 @@ describe("ConfigPlannerModePanel", () => {
     expect(screen.getByLabelText(/synced/i)).toBeChecked();
   });
 
-  it("opens confirm dialog before switching to independent", () => {
+  it("opens a confirm dialog before switching to independent, then calls setMode", () => {
     render(<ConfigPlannerModePanel currentMode="synced" readOnly={false} />);
     fireEvent.click(screen.getByLabelText(/independent/i));
     expect(screen.getByText(/will be deleted/i)).toBeInTheDocument();
     expect(setModeMock).not.toHaveBeenCalled();
-  });
-
-  it("calls setMode after confirmation", () => {
-    render(<ConfigPlannerModePanel currentMode="synced" readOnly={false} />);
-    fireEvent.click(screen.getByLabelText(/independent/i));
     fireEvent.click(screen.getByRole("button", { name: /confirm/i }));
     expect(setModeMock).toHaveBeenCalledWith({ mode: "independent" });
   });

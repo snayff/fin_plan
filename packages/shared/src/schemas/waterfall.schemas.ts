@@ -7,6 +7,7 @@ import {
   positiveMoneySchema,
   sortOrderSchema,
   subcategoryNameSchema,
+  patchOf,
 } from "./common.schemas";
 
 /**
@@ -48,7 +49,7 @@ const endAfterStartMessage: { message: string; path: (string | number)[] } = {
 // without `startDate`/`endDate`, which only open an item's first period. The
 // amount is stored in the ItemAmountPeriod table, not on the item row; the
 // service takes it out of an update and writes it to the current period.
-// `.partial()` makes a field optional without applying its create default.
+// `patchOf` makes every field optional without applying its create default.
 const OPENING_PERIOD = { startDate: true, endDate: true } as const;
 
 const committedItemFields = z.object({
@@ -69,7 +70,7 @@ export const createCommittedItemSchema = committedItemFields.refine(
   endAfterStartMessage
 );
 
-export const updateCommittedItemSchema = committedItemFields.omit(OPENING_PERIOD).partial();
+export const updateCommittedItemSchema = patchOf(committedItemFields.omit(OPENING_PERIOD));
 
 export type CreateCommittedItemInput = z.infer<typeof createCommittedItemSchema>;
 export type UpdateCommittedItemInput = z.infer<typeof updateCommittedItemSchema>;
@@ -95,7 +96,7 @@ export const createDiscretionaryItemSchema = discretionaryItemFields.refine(
   endAfterStartMessage
 );
 
-export const updateDiscretionaryItemSchema = discretionaryItemFields.omit(OPENING_PERIOD).partial();
+export const updateDiscretionaryItemSchema = patchOf(discretionaryItemFields.omit(OPENING_PERIOD));
 
 export type CreateDiscretionaryItemInput = z.infer<typeof createDiscretionaryItemSchema>;
 export type UpdateDiscretionaryItemInput = z.infer<typeof updateDiscretionaryItemSchema>;
@@ -121,7 +122,7 @@ export const createIncomeSourceSchema = incomeSourceFields.refine(
   endAfterStartMessage
 );
 
-export const updateIncomeSourceSchema = incomeSourceFields.omit(OPENING_PERIOD).partial();
+export const updateIncomeSourceSchema = patchOf(incomeSourceFields.omit(OPENING_PERIOD));
 
 export type CreateIncomeSourceInput = z.input<typeof createIncomeSourceSchema>;
 export type UpdateIncomeSourceInput = z.infer<typeof updateIncomeSourceSchema>;

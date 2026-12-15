@@ -17,9 +17,11 @@ import {
   AuthorizationError,
   ConflictError,
   ValidationError,
-  isUniqueConstraintError,
+  MEMBER_NAME_TAKEN,
+  rejectDuplicate,
 } from "../utils/errors.js";
 import { audited, auditEventTx, computeDiff } from "./audit.service.js";
+import { auditedDelete, auditedUpdate, findOwned } from "./crud.js";
 import type { ActorCtx } from "./audit.service.js";
 import type { ActorIdentity } from "../lib/actor-ctx.js";
 import { AuditAction } from "@finplan/shared";
@@ -138,8 +140,8 @@ export const householdService = {
     // All five writes (household → member → settings → seeded subcategories →
     // user.activeHouseholdId) must commit together; a failure midway used to
     // leave a half-built household behind (#135).
-    try {
-      return await prisma.$transaction(async (tx) => {
+    return rejectDuplicate(
+      prisma.$transaction(async (tx) => {
         const household = await tx.household.create({ data: { name } });
         await tx.member.create({
           data: {
@@ -167,13 +169,9 @@ export const householdService = {
           changes: computeDiff(null, household as unknown as Record<string, unknown>, "household"),
         });
         return household;
-      });
-    } catch (err: unknown) {
-      if (isUniqueConstraintError(err)) {
-        throw new ConflictError("A member with that name already exists in this household");
-      }
-      throw err;
-    }
+      }),
+      MEMBER_NAME_TAKEN
+    );
   },
 
   async getUserHouseholds(userId: string) {
@@ -229,29 +227,15 @@ export const householdService = {
   async renameHousehold(householdId: string, callerUserId: string, name: string, ctx: ActorCtx) {
     await requireOwnerOrAdmin(householdId, callerUserId);
 
-    return audited({
-      db: prisma,
-      ctx,
-      action: AuditAction.UPDATE_HOUSEHOLD,
-      resource: "household",
-      resourceId: householdId,
-      beforeFetch: async (tx) =>
-        tx.household.findUnique({ where: { id: householdId } }) as Promise<Record<
-          string,
-          unknown
-        > | null>,
-      mutation: async (tx) => tx.household.update({ where: { id: householdId }, data: { name } }),
-    });
+    const target = { ctx, action: AuditAction.UPDATE_HOUSEHOLD, resource: "household" };
+    return auditedUpdate("household", householdId, target, { name });
   },
 
   // ─── Members ───────────────────────────────────────────────────────────────
 
   async removeMember(householdId: string, callerUserId: string, memberId: string, ctx: ActorCtx) {
     const caller = await requireOwnerOrAdmin(householdId, callerUserId);
-    const target = await prisma.member.findUnique({ where: { id: memberId } });
-    if (!target || target.householdId !== householdId) {
-      throw new NotFoundError("Member not found");
-    }
+    const target = await findOwned("member", householdId, memberId, "Member");
     if (target.userId === callerUserId) {
       throw new ValidationError("You cannot remove yourself. Use 'Leave household' instead.");
     }
@@ -265,24 +249,14 @@ export const householdService = {
       throw new AuthorizationError("Admins cannot remove another admin");
     }
 
-    await audited({
-      db: prisma,
-      ctx,
-      action: AuditAction.REMOVE_MEMBER,
-      resource: "household-member",
-      resourceId: memberId,
-      beforeFetch: async (tx) =>
-        tx.member.findUnique({ where: { id: memberId } }) as Promise<Record<
-          string,
-          unknown
-        > | null>,
+    const audit = { ctx, action: AuditAction.REMOVE_MEMBER, resource: "household-member" };
+    await auditedDelete("member", memberId, audit, {
       mutation: async (tx) => {
         const deleted = await tx.member.delete({ where: { id: memberId } });
         // A linked user who had this household active moves to another one.
         if (target.userId) await repointActiveHousehold(tx, target.userId, householdId);
         return deleted;
       },
-      deletes: true,
     });
   },
 
@@ -298,23 +272,13 @@ export const householdService = {
       }
     }
 
-    await audited({
-      db: prisma,
-      ctx,
-      action: AuditAction.LEAVE_HOUSEHOLD,
-      resource: "household-member",
-      resourceId: member.id,
-      beforeFetch: async (tx) =>
-        tx.member.findUnique({ where: { id: member.id } }) as Promise<Record<
-          string,
-          unknown
-        > | null>,
+    const audit = { ctx, action: AuditAction.LEAVE_HOUSEHOLD, resource: "household-member" };
+    await auditedDelete("member", member.id, audit, {
       mutation: async (tx) => {
         const deleted = await tx.member.delete({ where: { id: member.id } });
         await repointActiveHousehold(tx, userId, householdId);
         return deleted;
       },
-      deletes: true,
     });
   },
 
@@ -364,8 +328,8 @@ export const householdService = {
     const tokenHash = hashInviteToken(rawToken);
     const expiresAt = new Date(Date.now() + INVITE_EXPIRY_MS);
 
-    try {
-      await audited({
+    await rejectDuplicate(
+      audited({
         db: prisma,
         ctx,
         action: AuditAction.INVITE_MEMBER,
@@ -396,13 +360,9 @@ export const householdService = {
             },
           });
         },
-      });
-    } catch (err: unknown) {
-      if (isUniqueConstraintError(err)) {
-        throw new ConflictError("A member with that name already exists in this household");
-      }
-      throw err;
-    }
+      }),
+      MEMBER_NAME_TAKEN
+    );
 
     return { token: rawToken, email: normalizedEmail };
   },
@@ -410,23 +370,9 @@ export const householdService = {
   async cancelInvite(householdId: string, callerUserId: string, inviteId: string, ctx: ActorCtx) {
     await requireOwnerOrAdmin(householdId, callerUserId);
 
-    const invite = await prisma.householdInvite.findUnique({ where: { id: inviteId } });
-    if (!invite || invite.householdId !== householdId) throw new NotFoundError("Invite not found");
-
-    await audited({
-      db: prisma,
-      ctx,
-      action: AuditAction.CANCEL_INVITE,
-      resource: "household-invite",
-      resourceId: inviteId,
-      beforeFetch: async (tx) =>
-        tx.householdInvite.findUnique({ where: { id: inviteId } }) as Promise<Record<
-          string,
-          unknown
-        > | null>,
-      mutation: async (tx) => tx.householdInvite.delete({ where: { id: inviteId } }),
-      deletes: true,
-    });
+    await findOwned("householdInvite", householdId, inviteId, "Invite");
+    const target = { ctx, action: AuditAction.CANCEL_INVITE, resource: "household-invite" };
+    await auditedDelete("householdInvite", inviteId, target);
   },
 
   // ─── Invite acceptance ─────────────────────────────────────────────────────
@@ -499,21 +445,17 @@ export const householdService = {
           name: `${newUser.name}'s Household`,
         },
       });
-      try {
-        await tx.member.create({
+      await rejectDuplicate(
+        tx.member.create({
           data: {
             householdId: personal.id,
             userId: created.id,
             name: newUser.name,
             role: "owner",
           },
-        });
-      } catch (err: unknown) {
-        if (isUniqueConstraintError(err)) {
-          throw new ConflictError("A member with that name already exists in this household");
-        }
-        throw err;
-      }
+        }),
+        MEMBER_NAME_TAKEN
+      );
       await tx.householdSettings.create({ data: { householdId: personal.id } });
       // Seed the personal household's subcategories inside the transaction so
       // the whole personal household is atomic (#135).
@@ -523,28 +465,19 @@ export const householdService = {
       // placeholder member (created at invite time) — link the new user to it
       // rather than creating a duplicate. Legacy invites with no placeholder
       // fall back to creating the member.
-      try {
-        if (invite.memberId) {
-          await tx.member.update({
-            where: { id: invite.memberId },
-            data: { userId: created.id },
-          });
-        } else {
-          await tx.member.create({
-            data: {
-              householdId: invite.householdId,
-              userId: created.id,
-              name: newUser.name,
-              role: invite.intendedRole ?? "member",
-            },
-          });
-        }
-      } catch (err: unknown) {
-        if (isUniqueConstraintError(err)) {
-          throw new ConflictError("A member with that name already exists in this household");
-        }
-        throw err;
-      }
+      await rejectDuplicate(
+        invite.memberId
+          ? tx.member.update({ where: { id: invite.memberId }, data: { userId: created.id } })
+          : tx.member.create({
+              data: {
+                householdId: invite.householdId,
+                userId: created.id,
+                name: newUser.name,
+                role: invite.intendedRole ?? "member",
+              },
+            }),
+        MEMBER_NAME_TAKEN
+      );
 
       const updated = await tx.user.update({
         where: { id: created.id },
@@ -600,8 +533,8 @@ export const householdService = {
     });
     if (existing) throw new ConflictError("You are already a member of this household");
 
-    try {
-      await audited({
+    await rejectDuplicate(
+      audited({
         db: prisma,
         ctx: { ...actor, householdId: invite.householdId },
         action: AuditAction.JOIN_VIA_INVITE,
@@ -634,13 +567,9 @@ export const householdService = {
           });
           return member;
         },
-      });
-    } catch (err: unknown) {
-      if (isUniqueConstraintError(err)) {
-        throw new ConflictError("A member with that name already exists in this household");
-      }
-      throw err;
-    }
+      }),
+      MEMBER_NAME_TAKEN
+    );
 
     return invite.household;
   },

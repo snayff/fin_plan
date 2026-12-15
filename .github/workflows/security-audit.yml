@@ -9,7 +9,7 @@ name: Security Audit
 #   - daily on a schedule, so new advisories surface promptly;
 #   - on PRs into stage, and pushes to stage, that change a manifest, the
 #     lockfile or the gate itself;
-#   - from ci.yml on push to production (workflow_call), as a release gate;
+#   - from ci.yml on push to main (workflow_call), as a release gate;
 #   - on demand (workflow_dispatch).
 
 on:

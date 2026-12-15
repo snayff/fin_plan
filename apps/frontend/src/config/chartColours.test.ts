@@ -12,16 +12,16 @@ function tokensIn(colour: string): string[] {
 }
 
 describe("tokenColour", () => {
-  it("references the token, opaque by default", () => {
-    expect(tokenColour("chart-6")).toBe("hsl(var(--chart-6))");
-  });
-
-  it("applies an absolute alpha", () => {
-    expect(tokenColour("foreground", 0.4)).toBe("hsl(var(--foreground) / 0.4)");
-  });
-
-  it("gives foreground its design default alpha", () => {
-    expect(tokenColour("foreground")).toBe("hsl(var(--foreground) / var(--foreground-alpha))");
+  it.each([
+    ["references the token, opaque by default", tokenColour("chart-6"), "hsl(var(--chart-6))"],
+    ["applies an absolute alpha", tokenColour("foreground", 0.4), "hsl(var(--foreground) / 0.4)"],
+    [
+      "gives foreground its design default alpha",
+      tokenColour("foreground"),
+      "hsl(var(--foreground) / var(--foreground-alpha))",
+    ],
+  ])("%s", (_name, actual, expected) => {
+    expect(actual).toBe(expected);
   });
 });
 
@@ -32,14 +32,9 @@ describe("chartColours", () => {
     String(chartTooltipStyle.border),
   ];
 
-  it("contains no colour literals", () => {
+  it("contains no colour literals and reads only tokens that index.css defines", () => {
     for (const value of values) {
       expect(value).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i);
-    }
-  });
-
-  it("reads only tokens that index.css defines", () => {
-    for (const value of values) {
       for (const token of tokensIn(value)) {
         expect(definedTokens.has(token)).toBe(true);
       }

@@ -3,7 +3,8 @@ import { NotFoundError, ValidationError } from "../../utils/errors.js";
 import { allocatePence, toMonthlyAmount } from "@finplan/shared";
 import type { WaterfallTier, Frequency } from "@finplan/shared";
 import { computeLifecycleState, periodService } from "../period.service.js";
-import { assertMemberInHousehold, assertOwned } from "../ownership.js";
+import { assertMemberInHousehold } from "../ownership.js";
+import { findOwned } from "../crud.js";
 import type { PrismaClient, ItemAmountPeriod, WaterfallItemType } from "@prisma/client";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -218,28 +219,19 @@ export async function createInitialPeriod(
  * item all give the same 404, so the caller learns nothing about other data.
  * Used by every period operation.
  */
+const TIER_ITEMS = {
+  income_source: ["incomeSource", "Income source"],
+  committed_item: ["committedItem", "Committed item"],
+  discretionary_item: ["discretionaryItem", "Discretionary item"],
+} as const;
+
 export async function assertItemOwned(
   householdId: string,
   itemType: string,
   itemId: string
 ): Promise<WaterfallItemType> {
-  switch (itemType) {
-    case "income_source": {
-      const item = await prisma.incomeSource.findUnique({ where: { id: itemId } });
-      assertOwned(item, householdId, "Income source");
-      return "income_source";
-    }
-    case "committed_item": {
-      const item = await prisma.committedItem.findUnique({ where: { id: itemId } });
-      assertOwned(item, householdId, "Committed item");
-      return "committed_item";
-    }
-    case "discretionary_item": {
-      const item = await prisma.discretionaryItem.findUnique({ where: { id: itemId } });
-      assertOwned(item, householdId, "Discretionary item");
-      return "discretionary_item";
-    }
-    default:
-      throw new NotFoundError("Unknown item type");
-  }
+  if (!Object.hasOwn(TIER_ITEMS, itemType)) throw new NotFoundError("Unknown item type");
+  const [model, label] = TIER_ITEMS[itemType as keyof typeof TIER_ITEMS];
+  await findOwned(model, householdId, itemId, label);
+  return itemType as WaterfallItemType;
 }

@@ -2,20 +2,8 @@ import { describe, it, expect } from "bun:test";
 import { render, screen } from "@testing-library/react";
 import { GhostedListEmpty } from "./GhostedListEmpty";
 
-describe("GhostedListEmpty addable variant", () => {
-  it("renders ctaHeading as a visible heading", () => {
-    render(
-      <GhostedListEmpty
-        ctaHeading="What income do you earn?"
-        ctaText="Employment income, take-home pay"
-        onCtaClick={() => {}}
-      />
-    );
-    expect(screen.getByText("What income do you earn?")).toBeTruthy();
-    expect(screen.getByText("Employment income, take-home pay")).toBeTruthy();
-  });
-
-  it("does not render skeleton rows when ctaHeading is provided", () => {
+describe("GhostedListEmpty", () => {
+  it("addable variant: renders ctaHeading and text, without skeleton rows", () => {
     const { container } = render(
       <GhostedListEmpty
         ctaHeading="What income do you earn?"
@@ -24,6 +12,8 @@ describe("GhostedListEmpty addable variant", () => {
         rowCount={3}
       />
     );
+    expect(screen.getByText("What income do you earn?")).toBeTruthy();
+    expect(screen.getByText("Employment income, take-home pay")).toBeTruthy();
     expect(container.querySelectorAll(".animate-pulse").length).toBe(0);
   });
 
@@ -31,7 +21,6 @@ describe("GhostedListEmpty addable variant", () => {
     const { container } = render(
       <GhostedListEmpty ctaText="No upcoming events" showCta={false} rowCount={3} />
     );
-    const ghostRows = container.querySelectorAll('[style*="opacity"]');
-    expect(ghostRows.length).toBeGreaterThan(0);
+    expect(container.querySelectorAll('[style*="opacity"]').length).toBeGreaterThan(0);
   });
 });

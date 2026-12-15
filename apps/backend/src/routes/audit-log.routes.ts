@@ -1,22 +1,20 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { authMiddleware } from "../middleware/auth.middleware.js";
 import { queryAuditLog } from "../services/audit-log.service.js";
 import { assertOwnerOrAdmin } from "../services/authorisation.js";
-import { AuditLogQuerySchema } from "@finplan/shared";
+import { defineRoute } from "../lib/define-route.js";
+
+// The auth middleware has already resolved the caller's role for the active
+// household (this route is active-household-scoped via req.householdId), so use
+// it directly rather than issuing a fresh member lookup. It runs as a
+// preHandler, before the query is validated, so a non-admin always gets 403.
+const ownerOrAdmin = async (req: FastifyRequest) => assertOwnerOrAdmin(req.user!.role);
 
 export async function auditLogRoutes(app: FastifyInstance) {
-  app.get("/audit-log", { preHandler: [authMiddleware] }, async (request, reply) => {
-    const householdId = request.householdId!;
-
-    // The auth middleware has already resolved the caller's role for the active
-    // household (this route is active-household-scoped via request.householdId),
-    // so use it directly rather than issuing a fresh member lookup.
-    assertOwnerOrAdmin(request.user!.role);
-
-    const query = AuditLogQuerySchema.parse(request.query);
-
-    const result = await queryAuditLog({ householdId, ...query });
-
-    return reply.send(result);
-  });
+  defineRoute(
+    app,
+    "GET /api/audit-log",
+    { preHandler: [authMiddleware, ownerOrAdmin] },
+    async ({ req, query }) => queryAuditLog({ householdId: req.householdId!, ...query })
+  );
 }

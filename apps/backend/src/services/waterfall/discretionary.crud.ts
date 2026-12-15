@@ -1,14 +1,10 @@
 import { prisma } from "../../config/database.js";
-import { AuditAction } from "@finplan/shared";
-import { audited } from "../audit.service.js";
 import type { ActorCtx } from "../audit.service.js";
 import type { CreateDiscretionaryItemInput, UpdateDiscretionaryItemInput } from "@finplan/shared";
-import { periodService } from "../period.service.js";
+import { findOwned } from "../crud.js";
 import { assertOwned } from "../ownership.js";
 import {
   assertNotPlannerOwned,
-  createInitialPeriod,
-  openingPeriod,
   enrichItemsWithPeriods,
   getSavingsSubcategoryId,
   validateLinkedAccount,
@@ -16,36 +12,48 @@ import {
   validateSubcategoryNotPlannerLocked,
   validateSubcategoryOwnership,
 } from "./shared.js";
+import {
+  confirmTierItem,
+  createTierItem,
+  deleteTierItem,
+  updateTierItem,
+  type TierSpec,
+} from "./tier-mutations.js";
 
 // ─── Discretionary items ─────────────────────────────────────────────────────
 
-export async function listDiscretionary(householdId: string) {
+const DISCRETIONARY: TierSpec<"discretionaryItem"> = {
+  model: "discretionaryItem",
+  itemType: "discretionary_item",
+};
+const LABEL = "Discretionary item";
+const withLinkedAccount = {
+  include: { linkedAccount: { select: { id: true, name: true, type: true } } },
+} as const;
+
+async function listWhere(householdId: string, isPlannerOwned?: false) {
   const items = await prisma.discretionaryItem.findMany({
-    where: { householdId },
+    where: { householdId, isPlannerOwned },
     orderBy: { sortOrder: "asc" },
-    include: { linkedAccount: { select: { id: true, name: true, type: true } } },
+    ...withLinkedAccount,
   });
   return enrichItemsWithPeriods(householdId, items, "discretionary_item");
 }
 
+export async function listDiscretionary(householdId: string) {
+  return listWhere(householdId);
+}
+
 /** One discretionary item as the lists return it: with its amount, periods and linked account. */
 export async function getDiscretionary(householdId: string, id: string) {
-  const item = await prisma.discretionaryItem.findUnique({
-    where: { id },
-    include: { linkedAccount: { select: { id: true, name: true, type: true } } },
-  });
-  assertOwned(item, householdId, "Discretionary item");
+  const item = await prisma.discretionaryItem.findUnique({ where: { id }, ...withLinkedAccount });
+  assertOwned(item, householdId, LABEL);
   const [enriched] = await enrichItemsWithPeriods(householdId, [item!], "discretionary_item");
   return enriched!;
 }
 
 export async function listDiscretionaryStale(householdId: string) {
-  const items = await prisma.discretionaryItem.findMany({
-    where: { householdId, isPlannerOwned: false },
-    orderBy: { sortOrder: "asc" },
-    include: { linkedAccount: { select: { id: true, name: true, type: true } } },
-  });
-  return enrichItemsWithPeriods(householdId, items, "discretionary_item");
+  return listWhere(householdId, false);
 }
 
 export async function createDiscretionary(
@@ -62,32 +70,8 @@ export async function createDiscretionary(
     await validateMemberOwnership(householdId, data.memberId);
   }
   const { amount: _amount, startDate: _startDate, endDate: _endDate, ...itemData } = data;
-  return audited({
-    db: prisma,
-    ctx,
-    action: "CREATE_DISCRETIONARY_ITEM",
-    resource: "discretionary-item",
-    resourceId: (created: { id: string }) => created.id,
-    beforeFetch: async () => null,
-    mutation: async (tx) => {
-      const item = await tx.discretionaryItem.create({
-        data: {
-          ...itemData,
-          householdId,
-          spendType: data.spendType ?? "monthly",
-          lastReviewedAt: new Date(),
-        },
-      });
-      await createInitialPeriod(
-        tx,
-        householdId,
-        "discretionary_item",
-        item.id,
-        openingPeriod(data)
-      );
-      return item;
-    },
-  });
+  const row = { ...itemData, spendType: data.spendType ?? "monthly" };
+  return createTierItem(DISCRETIONARY, householdId, data, row, ctx);
 }
 
 export async function updateDiscretionary(
@@ -96,8 +80,7 @@ export async function updateDiscretionary(
   data: UpdateDiscretionaryItemInput,
   ctx: ActorCtx
 ) {
-  const existing = await prisma.discretionaryItem.findUnique({ where: { id } });
-  assertOwned(existing, householdId, "Discretionary item");
+  const existing = await findOwned("discretionaryItem", householdId, id, LABEL);
   assertNotPlannerOwned(existing);
   if (data.subcategoryId) {
     await validateSubcategoryOwnership(householdId, data.subcategoryId, "discretionary");
@@ -108,9 +91,9 @@ export async function updateDiscretionary(
 
   // Validate linkedAccountId if being set
   if (data.linkedAccountId) {
-    const targetSubcategoryId = data.subcategoryId ?? existing!.subcategoryId ?? "";
+    const targetSubcategoryId = data.subcategoryId ?? existing.subcategoryId ?? "";
     await validateLinkedAccount(householdId, targetSubcategoryId, data.linkedAccountId, {
-      isPlannerOwned: !!existing!.isPlannerOwned,
+      isPlannerOwned: !!existing.isPlannerOwned,
     });
   }
 
@@ -119,91 +102,18 @@ export async function updateDiscretionary(
   const isMovingOutOfSavings =
     data.subcategoryId != null &&
     data.subcategoryId !== savingsSubId &&
-    existing!.subcategoryId === savingsSubId;
-  const effectiveData: typeof data = isMovingOutOfSavings
-    ? { ...data, linkedAccountId: null }
-    : data;
+    existing.subcategoryId === savingsSubId;
+  const effectiveData = isMovingOutOfSavings ? { ...data, linkedAccountId: null } : data;
 
-  const { amount, ...itemData } = effectiveData;
-
-  return audited({
-    db: prisma,
-    ctx,
-    action: "UPDATE_DISCRETIONARY_ITEM",
-    resource: "discretionary-item",
-    resourceId: id,
-    beforeFetch: async (tx) => {
-      const row = await tx.discretionaryItem.findUnique({ where: { id } });
-      if (!row) return null;
-      const before: Record<string, unknown> = { ...row };
-      if (amount !== undefined) {
-        before.amount = await periodService.getCurrentAmount(
-          tx,
-          householdId,
-          "discretionary_item",
-          id
-        );
-      }
-      return before;
-    },
-    mutation: async (tx) => {
-      const updated = await tx.discretionaryItem.update({
-        where: { id },
-        data: { ...itemData, lastReviewedAt: new Date() },
-      });
-      if (itemData.dueDate instanceof Date) {
-        await periodService.syncCurrentDueDate(
-          tx,
-          householdId,
-          "discretionary_item",
-          id,
-          itemData.dueDate
-        );
-      }
-      if (amount !== undefined) {
-        await periodService.setCurrentAmount(tx, householdId, "discretionary_item", id, amount);
-        return { ...updated, amount };
-      }
-      return updated;
-    },
-  });
+  return updateTierItem(DISCRETIONARY, householdId, id, effectiveData, ctx);
 }
 
 export async function deleteDiscretionary(householdId: string, id: string, ctx: ActorCtx) {
-  const existing = await prisma.discretionaryItem.findUnique({ where: { id } });
-  assertOwned(existing, householdId, "Discretionary item");
-  assertNotPlannerOwned(existing);
-  await audited({
-    db: prisma,
-    ctx,
-    action: "DELETE_DISCRETIONARY_ITEM",
-    resource: "discretionary-item",
-    resourceId: id,
-    beforeFetch: async (tx) =>
-      tx.discretionaryItem.findUnique({ where: { id } }) as Promise<Record<string, unknown> | null>,
-    mutation: async (tx) => {
-      // Periods reference items polymorphically (itemType/itemId) with no FK,
-      // so they must be removed explicitly or they orphan.
-      await tx.itemAmountPeriod.deleteMany({
-        where: { householdId, itemType: "discretionary_item", itemId: id },
-      });
-      await tx.discretionaryItem.delete({ where: { id } });
-      return null;
-    },
-  });
+  assertNotPlannerOwned(await findOwned("discretionaryItem", householdId, id, LABEL));
+  await deleteTierItem(DISCRETIONARY, householdId, id, ctx);
 }
 
 export async function confirmDiscretionary(householdId: string, id: string, ctx: ActorCtx) {
-  const existing = await prisma.discretionaryItem.findUnique({ where: { id } });
-  assertOwned(existing, householdId, "Discretionary item");
-  return audited({
-    db: prisma,
-    ctx,
-    action: AuditAction.CONFIRM_WATERFALL_ITEM,
-    resource: "discretionary-item",
-    resourceId: id,
-    beforeFetch: async () => null,
-    mutation: async (tx) =>
-      tx.discretionaryItem.update({ where: { id }, data: { lastReviewedAt: new Date() } }),
-  });
+  await findOwned("discretionaryItem", householdId, id, LABEL);
+  return confirmTierItem(DISCRETIONARY, id, ctx);
 }

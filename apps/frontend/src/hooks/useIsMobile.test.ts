@@ -16,16 +16,8 @@ function installMatchMedia(initialMatches: boolean): {
     return {
       matches: currentMatches,
       media: query,
-      onchange: null,
-      addEventListener: (event: string, listener: MqlListener) => {
-        if (event === "change") listeners.add(listener);
-      },
-      removeEventListener: (event: string, listener: MqlListener) => {
-        if (event === "change") listeners.delete(listener);
-      },
-      addListener: () => {},
-      removeListener: () => {},
-      dispatchEvent: () => false,
+      addEventListener: (_event: string, listener: MqlListener) => listeners.add(listener),
+      removeEventListener: (_event: string, listener: MqlListener) => listeners.delete(listener),
     } as unknown as MediaQueryList;
   };
 
@@ -50,17 +42,13 @@ describe("useIsMobile", () => {
     mq = null;
   });
 
-  test("returns true when viewport matches (max-width: 1023px)", () => {
-    mq = installMatchMedia(true);
-    const { result } = renderHook(() => useIsMobile());
-    expect(result.current).toBe(true);
-  });
-
-  test("returns false when viewport does not match", () => {
-    mq = installMatchMedia(false);
-    const { result } = renderHook(() => useIsMobile());
-    expect(result.current).toBe(false);
-  });
+  test.each([true, false])(
+    "returns %p when the (max-width: 1023px) query matches = %p",
+    (matches) => {
+      mq = installMatchMedia(matches);
+      expect(renderHook(() => useIsMobile()).result.current).toBe(matches);
+    }
+  );
 
   test("updates when the media query result changes", () => {
     mq = installMatchMedia(false);

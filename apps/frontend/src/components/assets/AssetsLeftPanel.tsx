@@ -1,6 +1,5 @@
 import { ACCOUNT_TYPE_LABELS, ASSET_TYPE_LABELS } from "@finplan/shared";
-import type { AssetType, AccountType } from "@finplan/shared";
-import type { AssetsSummary } from "../../services/assets.service.js";
+import type { AssetType, AccountType, AssetsSummary } from "@finplan/shared";
 import { PageHeader } from "@/components/common/PageHeader";
 import {
   ASSET_TYPES,

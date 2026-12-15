@@ -2,43 +2,34 @@ import { describe, it, expect, beforeEach } from "bun:test";
 import { renderHook, act } from "@testing-library/react";
 import { useSearchRecents, type RecentEntry } from "../useSearchRecents";
 
-const entry = (id: string, kind: RecentEntry["kind"] = "nav"): RecentEntry => ({
+const entry = (id: string): RecentEntry => ({
   id,
-  kind,
+  kind: "nav",
   label: `Entry ${id}`,
   subtitle: "x",
   route: "/x",
 });
 
+/** Push entries with the given ids, in order, and return the resulting list's ids. */
+function pushAll(ids: string[], userId = "user-1") {
+  const { result } = renderHook(() => useSearchRecents(userId));
+  for (const id of ids) act(() => result.current.push(entry(id)));
+  return result.current.list.map((e) => e.id);
+}
+
 describe("useSearchRecents", () => {
   beforeEach(() => localStorage.clear());
 
-  it("returns empty list for a user with no recents", () => {
-    const { result } = renderHook(() => useSearchRecents("user-1"));
-    expect(result.current.list).toEqual([]);
-  });
-
-  it("pushes entries to the top and caps at 3", () => {
-    const { result } = renderHook(() => useSearchRecents("user-1"));
-    act(() => result.current.push(entry("a")));
-    act(() => result.current.push(entry("b")));
-    act(() => result.current.push(entry("c")));
-    act(() => result.current.push(entry("d")));
-    expect(result.current.list.map((e) => e.id)).toEqual(["d", "c", "b"]);
-  });
-
-  it("dedupes by (kind,id) and moves existing entry to top", () => {
-    const { result } = renderHook(() => useSearchRecents("user-1"));
-    act(() => result.current.push(entry("a")));
-    act(() => result.current.push(entry("b")));
-    act(() => result.current.push(entry("a")));
-    expect(result.current.list.map((e) => e.id)).toEqual(["a", "b"]);
+  it.each([
+    ["returns empty list for a user with no recents", [], []],
+    ["pushes entries to the top and caps at 3", ["a", "b", "c", "d"], ["d", "c", "b"]],
+    ["dedupes by (kind,id) and moves existing entry to top", ["a", "b", "a"], ["a", "b"]],
+  ])("%s", (_label, pushed, expected) => {
+    expect(pushAll(pushed)).toEqual(expected);
   });
 
   it("keeps recents isolated per user", () => {
-    const { result: u1 } = renderHook(() => useSearchRecents("user-1"));
-    act(() => u1.current.push(entry("a")));
-    const { result: u2 } = renderHook(() => useSearchRecents("user-2"));
-    expect(u2.current.list).toEqual([]);
+    pushAll(["a"], "user-1");
+    expect(pushAll([], "user-2")).toEqual([]);
   });
 });

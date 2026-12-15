@@ -1,7 +1,6 @@
 import { describe, it, expect } from "bun:test";
-import { createQueryClient } from "@/lib/queryClient";
-import { fireEvent, render, screen } from "@testing-library/react";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, screen } from "@testing-library/react";
+import { renderWithProviders as renderSparkline } from "@/test/helpers/render";
 import { SummarySparkline } from "./SummarySparkline";
 import {
   nearestIndex,
@@ -9,11 +8,6 @@ import {
   sparklineLinePath,
   sparklinePoints,
 } from "./sparklinePath";
-
-function renderSparkline(ui: React.ReactElement) {
-  const client = createQueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
-}
 
 describe("sparklinePath", () => {
   it("spreads points evenly and leaves headroom above and below", () => {
@@ -46,11 +40,13 @@ describe("sparklinePath", () => {
     expect(sparklineLinePath([])).toBe("");
   });
 
-  it("maps a horizontal fraction to the nearest point", () => {
-    expect(nearestIndex(0, 5)).toBe(0);
-    expect(nearestIndex(0.49, 5)).toBe(2);
-    expect(nearestIndex(1.2, 5)).toBe(4);
-    expect(nearestIndex(0.5, 1)).toBe(0);
+  it.each([
+    [0, 5, 0],
+    [0.49, 5, 2],
+    [1.2, 5, 4],
+    [0.5, 1, 0],
+  ])("maps fraction %p of %i points to the nearest index %i", (fraction, count, index) => {
+    expect(nearestIndex(fraction, count)).toBe(index);
   });
 });
 

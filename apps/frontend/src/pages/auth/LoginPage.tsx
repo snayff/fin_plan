@@ -4,7 +4,7 @@ import { useAuthStore } from "../../stores/authStore";
 import type { ApiError } from "../../lib/api";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
+import { AuthField } from "@/components/common/AuthField";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -44,35 +44,23 @@ export default function LoginPage() {
             </div>
           )}
 
-          <div>
-            <label htmlFor="email" className="block text-sm font-medium text-foreground">
-              Email
-            </label>
-            <Input
-              id="email"
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="mt-1"
-              placeholder="you@example.com"
-            />
-          </div>
+          <AuthField
+            id="email"
+            label="Email"
+            type="email"
+            value={email}
+            onValueChange={setEmail}
+            placeholder="you@example.com"
+          />
 
-          <div>
-            <label htmlFor="password" className="block text-sm font-medium text-foreground">
-              Password
-            </label>
-            <Input
-              id="password"
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="mt-1"
-              placeholder="••••••••"
-            />
-          </div>
+          <AuthField
+            id="password"
+            label="Password"
+            type="password"
+            value={password}
+            onValueChange={setPassword}
+            placeholder="••••••••"
+          />
 
           <div className="flex items-center justify-between gap-2">
             <label htmlFor="rememberMe" className="flex items-center gap-2 text-sm text-foreground">

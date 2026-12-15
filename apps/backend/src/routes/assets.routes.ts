@@ -2,126 +2,169 @@ import type { FastifyInstance } from "fastify";
 import { authMiddleware } from "../middleware/auth.middleware.js";
 import { assetsService } from "../services/assets.service.js";
 import { actorCtx } from "../lib/actor-ctx.js";
-import {
-  createAssetSchema,
-  updateAssetSchema,
-  recordAssetBalanceSchema,
-  createAccountSchema,
-  updateAccountSchema,
-  recordAccountBalanceSchema,
-  assetTypeParamSchema,
-  accountTypeParamSchema,
-  listDisposedQuerySchema,
-  idParamSchema,
-} from "@finplan/shared";
+import { defineRoute } from "../lib/define-route.js";
 
 export async function assetsRoutes(fastify: FastifyInstance) {
   const pre = { preHandler: [authMiddleware] };
 
   // Summary
-  fastify.get("/summary", pre, async (req, reply) => {
-    const summary = await assetsService.getSummary(req.householdId!);
-    return reply.send(summary);
-  });
+  defineRoute(fastify, "GET /api/assets/summary", pre, async ({ req }) =>
+    assetsService.getSummary(req.householdId!)
+  );
 
   // ── Assets ────────────────────────────────────────────────────────────────
 
-  fastify.get("/assets/:type", pre, async (req, reply) => {
-    const { type } = assetTypeParamSchema.parse(req.params);
-    const { disposed } = listDisposedQuerySchema.parse(req.query ?? {});
-    const items = await assetsService.listAssetsByType(req.householdId!, type, {
-      includeDisposed: disposed,
-    });
-    return reply.send(items);
-  });
+  defineRoute(fastify, "GET /api/assets/assets/:type", pre, async ({ req, params, query }) =>
+    assetsService.listAssetsByType(req.householdId!, params.type, {
+      includeDisposed: query.disposed,
+    })
+  );
 
-  fastify.post("/assets", pre, async (req, reply) => {
-    const data = createAssetSchema.parse(req.body);
-    const asset = await assetsService.createAsset(req.householdId!, data, actorCtx(req));
+  defineRoute(fastify, "POST /api/assets/assets", pre, async ({ req, reply, body }) => {
+    const asset = await assetsService.createAsset(req.householdId!, body, actorCtx(req));
     return reply.status(201).send(asset);
   });
 
-  fastify.patch("/assets/:id", pre, async (req, reply) => {
-    const { id } = idParamSchema.parse(req.params);
-    const data = updateAssetSchema.parse(req.body);
-    const asset = await assetsService.updateAsset(req.householdId!, id, data, actorCtx(req));
-    return reply.send(asset);
-  });
+  defineRoute(fastify, "PATCH /api/assets/assets/:id", pre, async ({ req, params, body }) =>
+    assetsService.updateAsset(req.householdId!, params.id, body, actorCtx(req))
+  );
 
-  fastify.delete("/assets/:id", pre, async (req, reply) => {
-    const { id } = idParamSchema.parse(req.params);
-    await assetsService.deleteAsset(req.householdId!, id, actorCtx(req));
+  defineRoute(fastify, "DELETE /api/assets/assets/:id", pre, async ({ req, reply, params }) => {
+    await assetsService.deleteAsset(req.householdId!, params.id, actorCtx(req));
     return reply.status(204).send();
   });
 
-  fastify.post("/assets/:id/balance", pre, async (req, reply) => {
-    const { id } = idParamSchema.parse(req.params);
-    const data = recordAssetBalanceSchema.parse(req.body);
-    const balance = await assetsService.recordAssetBalance(
-      req.householdId!,
-      id,
-      data,
-      actorCtx(req)
-    );
-    return reply.status(201).send(balance);
-  });
+  defineRoute(
+    fastify,
+    "POST /api/assets/assets/:id/balance",
+    pre,
+    async ({ req, reply, params, body }) => {
+      const balance = await assetsService.recordAssetBalance(
+        req.householdId!,
+        params.id,
+        body,
+        actorCtx(req)
+      );
+      return reply.status(201).send(balance);
+    }
+  );
 
-  fastify.post("/assets/:id/confirm", pre, async (req, reply) => {
-    const { id } = idParamSchema.parse(req.params);
-    const result = await assetsService.confirmAsset(req.householdId!, id, actorCtx(req));
-    return reply.send(result);
-  });
+  defineRoute(fastify, "GET /api/assets/assets/:id/balances", pre, async ({ req, params }) =>
+    assetsService.listAssetBalances(req.householdId!, params.id)
+  );
+
+  defineRoute(
+    fastify,
+    "PATCH /api/assets/assets/:id/balances/:balanceId",
+    pre,
+    async ({ req, params, body }) =>
+      assetsService.updateAssetBalance(
+        req.householdId!,
+        params.id,
+        params.balanceId,
+        body,
+        actorCtx(req)
+      )
+  );
+
+  defineRoute(
+    fastify,
+    "DELETE /api/assets/assets/:id/balances/:balanceId",
+    pre,
+    async ({ req, reply, params }) => {
+      await assetsService.deleteAssetBalance(
+        req.householdId!,
+        params.id,
+        params.balanceId,
+        actorCtx(req)
+      );
+      return reply.status(204).send();
+    }
+  );
+
+  defineRoute(fastify, "POST /api/assets/assets/:id/confirm", pre, async ({ req, params }) =>
+    assetsService.confirmAsset(req.householdId!, params.id, actorCtx(req))
+  );
 
   // ── Accounts ──────────────────────────────────────────────────────────────
 
-  fastify.get("/accounts/isa-allowance", pre, async (req, reply) => {
-    const summary = await assetsService.getIsaAllowanceSummary(req.householdId!);
-    return reply.send(summary);
-  });
+  defineRoute(fastify, "GET /api/assets/accounts/isa-allowance", pre, async ({ req }) =>
+    assetsService.getIsaAllowanceSummary(req.householdId!)
+  );
 
-  fastify.get("/accounts/:type", pre, async (req, reply) => {
-    const { type } = accountTypeParamSchema.parse(req.params);
-    const { disposed } = listDisposedQuerySchema.parse(req.query ?? {});
-    const items = await assetsService.listAccountsByType(req.householdId!, type, {
-      includeDisposed: disposed,
-    });
-    return reply.send(items);
-  });
+  defineRoute(fastify, "GET /api/assets/accounts/:type", pre, async ({ req, params, query }) =>
+    assetsService.listAccountsByType(req.householdId!, params.type, {
+      includeDisposed: query.disposed,
+    })
+  );
 
-  fastify.post("/accounts", pre, async (req, reply) => {
-    const data = createAccountSchema.parse(req.body);
-    const account = await assetsService.createAccount(req.householdId!, data, actorCtx(req));
+  defineRoute(fastify, "POST /api/assets/accounts", pre, async ({ req, reply, body }) => {
+    const account = await assetsService.createAccount(req.householdId!, body, actorCtx(req));
     return reply.status(201).send(account);
   });
 
-  fastify.patch("/accounts/:id", pre, async (req, reply) => {
-    const { id } = idParamSchema.parse(req.params);
-    const data = updateAccountSchema.parse(req.body);
-    const account = await assetsService.updateAccount(req.householdId!, id, data, actorCtx(req));
-    return reply.send(account);
-  });
+  defineRoute(fastify, "PATCH /api/assets/accounts/:id", pre, async ({ req, params, body }) =>
+    assetsService.updateAccount(req.householdId!, params.id, body, actorCtx(req))
+  );
 
-  fastify.delete("/accounts/:id", pre, async (req, reply) => {
-    const { id } = idParamSchema.parse(req.params);
-    await assetsService.deleteAccount(req.householdId!, id, actorCtx(req));
+  defineRoute(fastify, "DELETE /api/assets/accounts/:id", pre, async ({ req, reply, params }) => {
+    await assetsService.deleteAccount(req.householdId!, params.id, actorCtx(req));
     return reply.status(204).send();
   });
 
-  fastify.post("/accounts/:id/balance", pre, async (req, reply) => {
-    const { id } = idParamSchema.parse(req.params);
-    const data = recordAccountBalanceSchema.parse(req.body);
-    const balance = await assetsService.recordAccountBalance(
-      req.householdId!,
-      id,
-      data,
-      actorCtx(req)
-    );
-    return reply.status(201).send(balance);
-  });
+  defineRoute(
+    fastify,
+    "POST /api/assets/accounts/:id/balance",
+    pre,
+    async ({ req, reply, params, body }) => {
+      const balance = await assetsService.recordAccountBalance(
+        req.householdId!,
+        params.id,
+        body,
+        actorCtx(req)
+      );
+      return reply.status(201).send(balance);
+    }
+  );
 
-  fastify.post("/accounts/:id/confirm", pre, async (req, reply) => {
-    const { id } = idParamSchema.parse(req.params);
-    const result = await assetsService.confirmAccount(req.householdId!, id, actorCtx(req));
-    return reply.send(result);
-  });
+  defineRoute(fastify, "GET /api/assets/accounts/:id/balances", pre, async ({ req, params }) =>
+    assetsService.listAccountBalances(req.householdId!, params.id)
+  );
+
+  defineRoute(
+    fastify,
+    "PATCH /api/assets/accounts/:id/balances/:balanceId",
+    pre,
+    async ({ req, params, body }) =>
+      assetsService.updateAccountBalance(
+        req.householdId!,
+        params.id,
+        params.balanceId,
+        body,
+        actorCtx(req)
+      )
+  );
+
+  defineRoute(
+    fastify,
+    "DELETE /api/assets/accounts/:id/balances/:balanceId",
+    pre,
+    async ({ req, reply, params }) => {
+      await assetsService.deleteAccountBalance(
+        req.householdId!,
+        params.id,
+        params.balanceId,
+        actorCtx(req)
+      );
+      return reply.status(204).send();
+    }
+  );
+
+  defineRoute(fastify, "POST /api/assets/accounts/:id/close", pre, async ({ req, params, body }) =>
+    assetsService.closeAccount(req.householdId!, params.id, body, actorCtx(req))
+  );
+
+  defineRoute(fastify, "POST /api/assets/accounts/:id/confirm", pre, async ({ req, params }) =>
+    assetsService.confirmAccount(req.householdId!, params.id, actorCtx(req))
+  );
 }

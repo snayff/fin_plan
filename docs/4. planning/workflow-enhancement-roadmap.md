@@ -43,6 +43,8 @@ These may be revisited later but should not be assumed missing-by-oversight.
 
 **Why solo:** Distinct from CI gates; depends on test confidence to be safe to auto-merge. Worth its own spec to weigh Dependabot vs Renovate properly.
 
+**Superseded (December 2026):** Renovate was built and then removed. Dependencies are now pinned exactly and upgraded by hand; see `docs/3. architecture/dependency-management.md`.
+
 ### Group 3 — Behavioural test coverage
 
 **Spec:** `behavioural-test-coverage`

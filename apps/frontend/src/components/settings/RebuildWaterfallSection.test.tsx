@@ -11,17 +11,11 @@ mock.module("react-router-dom", () => ({
 }));
 
 mock.module("sonner", () => ({
-  toast: {
-    success: mock(() => {}),
-    error: mock(() => {}),
-  },
+  toast: { success: mock(() => {}), error: mock(() => {}) },
 }));
 
 mock.module("@/hooks/useWaterfall", () => ({
-  useDeleteAllWaterfall: () => ({
-    mutate: mockMutate,
-    isPending: false,
-  }),
+  useDeleteAllWaterfall: () => ({ mutate: mockMutate, isPending: false }),
 }));
 
 const { RebuildWaterfallSection } = await import("./RebuildWaterfallSection");
@@ -32,23 +26,15 @@ describe("RebuildWaterfallSection", () => {
     mockMutate.mockClear();
   });
 
-  it("renders the rebuild button", () => {
-    render(<RebuildWaterfallSection />);
-    expect(screen.getByRole("button", { name: /rebuild from scratch/i })).toBeDefined();
-  });
-
-  it("shows confirmation dialog when rebuild button is clicked", () => {
+  const openDialog = () => {
     render(<RebuildWaterfallSection />);
     fireEvent.click(screen.getByRole("button", { name: /rebuild from scratch/i }));
+  };
+
+  it("shows a confirmation dialog, then navigates to /waterfall after a confirmed reset", async () => {
+    openDialog();
     expect(screen.getByText(/rebuild from scratch\?/i)).toBeDefined();
-    expect(screen.getByRole("button", { name: /yes, clear everything/i })).toBeDefined();
-  });
-
-  it("navigates to /waterfall after confirmed reset", async () => {
-    render(<RebuildWaterfallSection />);
-    fireEvent.click(screen.getByRole("button", { name: /rebuild from scratch/i }));
     fireEvent.click(screen.getByRole("button", { name: /yes, clear everything/i }));
-
     await waitFor(() => {
       expect(mockMutate).toHaveBeenCalled();
       expect(mockNavigate).toHaveBeenCalledWith("/waterfall");
@@ -56,8 +42,7 @@ describe("RebuildWaterfallSection", () => {
   });
 
   it("closes dialog without navigating on cancel", () => {
-    render(<RebuildWaterfallSection />);
-    fireEvent.click(screen.getByRole("button", { name: /rebuild from scratch/i }));
+    openDialog();
     fireEvent.click(screen.getByRole("button", { name: /cancel/i }));
     expect(mockNavigate).not.toHaveBeenCalled();
     expect(mockMutate).not.toHaveBeenCalled();

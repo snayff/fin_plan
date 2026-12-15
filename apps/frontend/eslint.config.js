@@ -38,7 +38,7 @@ jsxA11yWarnRules["jsx-a11y/no-autofocus"] = "off";
  *
  * PAGE_LAYOUT_EXEMPT_FILES must stay in sync with EXEMPT_PAGES in src/design-system.test.tsx
  * (the test asserts this alignment).
- * Source of truth: docs/2. design/design-system.md § 3.1 and CLAUDE.md.
+ * Source of truth: docs/2. design/design-system.md § 3.1 and the UI rules (UI-001 to UI-005).
  */
 const BORDER_DASHED_MSG =
   "border-dashed is banned (design-system.md — solid borders only). Documented exceptions: SnapshotDot (auto/manual distinction), CashflowYearBar (today marker).";

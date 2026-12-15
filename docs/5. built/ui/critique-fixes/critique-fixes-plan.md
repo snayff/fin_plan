@@ -16,7 +16,7 @@ implemented_date: 2026-07-05
 **Goal:** Apply the 26 agreed design critique decisions — animations, typography, spacing, colour tokens, microcopy, empty states — as a coordinated frontend polish pass.
 **Spec:** `docs/4. planning/critique-fixes/critique-fixes-spec.md`
 **Architecture:** Frontend-only. All 16 target component files already exist. No new files needed. Changes are: Tailwind config extension, Framer Motion animation additions, Tailwind class replacements, text content updates, and design-system.md documentation. No backend, schema, or API changes.
-**Tech Stack:** Fastify · Prisma · tRPC · Zod · React 18 · TanStack Query · Zustand · Tailwind
+**Tech Stack:** Fastify · Prisma · Zod · React 18 · TanStack Query · Zustand · Tailwind
 
 **Infrastructure Impact:**
 

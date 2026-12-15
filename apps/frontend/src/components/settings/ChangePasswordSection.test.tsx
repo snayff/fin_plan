@@ -2,102 +2,62 @@ import { describe, it, expect, mock, beforeEach } from "bun:test";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "@/test/helpers/render";
+import { mockApi } from "@/test/mockApi";
 
-const changePassword = mock(() => Promise.resolve({ message: "ok" }));
 const logout = mock(() => Promise.resolve());
 
 function useAuthStoreMock(selector: (state: unknown) => unknown) {
-  return selector({
-    accessToken: "test-token",
-    logout,
-  });
+  return selector({ accessToken: "test-token", logout });
 }
 useAuthStoreMock.setState = () => {};
 
 mock.module("@/stores/authStore", () => ({ useAuthStore: useAuthStoreMock }));
-mock.module("@/services/auth.service", () => ({
-  authService: { changePassword },
-}));
+const api = mockApi();
 
 import { ChangePasswordSection } from "./ChangePasswordSection";
 
 beforeEach(() => {
-  changePassword.mockClear();
-  changePassword.mockResolvedValue({ message: "ok" });
+  api.mockClear();
   logout.mockClear();
 });
 
 const NEW_PASSWORD = "a-brand-new-password";
 
+async function submit(newPassword: string, confirm = newPassword) {
+  const user = userEvent.setup();
+  renderWithProviders(<ChangePasswordSection />);
+  await user.type(screen.getByLabelText(/current password/i), "current-password-123");
+  await user.type(screen.getByLabelText(/^new password$/i), newPassword);
+  await user.type(screen.getByLabelText(/confirm new password/i), confirm);
+  await user.click(screen.getByRole("button", { name: /change password/i }));
+}
+
 describe("ChangePasswordSection", () => {
-  it("renders current, new, and confirm password fields", () => {
-    renderWithProviders(<ChangePasswordSection />);
-    expect(screen.getByLabelText(/current password/i)).toBeTruthy();
-    expect(screen.getByLabelText(/^new password$/i)).toBeTruthy();
-    expect(screen.getByLabelText(/confirm new password/i)).toBeTruthy();
+  it.each([
+    [
+      "the new passwords do not match",
+      NEW_PASSWORD,
+      "different-password-xyz",
+      /passwords do not match/i,
+    ],
+    ["the new password is shorter than 12 characters", "short", "short", /at least 12 characters/i],
+  ])("blocks submission and shows an error when %s", async (_label, password, confirm, error) => {
+    await submit(password, confirm);
+    await waitFor(() => expect(screen.getByText(error)).toBeTruthy());
+    expect(api).not.toHaveBeenCalled();
   });
 
-  it("blocks submission and shows an error when the new passwords do not match", async () => {
-    const user = userEvent.setup();
-    renderWithProviders(<ChangePasswordSection />);
-
-    await user.type(screen.getByLabelText(/current password/i), "current-password-123");
-    await user.type(screen.getByLabelText(/^new password$/i), NEW_PASSWORD);
-    await user.type(screen.getByLabelText(/confirm new password/i), "different-password-xyz");
-    await user.click(screen.getByRole("button", { name: /change password/i }));
-
-    await waitFor(() => {
-      expect(screen.getByText(/passwords do not match/i)).toBeTruthy();
-    });
-    expect(changePassword).not.toHaveBeenCalled();
-  });
-
-  it("blocks submission when the new password is shorter than 12 characters", async () => {
-    const user = userEvent.setup();
-    renderWithProviders(<ChangePasswordSection />);
-
-    await user.type(screen.getByLabelText(/current password/i), "current-password-123");
-    await user.type(screen.getByLabelText(/^new password$/i), "short");
-    await user.type(screen.getByLabelText(/confirm new password/i), "short");
-    await user.click(screen.getByRole("button", { name: /change password/i }));
-
-    await waitFor(() => {
-      expect(screen.getByText(/at least 12 characters/i)).toBeTruthy();
-    });
-    expect(changePassword).not.toHaveBeenCalled();
-  });
-
-  it("calls authService.changePassword with the current token and payload", async () => {
-    const user = userEvent.setup();
-    renderWithProviders(<ChangePasswordSection />);
-
-    await user.type(screen.getByLabelText(/current password/i), "current-password-123");
-    await user.type(screen.getByLabelText(/^new password$/i), NEW_PASSWORD);
-    await user.type(screen.getByLabelText(/confirm new password/i), NEW_PASSWORD);
-    await user.click(screen.getByRole("button", { name: /change password/i }));
-
-    await waitFor(() => {
-      expect(changePassword).toHaveBeenCalledWith("test-token", {
-        currentPassword: "current-password-123",
-        newPassword: NEW_PASSWORD,
-      });
-    });
-  });
-
-  it("shows a confirmation and clears the fields after a successful change", async () => {
-    const user = userEvent.setup();
-    renderWithProviders(<ChangePasswordSection />);
-
-    await user.type(screen.getByLabelText(/current password/i), "current-password-123");
-    await user.type(screen.getByLabelText(/^new password$/i), NEW_PASSWORD);
-    await user.type(screen.getByLabelText(/confirm new password/i), NEW_PASSWORD);
-    await user.click(screen.getByRole("button", { name: /change password/i }));
-
-    await waitFor(() => {
-      expect(screen.getByText(/password changed/i)).toBeTruthy();
-    });
-    expect((screen.getByLabelText(/current password/i) as HTMLInputElement).value).toBe("");
-    expect((screen.getByLabelText(/^new password$/i) as HTMLInputElement).value).toBe("");
-    expect((screen.getByLabelText(/confirm new password/i) as HTMLInputElement).value).toBe("");
+  it("posts the change with the current token, confirms, and clears the fields", async () => {
+    await submit(NEW_PASSWORD);
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith("POST /api/auth/change-password", {
+        body: { currentPassword: "current-password-123", newPassword: NEW_PASSWORD },
+        token: "test-token",
+      })
+    );
+    await waitFor(() => expect(screen.getByText(/password changed/i)).toBeTruthy());
+    for (const label of [/current password/i, /^new password$/i, /confirm new password/i]) {
+      expect(screen.getByLabelText(label)).toHaveValue("");
+    }
   });
 });

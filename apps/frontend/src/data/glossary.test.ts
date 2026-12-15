@@ -32,20 +32,12 @@ function definitionTooltips(): Map<string, string> {
 }
 
 describe("GLOSSARY_ENTRIES", () => {
-  it("contains one entry per canonical definition in definitions.md", () => {
-    expect(GLOSSARY_ENTRIES.length).toBe(definitionTerms().length);
-  });
-
-  it("covers every term defined in definitions.md (no missing terms)", () => {
-    const glossaryTerms = new Set(GLOSSARY_ENTRIES.map((e) => e.term));
-    const missing = definitionTerms().filter((t) => !glossaryTerms.has(t));
-    expect(missing).toEqual([]);
-  });
-
-  it("has no glossary term that is absent from definitions.md (no orphans)", () => {
-    const defined = new Set(definitionTerms());
-    const orphans = GLOSSARY_ENTRIES.map((e) => e.term).filter((t) => !defined.has(t));
-    expect(orphans).toEqual([]);
+  it("mirrors definitions.md one-to-one (no missing terms, no orphans)", () => {
+    const terms = definitionTerms();
+    const glossaryTerms = GLOSSARY_ENTRIES.map((e) => e.term);
+    expect(GLOSSARY_ENTRIES.length).toBe(terms.length);
+    expect(terms.filter((t) => !glossaryTerms.includes(t))).toEqual([]);
+    expect(glossaryTerms.filter((t) => !terms.includes(t))).toEqual([]);
   });
 
   it("renders each term's tooltip text exactly as definitions.md states it", () => {
@@ -56,54 +48,31 @@ describe("GLOSSARY_ENTRIES", () => {
     expect(drifted).toEqual([]);
   });
 
-  it("has unique ids", () => {
+  it("has unique ids, sorted alphabetically by term", () => {
     const ids = GLOSSARY_ENTRIES.map((e) => e.id);
     expect(new Set(ids).size).toBe(ids.length);
+    const terms = GLOSSARY_ENTRIES.map((e) => e.term);
+    expect(terms).toEqual([...terms].sort((a, b) => a.localeCompare(b)));
   });
 
-  it("each entry has required fields", () => {
+  it("each entry has the required fields, a valid tag and no self-references", () => {
+    const validTags: GlossaryTag[] = ["financial", "finplan"];
     for (const entry of GLOSSARY_ENTRIES) {
       expect(typeof entry.id).toBe("string");
       expect(typeof entry.term).toBe("string");
       expect(typeof entry.definition).toBe("string");
       expect(Array.isArray(entry.relatedConceptIds)).toBe(true);
       expect(Array.isArray(entry.appearsIn)).toBe(true);
-    }
-  });
-
-  it("entries are sorted alphabetically by term", () => {
-    const terms = GLOSSARY_ENTRIES.map((e) => e.term);
-    const sorted = [...terms].sort((a, b) => a.localeCompare(b));
-    expect(terms).toEqual(sorted);
-  });
-
-  it("every entry has a valid tag", () => {
-    const validTags: GlossaryTag[] = ["financial", "finplan"];
-    for (const entry of GLOSSARY_ENTRIES) {
       expect(validTags).toContain(entry.tag);
-    }
-  });
-
-  it("no entry references itself in relatedConceptIds", () => {
-    for (const entry of GLOSSARY_ENTRIES) {
       expect(entry.relatedConceptIds).not.toContain(entry.id);
-    }
-  });
-
-  it("no entry references itself in relatedTermIds", () => {
-    for (const entry of GLOSSARY_ENTRIES) {
       expect(entry.relatedTermIds).not.toContain(entry.id);
     }
   });
 });
 
 describe("getGlossaryEntry", () => {
-  it("returns entry by id", () => {
-    const entry = getGlossaryEntry("waterfall");
-    expect(entry?.term).toBe("Waterfall");
-  });
-
-  it("returns undefined for unknown id", () => {
+  it("returns an entry by id, undefined for an unknown id", () => {
+    expect(getGlossaryEntry("waterfall")?.term).toBe("Waterfall");
     expect(getGlossaryEntry("unknown-id")).toBeUndefined();
   });
 });

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, jest } from "bun:test";
+import { describe, it, expect, vi, jest, afterEach } from "bun:test";
 import { useEffect, useState } from "react";
 import { MemoryRouter, Routes, Route, useLocation, useNavigate } from "react-router-dom";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -33,64 +33,62 @@ function FocusPage({ ready, showAfterMs = 0 }: { ready: boolean; showAfterMs?: n
   );
 }
 
-function renderAt(page: React.ReactNode, entries = ["/x?focus=abc"]) {
-  return render(
-    <MemoryRouter initialEntries={entries} initialIndex={entries.length - 1}>
-      <Routes>
-        <Route path="/start" element={<LocationProbe />} />
-        <Route path="/x" element={page} />
-      </Routes>
-    </MemoryRouter>
-  );
-}
+const tree = (page: React.ReactNode, entries = ["/x?focus=abc"]) => (
+  <MemoryRouter initialEntries={entries} initialIndex={entries.length - 1}>
+    <Routes>
+      <Route path="/start" element={<LocationProbe />} />
+      <Route path="/x" element={page} />
+    </Routes>
+  </MemoryRouter>
+);
+const renderAt = (page: React.ReactNode, entries?: string[]) => render(tree(page, entries));
 
 const location = () => screen.getByTestId("location").textContent;
+const pulsing = () => screen.getByTestId("target").classList.contains("search-focus-pulse");
+const advance = (ms: number) =>
+  act(() => {
+    jest.advanceTimersByTime(ms);
+  });
 
 describe("useFocusParam", () => {
+  // Fake timers: on a loaded machine real timers can fire late enough to
+  // cross the 500ms deadline before a delayed row appears.
+  afterEach(() => jest.useRealTimers());
+
   it("highlights the target and strips the param once the page is ready", async () => {
     const { rerender } = renderAt(<FocusPage ready={false} />);
     // Not ready yet: nothing happens and the param survives.
-    expect(screen.getByTestId("target").classList.contains("search-focus-pulse")).toBe(false);
+    expect(pulsing()).toBe(false);
     expect(location()).toBe("/x?focus=abc");
 
-    rerender(
-      <MemoryRouter initialEntries={["/x?focus=abc"]}>
-        <Routes>
-          <Route path="/x" element={<FocusPage ready />} />
-        </Routes>
-      </MemoryRouter>
-    );
-    await waitFor(() =>
-      expect(screen.getByTestId("target").classList.contains("search-focus-pulse")).toBe(true)
-    );
+    rerender(tree(<FocusPage ready />));
+    await waitFor(() => expect(pulsing()).toBe(true));
     // The param is stripped just after the pulse starts; under load that can
     // be a tick later, so wait for it rather than assert straight away.
     await waitFor(() => expect(location()).toBe("/x"));
   });
 
-  it("keeps waiting on a cold load until the row renders, then focuses it", async () => {
+  it("keeps waiting on a cold load until the row renders, then focuses it", () => {
+    jest.useFakeTimers();
     renderAt(<FocusPage ready showAfterMs={150} />);
     expect(location()).toBe("/x?focus=abc"); // not stripped while the row is missing
-    await waitFor(() =>
-      expect(screen.getByTestId("target").classList.contains("search-focus-pulse")).toBe(true)
-    );
+    // The row renders at 150ms (each act() flushes React), after two misses.
+    advance(150);
+    expect(location()).toBe("/x?focus=abc"); // still waiting: retries have not seen it yet
+    // The next retry, at 200ms, finds it.
+    advance(100);
+    expect(pulsing()).toBe(true);
     expect(location()).toBe("/x");
   });
 
   it("gives up and strips the param when the row never appears", () => {
     jest.useFakeTimers();
-    try {
-      renderAt(<FocusPage ready showAfterMs={60_000} />);
-      expect(location()).toBe("/x?focus=abc");
-      // useFocusParam retries until its 500ms deadline, then strips the param.
-      act(() => {
-        jest.advanceTimersByTime(600);
-      });
-      expect(location()).toBe("/x");
-      expect(screen.queryByTestId("target")).toBeNull();
-    } finally {
-      jest.useRealTimers();
-    }
+    renderAt(<FocusPage ready showAfterMs={60_000} />);
+    expect(location()).toBe("/x?focus=abc");
+    // useFocusParam retries until its 500ms deadline, then strips the param.
+    advance(600);
+    expect(location()).toBe("/x");
+    expect(screen.queryByTestId("target")).toBeNull();
   });
 
   it("strips with replace, so browser-back does not re-trigger the focus", async () => {
@@ -112,7 +110,7 @@ describe("useFocusParam", () => {
 
   it("does nothing when the param is absent", () => {
     renderAt(<FocusPage ready />, ["/x"]);
-    expect(screen.getByTestId("target").classList.contains("search-focus-pulse")).toBe(false);
+    expect(pulsing()).toBe(false);
   });
 });
 

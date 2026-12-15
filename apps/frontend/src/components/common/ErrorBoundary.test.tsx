@@ -16,21 +16,13 @@ beforeEach(() => {
 });
 
 describe("ErrorBoundary", () => {
-  it("renders the default fallback when a child throws", () => {
-    render(
-      <ErrorBoundary>
-        <Boom />
-      </ErrorBoundary>
-    );
-    expect(screen.getByText(/something went wrong/i)).toBeTruthy();
-  });
-
-  it("routes the caught error through reportError with the label context", () => {
+  it("renders the default fallback and reports the error with the label context", () => {
     render(
       <ErrorBoundary label="test-region">
         <Boom />
       </ErrorBoundary>
     );
+    expect(screen.getByText(/something went wrong/i)).toBeTruthy();
     expect(reportError).toHaveBeenCalled();
     const [err, context] = reportError.mock.calls[0]!;
     expect(err).toBeInstanceOf(Error);
@@ -38,39 +30,23 @@ describe("ErrorBoundary", () => {
     expect(context).toMatchObject({ label: "test-region" });
   });
 
-  it("offers a scoped retry that resets boundary state and re-renders children", async () => {
-    const user = userEvent.setup();
-
+  it("offers a scoped retry that calls onReset, resets state and re-renders children", async () => {
     // Fail on the first render, succeed on the retry re-render.
     let shouldThrow = true;
     function Flaky() {
-      if (shouldThrow) {
-        throw new Error("transient");
-      }
+      if (shouldThrow) throw new Error("transient");
       return <div>recovered content</div>;
     }
-
+    const onReset = mock(() => (shouldThrow = false));
     render(
-      <ErrorBoundary onReset={() => (shouldThrow = false)}>
+      <ErrorBoundary onReset={onReset}>
         <Flaky />
       </ErrorBoundary>
     );
-
     expect(screen.getByText(/something went wrong/i)).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: /try again/i }));
-    expect(await screen.findByText("recovered content")).toBeTruthy();
-  });
-
-  it("calls onReset when the scoped retry is used", async () => {
-    const user = userEvent.setup();
-    const onReset = mock(() => {});
-    render(
-      <ErrorBoundary onReset={onReset}>
-        <Boom />
-      </ErrorBoundary>
-    );
-    await user.click(screen.getByRole("button", { name: /try again/i }));
+    await userEvent.setup().click(screen.getByRole("button", { name: /try again/i }));
     expect(onReset).toHaveBeenCalled();
+    expect(await screen.findByText("recovered content")).toBeTruthy();
   });
 
   it("renders a custom fallback when provided", () => {

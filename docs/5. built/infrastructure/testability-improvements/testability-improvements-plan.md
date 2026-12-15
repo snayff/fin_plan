@@ -15,7 +15,7 @@ implemented_date: 2026-07-05
 **Goal:** Systematically improve backend testability: DI clock for date-sensitive functions, complete route test coverage, rounding utility, fixture snapshots, realistic seed data, and ReviewSession JSON validation.
 **Spec:** `docs/4. planning/testability-improvements/testability-improvements-spec.md`
 **Architecture:** Six independent improvements — each produces a working, testable commit. Shared utility (`toGBP`) and shared schemas (ReviewSession JSON) go first since route tests and service tests depend on them. DI clock refactors each touch one function signature. Fixture snapshots provide reusable test data. Route tests follow the established `mock.module + buildTestApp + app.inject` pattern. Seed script populates dev database with realistic data.
-**Tech Stack:** Fastify · Prisma · tRPC · Zod · React 18 · TanStack Query · Zustand · Tailwind
+**Tech Stack:** Fastify · Prisma · Zod · React 18 · TanStack Query · Zustand · Tailwind
 **Infrastructure Impact:**
 
 - Touches `packages/shared/`: yes
@@ -714,7 +714,7 @@ No automated test — documentation task. Verify manually.
 Add a new section before the "Infrastructure Reference" heading in `docs/3. architecture/testing/backend-testing.md`:
 
 ````markdown
----
+***
 
 ## DI Clock Pattern
 

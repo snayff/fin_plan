@@ -71,7 +71,7 @@ export async function errorHandler(
   if (error instanceof ZodError) {
     // Format Zod errors into a more readable format. Only the field path and
     // message reach the client — raw issue objects stay in server logs.
-    const fieldErrors = error.errors.map((err) => ({
+    const fieldErrors = error.issues.map((err) => ({
       field: err.path.join("."),
       message: err.message,
     }));

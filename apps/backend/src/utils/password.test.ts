@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import { hashPassword, verifyPassword } from "./password";
+import { bcryptCost, hashPassword, verifyPassword } from "./password";
 
 describe("hashPassword", () => {
   it("returns a different string than the input", async () => {
@@ -30,5 +30,17 @@ describe("verifyPassword", () => {
     const hash = await hashPassword("correctpassword");
     const result = await verifyPassword("wrongpassword!!", hash);
     expect(result).toBe(false);
+  });
+});
+
+describe("bcryptCost", () => {
+  it("uses the OWASP work factor outside the test suite", () => {
+    expect(bcryptCost("production")).toBe(12);
+    expect(bcryptCost("development")).toBe(12);
+    expect(bcryptCost(undefined)).toBe(12);
+  });
+
+  it("uses bcrypt's minimum under the test suite", () => {
+    expect(bcryptCost("test")).toBe(4);
   });
 });

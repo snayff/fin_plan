@@ -50,7 +50,7 @@ describe("MyPage", () => {
 
 ### `apps/frontend/src/test/setup.ts`
 
-Global test setup — preloaded before every test file, after `src/test/happydom.ts` (which registers the happy-dom globals). Both `bunfig.toml` and the isolated runner (`scripts/run-tests.ts`) pass these preloads. It:
+Global test setup — preloaded before every test file, after `src/test/happydom.ts` (which registers the happy-dom globals). `bunfig.toml` sets these preloads for every `bun test` run. It:
 
 - Registers the `jest-dom` and `jest-axe` matchers
 - Starts the MSW server with `onUnhandledRequest: "error"` (`beforeAll`)

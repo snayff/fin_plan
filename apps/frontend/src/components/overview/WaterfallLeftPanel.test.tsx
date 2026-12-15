@@ -28,49 +28,27 @@ mock.module("@/hooks/useShortfall", () => ({
         lowest: { value: -123, date: "2026-05-08" },
       };
     }
-    return {
-      isLive: false,
-      daysToFirst: null,
-      count: 0,
-      items: [],
-      balanceToday: 0,
-      lowest: null,
-    };
+    return { isLive: false, daysToFirst: null, count: 0, items: [], balanceToday: 0, lowest: null };
   },
 }));
 
 import { WaterfallLeftPanel } from "./WaterfallLeftPanel";
 
+const sub = (id: string, name: string, monthlyTotal: number) => [
+  { id, name, sortOrder: 0, monthlyTotal, oldestReviewedAt: null, itemCount: 1 },
+];
 const mockSummary: WaterfallSummary = {
   income: { total: 5000, byType: [], bySubcategory: [], monthly: [], nonMonthly: [], oneOff: [] },
   committed: {
     monthlyTotal: 2000,
     monthlyAvg12: 0,
-    bySubcategory: [
-      {
-        id: "s1",
-        name: "Housing",
-        sortOrder: 0,
-        monthlyTotal: 1200,
-        oldestReviewedAt: null,
-        itemCount: 1,
-      },
-    ],
+    bySubcategory: sub("s1", "Housing", 1200),
     bills: [],
     nonMonthlyBills: [],
   },
   discretionary: {
     total: 1500,
-    bySubcategory: [
-      {
-        id: "d1",
-        name: "Entertainment",
-        sortOrder: 0,
-        monthlyTotal: 1500,
-        oldestReviewedAt: null,
-        itemCount: 1,
-      },
-    ],
+    bySubcategory: sub("d1", "Entertainment", 1500),
     categories: [],
     savings: { total: 0, allocations: [] },
   },
@@ -78,29 +56,13 @@ const mockSummary: WaterfallSummary = {
 };
 
 describe("WaterfallLeftPanel", () => {
-  it("renders shortfall badge in the committed section when useTierShortfall returns isLive", async () => {
+  // Committed has no stale items, so the shortfall badge must still render on its own;
+  // discretionary's useTierShortfall is not live, so it gets no badge.
+  it("renders a shortfall badge only in the live (committed) section", async () => {
     renderWithProviders(
       <WaterfallLeftPanel summary={mockSummary} selectedItemId={null} isSnapshot={false} />
     );
-    const badge = await screen.findByText(/shortfall in/);
-    expect(badge).toBeTruthy();
-  });
-
-  it("does not render shortfall badge in discretionary when isLive is false", () => {
-    renderWithProviders(
-      <WaterfallLeftPanel summary={mockSummary} selectedItemId={null} isSnapshot={false} />
-    );
-    // only one badge should exist (committed only)
-    const badges = screen.queryAllByText(/shortfall in/);
-    expect(badges.length).toBe(1);
-  });
-
-  it("still renders StaleCountBadge alongside ShortfallBadge", () => {
-    renderWithProviders(
-      <WaterfallLeftPanel summary={mockSummary} selectedItemId={null} isSnapshot={false} />
-    );
-    // committed section has no stale items so no stale badge - shortfall badge should still show
-    const badge = screen.queryByText(/shortfall in/);
-    expect(badge).toBeTruthy();
+    await screen.findByText(/shortfall in/);
+    expect(screen.queryAllByText(/shortfall in/).length).toBe(1);
   });
 });

@@ -63,9 +63,19 @@ If the app is not running, ask the user to start it (`bun run start`) before pro
 - One annotated screenshot per key state is sufficient — do not take a plain snapshot then a separate screenshot of the same state
 - Limit to 3–4 key states: empty, populated, interaction (e.g. click/edit), settings page
 
-## Steps 4 + 5: Security Review and Accessibility Check (parallel)
+## Steps 4 + 5: Security Review, Adversarial Review and Accessibility Check (parallel)
 
-Run both checks in parallel — dispatch the security review as a subagent **and** read the UI component files for the accessibility check in the same message.
+Run the checks in parallel — dispatch the security review and the adversarial review as subagents **and** read the UI component files for the accessibility check in the same message.
+
+### Adversarial review subagent
+
+Dispatch the `adversarial-reviewer` agent (`.claude/agents/adversarial-reviewer.md`). It is read-only: it plants one failure per acceptance criterion in a scratch copy, breaks a sample of the new tests to show they can go red (TEST-002), and checks the diff against the rulebook. Give it:
+
+- the feature name and the acceptance criteria extracted in Step 1;
+- the base branch (`stage`) and the round (1 for the first review; in later rounds only the diff since the last one);
+- the gate to run: `bun run lint && bun run type-check && bun run test`.
+
+It returns findings rated P1 to P5 (PROC-010) and a verdict, PASS or FIX.
 
 ### Security review subagent
 
@@ -95,7 +105,7 @@ Dispatch a general-purpose Agent with this task:
 > - **Data exposure** — do API responses avoid leaking sensitive fields?
 > - **Multi-tenancy** — any risk of cross-household data leakage?
 >
-> Report each concern with severity (Critical / High / Medium / Low), description, and file location. If no issues found, say so explicitly.
+> Report each concern rated P1 to P5 as PROC-010 defines (a security breach is P1), with description, the rule ID it breaches where there is one (SEC-001 to SEC-009), and file location. If no issues found, say so explicitly.
 
 ### Accessibility check (inline, parallel)
 
@@ -110,7 +120,7 @@ In the same message as the subagent dispatch, read the feature's new/changed UI 
 
 ### Collect results
 
-Wait for both to complete, then merge findings into a single list for Step 6.
+Wait for all to complete, then merge findings into a single list for Step 6. A finding the security review and the adversarial review both raise is reported once, at the more severe rating.
 
 ## Step 6: Report
 
@@ -125,22 +135,22 @@ Present a verification report:
 List each issue with:
 
 - **Category** — Functional / Security / Accessibility
-- **Severity** — Critical / High / Medium / Low
+- **Severity** — P1 to P5 (PROC-010). P1, P2 and P3 block; P4 and P5 are reported and do not
 - **Description** — What's wrong
 - **Location** — File path and line, or URL/route
 
 Ask the user: "Would you like me to fix these now, or should we track them separately?"
 
-If the user chooses to fix, address issues in priority order (Critical → High → Medium → Low) and re-verify after each fix.
+If the user chooses to fix, address issues in priority order (P1 → P5) and re-verify after each fix; a re-review reads only the code changed since the last round.
 
 ## Step 7: Atomic Commits
 
 Once all verification issues are resolved (or none were found), commit all changes introduced during this execution.
 
-Use `git diff HEAD --name-only` to enumerate exactly the files that changed — do not manually guess or list files:
+Use `git status --porcelain` to enumerate exactly the files that changed or were added — do not manually guess or list files (`git diff HEAD` leaves out new, untracked files):
 
 ```bash
-git diff HEAD --name-only
+git status --porcelain
 ```
 
 Review the list. Stage and commit in logical atomic units — each commit should represent one coherent change (schema, service layer, router, frontend, etc.):
@@ -152,7 +162,7 @@ git commit -m "<type>(<scope>): <description>"
 
 Do not use `git add -A` or `git add .`. If something in the diff list looks unrelated to this feature, pause and ask the user before staging it.
 
-**Note:** If a worktree was used, run this step inside the worktree directory — `git diff HEAD` is scoped to that branch automatically.
+**Note:** If a worktree was used, run this step inside the worktree directory — `git status` is scoped to that worktree automatically.
 
 ## Step 8: Mark as Implemented
 

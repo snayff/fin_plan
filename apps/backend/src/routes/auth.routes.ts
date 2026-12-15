@@ -8,14 +8,7 @@ import { authFlowService } from "../services/auth-flow.service";
 import { userOnlyAuth } from "../middleware/auth.middleware";
 import { setRefreshTokenCookie, clearRefreshTokenCookie } from "../lib/refresh-cookie";
 import { replyWithSession } from "../lib/session-reply";
-import {
-  changePasswordSchema,
-  forgotPasswordSchema,
-  loginSchema,
-  registerSchema,
-  resetPasswordSchema,
-  updateProfileSchema,
-} from "@finplan/shared";
+import { defineRoute } from "../lib/define-route.js";
 
 function requestContext(request: FastifyRequest) {
   return { ipAddress: request.ip, userAgent: request.headers["user-agent"] };
@@ -105,9 +98,8 @@ export async function authRoutes(fastify: FastifyInstance) {
    * Register a new user
    * Rate limit: 10 attempts per hour per IP
    */
-  fastify.post("/register", registerOpts, async (request, reply) => {
-    const body = registerSchema.parse(request.body);
-    const session = await authFlowService.register(body, requestContext(request));
+  defineRoute(fastify, "POST /api/auth/register", registerOpts, async ({ req, reply, body }) => {
+    const session = await authFlowService.register(body, requestContext(req));
     return replyWithSession(reply, session, { rememberMe: false, statusCode: 201 });
   });
 
@@ -116,9 +108,8 @@ export async function authRoutes(fastify: FastifyInstance) {
    * Login user
    * Rate limit: 5 attempts per 15 minutes per IP
    */
-  fastify.post("/login", loginOpts, async (request, reply) => {
-    const body = loginSchema.parse(request.body);
-    const session = await authFlowService.login(body, requestContext(request));
+  defineRoute(fastify, "POST /api/auth/login", loginOpts, async ({ req, reply, body }) => {
+    const session = await authFlowService.login(body, requestContext(req));
     return replyWithSession(reply, session, { rememberMe: body.rememberMe, statusCode: 200 });
   });
 
@@ -132,24 +123,18 @@ export async function authRoutes(fastify: FastifyInstance) {
    * `activeHouseholdId` (null → /welcome). Requiring an active household here would
    * 401 those users and break session restore.
    */
-  fastify.get("/me", { preHandler: userOnlyAuth }, async (request, reply) => {
-    return reply.send(await authFlowService.getCurrentUser(request.user!.userId));
-  });
+  defineRoute(fastify, "GET /api/auth/me", { preHandler: userOnlyAuth }, async ({ req }) =>
+    authFlowService.getCurrentUser(req.user!.userId)
+  );
 
   /**
    * PATCH /api/auth/me
    * Update current user profile (name). User-scoped — no active household required
    * (see GET /me rationale above).
    */
-  fastify.patch("/me", { preHandler: userOnlyAuth }, async (request, reply) => {
-    const { name } = updateProfileSchema.parse(request.body);
-    const user = await authFlowService.updateProfile(
-      request.user!.userId,
-      name,
-      requestContext(request)
-    );
-    return reply.send(user);
-  });
+  defineRoute(fastify, "PATCH /api/auth/me", { preHandler: userOnlyAuth }, async ({ req, body }) =>
+    authFlowService.updateProfile(req.user!.userId, body.name, requestContext(req))
+  );
 
   /**
    * POST /api/auth/refresh
@@ -162,13 +147,13 @@ export async function authRoutes(fastify: FastifyInstance) {
    * body (nothing is issued). Every signed-out page load makes this call, so
    * it is an expected outcome, not an error for the browser to log.
    */
-  fastify.post("/refresh", refreshOpts, async (request, reply) => {
-    const refreshToken = request.cookies.refreshToken;
+  defineRoute(fastify, "POST /api/auth/refresh", refreshOpts, async ({ req, reply }) => {
+    const refreshToken = req.cookies.refreshToken;
     if (!refreshToken) {
       return reply.status(204).send();
     }
 
-    const result = await authFlowService.refresh(refreshToken, requestContext(request));
+    const result = await authFlowService.refresh(refreshToken, requestContext(req));
 
     // Always set the rotated refresh token as a new cookie; the body carries
     // the access token and the user, so a cold start needs no GET /me.
@@ -177,32 +162,28 @@ export async function authRoutes(fastify: FastifyInstance) {
       rememberMe: result.rememberMe,
       maxAgeSeconds,
     });
-    return reply.send({ accessToken: result.accessToken, user: result.user });
+    return { accessToken: result.accessToken, user: result.user };
   });
 
   /**
    * GET /api/auth/csrf-token
    * Get CSRF token for state-changing requests
    */
-  fastify.get("/csrf-token", async (_request, reply) => {
-    const token = await reply.generateCsrf();
-    return reply.send({ csrfToken: token });
-  });
+  defineRoute(fastify, "GET /api/auth/csrf-token", {}, async ({ reply }) => ({
+    csrfToken: await reply.generateCsrf(),
+  }));
 
   /**
    * POST /api/auth/logout
    * Logout user: revokes the access token and every refresh token, clears the
    * refresh cookie. Requires a CSRF token in addition to the access token.
    */
-  fastify.post(
-    "/logout",
+  defineRoute(
+    fastify,
+    "POST /api/auth/logout",
     { onRequest: csrfProtection, preHandler: userOnlyAuth },
-    async (request, reply) => {
-      await authFlowService.logout(
-        request.user!.userId,
-        bearerToken(request),
-        requestContext(request)
-      );
+    async ({ req, reply }) => {
+      await authFlowService.logout(req.user!.userId, bearerToken(req), requestContext(req));
       clearRefreshTokenCookie(reply);
       return reply.status(204).send();
     }
@@ -215,16 +196,16 @@ export async function authRoutes(fastify: FastifyInstance) {
    * (including the current one) so every device must re-authenticate. Requires
    * a CSRF token in addition to the access token.
    */
-  fastify.post(
-    "/change-password",
+  defineRoute(
+    fastify,
+    "POST /api/auth/change-password",
     { onRequest: csrfProtection, preHandler: userOnlyAuth },
-    async (request, reply) => {
-      const body = changePasswordSchema.parse(request.body);
+    async ({ req, reply, body }) => {
       await authFlowService.changePassword(
-        request.user!.userId,
+        req.user!.userId,
         body,
-        bearerToken(request),
-        requestContext(request)
+        bearerToken(req),
+        requestContext(req)
       );
       // The acting session ends too: clear its refresh cookie.
       clearRefreshTokenCookie(reply);
@@ -238,11 +219,15 @@ export async function authRoutes(fastify: FastifyInstance) {
    * whether or not the account exists — no enumeration. When the account
    * exists, a single-use, 1-hour reset token is emailed.
    */
-  fastify.post("/forgot-password", forgotPasswordOpts, async (request, reply) => {
-    const { email } = forgotPasswordSchema.parse(request.body);
-    await authFlowService.forgotPassword(email, requestContext(request), request.log);
-    return reply.status(204).send();
-  });
+  defineRoute(
+    fastify,
+    "POST /api/auth/forgot-password",
+    forgotPasswordOpts,
+    async ({ req, reply, body }) => {
+      await authFlowService.forgotPassword(body.email, requestContext(req), req.log);
+      return reply.status(204).send();
+    }
+  );
 
   /**
    * POST /api/auth/reset-password
@@ -250,9 +235,13 @@ export async function authRoutes(fastify: FastifyInstance) {
    * Validates the single-use token, sets the new password, and revokes all
    * sessions. Errors are generic and never reveal token/account state.
    */
-  fastify.post("/reset-password", resetPasswordOpts, async (request, reply) => {
-    const body = resetPasswordSchema.parse(request.body);
-    await authFlowService.resetPassword(body, requestContext(request));
-    return reply.status(204).send();
-  });
+  defineRoute(
+    fastify,
+    "POST /api/auth/reset-password",
+    resetPasswordOpts,
+    async ({ req, reply, body }) => {
+      await authFlowService.resetPassword(body, requestContext(req));
+      return reply.status(204).send();
+    }
+  );
 }

@@ -1,10 +1,9 @@
 import { NEW_PASSWORD_MIN } from "@finplan/shared";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { authService } from "../../services/auth.service";
-import type { ApiError } from "../../lib/api";
+import { api, type ApiError } from "../../lib/api";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { AuthField } from "@/components/common/AuthField";
 
 /**
  * Complete a password reset (SEC-2). The single-use token arrives in the
@@ -40,7 +39,7 @@ export default function ResetPasswordPage() {
 
     setIsLoading(true);
     try {
-      await authService.resetPassword({ token, newPassword: password });
+      await api("POST /api/auth/reset-password", { body: { token, newPassword: password } });
       setSucceeded(true);
     } catch (err) {
       const apiError = err as ApiError;
@@ -80,38 +79,23 @@ export default function ResetPasswordPage() {
                 </div>
               )}
 
-              <div>
-                <label htmlFor="password" className="block text-sm font-medium text-foreground">
-                  New password
-                </label>
-                <Input
-                  id="password"
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="mt-1"
-                  placeholder={`Min. ${NEW_PASSWORD_MIN} characters`}
-                />
-              </div>
+              <AuthField
+                id="password"
+                label="New password"
+                type="password"
+                value={password}
+                onValueChange={setPassword}
+                placeholder={`Min. ${NEW_PASSWORD_MIN} characters`}
+              />
 
-              <div>
-                <label
-                  htmlFor="confirmPassword"
-                  className="block text-sm font-medium text-foreground"
-                >
-                  Confirm new password
-                </label>
-                <Input
-                  id="confirmPassword"
-                  type="password"
-                  required
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="mt-1"
-                  placeholder="Confirm password"
-                />
-              </div>
+              <AuthField
+                id="confirmPassword"
+                label="Confirm new password"
+                type="password"
+                value={confirmPassword}
+                onValueChange={setConfirmPassword}
+                placeholder="Confirm password"
+              />
 
               <Button type="submit" size="lg" disabled={isLoading} className="w-full">
                 {isLoading ? "Resetting..." : "Reset password"}

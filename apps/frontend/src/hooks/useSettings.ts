@@ -1,15 +1,13 @@
 import { useQuery, useMutation, useQueryClient, useInfiniteQuery } from "@tanstack/react-query";
-import { settingsService } from "@/services/settings.service";
-import { householdService, type HouseholdDetails } from "@/services/household.service";
+import { api } from "@/lib/api";
 import { useAuthStore } from "@/stores/authStore";
 import type {
   UpdateSettingsInput,
   AuditLogQuery,
   StalenessThresholds,
   AssignableRole,
+  HouseholdDetailResponse,
 } from "@finplan/shared";
-import { fetchAuditLog, updateMemberRole } from "@/services/auditLog.service";
-import { fetchSecurityActivity } from "@/services/securityActivity.service";
 import { refreshHouseholdContext } from "@/lib/householdContext";
 import { queryKeys } from "./queryKeys";
 import { memberDependents, settingsDependents } from "./invalidation";
@@ -17,7 +15,7 @@ import { memberDependents, settingsDependents } from "./invalidation";
 export function useSettings() {
   return useQuery({
     queryKey: queryKeys.settings.settings,
-    queryFn: settingsService.getSettings,
+    queryFn: () => api("GET /api/settings"),
   });
 }
 
@@ -51,7 +49,7 @@ export function getStalenessMonths(
 
 export function useUpdateSettings() {
   return useMutation({
-    mutationFn: (data: UpdateSettingsInput) => settingsService.updateSettings(data),
+    mutationFn: (body: UpdateSettingsInput) => api("PATCH /api/settings", { body }),
     meta: {
       errorMessage: "Failed to save settings",
       invalidates: settingsDependents,
@@ -62,7 +60,7 @@ export function useUpdateSettings() {
 export function useHouseholdDetails(householdId: string) {
   return useQuery({
     queryKey: queryKeys.settings.household(householdId),
-    queryFn: () => householdService.getHouseholdDetails(householdId),
+    queryFn: () => api("GET /api/households/:id", { params: { id: householdId } }),
     enabled: !!householdId,
   });
 }
@@ -71,7 +69,7 @@ export function useRenameHousehold() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, name }: { id: string; name: string }) =>
-      householdService.renameHousehold(id, name),
+      api("PATCH /api/households/:id", { params: { id }, body: { name } }),
     onSuccess: (_data, { id }) => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings.household(id) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings.householdsList });
@@ -91,7 +89,11 @@ export function useInviteMember() {
       householdId: string;
       email: string;
       name: string;
-    }) => householdService.inviteMember(householdId, email, name),
+    }) =>
+      api("POST /api/households/:id/invite", {
+        params: { id: householdId },
+        body: { email, name },
+      }),
     onSuccess: (_data, { householdId }) => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings.household(householdId) });
     },
@@ -103,7 +105,9 @@ export function useCancelInvite() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ householdId, inviteId }: { householdId: string; inviteId: string }) =>
-      householdService.cancelInvite(householdId, inviteId),
+      api("DELETE /api/households/:id/invites/:inviteId", {
+        params: { id: householdId, inviteId },
+      }),
     onSuccess: (_data, { householdId }) => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings.household(householdId) });
     },
@@ -115,7 +119,9 @@ export function useRemoveMember() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ householdId, memberId }: { householdId: string; memberId: string }) =>
-      householdService.removeMember(householdId, memberId),
+      api("DELETE /api/households/:id/members/:memberId", {
+        params: { id: householdId, memberId },
+      }),
     onSuccess: (_data, { householdId }) => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings.household(householdId) });
     },
@@ -127,7 +133,7 @@ export function useLeaveHousehold() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (householdId: string) => householdService.leaveHousehold(householdId),
+    mutationFn: (id: string) => api("DELETE /api/households/:id/leave", { params: { id } }),
     // Re-read the user and drop all cached data from the household we just left.
     onSuccess: () => refreshHouseholdContext(queryClient),
     meta: { errorMessage: "Failed to leave household" },
@@ -138,7 +144,7 @@ export function useDeleteHousehold() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (householdId: string) => householdService.deleteHousehold(householdId),
+    mutationFn: (id: string) => api("DELETE /api/households/:id", { params: { id } }),
     // The user's activeHouseholdId is auto-cleared by the FK ON DELETE SET NULL,
     // so re-reading the user reflects the post-deletion state; then drop all
     // cached data from the deleted household.
@@ -151,10 +157,8 @@ export function useAuditLog(filters: Omit<AuditLogQuery, "cursor" | "limit">) {
   return useInfiniteQuery({
     queryKey: queryKeys.settings.auditLog(filters),
     queryFn: ({ pageParam }) =>
-      fetchAuditLog({
-        ...filters,
-        cursor: pageParam as string | undefined,
-        limit: 50,
+      api("GET /api/audit-log", {
+        query: { ...filters, cursor: pageParam as string | undefined, limit: 50 },
       }),
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
     initialPageParam: undefined as string | undefined,
@@ -165,7 +169,9 @@ export function useSecurityActivity() {
   return useInfiniteQuery({
     queryKey: queryKeys.settings.securityActivity,
     queryFn: ({ pageParam }) =>
-      fetchSecurityActivity({ cursor: pageParam as string | undefined, limit: 50 }),
+      api("GET /api/security-activity", {
+        query: { cursor: pageParam as string | undefined, limit: 50 },
+      }),
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
     initialPageParam: undefined as string | undefined,
   });
@@ -196,7 +202,8 @@ export function useCreateMember() {
     }: {
       householdId: string;
       data: { name: string; dateOfBirth?: string | null; retirementYear?: number | null };
-    }) => householdService.createMember(householdId, data),
+    }) =>
+      api("POST /api/households/:id/member-profiles", { params: { id: householdId }, body: data }),
     onSuccess: (_data, { householdId }) => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings.household(householdId) });
     },
@@ -215,7 +222,11 @@ export function useUpdateMember() {
       householdId: string;
       memberId: string;
       data: { name?: string; dateOfBirth?: string | null; retirementYear?: number | null };
-    }) => householdService.updateMember(householdId, memberId, data),
+    }) =>
+      api("PATCH /api/households/:id/member-profiles/:memberId", {
+        params: { id: householdId, memberId },
+        body: data,
+      }),
     onSuccess: (_data, { householdId }) => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings.household(householdId) });
     },
@@ -234,7 +245,11 @@ export function useDeleteMember() {
       householdId: string;
       memberId: string;
       reassignToMemberId?: string;
-    }) => householdService.deleteMember(householdId, memberId, reassignToMemberId),
+    }) =>
+      api("DELETE /api/households/:id/member-profiles/:memberId", {
+        params: { id: householdId, memberId },
+        body: reassignToMemberId ? { reassignToMemberId } : undefined,
+      }),
     onSuccess: (_data, { householdId }) => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings.household(householdId) });
     },
@@ -244,7 +259,7 @@ export function useDeleteMember() {
 
 export function useDismissWaterfallTip() {
   return useMutation({
-    mutationFn: () => settingsService.dismissWaterfallTip(),
+    mutationFn: () => api("PATCH /api/settings", { body: { waterfallTipDismissed: true } }),
     meta: {
       errorMessage: "Failed to dismiss tip",
       invalidates: [queryKeys.settings.settings],
@@ -256,13 +271,16 @@ export function useUpdateMemberRole(householdId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ targetUserId, role }: { targetUserId: string; role: AssignableRole }) =>
-      updateMemberRole(targetUserId, role, householdId),
+      api("PATCH /api/households/:householdId/members/:userId/role", {
+        params: { householdId, userId: targetUserId },
+        body: { role },
+      }),
     onMutate: async ({ targetUserId, role }) => {
       const key = queryKeys.settings.household(householdId);
       await queryClient.cancelQueries({ queryKey: key });
-      const snapshot = queryClient.getQueryData<HouseholdDetails>(key);
+      const snapshot = queryClient.getQueryData<HouseholdDetailResponse>(key);
       if (snapshot) {
-        queryClient.setQueryData<HouseholdDetails>(key, {
+        queryClient.setQueryData<HouseholdDetailResponse>(key, {
           ...snapshot,
           memberProfiles: snapshot.memberProfiles.map((m) =>
             m.userId === targetUserId ? { ...m, role } : m

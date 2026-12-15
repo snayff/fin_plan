@@ -14,7 +14,7 @@ implemented_date: 2026-07-05
 **Goal:** Split Settings into Profile + Household pages with canonical two-panel layout, auto-save, and a restructured household switcher.
 **Spec:** `docs/4. planning/enhance-settings/enhance-settings-spec.md`
 **Architecture:** Frontend-only refactor. No schema / API / shared changes. Introduces four reusable primitives (`useAutoSave`, `AutoSaveField`, `SettingsSection`, `SettingsLeftPanel`, `SettingsRightPanel`) and two top-nav primitives (`ProfileAvatar`, `ProfileAvatarDropdown`). Existing section components are refactored to wrap fields in `AutoSaveField`; the old `SettingsPage` is replaced by two scope-specific pages. `HouseholdSwitcher` is restructured into a two-group, viewport-safe dropdown.
-**Tech Stack:** Fastify · Prisma · tRPC · Zod · React 18 · TanStack Query · Zustand · Tailwind
+**Tech Stack:** Fastify · Prisma · Zod · React 18 · TanStack Query · Zustand · Tailwind
 **Infrastructure Impact:**
 
 - Touches `packages/shared/`: no

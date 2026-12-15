@@ -12,30 +12,28 @@ const mockData: NetWorthPoint[] = [
 
 const mockRetirementMarkers = [{ year: 2027, name: "Alice" }];
 
+const renderChart = (data: NetWorthPoint[], retirementMarkers: typeof mockRetirementMarkers = []) =>
+  renderWithProviders(<NetWorthChart data={data} retirementMarkers={retirementMarkers} />, {
+    initialEntries: ["/forecast"],
+  });
+
 describe("NetWorthChart", () => {
   it("renders the stat row with today and horizon-end values", () => {
-    renderWithProviders(
-      <NetWorthChart data={mockData} retirementMarkers={mockRetirementMarkers} />,
-      { initialEntries: ["/forecast"] }
-    );
+    renderChart(mockData, mockRetirementMarkers);
     expect(screen.getByText(/today/i)).toBeTruthy();
   });
 
-  it("shows the empty-assets note when data is empty", () => {
-    renderWithProviders(<NetWorthChart data={[]} retirementMarkers={[]} />, {
-      initialEntries: ["/forecast"],
-    });
-    expect(screen.getByText(/add assets/i)).toBeTruthy();
-  });
-
-  it("shows the empty-assets note when all nominal values are zero", () => {
-    const zeroData: NetWorthPoint[] = [
-      { year: 2026, nominal: 0, real: 0 },
-      { year: 2027, nominal: 0, real: 0 },
-    ];
-    renderWithProviders(<NetWorthChart data={zeroData} retirementMarkers={[]} />, {
-      initialEntries: ["/forecast"],
-    });
+  it.each([
+    ["data is empty", []],
+    [
+      "all nominal values are zero",
+      [
+        { year: 2026, nominal: 0, real: 0 },
+        { year: 2027, nominal: 0, real: 0 },
+      ],
+    ],
+  ])("shows the empty-assets note when %s", (_label, data) => {
+    renderChart(data);
     expect(screen.getByText(/add assets/i)).toBeTruthy();
   });
 });

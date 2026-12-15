@@ -13,13 +13,9 @@ vi.mock("framer-motion", () => ({
 }));
 
 describe("NudgeCard", () => {
-  it("renders message text", () => {
+  it("renders the message inside a motion.div for entrance animation", () => {
     render(<NudgeCard message="Your yearly bill is due soon" />);
-    expect(screen.getByText("Your yearly bill is due soon")).toBeTruthy();
-  });
-
-  it("wraps content in a motion.div for entrance animation", () => {
-    const { container } = render(<NudgeCard message="Test message" />);
-    expect(container.querySelector("[data-animated]")).toBeTruthy();
+    const text = screen.getByText("Your yearly bill is due soon");
+    expect(text.closest("[data-animated]")).toBeTruthy();
   });
 });

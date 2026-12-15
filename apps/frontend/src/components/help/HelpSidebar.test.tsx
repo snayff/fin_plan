@@ -10,45 +10,31 @@ function renderSidebar(selectedId = "waterfall", onSelect = () => {}) {
 }
 
 describe("HelpSidebar", () => {
-  it("renders Glossary and Concepts section headings", () => {
-    renderSidebar();
-    expect(screen.getByText("Glossary")).toBeTruthy();
-    expect(screen.getByText("Concepts")).toBeTruthy();
-  });
-
-  it("renders glossary entries including new additions", () => {
-    renderSidebar();
-    expect(screen.getByText("Waterfall")).toBeTruthy();
-    expect(screen.getByText("Surplus")).toBeTruthy();
-    expect(screen.getByText("ISA Allowance")).toBeTruthy();
-    expect(screen.getByText("Period")).toBeTruthy();
-    expect(screen.getByText("Staleness")).toBeTruthy();
-  });
-
-  it("renders all 5 concept entries", () => {
-    renderSidebar();
-    expect(screen.getByText("The Waterfall")).toBeTruthy();
-    expect(screen.getByText("Amortisation (÷12, ÷3, × 52/12)")).toBeTruthy();
-  });
-
-  it("renders User Manual as coming soon (not clickable)", () => {
-    renderSidebar();
-    expect(screen.getByText("User Manual")).toBeTruthy();
-    expect(screen.getByText("Coming soon")).toBeTruthy();
-  });
-
-  it("marks the selected entry", () => {
+  it("renders sections, glossary and concept entries, the coming-soon manual, and marks the selection", () => {
     renderSidebar("waterfall");
-    const selected = screen
-      .getAllByRole("button")
-      .find((btn) => btn.getAttribute("aria-current") === "true");
-    expect(selected).toBeTruthy();
+    for (const text of [
+      "Glossary",
+      "Concepts",
+      "Waterfall",
+      "Surplus",
+      "ISA Allowance",
+      "Period",
+      "Staleness",
+      "The Waterfall",
+      "Amortisation (÷12, ÷3, × 52/12)",
+      "User Manual",
+      "Coming soon",
+    ]) {
+      expect(screen.getByText(text)).toBeTruthy();
+    }
+    expect(
+      screen.getAllByRole("button").find((btn) => btn.getAttribute("aria-current") === "true")
+    ).toBeTruthy();
   });
 
   it("filters entries by search query", async () => {
     renderSidebar();
-    const input = screen.getByPlaceholderText("Search…");
-    fireEvent.change(input, { target: { value: "ISA" } });
+    fireEvent.change(screen.getByPlaceholderText("Search…"), { target: { value: "ISA" } });
     // The list filters once the search debounce settles.
     await waitForElementToBeRemoved(() => screen.queryByText("Surplus"));
     expect(screen.getByText("ISA")).toBeTruthy();
@@ -56,8 +42,7 @@ describe("HelpSidebar", () => {
 
   it("shows no results state when search has no matches", async () => {
     renderSidebar();
-    const input = screen.getByPlaceholderText("Search…");
-    fireEvent.change(input, { target: { value: "xyznotfound" } });
+    fireEvent.change(screen.getByPlaceholderText("Search…"), { target: { value: "xyznotfound" } });
     expect(await screen.findByText(/no results/i)).toBeTruthy();
   });
 });
