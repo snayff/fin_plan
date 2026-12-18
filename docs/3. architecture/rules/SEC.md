@@ -11,7 +11,7 @@ See `docs/3. architecture/rulebook.md` for the entry format and enforcement valu
 
 ### SEC-002 — One authorisation module
 
-- **Rule:** Household membership and role checks go through `services/authorisation.ts` (`assertActiveHousehold`, `requireMembership`, `requireOwner`, `requireOwnerOrAdmin`, `assertOwnerOrAdmin`). Never query `member` and compare roles inline.
+- **Rule:** Household membership and role checks go through `apps/backend/src/services/authorisation.ts` (`assertActiveHousehold`, `requireMembership`, `requireOwner`, `requireOwnerOrAdmin`, `assertOwnerOrAdmin`). Never query `member` and compare roles inline.
 - **Why:** Authorisation scattered across handlers diverges, and a fix has to be found in each copy.
 - **Applies to:** backend
 - **Enforcement:** reviewed.

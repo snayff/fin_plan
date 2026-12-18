@@ -139,3 +139,12 @@ change and say why in the PR description, so reviewers see it.
 `coverage:check` writes `coverage-current.json` (git-ignored) for inspection and
 the CI artefact. When a metric reaches 90, the baseline pins at 90 rather than
 letting the required margin creep above the target.
+
+## Vendored skills
+
+`.claude/skills/skills-lock.json` lists the skills that come from upstream repositories, each pinned by a content hash. They are re-synced on demand, when one misbehaves or a needed fix lands upstream, never on a schedule:
+
+1. Re-add the skill from the source named in `skills-lock.json` with the skills CLI that maintains that file, which rewrites the skill folder and its `computedHash`.
+2. Commit the folder and `skills-lock.json` together, in a PR of their own.
+
+A vendored skill is never edited in place; a local change would be lost at the next re-sync and makes the hash a lie. Owned skills (everything not in the lock file) follow PROC-012, checked by `scripts/skill-files.test.ts`.
