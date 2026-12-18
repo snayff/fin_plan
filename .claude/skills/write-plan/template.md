@@ -17,6 +17,13 @@ implemented_date: # filled when folder is moved to implemented/
 **Spec:** `docs/4. planning/<feature-name>/<feature-name>-spec.md`
 **Architecture:** [2–3 sentences describing the technical approach]
 **Tech Stack:** Fastify (REST routes) · Prisma · Zod (shared schemas in `@finplan/shared`) · React 18 · TanStack Query · Zustand · Tailwind
+**Task form:** full-code | decisions-only
+
+## Global Constraints
+
+> Exact values the whole feature shares (limits, names, user-facing copy, rounding, dates), each with its source. Copy them verbatim into every task that uses them.
+
+- [value] — source: [spec section, rule ID or design doc]
 
 ## Pre-conditions
 
@@ -29,6 +36,11 @@ implemented_date: # filled when folder is moved to implemented/
 > Each task is one action (2–5 minutes), follows red-green-commit, and contains complete code. Tasks are ordered: schema → shared schemas → backend service → Fastify route → frontend service, hooks and components.
 
 ### Task 1: [Component Name]
+
+**Interfaces:**
+
+- Consumes: [signatures, types or routes from earlier tasks]
+- Produces: [what later tasks rely on]
 
 **Files:**
 
@@ -64,6 +76,12 @@ Expected: PASS
 git add <specific files>
 git commit -m "<type>(<scope>): <description>"
 ```
+
+## Review Focus
+
+> Inputs the spec implies that no task's test exercises yet (boundaries, empty and maximum values, multi-member cases, concurrent edits). Each one is pinned to the test that will cover it.
+
+- [input] → [test]
 
 ## Testing
 
