@@ -443,3 +443,37 @@ describe("design system — colour tokens and opacity", async () => {
     expect(offenders).toEqual([]);
   });
 });
+
+// UI-008. The className side (transition-all, scale-0, ease-in) is in eslint.config.js;
+// these cover what lint can't see: the stylesheet and the app-wide reduced-motion setting.
+describe("design system — motion (UI-008)", () => {
+  const indexCss = readFileSync(join(SRC_DIR, "index.css"), "utf8");
+  // Comments are blanked line for line, so reported line numbers stay true.
+  const cssLines = indexCss
+    .replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "))
+    .split("\n");
+  // Decorative animations whose motion imitates a physical fall, named by keyframes.
+  const DECORATIVE_KEYFRAMES = ["confetti-fall"];
+
+  it("index.css uses no ease-in easing on UI (ease-in-out is allowed)", () => {
+    const offenders = cssLines
+      .map((line, i) => ({ line, n: i + 1 }))
+      .filter(({ line }) => /(?<![\w-])ease-in(?![\w-])/.test(line))
+      .filter(({ line }) => !DECORATIVE_KEYFRAMES.some((name) => line.includes(name)))
+      .map(({ line, n }) => `index.css:${n}: ${line.trim()}`);
+    expect(offenders).toEqual([]);
+  });
+
+  it("index.css transitions name their properties, never `all`", () => {
+    const offenders = cssLines
+      .map((line, i) => ({ line, n: i + 1 }))
+      .filter(({ line }) => /\btransition(-property)?\s*:\s*all\b/.test(line))
+      .map(({ line, n }) => `index.css:${n}: ${line.trim()}`);
+    expect(offenders).toEqual([]);
+  });
+
+  it('the app root sets MotionConfig reducedMotion="user" (opacity stays, movement goes)', () => {
+    const main = readFileSync(join(SRC_DIR, "main.tsx"), "utf8");
+    expect(main).toMatch(/<MotionConfig\s+reducedMotion="user"\s*>/);
+  });
+});

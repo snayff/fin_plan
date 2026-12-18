@@ -2,7 +2,7 @@ import { Toaster as SonnerToaster } from "sonner";
 
 /**
  * Project-configured toast container.
- * Animations: fade-up entrance (150ms ease-out), fade-out exit (150ms ease-in).
+ * Animations: fade-up entrance and fade-out exit, both 150ms ease-out (index.css).
  * Reduced-motion: animations disabled via global CSS media query.
  * Place once in the root layout.
  */

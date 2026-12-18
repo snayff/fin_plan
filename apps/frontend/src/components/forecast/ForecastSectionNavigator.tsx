@@ -1,5 +1,4 @@
 import { motion, LayoutGroup } from "framer-motion";
-import { usePrefersReducedMotion } from "@/utils/motion";
 import { LeftNavButton } from "@/components/common/LeftNavButton";
 
 export type ForecastSection = "cashflow" | "growth";
@@ -25,15 +24,13 @@ const rowVariants = {
 };
 
 export function ForecastSectionNavigator({ selected, onSelect }: ForecastSectionNavigatorProps) {
-  const reduced = usePrefersReducedMotion();
-
   return (
     <LayoutGroup>
       <motion.nav
         aria-label="Forecast sections"
         className="flex flex-col"
         variants={containerVariants}
-        initial={reduced ? false : "initial"}
+        initial="initial"
         animate="animate"
       >
         {ENTRIES.map((e) => {

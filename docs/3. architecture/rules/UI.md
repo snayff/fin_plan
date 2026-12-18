@@ -51,6 +51,14 @@ See `docs/3. architecture/rulebook.md` for the entry format and enforcement valu
 - **Applies to:** all
 - **Enforcement:** advisory.
 
+### UI-008 — Motion eases out, names what it transitions and keeps opacity when reduced
+
+- **Rule:** Interface motion never uses `ease-in` easing: entrances and exits ease out, and an element that moves while it stays on screen uses ease-in-out (curves in `docs/2. design/design-system.md` § 4.8). Never `transition-all`: transition only the properties that change. Never animate from `scale-0` or Framer Motion `scale: 0`; a scaled entrance starts at about 0.95 with opacity. Under reduced motion, opacity changes stay and movement and scale go: `MotionConfig reducedMotion="user"` at the app root does this for Framer Motion, and a component never switches an animation off with `initial={false}` for reduced motion. Exempt: the vendored shadcn primitives listed as `VENDORED_UI_FILES` in `apps/frontend/eslint.config.js`, and the decorative `confetti-fall` keyframes, which imitate a fall.
+- **Why:** `ease-in` starts slowly, so the interface feels late to respond. `transition-all` animates properties nobody meant to animate. An element growing out of nothing reads as a glitch. Switching motion off entirely also removes the cue that something changed, which reduced-motion users still need.
+- **Applies to:** frontend
+- **Enforcement:** automated. ESLint `no-restricted-syntax` (`motionRules` in `apps/frontend/eslint.config.js`) blocks `transition-all`, `scale-0` and `ease-in` in `className` strings, Framer Motion `scale: 0` and `ease: "easeIn"`, and `initial={<…reduce…> ? false : …}`. `apps/frontend/src/design-system.test.tsx` ("motion (UI-008)") fails on `ease-in` or `transition: all` in `apps/frontend/src/index.css` and on a missing root `MotionConfig reducedMotion="user"`. Reviewed, not checked: class strings outside a `className` attribute (`cva()` bases, `*Class` config maps), reduced-motion branches written another way, and ease-in shaped `cubic-bezier()` curves.
+- **Origin:** ADR 0005.
+
 ### UI-009 — Money amounts are never truncated
 
 - **Rule:** A money amount is shown whole: never cut with an ellipsis, clipped by its container or reduced to fewer digits to fit. A column or card that holds amounts is sized, or wraps, so the largest amount the data allows fits.

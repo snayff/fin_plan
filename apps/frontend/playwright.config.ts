@@ -18,11 +18,10 @@ export default defineConfig({
   globalSetup: "./e2e/global-setup.ts",
   use: {
     baseURL: BASE_URL,
-    // Render entry animations at their final state instantly. framer-motion's
-    // useReducedMotion() + the CSS prefers-reduced-motion block then settle
-    // immediately, so axe never samples an element mid-fade (a transient low
-    // opacity reads as a near-invisible color-contrast failure). Also matches
-    // the accessible experience we assert against.
+    // The accessible experience we assert against. Movement and scale settle at
+    // once and CSS animations are cut by the prefers-reduced-motion block, but
+    // framer-motion opacity fades still run (UI-008); checkA11y pins those to
+    // full opacity so axe never samples an element mid-fade.
     reducedMotion: "reduce",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",

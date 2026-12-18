@@ -19,7 +19,8 @@ const PAGE_ACCENT: NavAccent = {
   borderClass: "border-page-accent",
 };
 
-const INDICATOR_TRANSITION = { duration: 0.22, ease: [0.25, 1, 0.5, 1] } as const;
+// ease-in-out-cubic: the indicator moves while it stays on screen (design-system.md § 4.8).
+const INDICATOR_TRANSITION = { duration: 0.22, ease: [0.65, 0, 0.35, 1] } as const;
 
 interface LeftNavButtonProps extends Omit<
   HTMLMotionProps<"button">,
