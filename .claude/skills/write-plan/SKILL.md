@@ -14,7 +14,7 @@ Standalone skill for creating TDD implementation plans from approved feature spe
 Before reading anything deeply, do a quick audit to understand how much already exists. This shapes how much exploration you need.
 
 1. Read the spec's `## Implementation` section only (not the full spec yet) — it lists the schema models, API routes, and components the feature requires.
-2. Use `Glob` and `Grep` to check whether the key files it names already exist (service files, route files, frontend components, test files). This takes 2–4 tool calls, not a full Explore agent.
+2. Use `Glob` and `Grep` to check whether the key files it names already exist (service files, route files, frontend components, test files). This takes 2–4 tool calls, not a full Explore agent. Search the code cheaply: find where a symbol is defined before its references, get file locations before reading, read excerpts rather than whole files, and skip tests unless they are the subject. `bun scripts/exports-map.ts` lists each package's exports. Explore subagents get the same habits from the SubagentStart hook (`scripts/subagent-digest.ts`).
 3. Classify the feature:
    - **Mostly implemented (>80% of files exist):** Note the specific gaps. Scope all subsequent reading and exploration to those gaps only — skip reading files that are already complete.
    - **Partially or fully new:** Proceed with full exploration in Step 1.

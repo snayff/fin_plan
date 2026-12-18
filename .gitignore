@@ -73,6 +73,7 @@ scripts/privacy-denylist.local.txt
 !.claude/skills/write-spec/
 !.claude/skills/create-new-ticket/
 !.claude/skills/progress-ticket/
+!.claude/skills/learn-from-corrections/
 .claude/worktrees
 .execute-plan/
 .claude/settings.local.json

@@ -117,7 +117,7 @@ Present the design for approval:
 
 **In existing codebases:**
 
-- Explore current structure before proposing changes. Follow existing patterns.
+- Explore current structure before proposing changes. Follow existing patterns. Search the code cheaply: find where a symbol is defined before its references, get file locations before reading, read excerpts rather than whole files, and skip tests unless they are the subject. `bun scripts/exports-map.ts` lists each package's exports. Explore subagents get the same habits from the SubagentStart hook (`scripts/subagent-digest.ts`).
 - Where existing code has problems that affect the work, include targeted improvements — don't propose unrelated refactoring.
 
 ## Step 6: Save and Chain

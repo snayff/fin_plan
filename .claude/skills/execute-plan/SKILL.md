@@ -19,7 +19,7 @@ If plan mode is active when this skill is invoked:
 
 ## Step 0: Pre-flight Check
 
-Before loading the plan, determine the feature's current state using targeted searches — do not launch broad Explore agents yet.
+Before loading the plan, determine the feature's current state using targeted searches — do not launch broad Explore agents yet. Search the code cheaply: find where a symbol is defined before its references, get file locations before reading, read excerpts rather than whole files, and skip tests unless they are the subject. `bun scripts/exports-map.ts` lists each package's exports. Explore subagents get the same habits from the SubagentStart hook (`scripts/subagent-digest.ts`).
 
 **Check A — Already implemented?**
 
