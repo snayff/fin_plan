@@ -66,65 +66,47 @@ If it doesn't exist, ask the user to run `/write-plan <feature-name>` first.
 
 The plan was reviewed and approved during `/write-plan`, so go straight to Step 1.5 without re-planning or re-exploring the codebase. Raise a question only when the plan contradicts itself or can't work as written.
 
-## Step 1.5: Execution Mode
+## Step 1.5: Ledger and Execution Mode
 
-Count the tasks in the plan. Ask the user:
+**Ledger.** Create `.execute-plan/<feature-name>/ledger.md` in the worktree (gitignored). It is working state, not history (PROC-007), and survives compaction: after a compaction, read it before doing anything else. It holds one line per task (`pending`, `in progress`, `done`, `blocked`), every ruling, and every deferred P4/P5 finding. Task briefs and review packages for subagents are written beside it.
 
-> "This plan has **N tasks**. Which execution mode would you prefer?
->
-> **A — Standard batch** (recommended for fewer than 5 tasks): ~3 tasks per batch, one subagent per batch.
->
-> **B — Three-agent-per-task** (recommended for 5+ tasks): each task gets a dedicated implementer subagent, then a spec compliance reviewer, then a code quality reviewer. Higher quality gate — but costs ~10× more tokens.
->
-> A or B?"
+**Open choices (PROC-014).** When the plan leaves a choice open, settle it from the sources in PROC-014's order and append a ruling to the ledger: `what — rung — source (rule ID or path) — cost if wrong`. Stop and ask only on PROC-014's stop list, in one batch of up to five questions; carry on with any task the question does not block.
 
-**If A (standard batch):** proceed to Step 2A.
+**Mode.** Choose without asking: fewer than 5 tasks → **A** (standard batch); 5 or more → **B** (implementer plus one reviewer per task). Record the choice as a ruling; the user can override it.
 
-**If B (three-agent-per-task):** proceed to Step 2B.
+## Dispatching subagents
+
+Every dispatch in this skill:
+
+- names its model: `sonnet` for implementers and reviewers, the session's model only for a task the plan marks as hard;
+- gets its brief as a file path (the plan header plus the one task, cut from the plan into `.execute-plan/<feature-name>/task-<N>.md`), and a reviewer gets the diff as a file (`git diff <base>..HEAD > .execute-plan/<feature-name>/review-<N>.diff`), not pasted text;
+- follows PROC-013: no telling a reviewer what not to flag, no nested reviewer dispatch;
+- returns at most about 15 lines: status (`DONE`, `DONE_WITH_CONCERNS`, `BLOCKED`, `NEEDS_CONTEXT`), commits, one line of test results, rulings it took, and the path of a fuller report if it wrote one.
+
+A subagent's "no issues" or "nothing found" is confirmed with one targeted check before you rely on it (PROC-013).
 
 ## Step 2A: Execute Tasks (standard batch)
 
-Add every task in the plan to your task list.
+Add every task in the plan to your task list. Execute in batches of about 3 tasks, one implementer subagent per batch:
 
-Execute in batches of ~3 tasks using subagents:
+- For each task: mark in progress, follow its steps exactly, run its verifications, mark done in the task list and the ledger.
+- After each batch, give the user one status line (tasks done, rulings taken) and carry on. Stop only on PROC-014's stop list or a failure you cannot fix.
 
-- For each task: mark as in_progress → follow each step exactly as written → run verifications as specified → mark as completed
-- After each batch, report progress and wait for user feedback before continuing
-- Stop immediately if blocked — do not guess. Ask for clarification.
+## Step 2B: Execute Tasks (implementer plus reviewer)
 
-Never start implementation on `stage` or `main` without explicit user consent.
+Add every task in the plan to your task list. For each task, in sequence (never parallel; agents would conflict on shared files):
 
-## Step 2B: Execute Tasks (three-agent-per-task)
+1. **Mark the task in progress** in the task list and the ledger.
+2. **Dispatch the implementer** with the task file. It follows the task's TDD steps exactly (failing test, implement, pass), settles open choices by PROC-014 and reports them as rulings, and returns a status.
+3. **If it reports `BLOCKED` or `NEEDS_CONTEXT`:** settle it from the sources if you can (ruling), otherwise ask; then re-dispatch.
+4. **Dispatch one reviewer** with the task file and the review diff. It reads the code, not the implementer's summary, and returns two verdicts:
+   - **Spec:** every requirement of the task is met, nothing missing, nothing extra;
+   - **Quality:** structure, consistency with existing patterns, file size, type errors, redundant queries.
 
-Add every task in the plan to your task list.
+   Findings use the template in `.claude/agents/adversarial-reviewer.md`, rated by PROC-010. Anything it cannot judge from the diff it lists under `Declined to judge`; settle each of those yourself.
 
-For each task, in sequence (never parallel — agents would conflict on shared files):
-
-1. **Mark task `in_progress`.**
-
-2. **Dispatch implementer subagent.** Give it the full task text (do not reference the plan file — paste the text directly). The subagent should:
-   - Ask any clarifying questions upfront before writing any code
-   - Follow the task's TDD steps exactly (failing test → implement → pass)
-   - Use escape hatches if needed: `BLOCKED: <reason>`, `DONE_WITH_CONCERNS: <concern>`, `NEEDS_CONTEXT: <question>`
-
-3. **If implementer reports BLOCKED or NEEDS_CONTEXT:** resolve it, then re-dispatch.
-
-4. **Dispatch spec compliance reviewer.** Give it: the task's acceptance criteria and the implementer's diff. The reviewer must:
-   - Read the actual implemented code (do not trust the implementer's summary)
-   - Verify every requirement is met — nothing missing, nothing extra
-   - Report PASS or FAIL with specific gaps
-
-5. **If spec review FAILs:** return to step 2 with the gap list. Do not proceed until it passes.
-
-6. **Dispatch code quality reviewer.** Give it: the implemented code. The reviewer checks:
-   - Code structure and decomposition
-   - Consistency with existing codebase patterns
-   - Whether new or existing files have grown excessively large
-   - No obvious TypeScript errors or redundant queries
-
-7. **Mark task `completed`** once both reviews pass.
-
-Never start implementation on `stage` or `main` without explicit user consent.
+5. **Fix loop.** On a FAIL, resume the same implementer with the findings; re-review only what changed (PROC-010). After 3 rounds without a PASS, stop and put the open findings to the user.
+6. **Mark the task done** once both verdicts pass. Deferred P4/P5 findings go in the ledger.
 
 ## Step 3: Post-Execution Quality Sequence
 
@@ -189,3 +171,5 @@ Announce completion:
 > "`<feature-name>` is complete. All tests pass, code reviewed, verified, committed."
 
 Then land the branch as `docs/3. architecture/landing.md` describes: merge `stage` in, gate once, open a PR to `stage`, and remove the worktree after it merges.
+
+The PR body lists every ruling from the ledger (or `Rulings: none`) and the deferred P4/P5 findings. The final report to the user ends with three short lists: what was skipped, what was not checked, and the risks.
