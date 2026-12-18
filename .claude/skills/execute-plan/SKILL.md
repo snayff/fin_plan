@@ -1,6 +1,6 @@
 ---
 name: execute-plan
-description: Use after write-plan to execute a fin_plan implementation plan with subagents, then run code review, tests, and commit. Invoke with `/execute-plan <feature-name>`.
+description: Use when a finplan feature has an approved plan in `docs/4. planning/<feature-name>/` and is ready to build. Invoke with `/execute-plan <feature-name>`.
 ---
 
 # Execute Plan (fin_plan)
@@ -43,47 +43,20 @@ If `docs/4. planning/<feature-name>/<feature-name>-plan.md` does not exist and t
 
 **If plan file exists and feature is not yet implemented:** proceed to Step 0.5.
 
-## Step 0.5: Worktree Decision
+## Step 0.5: Worktree
 
-Read the **Infrastructure Impact** section from the plan header:
-
-```bash
-grep -A2 "Infrastructure Impact" "docs/4. planning/<feature-name>/<feature-name>-plan.md"
-```
-
-**If either field is `yes`, OR if the Infrastructure Impact section is absent (older plan file) → treat as shared:**
-
-- Work on the current branch — do not create a worktree.
-- Announce: "Shared infrastructure changes detected — working on current branch."
-- Before proceeding, verify the working tree is clean:
+Every build runs in its own worktree on a feature branch off `stage` (PROC-001), whatever the plan's Infrastructure Impact says. If this session is already in a worktree on `feature/<feature-name>`, use it. Otherwise:
 
 ```bash
-git status --porcelain
-```
-
-If any uncommitted changes exist, stop and tell the user:
-
-> "Working tree has uncommitted changes unrelated to this feature. Please stash or commit them before running execute-plan, so the commit step can scope changes correctly."
-
-- Proceed to Step 1.
-
-**If both fields are `no` (isolated feature):**
-
-- Create a feature branch and worktree:
-
-```bash
-# Verify .worktrees/ is gitignored
-git check-ignore -q .worktrees || echo ".worktrees" >> .gitignore
-
-# Create worktree on a new branch
-git worktree add .worktrees/<feature-name> -b feature/<feature-name>
-cd .worktrees/<feature-name>
+git fetch origin
+git worktree add .claude/worktrees/<feature-name> -b feature/<feature-name> origin/stage
+cd .claude/worktrees/<feature-name>
 bun install --frozen-lockfile
 ```
 
-- Announce: "Isolated feature — working in worktree at `.worktrees/<feature-name>` on branch `feature/<feature-name>`."
-- All subsequent steps (code, tests, commits, doc moves) execute within this worktree path.
-- Proceed to Step 1.
+- Announce: "Working in worktree `.claude/worktrees/<feature-name>` on branch `feature/<feature-name>`."
+- All subsequent steps (code, tests, commits, doc moves) run in this worktree.
+- The plan's Infrastructure Impact (`packages/shared/`, migrations) still matters for the commit step and the gate, not for where the work happens.
 
 ## Step 1: Load Plan
 
@@ -215,13 +188,4 @@ Announce completion:
 
 > "`<feature-name>` is complete. All tests pass, code reviewed, verified, committed."
 
-**If a worktree was used**, also output:
-
-> "Feature branch `feature/<feature-name>` is ready. To integrate:
->
-> ````bash
-> git checkout implementation
-> git merge feature/<feature-name>
-> git worktree remove .worktrees/<feature-name>
-> ```"
-> ````
+Then land the branch as `docs/3. architecture/landing.md` describes: merge `stage` in, gate once, open a PR to `stage`, and remove the worktree after it merges.

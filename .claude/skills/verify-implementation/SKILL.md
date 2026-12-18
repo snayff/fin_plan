@@ -1,6 +1,6 @@
 ---
 name: verify-implementation
-description: Post-implementation verification — runs agent-browser functional check, security review, and accessibility audit on the completed feature. Moves the feature's planning folder to built on success. Can be invoked standalone or called by /execute-plan. Invoke with `/verify-implementation <feature-name>`.
+description: Use when a finplan feature has been built and needs verifying before it lands, standalone or as the last step of /execute-plan. Invoke with `/verify-implementation <feature-name>`.
 ---
 
 # Verify Implementation (fin_plan)
@@ -135,7 +135,7 @@ Present a verification report:
 List each issue with:
 
 - **Category** — Functional / Security / Accessibility
-- **Severity** — P1 to P5 (PROC-010). P1, P2 and P3 block; P4 and P5 are reported and do not
+- **Severity** — P1 to P5, and whether it blocks, as PROC-010 defines
 - **Description** — What's wrong
 - **Location** — File path and line, or URL/route
 

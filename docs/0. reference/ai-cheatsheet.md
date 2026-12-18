@@ -24,7 +24,7 @@ All five skills are **standalone** — they do not delegate to superpowers skill
 | `/execute-plan`          | Runs ~3 tasks per batch with subagents. Post-execution quality sequence. Checks open questions in spec.                                                          | Spec moved to `docs/5. built/<category>/<feature>/`            |
 | `/verify-implementation` | Agent-browser functional check, security review, accessibility audit. Checks open questions. Can also be invoked standalone.                                     | Verification report with issues by severity                    |
 
-**Visual companion** (during `/write-design`): Offered once as a dedicated message before questions begin. After consent, Claude silently decides per-question whether to use the browser (mockups, layouts, diagrams) or terminal (text, tradeoffs, scope). Key mockup HTML files are copied to `docs/4. planning/<feature>/mockups/` when the design doc is saved — never left in the transient `.superpowers/brainstorm/` path only.
+**Visual companion** (during `/write-design`, only when the superpowers plugin is installed): Offered once as a dedicated message before questions begin. After consent, Claude silently decides per-question whether to use the browser (mockups, layouts, diagrams) or terminal (text, tradeoffs, scope). Key mockup HTML files are copied to `docs/4. planning/<feature>/mockups/` when the design doc is saved — never left in the transient `.superpowers/brainstorm/` path only.
 
 **Post-execution quality sequence** (run by `/execute-plan` in this order):
 

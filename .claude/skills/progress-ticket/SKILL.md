@@ -1,6 +1,6 @@
 ---
 name: progress-ticket
-description: Use to advance a finplan GitHub issue by one stage — reads the ticket, runs the correct next step (design/spec/plan/build/verify for features, or direct implementation for enhancements and bugs), then updates the checklist, links artifacts, and manages branches. Invoke with `/progress-ticket <issue-number>`.
+description: Use when a finplan GitHub issue should move to its next stage, or an enhancement or bug ticket should be implemented. Invoke with `/progress-ticket <issue-number>`.
 ---
 
 # Progress Ticket (finplan)

@@ -1,6 +1,6 @@
 ---
 name: write-plan
-description: Use after write-spec to create a TDD implementation plan for a fin_plan feature. Reads the approved spec, resolves any implementation ambiguities through targeted questions, then writes a bite-sized task plan. Invoke with `/write-plan <feature-name>`.
+description: Use when a finplan feature has an approved spec and needs an implementation plan before it can be built. Invoke with `/write-plan <feature-name>`.
 ---
 
 # Write Plan (fin_plan)
