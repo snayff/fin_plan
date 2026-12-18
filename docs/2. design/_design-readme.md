@@ -20,6 +20,7 @@ finplan is a personal financial planning tool for households. It is not a ledger
 | [design-philosophy.md](design-philosophy.md) | The _why_: vision and 8 core principles that drive all design decisions                             | Early — before any UX or feature work |
 | [design-system.md](design-system.md)         | The _what_: all UI specs, colour tokens, typography, components, interaction rules, and UX patterns | Before building any UI                |
 | [definitions.md](definitions.md)             | Canonical tooltip text for every financial term and functional icon in the app                      | When writing or reviewing UI copy     |
+| [copy.md](copy.md)                           | UI copy: toasts, errors, confirmations, buttons, empty-state words, words to avoid                  | When writing or reviewing UI copy     |
 
 ### Project docs
 

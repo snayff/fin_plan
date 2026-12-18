@@ -28,16 +28,16 @@ Where only part of a rule is checked today, the entry starts with the value for 
 
 ## When touching … read …
 
-| Working on                                                                                                                 | Read                                         |
-| -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| Branches, PRs, tickets, docs, ADRs, reviews, defects, landing, skills, agents, subagent dispatch, open choices during work | `PROC`                                       |
-| Lint, types, packages, shared schemas, migrations, line endings, hooks                                                     | `CODE`                                       |
-| Pages, panels, components, colours, borders, copy                                                                          | `UI`, then `docs/2. design/design-system.md` |
-| Waterfall, contributions, households, money, dates                                                                         | `DOM`                                        |
-| Routes, auth, households, errors, audit, repository contents                                                               | `SEC`                                        |
-| Tests, fixtures, mocks, coverage                                                                                           | `TEST`, then `testing/_testing_readme.md`    |
-| Workflows, build, deploy, release, dependency audit                                                                        | `CI`                                         |
-| Deciding where information belongs                                                                                         | `where-things-go.md`                         |
+| Working on                                                                                                                 | Read                                                                             |
+| -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Branches, PRs, tickets, docs, ADRs, reviews, defects, landing, skills, agents, subagent dispatch, open choices during work | `PROC`                                                                           |
+| Lint, types, packages, shared schemas, migrations, line endings, hooks                                                     | `CODE`                                                                           |
+| Pages, panels, components, colours, borders, copy                                                                          | `UI`, then `docs/2. design/design-system.md`; for copy, `docs/2. design/copy.md` |
+| Waterfall, contributions, households, money, dates                                                                         | `DOM`                                                                            |
+| Routes, auth, households, errors, audit, repository contents                                                               | `SEC`                                                                            |
+| Tests, fixtures, mocks, coverage                                                                                           | `TEST`, then `testing/_testing_readme.md`                                        |
+| Workflows, build, deploy, release, dependency audit                                                                        | `CI`                                                                             |
+| Deciding where information belongs                                                                                         | `where-things-go.md`                                                             |
 
 ## Index
 
