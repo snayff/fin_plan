@@ -70,7 +70,7 @@ See `docs/3. architecture/rulebook.md` for the entry format and enforcement valu
 
 ### TEST-008 — Tests run through the package scripts, never bare `bun test` for the backend
 
-- **Rule:** Tests run through each package's `test` script (`bun test --parallel`, which gives every file a fresh global so `mock.module()` cannot leak between files). The backend goes through `scripts/run-tests.ts` (`cd apps/backend && bun run test`, or `bun scripts/run-tests.ts [filter]`), never bare `bun test`: it migrates the test database and clones it once per worker, since the DB-backed tests empty every table. A test file never relies on state another file set up.
+- **Rule:** Tests run through each package's `test` script (`bun test --parallel`, which gives every file a fresh global so `mock.module()` cannot leak between files). The backend goes through `apps/backend/scripts/run-tests.ts` (`cd apps/backend && bun run test`, or `bun scripts/run-tests.ts [filter]`), never bare `bun test`: it migrates the test database and clones it once per worker, since the DB-backed tests empty every table. A test file never relies on state another file set up.
 - **Why:** A mock or a row left by one file would make the result depend on the order files ran; the backend runner is what gives each worker its own database.
 - **Applies to:** backend, frontend
 - **Enforcement:** automated (the `test` scripts and CI call the runner).
