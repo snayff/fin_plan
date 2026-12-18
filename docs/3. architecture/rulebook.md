@@ -70,6 +70,7 @@ Where only part of a rule is checked today, the entry starts with the value for 
 | [UI-005](rules/UI.md)     | Right panels use the standard header, states and add button                  | frontend          |
 | [UI-006](rules/UI.md)     | Text styling and tooltips follow the design system                           | frontend          |
 | [UI-007](rules/UI.md)     | The product is named "finplan"                                               | all               |
+| [UI-008](rules/UI.md)     | Motion eases out, names what it transitions and keeps opacity when reduced   | frontend          |
 | [DOM-001](rules/DOM.md)   | Contributions flow from the Discretionary waterfall                          | frontend, backend |
 | [DOM-002](rules/DOM.md)   | A household always has at least one member                                   | frontend, backend |
 | [DOM-003](rules/DOM.md)   | `formatCurrency` is given the `showPence` setting                            | frontend          |

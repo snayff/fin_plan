@@ -481,12 +481,12 @@ input[type="number"] {
 }
 
 /* ===== Toast (Sonner) Animation Overrides ===== */
-/* Entrance: fade-up 150ms ease-out; Exit: fade-out 150ms ease-in */
+/* Entrance: fade-up 150ms; exit: fade-out 150ms; both ease-out-quart (design-system.md § 4.8) */
 [data-sonner-toast][data-mounted="true"] {
-  animation: toast-fade-up 150ms ease-out forwards;
+  animation: toast-fade-up 150ms cubic-bezier(0.25, 1, 0.5, 1) forwards;
 }
 [data-sonner-toast][data-removed="true"] {
-  animation: toast-fade-out 150ms ease-in forwards;
+  animation: toast-fade-out 150ms cubic-bezier(0.25, 1, 0.5, 1) forwards;
 }
 @media (prefers-reduced-motion: reduce) {
   [data-sonner-toast][data-mounted="true"],

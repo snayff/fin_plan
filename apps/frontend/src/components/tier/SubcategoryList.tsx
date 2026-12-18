@@ -1,5 +1,4 @@
 import { motion, LayoutGroup } from "framer-motion";
-import { usePrefersReducedMotion } from "@/utils/motion";
 import { AnimatedCurrency } from "@/components/common/AnimatedCurrency";
 import { SkeletonLoader } from "@/components/common/SkeletonLoader";
 import { isStale } from "@/utils/dates";
@@ -55,8 +54,6 @@ export default function SubcategoryList({
   now = new Date(),
   stalenessMonths = 12,
 }: Props) {
-  const reduced = usePrefersReducedMotion();
-
   if (isLoading) {
     return <SkeletonLoader variant="left-panel" />;
   }
@@ -66,7 +63,7 @@ export default function SubcategoryList({
       <motion.nav
         aria-label="Subcategories"
         variants={containerVariants}
-        initial={reduced ? false : "initial"}
+        initial="initial"
         animate="animate"
       >
         {subcategories.map((sub) => {

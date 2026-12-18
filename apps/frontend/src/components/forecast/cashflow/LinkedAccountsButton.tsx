@@ -55,7 +55,7 @@ export function LinkedAccountsButton({
         )}
       </button>
       {!empty && (
-        <div className="pointer-events-none absolute right-0 top-full mt-2 z-20 w-64 rounded-md border border-border bg-card px-3 py-2.5 text-xs text-text-secondary leading-relaxed shadow-lg opacity-0 -translate-y-1 transition-all duration-150 ease-out group-hover:opacity-100 group-hover:translate-y-0">
+        <div className="pointer-events-none absolute right-0 top-full mt-2 z-20 w-64 rounded-md border border-border bg-card px-3 py-2.5 text-xs text-text-secondary leading-relaxed shadow-lg opacity-0 -translate-y-1 transition-[opacity,transform] duration-150 ease-out group-hover:opacity-100 group-hover:translate-y-0">
           Total across your linked accounts, using each account's most recently recorded balance.
           This value anchors the cashflow forecast.
         </div>
