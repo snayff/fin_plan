@@ -55,6 +55,12 @@ Before any deep review, do a quick smoke test against the running app to catch o
 
 If the app is not running, ask the user to start it (`bun run start`) before proceeding.
 
+**Robustness checklist.** For each screen the feature touches, check and screenshot:
+
+- **Worst-case values:** a negative amount, a very large total, a sum with float residue, counts of 0 and 1, a long member name and many rows (the values in `apps/frontend/src/test/helpers/worstCase.ts`). Amounts show whole (UI-009); pending, stale, zero and unavailable values look distinct (`design-system.md` § Value States).
+- **Layout shift:** nothing moves when data arrives, a hover starts or a value changes length.
+- **Interruption:** leave mid-edit, double-submit, go back during a save, and lose the network during a mutation. Nothing is lost silently, and nothing is saved twice.
+
 **Efficiency guidelines for agent-browser:**
 
 - Use `--session-name finplan` so login state persists across runs (no re-login on repeat runs)
@@ -62,6 +68,10 @@ If the app is not running, ask the user to start it (`bun run start`) before pro
 - Batch navigation + screenshot: `agent-browser open <url> && agent-browser wait --load networkidle && agent-browser screenshot --annotate`
 - One annotated screenshot per key state is sufficient — do not take a plain snapshot then a separate screenshot of the same state
 - Limit to 3–4 key states: empty, populated, interaction (e.g. click/edit), settings page
+
+## Step 3.5: UX Critique (optional)
+
+For a feature with new or changed UI, offer the UX critique in `references/ux-critique.md`. It runs in its own subagent, which sees only the screenshots and the spec. Its findings join the Step 6 report.
 
 ## Steps 4 + 5: Security Review, Adversarial Review and Accessibility Check (parallel)
 
