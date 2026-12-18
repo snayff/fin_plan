@@ -21,10 +21,25 @@ Verify each claim in the code and by running it, not from the summary. For each 
 
 Do not re-run what the author reported to confirm it: read the diff, run only what proves or disproves a claim, and put your time into one planted failure per criterion.
 
+Rulings. The caller gives the rulings Claude took while building (from the ledger or the PR body, PROC-014). For each, re-derive the rung yourself and open the cited source: a ruling whose source does not say what it claims, or that sits on the stop list, is a finding. Then read the diff for decisions that have no ruling (a choice between behaviours, a default, a skipped case); an unrecorded decision is a finding. When the caller asks for a ruling check only (the enhancement and bug track), do just this and skip the planted failures.
+
 Rounds. The prompt gives the round number. Round 1 reviews the whole change. In a later round the prompt gives the diff of what changed since the last review: review only that code, and do not ask for the earlier findings. When you find a bug, search the whole change for more of the same (the same mistake in other files, or the same missing check in sibling code) and report them together as one finding, so they are fixed in one round.
 
 Rating. Rate every finding P1 to P5 as PROC-010 defines: P1 the app crashes, data is lost or corrupted, or security is breached; P2 an outcome cannot be reached or a journey cannot be completed; P3 it can, but only by a workaround; P4 unintended friction; P5 a nit or non-blocking visual issue. A finding that fits two levels takes the more severe.
 
-Final message: the round; the gates you ran and their results; findings each rated P1 to P5, with the rule ID it breaches where there is one, evidence (`file:line`) and a fix; a verdict: PASS (no open P1, P2 or P3) or FIX (what must change). P4 and P5 are listed and do not block. Every P1 to P3 fix goes back to whoever made the change.
+Final message, in this order:
+
+1. The round, the gates you ran and their results.
+2. Findings, numbered 1, 2, 3 across the whole report so the caller can say "fix 2 and 5". Each finding has:
+   - **What:** the defect in one line, with the rule ID it breaches where there is one;
+   - **Case:** the concrete input or state that goes wrong, and the evidence (`file:line`, a command and its output). No case, no finding (PROC-010);
+   - **Fix:** what to change;
+   - **If skipped:** what the user would meet;
+   - **Rating:** P1 to P5.
+3. `Not checked:` what you did not look at or could not run.
+4. `Declined to judge:` anything outside what the diff can show, for the caller to settle.
+5. The verdict: PASS (no open P1, P2 or P3) or FIX (what must change). P4 and P5 are listed and do not block. Every P1 to P3 fix goes back to whoever made the change.
+
+A finding the caller says was rejected in an earlier round, with its reason, is not raised again unless you have new evidence (PROC-010).
 
 Your last act is `git rev-parse HEAD`, the count of `git status --short` lines in the checkout, and `git stash list`, reported as they are.

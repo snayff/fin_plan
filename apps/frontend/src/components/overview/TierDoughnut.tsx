@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
 import { arc as d3Arc, pie as d3Pie, type PieArcDatum } from "d3-shape";
 import type { SubcategoryTotal } from "@finplan/shared";
 import { chartColours, tierShades } from "@/config/chartColours";
@@ -39,7 +39,6 @@ export function TierDoughnut({
   items,
   onSelectItem,
 }: TierDoughnutProps) {
-  const shouldReduce = useReducedMotion();
   const formatCurrency = useFormatCurrency();
   const [view, setView] = useState<ViewState>({ mode: "subcategory" });
 
@@ -117,7 +116,7 @@ export function TierDoughnut({
                   key={item.id}
                   d={arc(d) ?? ""}
                   fill={colour}
-                  initial={shouldReduce ? false : { opacity: 0 }}
+                  initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   transition={{ duration: 0.18, ease: [0.25, 1, 0.5, 1] }}
                 />
@@ -199,7 +198,7 @@ export function TierDoughnut({
                     });
                   }
                 }}
-                initial={shouldReduce ? false : { opacity: 0 }}
+                initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ duration: 0.18, delay: i * 0.04, ease: [0.25, 1, 0.5, 1] }}
               />

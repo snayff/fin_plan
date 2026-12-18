@@ -614,7 +614,7 @@ Used for destructive actions that require explicit user confirmation before proc
 
 **Behaviour:**
 
-- Opens with a fade-in (150ms, ease-out); closes with fade-out (150ms, ease-in)
+- Opens with a fade-in (150ms, ease-out); closes with a fade-out (150ms, ease-out)
 - Focus is trapped inside the modal while open — Tab cycles through focusable elements within the modal only
 - `Escape` key dismisses the modal (equivalent to Cancel)
 - Clicking the overlay dismisses the modal (equivalent to Cancel)
@@ -627,7 +627,7 @@ Used for destructive actions that require explicit user confirmation before proc
 
 - Only used for irreversible or high-consequence actions — never for routine confirmations
 - Body text must state the consequence plainly: "This will permanently delete [item name]" — not "Are you sure?"
-- All animations must be trivially disableable via `prefers-reduced-motion`
+- Reduced motion follows § 4.8
 
 ---
 
@@ -864,11 +864,11 @@ Non-blocking notification that confirms the result of an async action. Described
 **Behaviour:**
 
 - Entrance: fade-up, 150ms, ease-out
-- Exit: fade-out, 150ms, ease-in
+- Exit: fade-out, 150ms, ease-out
 - Auto-dismiss after 4s — this timing is constant regardless of how many toasts are queued
 - Manually dismissable via the `✕` button at any time
 - If multiple toasts fire in quick succession, they stack vertically (newest at bottom) with 8px gap
-- All animations must be trivially disableable via `prefers-reduced-motion`
+- Reduced motion follows § 4.8
 
 **Rules:**
 
@@ -979,7 +979,7 @@ Add button: GhostAddButton pattern                   (optional)
 **GhostAddButton pattern** (for all add buttons in panel headers):
 
 ```
-rounded-md border px-3 py-1 text-xs font-medium transition-all duration-150
+rounded-md border px-3 py-1 text-xs font-medium transition-colors duration-150
 border-foreground/20 text-foreground/60
 hover:border-page-accent/40 hover:bg-page-accent/8 hover:text-foreground/80
 disabled:cursor-not-allowed disabled:opacity-40
@@ -1013,13 +1013,13 @@ Reference implementation: `components/tier/GhostAddButton.tsx`.
 - `ButtonPair`: `[ Edit ]  [ Still correct ✓ ]`
 - `NudgeCard`: shown below the button pair when relevant; absent otherwise
 
-**Transitions:** direction-aware slide, 150–200ms, ease-out on entrance / ease-in on exit:
+**Transitions:** direction-aware slide, 150–200ms, ease-out on entrance and exit:
 
 - Navigating deeper (State 2 → State 3): slide-left entrance
 - Navigating shallower (State 3 → State 2 via breadcrumb): slide-right entrance
 - Returning to empty (State 2/3 → State 1): fade-out
 
-All transitions must be trivially disableable via `prefers-reduced-motion`.
+Under reduced motion the slide is dropped and the fade stays (§ 4.8).
 
 ---
 
@@ -1313,23 +1313,32 @@ Meaningful motion communicates spatial relationships. All animations follow this
 | Wizard step forward                     | Slide-left                       | 150–200ms | ease-out-quart |
 | Wizard step back                        | Slide-right                      | 150–200ms | ease-out-quart |
 | Toast entrance                          | Fade-up                          | 150ms     | ease-out-quart |
-| Toast exit                              | Fade-out                         | 150ms     | ease-in        |
+| Toast exit                              | Fade-out                         | 150ms     | ease-out-quart |
 
 **Easing Canon**
 
-Two canonical curves. Use these; never `ease`, `ease-in-out`, or bounce/elastic variants:
+Three canonical curves. Use these; never `ease`, `ease-in`, or bounce/elastic variants:
 
-| Name             | Curve                            | Use for                                            |
-| ---------------- | -------------------------------- | -------------------------------------------------- |
-| `ease-out-quart` | `cubic-bezier(0.25, 1, 0.5, 1)`  | Entrances, stagger, panel slides, most transitions |
-| `ease-out-quint` | `cubic-bezier(0.22, 1, 0.36, 1)` | Pop-in moments (achievement, modal appear)         |
+| Name                | Curve                            | Use for                                                                              |
+| ------------------- | -------------------------------- | ------------------------------------------------------------------------------------ |
+| `ease-out-quart`    | `cubic-bezier(0.25, 1, 0.5, 1)`  | Entrances, exits, stagger, panel slides, most transitions                            |
+| `ease-out-quint`    | `cubic-bezier(0.22, 1, 0.36, 1)` | Pop-in moments (achievement, modal appear)                                           |
+| `ease-in-out-cubic` | `cubic-bezier(0.65, 0, 0.35, 1)` | An element that moves while it stays on screen (the `LeftNavButton` indicator slide) |
+
+The rules below that a check enforces are UI-008; the checks are named there.
 
 **Rules:**
 
 - Duration: 150–200ms for interactions. Motion must never feel like a delay.
+- Exits use ease-out, like entrances: an element that is leaving responds at once and settles. `ease-in` starts slowly, so the interface feels late. An exit's duration is equal to or shorter than its entrance's.
 - Animate `transform` and `opacity` only — GPU-accelerated. Never animate `width`, `height`, `top`, `left`, `padding`, or `margin`.
+- Transition only the properties that change: `transition-colors` for hover colour, `transition-opacity`, or a named list such as `transition-[opacity,transform]`. Never `transition-all`: it animates layout properties nobody meant to animate and costs more to run.
+- Never animate from `scale-0`. A scaled entrance starts at about 0.95 (`scale-95`, or `scale: 0.95` in Framer Motion) together with opacity 0, so the element grows out of a faint version of itself rather than out of nothing.
 - No bounce or elastic easing — they feel dated and draw attention to the animation itself.
-- All animations must be trivially disableable via `prefers-reduced-motion`. In Framer Motion: pass `initial={false}` on the container when `usePrefersReducedMotion()` returns true.
+- **Reduced motion** keeps a gentle opacity change and drops movement and scale.
+  - Framer Motion: `<MotionConfig reducedMotion="user">` wraps the app in `src/main.tsx`. With it, transform and layout animations (`x`, `y`, `scale`, `layoutId`) jump to their end state and opacity still fades. A component needs no reduced-motion branch for Framer Motion, and never passes `initial={false}` to switch an animation off.
+  - `usePrefersReducedMotion()` is for motion Framer Motion doesn't run: chart draw-in (Recharts `isAnimationActive`), counting numbers (`useAnimatedValue`) and skeleton shimmer, which are switched off, and decorative effects (the delight glow, welcome confetti), which are not rendered.
+  - CSS animations and transitions are cut to near-instant by the reduced-motion reset in `src/index.css`, opacity included.
 
 ---
 

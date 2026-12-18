@@ -30,8 +30,8 @@ mock.module("framer-motion", () => ({
   AnimatePresence: ({ children }: any) => React.createElement(React.Fragment, null, children),
 }));
 
-const motionUtils = { usePrefersReducedMotion: mock(() => false) };
-mock.module("@/utils/motion", () => motionUtils);
+// LeftNavButton reads the reduced-motion preference for its indicator.
+mock.module("@/utils/motion", () => ({ usePrefersReducedMotion: () => false }));
 
 const subcategories = [
   { id: "sub-housing", name: "Housing", tier: "committed" as const, sortOrder: 0, isLocked: false },
@@ -113,12 +113,6 @@ describe("SubcategoryList", () => {
     });
     expect(screen.getByTestId("stale-dot-sub-housing")).toBeTruthy();
     expect(screen.queryByTestId("stale-dot-sub-utilities")).toBeNull();
-  });
-
-  it("calls usePrefersReducedMotion to respect reduced motion preference", () => {
-    motionUtils.usePrefersReducedMotion.mockClear();
-    renderList();
-    expect(motionUtils.usePrefersReducedMotion).toHaveBeenCalled();
   });
 
   it("renders the layoutId indicator for the selected subcategory only", () => {

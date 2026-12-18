@@ -42,11 +42,12 @@ If the topic has no visual questions (e.g. a backend-only feature, a data model 
 
 ## Step 3: Structured Requirement Gathering
 
-Before asking any questions, identify the key requirement areas for this feature — e.g. data model, user flows, edge cases, error handling, access control, member scoping. State these areas upfront so the user knows what to expect, then work through them in order. Complete understanding of one area before moving to the next. Within each area, ask one question at a time and wait for a response.
+Identify the key requirement areas for this feature (for example data model, user flows, edge cases, error handling, access control, member scoping) and state them upfront.
 
-- Prefer multiple choice questions when possible
+**Settle before asking (PROC-014).** For each open question, first look for the answer in the sources in PROC-014's order that exist at this stage: rules, `docs/2. design/design-anchors.md`, the design docs, the ticket's intent, and existing features and code. A question the sources settle is not asked; it becomes a **stated assumption** with its source. Ask only what is left **and** matters: two readings of what is wanted that lead to different outcomes, scope the sources do not cover, or anything on PROC-014's stop list. Ask those in batches of up to 5, in a table with the questions numbered, options lettered and a recommendation, one decision per question. The stated assumptions are shown in one list at this stage's approval gate, where the user can overturn any of them.
+
 - Focus on understanding: purpose, constraints, success criteria
-- When in doubt, ask — never assume on anything that affects scope or behaviour
+- Never assume on scope or on behaviour the user would see; those are asked unless a source settles them
 - Assess scope early: if the request covers multiple independent subsystems, flag this immediately and help decompose before diving into details
 
 **Per-question visual decision (silent):** If the visual companion is active, decide FOR EACH QUESTION whether to use the browser or terminal. Do NOT re-offer the companion — just use it or don't.
@@ -74,7 +75,7 @@ Mockups get copied into `docs/` (a public location) in Step 6. **Never put real 
 
 ## Design Standard Checks
 
-Throughout Steps 3–5, silently check every requirement, proposal, and decision against the loaded design docs. When a conflict or deviation exists, surface it explicitly before proceeding:
+Throughout Steps 3–5, silently check every requirement, proposal, and decision against the loaded design docs. When a conflict or deviation exists, surface it at once, not held for the approval gate (PROC-005):
 
 > ⚠️ **Design standard conflict:** [what is being proposed] conflicts with [specific design doc + principle].
 >
@@ -104,8 +105,8 @@ Once you understand what's being built:
 
 Present the design for approval:
 
+- Present the whole design once, with the stated assumptions listed beside it, and ask for approval (or the changes) in one reply
 - Scale each section to its complexity: a few sentences if straightforward, more detail if nuanced
-- Ask after each section whether it looks right so far
 - Cover: architecture, components, data flow, error handling, testing approach
 - Be ready to go back and clarify if something doesn't make sense
 
