@@ -198,7 +198,7 @@ Follow the document structure from `template.md` (Pre-conditions, Tasks, Testing
 
 ### Plan review
 
-After writing the complete plan, dispatch a reviewer subagent with this focused checklist — not an open-ended review. The reviewer should work through these checks in order:
+After writing the complete plan, dispatch a reviewer subagent (model `sonnet`, the plan given as its file path) with this focused checklist, not an open-ended review. Do not tell it what not to flag (PROC-013). The reviewer works through these checks in order:
 
 **Checklist checks (Glob/Grep only, no file reads):**
 
