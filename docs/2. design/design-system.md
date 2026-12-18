@@ -1558,6 +1558,19 @@ Every query-driven panel must handle all four data states. No panel should ever 
 4. `PanelError` red is scoped to app errors only — never on financial values
 5. `StaleDataBanner` amber is the only attention signal — it is informational, never blocking
 
+### Value States
+
+A single amount can be pending, stale, zero or unavailable, and each looks different, so a user never mistakes one for another. Above all, a value that is not known never shows as `£0`.
+
+| State       | Meaning                                       | How it shows                                                                       |
+| ----------- | --------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Pending     | Not loaded yet                                | Skeleton in place of the amount (`SkeletonLoader`); never `£0` or a dash           |
+| Stale       | Known, but not reviewed within its threshold  | The amount as normal, plus `StalenessIndicator` (amber dot and detail text, § 4.2) |
+| Zero        | Known, and it is zero                         | `£0` in the normal amount style                                                    |
+| Unavailable | No value exists (not entered, not applicable) | An em dash `—` in `text-muted-foreground`                                          |
+
+Stale is never shown instead of the amount: staleness is informational (anchor 12).
+
 ---
 
 ## 5. Icons
