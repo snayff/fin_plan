@@ -44,7 +44,7 @@ export function ConfigModePanel({
     exit: (d: number) => ({
       x: reduced ? 0 : -d * 24,
       opacity: 0,
-      transition: { duration: 0.15 },
+      transition: { duration: 0.15, ease: [0.25, 1, 0.5, 1] },
     }),
   };
 
