@@ -1,6 +1,6 @@
 ---
 name: write-design
-description: Use at the start of any new fin_plan feature — structures the design through dialogue, one requirement area at a time, and produces an approved design doc. Flags conflicts with design standards and enforces exception/new-standard resolution. Offers visual companion for visual questions. Invoke with `/write-design <feature-name>`.
+description: Use at the start of a new finplan feature, when it needs a design doc before a spec can be written. Invoke with `/write-design <feature-name>`.
 ---
 
 # Write Design (fin_plan)
@@ -24,7 +24,9 @@ Before beginning, read in parallel:
 - `template.md` (in this skill's directory) — the design doc template to fill
 - `examples/sample.md` (in this skill's directory) — a fully-populated example showing the expected format and level of detail
 
-## Step 2: Visual Companion Offer
+## Step 2: Visual Companion Offer (optional)
+
+This step needs the `superpowers` plugin, which the project does not enable. Check whether its `brainstorming` skill is in the available skills list; if it is not, skip to Step 3 without mentioning the companion.
 
 After reading context but before asking any clarifying questions, assess whether upcoming questions will involve visual content (UI mockups, layouts, diagrams, comparisons).
 
@@ -34,7 +36,7 @@ If visual questions are likely, send ONLY this message — no other content in t
 
 Wait for the user's response. If they decline, proceed with text-only brainstorming.
 
-The visual companion comes from the `superpowers` plugin's brainstorming skill. Only offer it when that plugin is installed; if they accept, start the server as that skill's `visual-companion.md` describes, note its `screen_dir` and `state_dir`, and tell the user the URL.
+If they accept, start the server as that skill's `visual-companion.md` describes, note its `screen_dir` and `state_dir`, and tell the user the URL.
 
 If the topic has no visual questions (e.g. a backend-only feature, a data model change), skip this step entirely and proceed to Step 3.
 

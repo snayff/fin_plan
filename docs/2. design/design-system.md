@@ -1864,34 +1864,7 @@ Status indicators within these pages follow the standard rules:
 
 ## Microcopy
 
-### Toast Messages
-
-**Success:** Specific noun-phrase, past tense. Use `"saved"` not `"updated"`, `"removed"` not `"deleted"`, `"sent"` not `"created"`. Use contractions: `"you've"` not `"you have"`. No exclamation marks. No emoji.
-
-Examples:
-
-- `"Amount saved"` ✓ — `"Amount updated!"` ✗
-- `"Purchase removed"` ✓ — `"Purchase deleted"` ✗
-- `"You've left the household"` ✓ — `"You have left the household"` ✗
-
-**Error:** `"Couldn't [verb] [noun] — [next step]"`. Next step is context-sensitive:
-
-- Generic: `"try again"`
-- Network: `"check your connection"`
-- Persistent: `"contact support"`
-
-Example: `"Couldn't save profile — try again"`.
-
-### Delete Confirmations
-
-Heading: `"Remove [Item Name]?"` — never `"Are you sure?"`
-Body: `"[Item Name] will be permanently removed from your plan."`
-Button: `"Remove"` (not `"Delete"` or `"Confirm"`)
-
-### Empty State Headings (addable lists)
-
-Use a question prompt: `"What [x] do you have?"` / `"What are you saving towards?"`.
-Subtext: `"Add your first [x] to begin building your plan"`.
+UI copy (toasts, errors, confirmations, buttons, empty-state text, words to avoid) is in [copy.md](copy.md).
 
 ---
 
