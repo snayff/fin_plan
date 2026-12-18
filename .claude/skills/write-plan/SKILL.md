@@ -43,7 +43,9 @@ Do not read files in full that you only need to confirm existence or skim for pa
 
 ## Step 2: Clarifying Questions
 
-Before writing the plan, identify anything in the spec that would create ambiguity at implementation time. Ask the user one question at a time.
+Before writing the plan, identify anything in the spec that would create ambiguity at implementation time.
+
+**Settle before asking (PROC-014).** For each open question, first look for the answer in the sources in PROC-014's order that exist at this stage: rules, `docs/2. design/design-anchors.md`, the design docs, the approved spec and design doc, and existing features and code. A question the sources settle is not asked; it becomes a **stated assumption** with its source. Ask only what is left **and** matters: two readings of what is wanted that lead to different outcomes, scope the sources do not cover, or anything on PROC-014's stop list. Ask those in batches of up to 5, in a table with the questions numbered, options lettered and a recommendation, one decision per question. The stated assumptions are shown in one list at this stage's approval gate, where the user can overturn any of them.
 
 Ask when:
 
@@ -82,6 +84,13 @@ Before defining tasks, map out which files will be created or modified and what 
 - Files that change together should live together
 - In existing codebases, follow established patterns
 
+### Task form
+
+Choose the task form and record it in the plan header (`**Task form:**`):
+
+- **full-code** (default): every task carries the complete test and implementation code.
+- **decisions-only** (trial): every task carries the decisions instead of the code: exact file paths, function signatures, the test cases with their expected values taken from the spec, and any value from Global Constraints. The implementer writes the code. Use it when the user asks, or when trialling it on a feature; note in the plan which feature is the trial.
+
 ### Plan header
 
 ```markdown
@@ -93,6 +102,7 @@ Before defining tasks, map out which files will be created or modified and what 
 **Spec:** `docs/4. planning/<feature-name>/<feature-name>-spec.md`
 **Architecture:** [2–3 sentences]
 **Tech Stack:** Fastify (REST routes) · Prisma · Zod (shared schemas in `@finplan/shared`) · React 18 · TanStack Query · Zustand · Tailwind
+**Task form:** full-code | decisions-only
 **Infrastructure Impact:**
 
 - Touches `packages/shared/`: yes/no
@@ -147,7 +157,10 @@ git commit -m "<type>(<scope>): <description>"
 ### Task guidelines
 
 - Each task is one action (2-5 minutes)
-- Complete code in plan — not "add validation" or "implement handler"
+- In full-code form, complete code in the plan, not "add validation" or "implement handler"; in decisions-only form, every decision the code needs
+- Global Constraints: exact values the whole feature shares (limits, names, copy, rounding) are listed once and copied verbatim into each task that uses them
+- Each task names its Interfaces: what it consumes from earlier tasks and what it produces for later ones (signatures, types, routes)
+- Review Focus: the inputs the spec implies that no planned test exercises, each pinned to a test that will
 - Exact file paths always
 - Exact commands with expected output
 - DRY, YAGNI, TDD, frequent commits
