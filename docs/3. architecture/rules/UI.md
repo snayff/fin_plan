@@ -50,3 +50,11 @@ See `docs/3. architecture/rulebook.md` for the entry format and enforcement valu
 - **Why:** A consistent name is part of the product's voice (`docs/2. design/design-philosophy.md`).
 - **Applies to:** all
 - **Enforcement:** advisory.
+
+### UI-009 — Money amounts are never truncated
+
+- **Rule:** A money amount is shown whole: never cut with an ellipsis, clipped by its container or reduced to fewer digits to fit. A column or card that holds amounts is sized, or wraps, so the largest amount the data allows fits.
+- **Why:** A truncated amount is a wrong amount that looks right, and in a finance product that is worse than a broken layout.
+- **Applies to:** frontend
+- **Origin:** ADR 0004.
+- **Enforcement:** reviewed (`verify-implementation` checks amounts against worst-case values).
