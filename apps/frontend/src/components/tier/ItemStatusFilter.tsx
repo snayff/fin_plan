@@ -35,7 +35,7 @@ export default function ItemStatusFilter({ counts, selected, onChange }: Props) 
             disabled={isEmpty}
             onClick={() => toggle(state)}
             className={[
-              "flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-body font-medium transition-all duration-150",
+              "flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-body font-medium transition-colors duration-150",
               isEmpty
                 ? "text-text-muted/40 cursor-not-allowed"
                 : selected.has(state)

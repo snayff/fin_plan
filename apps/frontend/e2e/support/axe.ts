@@ -21,8 +21,8 @@ export const OVERVIEW_DATAVIZ_EXCLUDE = '[data-testid="financial-summary-panel"]
  * `WaterfallLeftPanel` fades its tier sections in with a framer-motion stagger;
  * a frame sampled mid-stagger renders tier text at partial opacity, which axe
  * reads as a near-invisible color-contrast failure. We poll until every direct
- * section wrapper has reached full opacity (resolves instantly under reduced
- * motion). Best-effort: if the panel never mounts, fall through to the check.
+ * section wrapper has reached full opacity (the fade still runs under reduced
+ * motion; only the movement is dropped). Best-effort: if the panel never mounts, fall through to the check.
  */
 export async function waitForWaterfallSettled(page: Page): Promise<void> {
   await page

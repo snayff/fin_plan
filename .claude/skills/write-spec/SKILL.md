@@ -20,7 +20,9 @@ Read in parallel:
 
 ## Step 2: Clarifying Questions
 
-Before writing anything, identify gaps in the design that would affect the spec's accuracy. For each gap, ask the user one question at a time and wait for a response before asking the next.
+Before writing anything, identify gaps in the design that would affect the spec's accuracy.
+
+**Settle before asking (PROC-014).** For each open question, first look for the answer in the sources in PROC-014's order that exist at this stage: rules, `docs/2. design/design-anchors.md`, the design docs, the approved design doc, and existing features and code. A question the sources settle is not asked; it becomes a **stated assumption** with its source. Ask only what is left **and** matters: two readings of what is wanted that lead to different outcomes, scope the sources do not cover, or anything on PROC-014's stop list. Ask those in batches of up to 5, in a table with the questions numbered, options lettered and a recommendation, one decision per question. The stated assumptions are shown in one list at this stage's approval gate, where the user can overturn any of them.
 
 Ask when:
 
@@ -44,7 +46,7 @@ Write the Implementation section at interface level — entities and relationshi
 
 ## Step 4: UX Review Pass
 
-Review the spec against fin_plan's UX standards. Surface your reasoning as you go. Ask the user **only** when there is a genuine choice between two valid approaches — one question at a time, wait for response before continuing.
+Review the spec against fin_plan's UX standards. Surface your reasoning as you go. Ask the user **only** when there is a genuine choice between two valid approaches that no source settles; collect such questions and ask them together, up to 5, in the table form above.
 
 Check:
 
@@ -59,7 +61,7 @@ Update the spec with any improvements from this pass.
 
 ## Step 5: Security Review Pass
 
-Review the spec for security concerns relevant to fin_plan's stack (Fastify REST routes + Prisma + JWT access tokens with httpOnly refresh cookies + CSRF + shared Zod schemas). Surface your reasoning. Ask the user **only** when there is a genuine choice — one question at a time.
+Review the spec for security concerns relevant to fin_plan's stack (Fastify REST routes + Prisma + JWT access tokens with httpOnly refresh cookies + CSRF + shared Zod schemas). Surface your reasoning. Ask the user **only** when there is a genuine choice that no source settles, batched as above.
 
 Check:
 
@@ -76,7 +78,7 @@ Update the spec with any security notes or constraints surfaced.
 
 ## Step 6: Present and Approve
 
-Present the final spec to the user. Point out key decisions made in the UX and security passes. Ask for approval.
+Present the final spec to the user. Point out key decisions made in the UX and security passes, and list the stated assumptions with their sources. Ask for approval.
 
 If the user requests changes, make them and re-present.
 

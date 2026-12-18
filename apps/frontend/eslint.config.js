@@ -25,8 +25,11 @@ jsxA11yWarnRules["jsx-a11y/no-autofocus"] = "off";
 /**
  * Design-system drift prevention.
  *
- * Three families of rules:
+ * Four families of rules:
  *  - className colour/border/layout primitives (hex, rgb(a), border-dashed, min-h-screen, min-h-0).
+ *  - motion (UI-008): no `transition-all`, `scale-0` or `ease-in` classes, no Framer Motion
+ *    `scale: 0` or `ease: "easeIn"`, and no switching Framer Motion off for reduced motion.
+ *    Vendored shadcn primitives (VENDORED_UI_FILES) keep their upstream motion classes.
  *  - colour literals in JSX colour-bearing props (`style`, `stroke`, `fill`, `color`, `stopColor`) —
  *    these catch hardcoded colours that bypass className entirely. Charts take their colours from
  *    src/config/chartColours.ts, so no file is exempt.
@@ -38,7 +41,7 @@ jsxA11yWarnRules["jsx-a11y/no-autofocus"] = "off";
  *
  * PAGE_LAYOUT_EXEMPT_FILES must stay in sync with EXEMPT_PAGES in src/design-system.test.tsx
  * (the test asserts this alignment).
- * Source of truth: docs/2. design/design-system.md § 3.1 and the UI rules (UI-001 to UI-005).
+ * Source of truth: docs/2. design/design-system.md § 3.1 and § 4.8, and the UI rules (UI-001 to UI-008).
  */
 const BORDER_DASHED_MSG =
   "border-dashed is banned (design-system.md — solid borders only). Documented exceptions: SnapshotDot (auto/manual distinction), CashflowYearBar (today marker).";
@@ -50,6 +53,14 @@ const MIN_H_SCREEN_MSG =
   "Pages must use h-full, not min-h-screen (design-system.md § 3.1 — height-constraint chain).";
 const MIN_H_0_MSG =
   "flex-1 overflow-y-auto on a page-level container must include min-h-0 or the scrollbar will not activate (design-system.md § 3.1).";
+const TRANSITION_ALL_MSG =
+  "transition-all is banned (UI-008): transition only the properties that change, e.g. transition-colors, transition-opacity, transition-[opacity,transform].";
+const SCALE_0_MSG =
+  "Never animate from scale 0 (UI-008): start at about 0.95 with opacity 0 (design-system.md § 4.8).";
+const EASE_IN_MSG =
+  "ease-in easing is banned on UI (UI-008): entrances and exits use ease-out, on-screen movement uses ease-in-out (design-system.md § 4.8).";
+const REDUCED_MOTION_OFF_MSG =
+  'Reduced motion keeps a gentle opacity fade (UI-008): don\'t switch Framer Motion off with initial={false}. MotionConfig reducedMotion="user" in main.tsx already drops movement and scale.';
 const COLOUR_ATTR_MSG =
   "No hex/rgb(a) colour literals in style/stroke/fill/color/stopColor props. Use Tailwind tokens or hsl(var(--token)) (design-system.md § 1.2).";
 
@@ -152,8 +163,40 @@ const minH0Rules = [
   },
 ];
 
+// --- motion rules (UI-008) ---
+// A class token, optionally behind variants (`hover:`, `data-[state=open]:`).
+const classToken = (token) => `/(^|\\s|:)${token}(\\s|$)/`;
+const motionRules = [
+  ...[
+    ["transition-all", TRANSITION_ALL_MSG],
+    ["scale-0", SCALE_0_MSG],
+    // `ease-in` only: the token must end where `ease-in-out` continues.
+    ["ease-in", EASE_IN_MSG],
+  ].flatMap(([token, message]) => [
+    {
+      selector: `JSXAttribute[name.name='className'] Literal[value=${classToken(token)}]`,
+      message,
+    },
+    {
+      selector: `JSXAttribute[name.name='className'] TemplateElement[value.raw=${classToken(token)}]`,
+      message,
+    },
+  ]),
+  // Framer Motion: `initial={{ scale: 0 }}`, variants `{ scale: 0 }`, `ease: "easeIn"`.
+  { selector: "Property[key.name='scale'] > Literal.value[value=0]", message: SCALE_0_MSG },
+  { selector: "Property[key.name='ease'] > Literal.value[value='easeIn']", message: EASE_IN_MSG },
+  // `initial={reduced ? false : "initial"}` switches the animation off, opacity included.
+  {
+    selector:
+      "JSXAttribute[name.name='initial'] ConditionalExpression[test.name=/[Rr]educe/] > Literal.consequent[value=false]",
+    message: REDUCED_MOTION_OFF_MSG,
+  },
+];
+
+// Colour and border rules, without the motion rules.
+const colourRules = [...classNameColourRules, ...colourLiteralRules];
 // Full rule set for ordinary component / page files.
-const componentRules = [...classNameColourRules, ...colourLiteralRules];
+const componentRules = [...colourRules, ...motionRules];
 const pageRules = [...componentRules, ...minHScreenRules, ...minH0Rules];
 
 // Pages exempt from the min-h-screen / min-h-0 layout constraint only (full-screen / auth
@@ -168,6 +211,22 @@ const PAGE_LAYOUT_EXEMPT_FILES = [
   "src/pages/auth/AcceptInvitePage.tsx",
   "src/pages/auth/ForgotPasswordPage.tsx",
   "src/pages/auth/ResetPasswordPage.tsx",
+];
+
+// Vendored shadcn primitives keep their upstream motion classes (UI-008); colour and
+// border rules stay active. Components we own in src/components/ui/ are not listed here.
+const VENDORED_UI_FILES = [
+  "src/components/ui/alert-dialog.tsx",
+  "src/components/ui/badge.tsx",
+  "src/components/ui/button.tsx",
+  "src/components/ui/checkbox.tsx",
+  "src/components/ui/dialog.tsx",
+  "src/components/ui/input.tsx",
+  "src/components/ui/label.tsx",
+  "src/components/ui/select.tsx",
+  "src/components/ui/sheet.tsx",
+  "src/components/ui/tabs.tsx",
+  "src/components/ui/tooltip.tsx",
 ];
 
 /**
@@ -378,14 +437,20 @@ export default tseslint.config(
       "no-restricted-syntax": ["error", ...pageRules],
     },
   },
-  // Documented full exceptions: SnapshotDot (border-dashed auto/manual distinction +
-  // focus-ring rgba shadow) and CashflowYearBar (border-dashed today marker).
+  // Documented colour exceptions: SnapshotDot (border-dashed auto/manual distinction +
+  // focus-ring rgba shadow) and CashflowYearBar (border-dashed today marker). The motion
+  // rules stay active.
   {
     files: [
       "src/components/overview/SnapshotDot.tsx",
       "src/components/forecast/cashflow/CashflowYearBar.tsx",
     ],
-    rules: { "no-restricted-syntax": "off" },
+    rules: { "no-restricted-syntax": ["error", ...motionRules] },
+  },
+  // Vendored shadcn primitives: drop ONLY the motion rules.
+  {
+    files: VENDORED_UI_FILES,
+    rules: { "no-restricted-syntax": ["error", ...colourRules] },
   },
   // Layout-exempt pages: drop ONLY the min-h-screen / min-h-0 selectors. className colour,
   // border-dashed AND the style/stroke/fill colour-literal rules stay active here.

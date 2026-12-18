@@ -15,10 +15,7 @@ export function IsaProgress() {
         </span>
       </div>
       <div className="h-3 rounded-full bg-muted overflow-hidden">
-        <div
-          className="h-full rounded-full bg-tier-surplus/60 transition-all"
-          style={{ width: `${pct}%` }}
-        />
+        <div className="h-full rounded-full bg-tier-surplus/60" style={{ width: `${pct}%` }} />
       </div>
       <p className="text-3xs text-muted-foreground/60 mt-2">
         Resets 6 April · {formatCurrency(limit - contributed)} remaining

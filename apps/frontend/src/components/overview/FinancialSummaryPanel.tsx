@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
 import { useFinancialSummary } from "@/hooks/useWaterfall";
 import { NetWorthCard } from "./NetWorthCard";
 import { TierSummaryCard } from "./TierSummaryCard";
@@ -35,11 +35,6 @@ const cardVariants = {
   },
 };
 
-const cardVariantsReduced = {
-  hidden: { opacity: 1, y: 0 },
-  visible: { opacity: 1, y: 0 },
-};
-
 function SkeletonCard({ large = false }: { large?: boolean }) {
   return (
     <div className="rounded-xl p-6 animate-pulse bg-card border border-border">
@@ -55,7 +50,6 @@ export function FinancialSummaryPanel({
   inline = false,
   onSelectItem,
 }: FinancialSummaryPanelProps) {
-  const shouldReduce = useReducedMotion();
   const { data, isLoading, isError, refetch } = useFinancialSummary();
 
   const committedItems = useMemo(
@@ -67,8 +61,6 @@ export function FinancialSummaryPanel({
     () => (waterfallSummary ? extractDrillItems("discretionary", waterfallSummary) : []),
     [waterfallSummary]
   );
-
-  const cv = shouldReduce ? cardVariantsReduced : cardVariants;
 
   if (isLoading) {
     return (
@@ -121,7 +113,7 @@ export function FinancialSummaryPanel({
       animate="visible"
     >
       {/* Net Worth — centred above the split */}
-      <motion.div variants={cv} className="max-w-sm mx-auto w-full mb-6">
+      <motion.div variants={cardVariants} className="max-w-sm mx-auto w-full mb-6">
         <NetWorthCard netWorth={data.current.netWorth} sparklineData={data.sparklines.netWorth} />
       </motion.div>
 
@@ -129,7 +121,7 @@ export function FinancialSummaryPanel({
       <div className="flex gap-6 flex-1 min-h-0">
         {/* Left column: Sankey + Doughnuts */}
         <div className="flex flex-col gap-6 flex-1 min-w-0">
-          <motion.div variants={cv}>
+          <motion.div variants={cardVariants}>
             <WaterfallSankey
               income={data.current.income}
               committed={data.current.committed}
@@ -140,7 +132,7 @@ export function FinancialSummaryPanel({
 
           {waterfallSummary && (
             <>
-              <motion.div variants={cv}>
+              <motion.div variants={cardVariants}>
                 <p className="label-detail mb-2 text-tier-committed">Committed</p>
                 <TierDoughnut
                   tier="committed"
@@ -151,7 +143,7 @@ export function FinancialSummaryPanel({
                 />
               </motion.div>
 
-              <motion.div variants={cv}>
+              <motion.div variants={cardVariants}>
                 <p className="label-detail mb-2 text-tier-discretionary">Discretionary</p>
                 <TierDoughnut
                   tier="discretionary"
@@ -167,28 +159,28 @@ export function FinancialSummaryPanel({
 
         {/* Right column: Sparkline tier cards */}
         <div className="flex flex-col gap-3 w-[200px] shrink-0">
-          <motion.div variants={cv}>
+          <motion.div variants={cardVariants}>
             <TierSummaryCard
               tier="income"
               amount={data.current.income}
               sparklineData={data.sparklines.income}
             />
           </motion.div>
-          <motion.div variants={cv}>
+          <motion.div variants={cardVariants}>
             <TierSummaryCard
               tier="committed"
               amount={data.current.committed}
               sparklineData={data.sparklines.committed}
             />
           </motion.div>
-          <motion.div variants={cv}>
+          <motion.div variants={cardVariants}>
             <TierSummaryCard
               tier="discretionary"
               amount={data.current.discretionary}
               sparklineData={data.sparklines.discretionary}
             />
           </motion.div>
-          <motion.div variants={cv}>
+          <motion.div variants={cardVariants}>
             <TierSummaryCard
               tier="surplus"
               amount={data.current.surplus}

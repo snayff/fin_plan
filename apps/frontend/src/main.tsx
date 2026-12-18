@@ -1,6 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { QueryClientProvider } from "@tanstack/react-query";
+import { MotionConfig } from "framer-motion";
 import { queryClient } from "@/lib/queryClient";
 import App from "./App";
 import { preloadRoute } from "./pageModules";
@@ -13,7 +14,10 @@ installChunkReload();
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
-      <App />
+      {/* Reduced motion: Framer Motion drops movement and scale, keeps opacity (UI-008). */}
+      <MotionConfig reducedMotion="user">
+        <App />
+      </MotionConfig>
     </QueryClientProvider>
   </React.StrictMode>
 );

@@ -162,7 +162,7 @@ export function WaterfallLeftPanel({
       aria-label="Waterfall items"
       className="space-y-4 p-4 text-sm"
       variants={containerVariants}
-      initial={reduced ? false : "initial"}
+      initial="initial"
       animate="animate"
     >
       {/* INCOME */}

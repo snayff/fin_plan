@@ -192,7 +192,7 @@ export default function ItemArea({
             {!isMobile && (
               <Link
                 to={`/waterfall#${tier}`}
-                className="rounded-md border border-foreground/20 px-3 py-1 text-xs font-medium text-foreground/60 hover:border-page-accent/40 hover:bg-page-accent/8 hover:text-foreground/80 transition-all duration-150"
+                className="rounded-md border border-foreground/20 px-3 py-1 text-xs font-medium text-foreground/60 hover:border-page-accent/40 hover:bg-page-accent/8 hover:text-foreground/80 transition-colors duration-150"
               >
                 View all
               </Link>
@@ -210,7 +210,7 @@ export default function ItemArea({
             {lockedManager && (
               <Link
                 to={lockedManager.path}
-                className="rounded-md border border-foreground/20 px-3 py-1 text-xs font-medium text-foreground/60 hover:border-page-accent/40 hover:bg-page-accent/8 hover:text-foreground/80 transition-all duration-150"
+                className="rounded-md border border-foreground/20 px-3 py-1 text-xs font-medium text-foreground/60 hover:border-page-accent/40 hover:bg-page-accent/8 hover:text-foreground/80 transition-colors duration-150"
               >
                 Open {lockedManager.label}
               </Link>
