@@ -74,6 +74,7 @@ scripts/privacy-denylist.local.txt
 !.claude/skills/create-new-ticket/
 !.claude/skills/progress-ticket/
 .claude/worktrees
+.execute-plan/
 .claude/settings.local.json
 settings
 !apps/frontend/src/components/settings/

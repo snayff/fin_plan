@@ -69,17 +69,19 @@ Run the checks in parallel — dispatch the security review and the adversarial 
 
 ### Adversarial review subagent
 
-Dispatch the `adversarial-reviewer` agent (`.claude/agents/adversarial-reviewer.md`). It is read-only: it plants one failure per acceptance criterion in a scratch copy, breaks a sample of the new tests to show they can go red (TEST-002), and checks the diff against the rulebook. Give it:
+Dispatch the `adversarial-reviewer` agent (`.claude/agents/adversarial-reviewer.md`). It is read-only: it plants one failure per acceptance criterion in a scratch copy, breaks a sample of the new tests to show they can go red (TEST-002), checks the rulings, and checks the diff against the rulebook. Give it:
 
 - the feature name and the acceptance criteria extracted in Step 1;
-- the base branch (`stage`) and the round (1 for the first review; in later rounds only the diff since the last one);
+- the base branch (`stage`) and the round (1 for the first review; in later rounds only the diff since the last one, as a file);
+- the rulings from `.execute-plan/<feature-name>/ledger.md`, if the build kept one;
+- any findings rejected in an earlier round, with the reason (PROC-010);
 - the gate to run: `bun run lint && bun run type-check && bun run test`.
 
-It returns findings rated P1 to P5 (PROC-010) and a verdict, PASS or FIX.
+Do not tell it what not to flag or cap its ratings (PROC-013). It returns findings in its template, rated P1 to P5 (PROC-010), and a verdict, PASS or FIX.
 
 ### Security review subagent
 
-Dispatch a general-purpose Agent with this task:
+Dispatch a general-purpose Agent (model `sonnet`) with this task:
 
 > You are reviewing a fin_plan feature implementation for security concerns.
 >
@@ -139,9 +141,9 @@ List each issue with:
 - **Description** — What's wrong
 - **Location** — File path and line, or URL/route
 
-Ask the user: "Would you like me to fix these now, or should we track them separately?"
+Fix every blocking finding (P1 to P3, PROC-010) without asking, in priority order, and re-verify; a re-review reads only the code changed since the last round. After 3 rounds with a blocking finding still open, stop and put it to the user. P4 and P5 findings are listed in the report and the PR body, not fixed unless trivial.
 
-If the user chooses to fix, address issues in priority order (P1 → P5) and re-verify after each fix; a re-review reads only the code changed since the last round.
+End the report with three short lists: what was skipped, what was not checked, and the risks.
 
 ## Step 7: Atomic Commits
 

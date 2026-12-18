@@ -21,11 +21,12 @@ Note the track label (`feature`, `enhancement`, or `bug`) and the **slug** from 
 
 ## Step 2a: Enhancement / Bug track
 
-1. Branch off `stage`, prefixing with the track label: `git checkout stage && git pull && git checkout -b <enhancement|bug>/<slug>`.
-2. Implement test-first: write a failing test, make it pass, then tidy up.
-3. Run `bun run lint && bun run type-check && bun run test`. Fix all failures.
-4. Tick the "Done when" boxes in the issue body (`gh issue edit <N> --body ...`).
-5. Open a PR into `stage` with `Closes #<N>`.
+1. Work in a worktree on a branch off `stage`, prefixed with the track label (PROC-001): `git fetch origin && git worktree add .claude/worktrees/<slug> -b <enhancement|bug>/<slug> origin/stage`, then `bun install --frozen-lockfile` there.
+2. Implement test-first: write a failing test, make it pass, then tidy up. Settle open choices from the sources and record each as a ruling (PROC-014); stop and ask only on PROC-014's stop list.
+3. Land it as `docs/3. architecture/landing.md` describes (merge `stage` in, gate once with `bun run lint && bun run type-check && bun run test`). Fix all failures.
+4. **Ruling check.** If the change carries a ruling that no source settled, or touches UI, an API route, a schema or a calculation, dispatch the `adversarial-reviewer` agent (model `sonnet`) for a ruling check only, with the rulings and the diff as a file. Fix any P1 to P3 it finds before opening the PR.
+5. Tick the "Done when" boxes in the issue body (`gh issue edit <N> --body ...`).
+6. Open a PR into `stage` with `Closes #<N>`. Its body lists the rulings (or `Rulings: none`) and ends with what was not checked.
 
 ## Step 2b: Feature track
 
