@@ -51,7 +51,7 @@ See `docs/3. architecture/rulebook.md` for the entry format and enforcement valu
 - **Why:** Prose that nothing verifies drifts, and history and repetition make the current state hard to find.
 - **Applies to:** process
 - **Origin:** ADR 0001, ADR 0002.
-- **Enforcement:** reviewed. Example of principle 5: `scripts/bun-version.test.ts` fails when a pinned Bun version drifts.
+- **Enforcement:** automated for repo paths cited in the rule files, `rulebook.md`, `where-things-go.md` and owned skills (`scripts/doc-paths.test.ts` fails when one no longer exists); reviewed for the rest. Another example of principle 5: `scripts/bun-version.test.ts` fails when a pinned Bun version drifts.
 
 ### PROC-008 — Read the specs before building
 
@@ -78,9 +78,11 @@ See `docs/3. architecture/rulebook.md` for the entry format and enforcement valu
 
   A defect that fits two levels takes the more severe. A review or check blocks on P1, P2 and P3; P4 and P5 are reported and do not block. Every `bug` ticket carries one `priority: p1` to `p5` rating. A review after the first reads only the code changed since the last round, and a bug it finds sends it looking for more of the same in the whole change, so they are fixed together.
 
-- **Why:** A rating defined by the outcome gives the same defect the same level whoever rates it, and what blocks a build and what waits is read from the level.
+  Every finding names a concrete case that goes wrong and its evidence (`file:line`, a command and its output); a worry with no case is not a finding. A review says what it did not check. A finding rejected in one round is passed to the next round with the reason it was rejected, and is raised again only with new evidence. The finding format is the template in `.claude/agents/adversarial-reviewer.md`.
+
+- **Why:** A rating defined by the outcome gives the same defect the same level whoever rates it, and what blocks a build and what waits is read from the level. A finding without a case cannot be fixed or refuted, an unstated gap reads as a pass, and a rejected finding raised again every round costs a round each time.
 - **Applies to:** process
-- **Origin:** ADR 0001.
+- **Origin:** ADR 0001, ADR 0004.
 - **Enforcement:** reviewed (agent `adversarial-reviewer`; skill `verify-implementation`). The bug form asks for the rating.
 
 ### PROC-011 — Merge `stage` in before gating, gate once, and check the merge
@@ -90,3 +92,27 @@ See `docs/3. architecture/rulebook.md` for the entry format and enforcement valu
 - **Applies to:** process
 - **Origin:** ADR 0001.
 - **Enforcement:** reviewed. Steps: `docs/3. architecture/landing.md`.
+
+### PROC-012 — Skill files stay small and say when to use them
+
+- **Rule:** An owned skill's `SKILL.md` stays under the size limit set in `scripts/skill-files.test.ts`; detail it needs only sometimes moves to a file beside it (for example `references/`), read at the step that needs it. Its frontmatter has a `name` matching its folder and a `description` that says when to use the skill, starting "Use", not a summary of its steps. Owned skills are those not listed in `.claude/skills/skills-lock.json`; vendored skills are exempt and are never edited in place (`dev-tooling.md`).
+- **Why:** After a compaction, a skill is re-attached cut to a fixed length, so instructions past the cut are lost silently. An agent given a summary of the steps in the description follows the summary instead of reading the skill.
+- **Applies to:** process
+- **Origin:** ADR 0004.
+- **Enforcement:** automated for size, `name` and the description's opening word (`scripts/skill-files.test.ts`); reviewed for whether the description says when rather than how.
+
+### PROC-013 — A dispatched reviewer is not steered, and an absence claim is checked
+
+- **Rule:** A brief to a reviewing agent never tells it what not to flag and never caps the severity it may give. The one exception is a finding rejected in an earlier round, which is passed on with its reason (PROC-010) and may be reopened on new evidence. A dispatched agent does not dispatch reviewers of its own. A subagent's claim that something is absent ("no issues", "no match", "nothing uses it") is confirmed by one targeted check before anything relies on it.
+- **Why:** A steered reviewer confirms the author, and nobody can tell from its report. Nested reviewers repeat the same review at double the cost. An absence claim is the easiest one for an agent to get wrong and the hardest for a reader to notice.
+- **Applies to:** process
+- **Origin:** ADR 0004.
+- **Enforcement:** reviewed.
+
+### PROC-014 — Claude decides from the sources, records each ruling, and stops on the stop list
+
+- **Rule:** When work leaves a choice open, Claude settles it from the sources, in this order: a rule; a design anchor; a design doc; the spec; the plan (the spec wins where they disagree); the ticket's goal or acceptance criteria; an existing codebase pattern that contradicts nothing above it and is not known drift. A choice none of these settle is made by Claude only if it is reversible and changes none of: UI text or layout, an API contract, a stored data shape, a calculation's output, an acceptance criterion. A stated assumption the user approved at a stage's approval gate is a source for that feature, at the rank of the document it was approved in. Every decision taken this way is recorded as a ruling, `what — rung — source — cost if wrong`, where the source is a rule ID or a file path, and the rulings are listed in the PR body (`Rulings: none` when there are none). Claude stops and asks, whatever the sources say, when: the work would break a rule (PROC-005) or two rules disagree; it conflicts with `docs/2. design/design-anchors.md`; a spec or plan contradicts the ticket's goal, or a requirement has two readings that differ in any of the things listed above; a schema change or a new dependency is needed that the approved plan does not name (CODE-006, CODE-009); anything could put personal data, infrastructure detail or a security weakness in the repository (PROC-004, SEC-009); or the action is destructive, irreversible, security-sensitive or has an effect outside the repository. Questions go to the user in batches of up to five.
+- **Why:** Most choices in a build are already settled by something written down, and asking about them costs the user's time without changing the outcome. The stop list keeps the choices that do change the outcome with the user, and a recorded ruling with a checkable source lets a reviewer find a wrong one.
+- **Applies to:** process
+- **Origin:** ADR 0004.
+- **Enforcement:** reviewed. The `adversarial-reviewer` agent re-derives each ruling, opens its source and reports a decision in the diff that has no ruling. On the enhancement and bug track the reviewer's ruling check runs when a PR carries a ruling not settled by a source, or touches UI, an API route, a schema or a calculation.
