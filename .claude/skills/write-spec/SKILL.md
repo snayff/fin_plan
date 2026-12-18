@@ -1,6 +1,6 @@
 ---
 name: write-spec
-description: Use after write-design to write a formal fin_plan feature spec. Takes the approved design, fills any gaps through targeted questions, writes the spec using the project template, then runs UX and security review passes before presenting the final spec for approval. Invoke with `/write-spec <feature-name>`.
+description: Use when a finplan feature has an approved design doc and needs a formal spec before it can be planned. Invoke with `/write-spec <feature-name>`.
 ---
 
 # Write Spec (fin_plan)

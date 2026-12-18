@@ -1,6 +1,6 @@
 ---
 name: create-new-ticket
-description: Use to create a finplan GitHub issue (feature, enhancement, or bug) with consistent structure, slug, labels, and a public-repo privacy check. Handles single tickets and migration batches. Routes security-sensitive items to a private advisory instead. Invoke with `/create-new-ticket`.
+description: Use when a new piece of finplan work (feature, enhancement or bug), or a batch of them, should become a GitHub issue. Invoke with `/create-new-ticket`.
 ---
 
 # Create New Ticket (finplan)
