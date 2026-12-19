@@ -250,13 +250,27 @@
   }
 
   /* Respect reduced motion preferences */
+  /* Reduced motion (UI-008): movement and scale go, opacity and colour changes stay.
+     Transitions keep only non-moving properties, so a transform change jumps.
+     Keyframes that move get a fade in their place: tailwindcss-animate's
+     enter/exit (dialogs, sheets, tooltips, selects) after the toast overrides
+     below, and our own keyframes after their definitions. */
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
     *::after {
-      animation-duration: 0.01ms !important;
-      animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
+      transition-property:
+        color, background-color, border-color, outline-color, text-decoration-color, fill, stroke,
+        opacity, box-shadow !important;
+    }
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
     }
   }
 
@@ -446,6 +460,21 @@
   .animate-confetti-fall {
     animation: confetti-fall 2s ease-in forwards;
   }
+
+  /* Reduced motion: moving keyframes become a fade, or stop (UI-008). */
+  @media (prefers-reduced-motion: reduce) {
+    .animate-achievement,
+    .animate-slide-in-bottom {
+      animation-name: fade-in;
+    }
+    .animate-shimmer::after,
+    .animate-pulse,
+    .animate-pulse-subtle,
+    .animate-spin,
+    .animate-confetti-fall {
+      animation: none;
+    }
+  }
 }
 
 /* ===== Number input spinner buttons ===== */
@@ -489,9 +518,27 @@ input[type="number"] {
   animation: toast-fade-out 150ms cubic-bezier(0.25, 1, 0.5, 1) forwards;
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-sonner-toast][data-mounted="true"],
-  [data-sonner-toast][data-removed="true"] {
-    animation: none;
+  /* The exit is already a pure fade; the entrance drops its rise. */
+  [data-sonner-toast][data-mounted="true"]:not([data-removed="true"]) {
+    animation-name: fade-in;
+  }
+}
+
+/* tailwindcss-animate's enter/exit keep their opacity and drop translate, scale
+   and rotate under reduced motion (UI-008). Zeroing the plugin's translate
+   variables would not do: a centred dialog's enter translate matches its own
+   -50% centring, so zero would slide it. Redefined here, unlayered, so these come
+   after the plugin's keyframes and win. */
+@media (prefers-reduced-motion: reduce) {
+  @keyframes enter {
+    from {
+      opacity: var(--tw-enter-opacity, 1);
+    }
+  }
+  @keyframes exit {
+    to {
+      opacity: var(--tw-exit-opacity, 1);
+    }
   }
 }
 
@@ -599,6 +646,16 @@ input[type="number"] {
     transform: translateY(-2px);
   }
 }
+@keyframes autosave-flash-opacity {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  15%,
+  75% {
+    opacity: 1;
+  }
+}
 .autosave-field[data-status="saved"] input,
 .autosave-field[data-status="saved"] textarea {
   animation: autosave-border-pulse 1.5s ease-out forwards;
@@ -614,8 +671,7 @@ input[type="number"] {
     transition: border-color 100ms;
   }
   .autosave-saved-flash {
-    animation: none;
-    opacity: 1;
+    animation-name: autosave-flash-opacity;
   }
 }
 

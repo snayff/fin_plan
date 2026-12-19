@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { motion, type HTMLMotionProps } from "framer-motion";
 import { cn } from "@/lib/utils";
-import { usePrefersReducedMotion } from "@/utils/motion";
 
 /** The accent classes a nav button uses. A tier's `TierConfig` fits this shape. */
 export interface NavAccent {
@@ -35,7 +34,8 @@ interface LeftNavButtonProps extends Omit<
   accent?: NavAccent;
   /**
    * Share one id across a list and the selection indicator slides between
-   * buttons. Without it (or with reduced motion) the indicator just appears.
+   * buttons. Without it the indicator just appears. Under reduced motion
+   * the root `MotionConfig` makes the slide jump.
    */
   indicatorLayoutId?: string;
 }
@@ -57,7 +57,6 @@ export function LeftNavButton({
   className,
   ...rest
 }: LeftNavButtonProps) {
-  const reduced = usePrefersReducedMotion();
   const indicatorClass = cn(
     "absolute inset-0 border-l-2 rounded-r-sm",
     accent.selectedBgClass,
@@ -80,7 +79,7 @@ export function LeftNavButton({
       {...rest}
     >
       {selected &&
-        (indicatorLayoutId && !reduced ? (
+        (indicatorLayoutId ? (
           <motion.div
             layoutId={indicatorLayoutId}
             className={indicatorClass}

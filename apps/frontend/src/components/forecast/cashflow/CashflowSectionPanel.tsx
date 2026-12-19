@@ -3,7 +3,6 @@ import { motion, AnimatePresence } from "framer-motion";
 import { differenceInMonths } from "date-fns";
 import type { CashflowProjectionMonth } from "@finplan/shared";
 import { useCashflowProjection, useCashflowMonth } from "@/hooks/useCashflow";
-import { usePrefersReducedMotion } from "@/utils/motion";
 import { CashflowHeader } from "./CashflowHeader";
 import { CashflowStaleBanner } from "./CashflowStaleBanner";
 import { CashflowEmptyCallout } from "./CashflowEmptyCallout";
@@ -16,7 +15,6 @@ type View = { kind: "year" } | { kind: "month"; year: number; month: number };
 export function CashflowSectionPanel() {
   const [view, setView] = useState<View>({ kind: "year" });
   const [windowOffset, setWindowOffset] = useState(0); // months from today
-  const reduced = usePrefersReducedMotion();
 
   const today = new Date();
   const startMonth = ((today.getMonth() + windowOffset) % 12) + 1;
@@ -44,10 +42,10 @@ export function CashflowSectionPanel() {
   );
 
   const slide = {
-    initial: (dir: number) => ({ x: reduced ? 0 : dir * 24, opacity: 0 }),
+    initial: (dir: number) => ({ x: dir * 24, opacity: 0 }),
     animate: { x: 0, opacity: 1, transition: { duration: 0.18, ease: [0.25, 1, 0.5, 1] } },
     exit: (dir: number) => ({
-      x: reduced ? 0 : -dir * 24,
+      x: -dir * 24,
       opacity: 0,
       transition: { duration: 0.15, ease: [0.25, 1, 0.5, 1] },
     }),

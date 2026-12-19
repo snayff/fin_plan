@@ -4,6 +4,8 @@ import { renderWithProviders } from "@/test/helpers/render";
 import type { ComponentProps } from "react";
 import ItemRow from "./ItemRow";
 import { TIERS } from "@/config/tiers";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
+import { collapseVariants } from "@/utils/motion";
 
 type Props = ComponentProps<typeof ItemRow>;
 
@@ -84,5 +86,58 @@ describe("ItemRow", () => {
     renderRow({}, { onToggle });
     fireEvent.click(screen.getByTestId("item-row-item-1"));
     expect(onToggle).toHaveBeenCalled();
+  });
+});
+
+describe("ItemRow — open and close animation", () => {
+  // ItemAreaRow passes an AnimatePresence as children and gates it on isExpanded
+  // itself. ItemRow must render children while collapsed too, or AnimatePresence
+  // mounts with the row's opening (so `initial={false}` skips the entrance) and
+  // unmounts with its closing (so no exit runs).
+  function Row({ expanded }: { expanded: boolean }) {
+    return (
+      <MotionConfig reducedMotion="never">
+        <ItemRow
+          item={baseItem}
+          config={TIERS.committed}
+          isExpanded={expanded}
+          onToggle={() => {}}
+          now={new Date("2026-01-15T00:00:00Z")}
+        >
+          <AnimatePresence initial={false}>
+            {expanded && (
+              <motion.div key="detail" data-testid="detail" {...collapseProps}>
+                detail
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </ItemRow>
+      </MotionConfig>
+    );
+  }
+  const collapseProps = {
+    variants: collapseVariants(false),
+    initial: "initial",
+    animate: "animate",
+    exit: "exit",
+  } as const;
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+  it("fades the detail in when the row opens", async () => {
+    const view = renderWithProviders(<Row expanded={false} />);
+    view.rerender(<Row expanded />);
+    await wait(60);
+    const opacity = Number(screen.getByTestId("detail").style.opacity);
+    expect(opacity).toBeGreaterThan(0);
+    expect(opacity).toBeLessThan(1);
+  });
+
+  it("keeps the detail while it fades out when the row closes", async () => {
+    const view = renderWithProviders(<Row expanded={false} />);
+    view.rerender(<Row expanded />);
+    await wait(300);
+    view.rerender(<Row expanded={false} />);
+    await wait(60);
+    expect(screen.queryByTestId("detail")).not.toBeNull();
   });
 });

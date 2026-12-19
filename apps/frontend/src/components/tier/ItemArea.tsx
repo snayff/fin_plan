@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
+import { useCollapseVariants } from "@/utils/motion";
+import { useRetained } from "@/hooks/useRetained";
 import { ChevronLeft, Lock } from "lucide-react";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import GhostAddButton from "./GhostAddButton";
@@ -81,6 +83,7 @@ export default function ItemArea({
   lockedManager,
   onBack,
 }: Props) {
+  const collapse = useCollapseVariants();
   const isMobile = useIsMobile();
   const showBack = isMobile && onBack != null;
   const [expandedItemId, setExpandedItemId] = useState<string | null>(null);
@@ -140,7 +143,8 @@ export default function ItemArea({
   // Monthly-equivalent total
   const total = sumMonthly(items, (item) => item.spendType);
 
-  const deletingItem = items.find((it) => it.id === deletingItemId);
+  // Kept after the delete, so the dialog keeps the name while it fades out.
+  const deletingItem = useRetained(items.find((it) => it.id === deletingItemId));
 
   if (!subcategory) return null;
 
@@ -261,17 +265,10 @@ export default function ItemArea({
           {isAddingItem && (
             <motion.div
               key="add-form"
-              initial={{ height: 0, opacity: 0 }}
-              animate={{
-                height: "auto",
-                opacity: 1,
-                transition: { duration: 0.2, ease: [0.25, 1, 0.5, 1] },
-              }}
-              exit={{
-                height: 0,
-                opacity: 0,
-                transition: { duration: 0.2, ease: [0.25, 1, 0.5, 1] },
-              }}
+              variants={collapse}
+              initial="initial"
+              animate="animate"
+              exit="exit"
               style={{ overflow: "hidden" }}
             >
               <ItemForm

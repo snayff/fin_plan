@@ -19,9 +19,9 @@ export default defineConfig({
   use: {
     baseURL: BASE_URL,
     // The accessible experience we assert against. Movement and scale settle at
-    // once and CSS animations are cut by the prefers-reduced-motion block, but
-    // framer-motion opacity fades still run (UI-008); checkA11y pins those to
-    // full opacity so axe never samples an element mid-fade.
+    // once while opacity fades still run, in framer-motion and in CSS (UI-008);
+    // checkA11y stops animations and pins opacity so axe never samples an
+    // element mid-fade.
     reducedMotion: "reduce",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",

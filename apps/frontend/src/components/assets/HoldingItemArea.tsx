@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { useCollapseVariants } from "@/utils/motion";
+import { useRetained } from "@/hooks/useRetained";
 import { ACCOUNT_TYPE_LABELS, ASSET_TYPE_LABELS } from "@finplan/shared";
 import { holdingHooksFor, useCloseAccount, useSetCurrentValue } from "../../hooks/useAssets.js";
 import type { AccountItem, AssetItem } from "@finplan/shared";
@@ -55,26 +57,13 @@ const KIND_COPY = {
   },
 } as const;
 
-const EXPAND = {
-  initial: { height: 0, opacity: 0 },
-  animate: {
-    height: "auto",
-    opacity: 1,
-    transition: { duration: 0.2, ease: [0.25, 1, 0.5, 1] as number[] },
-  },
-  exit: {
-    height: 0,
-    opacity: 0,
-    transition: { duration: 0.2, ease: [0.25, 1, 0.5, 1] as number[] },
-  },
-};
-
 /**
  * The right panel for one asset or account type: its holdings, the add form,
  * the disposed list and the delete confirmation. Accounts add the ISA and
  * savings extras.
  */
 export function HoldingItemArea(props: Props) {
+  const EXPAND = useCollapseVariants();
   const { kind, type, initialIsAdding } = props;
   const copy = KIND_COPY[kind];
   const hooks = holdingHooksFor(kind);
@@ -109,6 +98,9 @@ export function HoldingItemArea(props: Props) {
   const label =
     props.kind === "asset" ? ASSET_TYPE_LABELS[props.type] : ACCOUNT_TYPE_LABELS[props.type];
 
+  // Kept after the delete, so the dialog keeps the name while it fades out.
+  const deletingItem = useRetained(allItems?.find((i) => i.id === deletingId));
+
   if (!allItems) {
     return <PanelState query={query} variant="right" errorMessage={copy.loadError(label)} />;
   }
@@ -116,7 +108,6 @@ export function HoldingItemArea(props: Props) {
   const items = allItems.filter((i) => !isDisposed(i.disposedAt));
   const disposedItems = allItems.filter((i) => isDisposed(i.disposedAt));
   const typeTotal = items.reduce((sum, i) => sum + i.currentBalance, 0);
-  const deletingItem = allItems.find((i) => i.id === deletingId);
 
   const annualLimit = isaSummary?.annualLimit ?? 0;
   const isaOverForecastMemberIds = new Set(
