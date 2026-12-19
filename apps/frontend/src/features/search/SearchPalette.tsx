@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Command } from "cmdk";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -82,6 +82,29 @@ export function SearchPalette({ open, onOpenChange, userId }: Props) {
   const hasAnyResults =
     groups.data.length > 0 || groups.help.length > 0 || groups.actions.length > 0;
 
+  // The highlighted row follows the top result. Help matches list at once and
+  // data results arrive later above them; cmdk only moves the highlight when
+  // the highlighted row goes away, so Enter would pick a lower row.
+  const topValue = isEmptyQuery
+    ? recents[0]
+      ? `recent::${recents[0].kind}::${recents[0].id}`
+      : ""
+    : error
+      ? "search-error-retry"
+      : groups.data[0]
+        ? `data::${groups.data[0].kind}::${groups.data[0].id}`
+        : groups.help[0]
+          ? `help::${groups.help[0].id}`
+          : groups.actions[0]
+            ? `action::${groups.actions[0].id}`
+            : "";
+  const [selected, setSelected] = useState(topValue);
+  // Also on reopen: the palette stays mounted while closed, so a row the user
+  // moved to last time would otherwise still be highlighted.
+  useEffect(() => {
+    if (open) setSelected(topValue);
+  }, [topValue, open]);
+
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
@@ -102,6 +125,8 @@ export function SearchPalette({ open, onOpenChange, userId }: Props) {
           <Command
             label="Universal search"
             shouldFilter={false}
+            value={selected}
+            onValueChange={setSelected}
             className="flex h-full flex-col overflow-hidden border border-foreground/10 bg-background shadow-lg md:h-auto md:rounded-b-md"
           >
             <div className="border-b border-foreground/5 px-3 py-2">

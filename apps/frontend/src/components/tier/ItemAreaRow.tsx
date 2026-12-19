@@ -1,16 +1,11 @@
 import { AnimatePresence, motion } from "framer-motion";
+import { useCollapseVariants } from "@/utils/motion";
 import ItemRow from "./ItemRow";
 import ItemAccordion from "./ItemAccordion";
 import ItemForm from "./ItemForm";
 import { isStale } from "@/utils/dates";
 import { useTierUpdateItem, useConfirmWaterfallItem, type TierItemRow } from "@/hooks/useWaterfall";
 import type { TierConfig, TierKey } from "@/config/tiers";
-
-const accordionVariants = {
-  initial: { height: 0, opacity: 0 },
-  animate: { height: "auto", opacity: 1, transition: { duration: 0.2, ease: [0.25, 1, 0.5, 1] } },
-  exit: { height: 0, opacity: 0, transition: { duration: 0.2, ease: [0.25, 1, 0.5, 1] } },
-};
 
 interface SubcategoryOption {
   id: string;
@@ -58,6 +53,7 @@ export default function ItemAreaRow({
   stalenessMonths,
   managedBy,
 }: Props) {
+  const accordionVariants = useCollapseVariants();
   const isExpanded = expandedItemId === item.id;
   const isEditing = !managedBy && editingItemId === item.id;
   const updateItem = useTierUpdateItem(tier, item.id);
@@ -97,7 +93,7 @@ export default function ItemAreaRow({
             />
           </motion.div>
         )}
-        {isEditing && (
+        {isExpanded && isEditing && (
           <motion.div
             key="form"
             variants={accordionVariants}

@@ -6,7 +6,6 @@ import { ConfigEventsPanel } from "./ConfigEventsPanel";
 import { ConfigPlannerModePanel } from "./ConfigPlannerModePanel";
 import { QuickAddPanel } from "./QuickAddPanel";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
-import { usePrefersReducedMotion } from "@/utils/motion";
 import type { GiftPlannerMode } from "@finplan/shared";
 
 export type ConfigDrill = "list" | "people" | "events" | "budget" | "mode" | "quickadd";
@@ -36,13 +35,12 @@ export function ConfigModePanel({
   const [dir, setDir] = useState(1);
   const [quickAddDirty, setQuickAddDirty] = useState(false);
   const [showDiscard, setShowDiscard] = useState(false);
-  const reduced = usePrefersReducedMotion();
 
   const slide = {
-    initial: (d: number) => ({ x: reduced ? 0 : d * 24, opacity: 0 }),
+    initial: (d: number) => ({ x: d * 24, opacity: 0 }),
     animate: { x: 0, opacity: 1, transition: { duration: 0.18, ease: [0.25, 1, 0.5, 1] } },
     exit: (d: number) => ({
-      x: reduced ? 0 : -d * 24,
+      x: -d * 24,
       opacity: 0,
       transition: { duration: 0.15, ease: [0.25, 1, 0.5, 1] },
     }),

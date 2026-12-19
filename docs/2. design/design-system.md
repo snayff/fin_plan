@@ -1338,7 +1338,8 @@ The rules below that a check enforces are UI-008; the checks are named there.
 - **Reduced motion** keeps a gentle opacity change and drops movement and scale.
   - Framer Motion: `<MotionConfig reducedMotion="user">` wraps the app in `src/main.tsx`. With it, transform and layout animations (`x`, `y`, `scale`, `layoutId`) jump to their end state and opacity still fades. A component needs no reduced-motion branch for Framer Motion, and never passes `initial={false}` to switch an animation off.
   - `usePrefersReducedMotion()` is for motion Framer Motion doesn't run: chart draw-in (Recharts `isAnimationActive`), counting numbers (`useAnimatedValue`) and skeleton shimmer, which are switched off, and decorative effects (the delight glow, welcome confetti), which are not rendered.
-  - CSS animations and transitions are cut to near-instant by the reduced-motion reset in `src/index.css`, opacity included.
+  - Height: `MotionConfig` drops only transforms, so a row or form that opens from `height: 0` uses `useCollapseVariants()` (`src/utils/motion.ts`). Under reduced motion the height jumps and the opacity still fades; on exit the fade runs first.
+  - CSS: the reduced-motion reset in `src/index.css` keeps transitions only on colour, opacity and shadow, so a transform change jumps. It redefines the tailwindcss-animate `enter` and `exit` keyframes as opacity only, so dialogs, sheets, tooltips and selects fade without moving. (Zeroing the plugin's translate variables instead would slide a centred dialog: its enter translate matches its own -50% centring.) A keyframe animation that moves gets a fade in its place under reduced motion (toast entrance, auto-save flash) or stops (shimmer, skeleton pulse, spinner), since an endless loop is not a gentle change.
 
 ---
 

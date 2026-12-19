@@ -472,6 +472,24 @@ describe("design system — motion (UI-008)", () => {
     expect(offenders).toEqual([]);
   });
 
+  it("index.css reduced-motion reset keeps fades and drops movement", () => {
+    const css = cssLines.join("\n");
+    // A global duration cut would remove every fade too.
+    expect(css).not.toMatch(/(animation|transition)-duration\s*:\s*0\.01ms/);
+    // tailwindcss-animate's enter/exit are redefined as opacity-only under reduced
+    // motion (zeroing its translate variables would slide a centred dialog).
+    const reducedBlocks = css.split(/@media \(prefers-reduced-motion: reduce\)/).slice(1);
+    const override = reducedBlocks.find(
+      (b) => /@keyframes enter\b/.test(b) && /@keyframes exit\b/.test(b)
+    );
+    expect(override).toBeDefined();
+    const keyframes = override!.slice(override!.indexOf("@keyframes enter")).split(/\n\}/)[0]!;
+    expect(keyframes).toContain("opacity: var(--tw-enter-opacity, 1)");
+    expect(keyframes).toContain("opacity: var(--tw-exit-opacity, 1)");
+    expect(keyframes).not.toContain("transform");
+    expect(css).not.toMatch(/--tw-(enter|exit)-translate-[xy]: 0 !important/);
+  });
+
   it('the app root sets MotionConfig reducedMotion="user" (opacity stays, movement goes)', () => {
     const main = readFileSync(join(SRC_DIR, "main.tsx"), "utf8");
     expect(main).toMatch(/<MotionConfig\s+reducedMotion="user"\s*>/);

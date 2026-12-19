@@ -2,7 +2,6 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { GiftPersonList } from "./GiftPersonList";
 import { GiftPersonDetail } from "./GiftPersonDetail";
-import { usePrefersReducedMotion } from "@/utils/motion";
 import type { GiftPersonRow } from "@finplan/shared";
 
 type Props = {
@@ -19,13 +18,12 @@ export function GiftsModePanel({ people, year, readOnly, initialPersonId = null 
     initialPersonId && people.some((p) => p.id === initialPersonId) ? initialPersonId : null
   );
   const [dir, setDir] = useState(1);
-  const reduced = usePrefersReducedMotion();
 
   const slide = {
-    initial: (d: number) => ({ x: reduced ? 0 : d * 24, opacity: 0 }),
+    initial: (d: number) => ({ x: d * 24, opacity: 0 }),
     animate: { x: 0, opacity: 1, transition: { duration: 0.18, ease: [0.25, 1, 0.5, 1] } },
     exit: (d: number) => ({
-      x: reduced ? 0 : -d * 24,
+      x: -d * 24,
       opacity: 0,
       transition: { duration: 0.15, ease: [0.25, 1, 0.5, 1] },
     }),

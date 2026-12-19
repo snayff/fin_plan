@@ -7,6 +7,7 @@ import { server } from "@/test/msw/server";
 import { mockError, mockRoute } from "@/test/msw/contract";
 import { renderWithProviders } from "@/test/helpers/render";
 import { SearchPalette } from "../SearchPalette";
+import { SEARCH_RECENTS_STORAGE_PREFIX } from "../useSearchRecents";
 
 function LocationProbe() {
   const location = useLocation();
@@ -125,6 +126,76 @@ describe("SearchPalette — status states", () => {
     expect(screen.queryByText(/No results/i)).toBeNull();
     release();
     expect(await screen.findByText(/No results/i)).toBeInTheDocument();
+  });
+});
+
+describe("SearchPalette — keyboard selection", () => {
+  it("highlights the top result when data results arrive after help matches", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    server.use(
+      mockRoute("GET /api/search", async () => {
+        await gate;
+        return {
+          results: [
+            result({ id: "c1", focusId: "c1", name: "Rent", subtitle: "Committed · Item" }),
+          ],
+        };
+      })
+    );
+    const { user } = await search("rent");
+    // Help matches are local, so they list first and take the highlight.
+    const firstHelp = await screen.findByText("ISA Allowance");
+    expect(firstHelp.closest("[role=option]")?.getAttribute("aria-selected")).toBe("true");
+
+    release();
+    const rent = await screen.findByText("Rent");
+    expect(rent.closest("[role=option]")?.getAttribute("aria-selected")).toBe("true");
+
+    await user.keyboard("{Enter}");
+    expect(currentUrl().pathname).toBe("/discretionary"); // the result's route
+    expect(currentUrl().searchParams.get("focus")).toBe("c1");
+  });
+
+  it("keeps a row the user moved to while the top result is unchanged", async () => {
+    const { user } = await search("rent", [result({ id: "c1", name: "Rent" })]);
+    await screen.findByText("Rent");
+    await user.keyboard("{ArrowDown}");
+    const options = screen.getAllByRole("option");
+    expect(options[1]?.getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("starts on the top row again when the palette reopens", async () => {
+    const recent = (id: string, label: string) => ({
+      kind: "nav",
+      id,
+      label,
+      subtitle: "Page",
+      route: `/${id}`,
+    });
+    localStorage.setItem(
+      `${SEARCH_RECENTS_STORAGE_PREFIX}u-1`,
+      JSON.stringify([recent("income", "Income"), recent("assets", "Assets")])
+    );
+    try {
+      const user = userEvent.setup();
+      const palette = (open: boolean) => (
+        <SearchPalette open={open} onOpenChange={() => {}} userId="u-1" />
+      );
+      const view = renderWithProviders(palette(true));
+      await screen.findByText("Assets");
+      await user.keyboard("{ArrowDown}");
+      expect(
+        screen.getByText("Assets").closest("[role=option]")?.getAttribute("aria-selected")
+      ).toBe("true");
+
+      view.rerender(palette(false));
+      view.rerender(palette(true));
+      const income = await screen.findByText("Income");
+      expect(income.closest("[role=option]")?.getAttribute("aria-selected")).toBe("true");
+    } finally {
+      localStorage.removeItem(`${SEARCH_RECENTS_STORAGE_PREFIX}u-1`);
+    }
   });
 });
 

@@ -165,7 +165,7 @@ const minH0Rules = [
 
 // --- motion rules (UI-008) ---
 // A class token, optionally behind variants (`hover:`, `data-[state=open]:`).
-const classToken = (token) => `/(^|\\s|:)${token}(\\s|$)/`;
+const classToken = (token) => `/(^|\\s|:)!?${token}(\\s|$)/`;
 const motionRules = [
   ...[
     ["transition-all", TRANSITION_ALL_MSG],
@@ -184,11 +184,22 @@ const motionRules = [
   ]),
   // Framer Motion: `initial={{ scale: 0 }}`, variants `{ scale: 0 }`, `ease: "easeIn"`.
   { selector: "Property[key.name='scale'] > Literal.value[value=0]", message: SCALE_0_MSG },
+  // Keyframes that start at 0: `scale: [0, 1]`.
+  {
+    selector: "Property[key.name='scale'] > ArrayExpression.value[elements.0.value=0]",
+    message: SCALE_0_MSG,
+  },
   { selector: "Property[key.name='ease'] > Literal.value[value='easeIn']", message: EASE_IN_MSG },
   // `initial={reduced ? false : "initial"}` switches the animation off, opacity included.
   {
     selector:
       "JSXAttribute[name.name='initial'] ConditionalExpression[test.name=/[Rr]educe/] > Literal.consequent[value=false]",
+    message: REDUCED_MOTION_OFF_MSG,
+  },
+  // `initial={!reduced && "initial"}` is the same switch written as a logical expression.
+  {
+    selector:
+      "JSXAttribute[name.name='initial'] LogicalExpression[operator='&&'] > UnaryExpression.left[operator='!'][argument.name=/[Rr]educe/]",
     message: REDUCED_MOTION_OFF_MSG,
   },
 ];

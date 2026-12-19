@@ -41,6 +41,10 @@ interface Props {
   now: Date;
   stalenessMonths?: number;
   members?: MemberInfo[];
+  /**
+   * The open detail. Rendered whether or not the row is expanded: the caller
+   * gates it inside an AnimatePresence, so the open and close can animate.
+   */
   children?: React.ReactNode;
 }
 
@@ -154,7 +158,7 @@ export default function ItemRow({
           )}
         </span>
       </button>
-      {isExpanded && children}
+      {children}
     </div>
   );
 }

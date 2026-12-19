@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
+import { useCollapseVariants } from "@/utils/motion";
 import { useHouseholdMembers } from "../../hooks/useSettings.js";
 import { isStale, monthsElapsed, formatShortDate, formatMonthYear } from "@/utils/dates";
 import type { AssetItem, AccountItem, AccountType } from "@finplan/shared";
@@ -53,20 +54,6 @@ interface BaseProps {
   onConfirmClose?: (data: { date: string; transferToAccountId: string | null }) => void;
 }
 
-const rowVariants = {
-  initial: { height: 0, opacity: 0 },
-  animate: {
-    height: "auto",
-    opacity: 1,
-    transition: { duration: 0.2, ease: [0.25, 1, 0.5, 1] as number[] },
-  },
-  exit: {
-    height: 0,
-    opacity: 0,
-    transition: { duration: 0.2, ease: [0.25, 1, 0.5, 1] as number[] },
-  },
-};
-
 export function AssetAccountRow({
   item,
   itemKind,
@@ -94,6 +81,7 @@ export function AssetAccountRow({
   onCancelClose,
   onConfirmClose,
 }: BaseProps) {
+  const rowVariants = useCollapseVariants();
   const { data: members } = useHouseholdMembers();
   const formatCurrency = useFormatCurrency();
   const showPence = useShowPence();

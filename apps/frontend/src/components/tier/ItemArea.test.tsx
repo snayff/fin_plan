@@ -81,7 +81,13 @@ describe("ItemArea", () => {
     fireEvent.click(screen.getByTestId("item-row-item-rent"));
     await waitFor(() => expect(screen.getByText("Notes")).toBeTruthy());
     fireEvent.click(screen.getByTestId("item-row-item-rent"));
-    await waitFor(() => expect(screen.queryByText("Notes")).toBeNull());
+    // The accordion now fades out before it leaves (~200 ms in a browser). A plain
+    // poll: under happy-dom, waitFor's own timers starve while framer's exit runs
+    // (a 2 s timeout overran to 7 s). The final expect still fails on a real hang.
+    for (let i = 0; i < 20 && screen.queryByText("Notes"); i++) {
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    expect(screen.queryByText("Notes")).toBeNull();
   });
 });
 
