@@ -527,6 +527,98 @@ describe("cashflowService.getProjection — first-day boundary", () => {
   });
 });
 
+describe("cashflowService — discretionary spend in a part month (#350)", () => {
+  // Today is 1 July 2026, so August (31 days), September (30), February 2027 (28)
+  // and February 2028 (29) all sit inside the 24-month window.
+  beforeEach(() => setSystemTime(new Date("2026-07-01T00:00:00Z")));
+
+  const food = (...periods: object[]) =>
+    plan({ discretionary: [discretionary("food", "monthly", null)], periods });
+  const netFor = async (year: number, month: number) =>
+    (await project(year, month, 1)).months[0]!.netChange;
+  const monthTotal = async (year: number, month: number) =>
+    (await cashflowService.getMonthDetail("hh-1", year, month)).monthlyDiscretionaryTotal;
+
+  it("counts an item that starts mid-month for the days from its start", async () => {
+    food(period("discretionary_item", "food", 310, "2026-08-11"));
+    // 21 of August's 31 days at 310/31 = 10 a day.
+    expect(await netFor(2026, 8)).toBe(-210);
+    expect(await monthTotal(2026, 8)).toBe(210);
+    expect(await netFor(2026, 9)).toBe(-310);
+  });
+
+  it("gives the month detail's daily figure as the part month's average", async () => {
+    food(period("discretionary_item", "food", 310, "2026-08-11"));
+    const detail = await cashflowService.getMonthDetail("hh-1", 2026, 8);
+    expect(detail.amortisedDailyDiscretionary).toBe(Math.round((210 / 31) * 100) / 100);
+  });
+
+  it("counts a yearly item that starts mid-month by its monthly share", async () => {
+    plan({
+      discretionary: [discretionary("subs", "yearly", null)],
+      periods: [period("discretionary_item", "subs", 3720, "2026-08-11")],
+    });
+    // 3720 a year is 310 a month: 21 of August's 31 days.
+    expect(await netFor(2026, 8)).toBe(-210);
+  });
+
+  it("walks the shortfall window with the same part-month spend", async () => {
+    plan({
+      accounts: [linked("acc-1", 1000, "2026-07-01")],
+      discretionary: [discretionary("food", "monthly", null)],
+      periods: [period("discretionary_item", "food", 310, "2026-07-11")],
+    });
+    // 1 to 31 July: 21 active days at 10 a day.
+    const result = await cashflowService.getShortfallItems("hh-1", { windowDays: 31 });
+    expect(result.lowest).toEqual({ value: 790, date: "2026-07-31" });
+  });
+
+  it("counts an item that ends mid-month only for the days it is active", async () => {
+    food(period("discretionary_item", "food", 300, "2020-01-01", { endDate: "2026-09-16" }));
+    // 1 to 15 September: 15 of 30 days at 10 a day.
+    expect(await netFor(2026, 9)).toBe(-150);
+    expect(await monthTotal(2026, 9)).toBe(150);
+    expect(await netFor(2026, 10)).toBe(0);
+  });
+
+  it("splits a month between the old and new amounts by days", async () => {
+    food(
+      period("discretionary_item", "food", 300, "2020-01-01", { endDate: "2026-09-11" }),
+      period("discretionary_item", "food", 600, "2026-09-11")
+    );
+    // 10 days at 10 a day, then 20 days at 20 a day.
+    expect(await netFor(2026, 9)).toBe(-500);
+    expect(await monthTotal(2026, 9)).toBe(500);
+  });
+
+  it("gives the month view and the daily replay the same total for a part month", async () => {
+    plan({
+      accounts: [linked("acc-1", 1000, "2026-08-01")],
+      discretionary: [discretionary("food", "monthly", null)],
+      periods: [period("discretionary_item", "food", 310, "2026-08-11")],
+    });
+    const august = (await project(2026, 8, 1)).months[0]!;
+    // Opening September replays August day by day from the balance on the 1st.
+    const september = (await project(2026, 9, 1)).months[0]!;
+    expect(august.closingBalance).toBe(790);
+    expect(september.openingBalance).toBe(august.closingBalance);
+    const detail = await cashflowService.getMonthDetail("hh-1", 2026, 8);
+    expect(detail.endBalance).toBe(790);
+    expect(detail.dailyTrace.at(-1)!.balance).toBe(790);
+  });
+
+  it.each([
+    [2026, 8, 31],
+    [2026, 9, 30],
+    [2027, 2, 28],
+    [2028, 2, 29],
+  ])("leaves a whole month unchanged (%i-%i, %i days)", async (year, month) => {
+    food(period("discretionary_item", "food", 280, "2020-01-01"));
+    expect(await netFor(year, month)).toBe(-280);
+    expect(await monthTotal(year, month)).toBe(280);
+  });
+});
+
 describe("cashflowService.getProjection — rounding", () => {
   it("rounds halfway money values symmetrically with toGBP", async () => {
     // 0.125 and -10.125 are exact in binary, so these are true halfway cases.

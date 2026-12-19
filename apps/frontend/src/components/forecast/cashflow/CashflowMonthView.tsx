@@ -109,9 +109,11 @@ export function CashflowMonthView({
       <CashflowMonthChart detail={detail} todayDay={todayDay} />
 
       <div className="flex items-center justify-between px-2 py-2 text-xs border-b border-border">
-        <span className="text-text-tertiary">Discretionary · amortised evenly across month</span>
+        <span className="text-text-tertiary">
+          Discretionary this month · spread evenly across its days
+        </span>
         <span className="font-numeric text-text-secondary">
-          {formatCurrency(detail.monthlyDiscretionaryTotal)}/mo
+          {formatCurrency(detail.monthlyDiscretionaryTotal)}
         </span>
       </div>
 

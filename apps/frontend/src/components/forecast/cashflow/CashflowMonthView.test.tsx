@@ -53,8 +53,13 @@ describe("CashflowMonthView", () => {
     renderView();
     expect(screen.getByText(/cashflow/i)).toBeTruthy();
     expect(screen.getByText(/april 2026/i)).toBeTruthy();
-    expect(screen.getByText(/amortised evenly across month/i)).toBeTruthy();
-    expect(screen.getByText(/£600\/mo/i)).toBeTruthy();
+    // This month's total, which is a part month when an item starts, ends or
+    // changes mid-month (#350), so it carries no /mo rate suffix.
+    expect(
+      screen.getByText("Discretionary this month · spread evenly across its days")
+    ).toBeTruthy();
+    expect(screen.getByText("£600")).toBeTruthy();
+    expect(screen.queryByText(/£600\/mo/)).toBeNull();
     expect(screen.getByText(/opening balance/i)).toBeTruthy();
     expect(screen.getByText(/1 apr 2026/i)).toBeTruthy();
   });
