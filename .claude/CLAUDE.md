@@ -21,13 +21,15 @@ This file only points. It holds no rules, no design and no code layout: rules ar
 
 ## Never skip
 
-- Work in a feature branch in its own worktree, off `stage`; check `git branch --show-current` first. Never commit to `main`. PRs target `stage` (PROC-001, PROC-002).
-- Run `bun run lint && bun run type-check` after every logical group of changes, before committing. Zero warnings. Bun only, never npm or pnpm (CODE-001, CODE-002, CODE-004).
-- The repo is public: no real names, emails, domains or infra detail in code, docs, fixtures or issues (SEC-009, PROC-004). Security weaknesses go to private Security Advisories.
-- Create tickets with `/create-new-ticket` and advance them with `/progress-ticket <N>`, never ad hoc (PROC-003).
-- A change that conflicts with a rule needs the user's explicit approval first; changing a rule means rewriting it in place with an ADR (PROC-005, PROC-006).
-- Backend tests go through `scripts/run-tests.ts`, never bare `bun test` (TEST-008). Dependencies are pinned to exact versions (CODE-009).
-- Every new route is authenticated, scoped by `req.householdId!`, and its mutations audited (SEC-001, SEC-003, SEC-005).
+These rules apply to every change. The rulebook holds their text; read it there.
+
+- Branches and landing: PROC-001, PROC-002
+- Tickets: PROC-003
+- Public repo, private data: PROC-004, SEC-009
+- Rule conflicts and changes: PROC-005, PROC-006
+- Lint, type-check, Bun, pinned dependencies: CODE-001, CODE-002, CODE-004, CODE-009
+- Running tests: TEST-008
+- New routes: SEC-001, SEC-003, SEC-005
 
 ---
 
