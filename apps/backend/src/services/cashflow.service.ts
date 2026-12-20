@@ -424,6 +424,23 @@ function computeMonthlyDiscretionaryBaseline(
 }
 
 /**
+ * The ongoing discretionary spend for one day: the monthly amount active that
+ * day, spread evenly over its month (design anchor 15). Every cashflow walk asks
+ * day by day, so an item that starts, ends or changes amount mid-month counts
+ * in proportion to its active days, the same in month and day views (#350).
+ */
+function dailyDiscretionary(
+  discretionary: DiscretionaryItem[],
+  periodsByKey: Map<string, ItemAmountPeriod[]>,
+  day: Date
+): number {
+  return (
+    computeMonthlyDiscretionaryBaseline(discretionary, periodsByKey, day) /
+    daysInMonth(day.getUTCFullYear(), day.getUTCMonth() + 1)
+  );
+}
+
+/**
  * Everything a cashflow calculation reads, loaded once per request and passed
  * down: the cashflow-linked accounts with their latest balances, the waterfall
  * items with their amount periods, and the disposal sources.
@@ -516,9 +533,7 @@ function replayBalance(
   now?: Date
 ): number {
   const { income, committed, discretionary, periodsByKey, disposalSources, linkedAccountIds } = ctx;
-  const dailyBaseline = (day: Date) =>
-    computeMonthlyDiscretionaryBaseline(discretionary, periodsByKey, day) /
-    daysInMonth(day.getUTCFullYear(), day.getUTCMonth() + 1);
+  const dailyBaseline = (day: Date) => dailyDiscretionary(discretionary, periodsByKey, day);
 
   if (anchor < target) {
     const events = buildEvents(
@@ -623,10 +638,6 @@ function computeProjection(ctx: CashflowContext, input: ProjectionInput): Cashfl
       today
     );
 
-    const dailyBaseline =
-      computeMonthlyDiscretionaryBaseline(discretionary, periodsByKey, monthStart) /
-      daysInMonth(cursorYear, cursorMonth);
-
     let intra = runningOpening;
     let monthLow = intra;
     let monthLowDay = 1;
@@ -634,7 +645,7 @@ function computeProjection(ctx: CashflowContext, input: ProjectionInput): Cashfl
     const days = daysInMonth(cursorYear, cursorMonth);
     for (let day = 1; day <= days; day++) {
       const dayDate = new Date(Date.UTC(cursorYear, cursorMonth - 1, day));
-      intra -= dailyBaseline;
+      intra -= dailyDiscretionary(discretionary, periodsByKey, dayDate);
       while (eIdx < monthEvents.length && monthEvents[eIdx]!.date.getTime() === dayDate.getTime()) {
         intra += monthEvents[eIdx]!.amount;
         eIdx++;
@@ -900,13 +911,10 @@ export const cashflowService = {
       today
     );
 
-    const monthlyDiscretionaryTotal = computeMonthlyDiscretionaryBaseline(
-      discretionary,
-      periodsByKey,
-      monthStart
-    );
     const days = daysInMonth(targetYear, targetMonth);
-    const amortisedDailyDiscretionary = monthlyDiscretionaryTotal / days;
+    // This month's discretionary spend: the sum of its days, so a part month
+    // counts only its active days. The daily figure is that total's average.
+    let monthlyDiscretionaryTotal = 0;
 
     const dailyTrace: Array<{ day: number; balance: number }> = [];
     let intra = month.openingBalance;
@@ -914,7 +922,9 @@ export const cashflowService = {
     const eventRows: CashflowMonthDetail["events"] = [];
     for (let day = 1; day <= days; day++) {
       const dayDate = new Date(Date.UTC(targetYear, targetMonth - 1, day));
-      intra -= amortisedDailyDiscretionary;
+      const spend = dailyDiscretionary(discretionary, periodsByKey, dayDate);
+      monthlyDiscretionaryTotal += spend;
+      intra -= spend;
       while (eIdx < events.length && events[eIdx]!.date.getTime() === dayDate.getTime()) {
         const ev = events[eIdx]!;
         intra += ev.amount;
@@ -929,6 +939,8 @@ export const cashflowService = {
       }
       dailyTrace.push({ day, balance: toGBP(intra) });
     }
+
+    const amortisedDailyDiscretionary = monthlyDiscretionaryTotal / days;
 
     return {
       year: targetYear,
@@ -991,8 +1003,7 @@ export const cashflowService = {
     const cursor = new Date(today);
     let eIdx = 0;
     while (cursor < windowEnd) {
-      const baseline = computeMonthlyDiscretionaryBaseline(discretionary, periodsByKey, cursor);
-      running -= baseline / daysInMonth(cursor.getUTCFullYear(), cursor.getUTCMonth() + 1);
+      running -= dailyDiscretionary(discretionary, periodsByKey, cursor);
       while (eIdx < events.length && events[eIdx]!.date.getTime() === cursor.getTime()) {
         const ev = events[eIdx]!;
         const newBalance = running + ev.amount;

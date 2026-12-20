@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Command } from "cmdk";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -99,11 +99,15 @@ export function SearchPalette({ open, onOpenChange, userId }: Props) {
             ? `action::${groups.actions[0].id}`
             : "";
   const [selected, setSelected] = useState(topValue);
-  // Also on reopen: the palette stays mounted while closed, so a row the user
-  // moved to last time would otherwise still be highlighted.
-  useEffect(() => {
-    if (open) setSelected(topValue);
-  }, [topValue, open]);
+  // Reset in render, not an effect, so a new top row and its highlight appear
+  // together and Enter can never land in between. Also on reopen: the palette
+  // stays mounted while closed, so last time's highlight would otherwise stay.
+  const selectionKey = open ? topValue : null;
+  const [lastSelectionKey, setLastSelectionKey] = useState(selectionKey);
+  if (selectionKey !== lastSelectionKey) {
+    setLastSelectionKey(selectionKey);
+    if (selectionKey !== null) setSelected(selectionKey);
+  }
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>

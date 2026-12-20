@@ -126,10 +126,12 @@ describe("ItemRow — open and close animation", () => {
   it("fades the detail in when the row opens", async () => {
     const view = renderWithProviders(<Row expanded={false} />);
     view.rerender(<Row expanded />);
-    await wait(60);
-    const opacity = Number(screen.getByTestId("detail").style.opacity);
-    expect(opacity).toBeGreaterThan(0);
-    expect(opacity).toBeLessThan(1);
+    // It enters from its initial state; mounted without an entrance it would
+    // show at full opacity at once. Timing-free, so a loaded machine can't flake it.
+    const detail = screen.getByTestId("detail");
+    expect(Number(detail.style.opacity)).toBe(0);
+    for (let i = 0; i < 50 && Number(detail.style.opacity) < 1; i++) await wait(20);
+    expect(Number(detail.style.opacity)).toBe(1);
   });
 
   it("keeps the detail while it fades out when the row closes", async () => {
@@ -137,7 +139,9 @@ describe("ItemRow — open and close animation", () => {
     view.rerender(<Row expanded />);
     await wait(300);
     view.rerender(<Row expanded={false} />);
-    await wait(60);
+    // Still there as the close begins (the old bug removed it at once), then gone.
     expect(screen.queryByTestId("detail")).not.toBeNull();
+    for (let i = 0; i < 50 && screen.queryByTestId("detail"); i++) await wait(20);
+    expect(screen.queryByTestId("detail")).toBeNull();
   });
 });
